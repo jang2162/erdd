@@ -21,7 +21,7 @@
 | 프로시저 | 쓰는 명령 |
 |---|---|
 | `auth.me` · `org.list` · `project.list` · `project.get` | `init`(연결 확인·선택), `pull` |
-| `model.get` · `model.push` | `pull`·`push`·`diff`, `dict push`(계획) |
+| `model.get` · `model.push` | `pull`·`push`·`diff`, `dict push`(계획), `layout`(서버 대상) |
 | `project.create` | `init --create` |
 | `resource.library.listForProject` · `resource.items.list` | `dict list`·`dict pull`·`dict push` |
 | `resource.promote` · `promotion.create` | `dict push`(쓰기 권한이면 앞, 아니면 뒤) |
@@ -347,9 +347,14 @@
 - **되돌리기는 한 단계다.** 적용이 성공한 뒤에만 `.erdd/local/layout-undo.json` 을 덮어쓰고, `--revert` 는
   `revertPlan` 이 **지금 좌표가 `after` 와 같은 테이블만** 돌려 보낸다 — 그 사이 누가 옮긴 테이블과 지워진
   테이블은 건너뛰고 센다. 서버 기록의 `projectId` 가 지금 연결과 다르면 VALIDATION 이다.
-- **크기는 글자 수 추정(`estimateTableSizes`, 물리+논리)이다.** 겹치지 않는다는 보장은 엔진에 넣은 크기
-  기준이므로 추정이 실측보다 작으면 웹에서 겹친다 — 상수는 크게 기울어 있고, 바꾸면 실제 렌더에서
-  `estimate ≥ measured` 를 다시 재야 한다.
+- **크기는 추정(`estimateTableSizes`, 물리+논리)이다.** 겹치지 않는다는 보장은 엔진에 넣은 크기 기준이므로
+  추정이 실측보다 작으면 웹에서 겹친다.
+  - 높이는 `table-node.tsx` 의 행 구성(행 29px, 컬럼 행 + 복합 앵커의 합성 행)을 그대로 셈한다.
+    `layout-engine.test.ts` 가 실측 하한(41컬럼 1227, 합성 행 3개 415, 부모 쪽 154)을 잠근다. 노드에 행을
+    더하는 변경은 이 추정도 함께 고쳐야 한다 — 안 고치면 테스트는 그대로 통과하고 CLI 배치만 겹친다.
+  - 폭은 글자 수 추정(라틴 0.62 × 글꼴 크기, 전각 1.0 ×)이고 헤더 배지·`NN` 몫이 테스트로 잠겨 있다.
+    실측 대조는 한 브라우저·한 글꼴에서만 했다 — 사용자 브라우저의 글꼴 대체는 보지 않는다.
+  - 보지 않는 것: 다른 사용자가 선택했을 때 노드 위에 붙는 표식 줄(일시적이다).
 - 힌트 해석은 core 의 `resolveLayoutHints` 다. 오류를 **전부 모아** 돌려주고(형식 오류가 있어도 테이블 검사를
   이어 간다), 한 테이블 그룹이 한 묶음에 들도록 끌어오기·갈림 거절을 한다.
 

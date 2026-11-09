@@ -2224,12 +2224,20 @@ and 주문, and a group stays in one cluster. With `--json`, the error envelope 
 deleted tables, are skipped and counted. The file is removed afterward, so there is only one step. Use git to go back
 further in `file` mode.
 
-**Sizes are estimated.** The CLI cannot measure the screen, so it estimates each table's size from the length of its
-names and types (Korean and other full-width characters count double). The estimate leans large, so tables do not
-overlap when you open the result in the editor, but the spacing can be wider than in the editor's own **자동 정렬**.
+**Sizes are estimated.** The CLI cannot measure the screen, so it estimates each table's size.
+
+- **Height** follows the editor's row layout: one row per column and one row per composite relationship anchor.
+  Checked against the rendered editor, it matches the real height.
+- **Width** comes from the length of the names and types. A Korean or other full-width character counts about 1.6
+  times as wide as a Latin character. The estimate leans wide, so the spacing can be wider than in the editor's own
+  **자동 정렬**.
+- **What it does not see:** fonts. The width was checked in one browser with this project's fonts. If your browser
+  substitutes a much wider font, a very long name can render wider than the estimate. The gap between tables (60px
+  and up) absorbs small differences.
 
 - `--json` (apply): `{ ok, target, moved, area, pulled, revisionSeq? }`. Dry run: adds `dryRun: true` and `tables`
-  (`[{ id, name, position }]`). Revert: `{ ok, target, restored, skipped }`.
+  (`[{ id, name, position }]`). Revert: `{ ok, target, restored, skipped }`, plus `revisionSeq` for the server
+  target (`null` when nothing was sent).
 - It does not change anything but `position`: not the schema, groups, names, notes, or group view coordinates.
 - The hints are not saved anywhere. To reuse them, commit the hints file.
 

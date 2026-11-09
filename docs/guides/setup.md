@@ -61,6 +61,8 @@ PORT=3001 ERDD_SERVER_PORT=3001 ERDD_WEB_PORT=5174 pnpm dev
   정하므로 트랙마다 따로 할 일은 없다. ⚠️ `apps/server/src/main.ts` 가 `PORT` 를 `buildServer` 에
   넘기는 것이 이 규칙의 유일한 배선이다 — 그 인자를 빠뜨리면 모든 서버가 `erdd_session` 으로
   돌아가는데, 테스트는 `main.ts` 를 부르지 않으므로 잡지 못한다.
+- 공유 `erdd-db-1` 이 꺼져 있으면 켜지 말고, 스모크 전용 컨테이너를 루프백에 띄워 쓴 뒤 지운다 —
+  `docker run --rm -d --name erdd-<트랙>-smoke-pg -p 127.0.0.1:<포트>:5432 -e POSTGRES_PASSWORD=erdd -e POSTGRES_DB=erdd_dev_<트랙> postgres:17`.
 - 워크트리 생성·정리 절차는 [worktree-workflow.md](worktree-workflow.md).
 
 ## 포맷·린트·훅
@@ -77,6 +79,8 @@ pnpm lint         # oxlint
 - **훅은 `pnpm install` 의 `prepare` 가 설치한다.** 훅은 `.git/hooks` 를 쓰므로 워크트리가 공유한다.
 - **pre-commit 은 staged 파일을 고쳐 다시 stage 하고, pre-push 는 저장소 전체를 검사만 한다.**
 - ⚠️ **oxfmt 0.72 는 한 번에 수렴하지 않는 파일이 있다.** 큰 변경 뒤 `pnpm fmt:check` 가 걸리면 `pnpm fmt` 를 한 번 더 돌린다.
+- ⚠️ **`pnpm fmt`·`pnpm lint` 는 저장소 루트에서 돌린다.** 하위 패키지(`packages/cli` 등)에서 부르면 그 패키지에
+  스크립트가 없어 pnpm 이 같은 이름의 셸 명령(유닉스 `fmt`)을 실행하고, 그 명령은 stdin 을 기다리며 오류 없이 멈춘다.
 - 린트는 경고만 낸다(종료 코드 0). 미사용 import 같은 기존 경고가 남아 있다.
 
 ## 마이그레이션
@@ -223,6 +227,8 @@ apps/server/node_modules/.bin/tsx <저장소>/packages/cli/src/main.ts serve --p
 - ⚠️ **`packages/cli` 에는 `tsx` 가 설치돼 있지 않다** — `packages/cli/node_modules/.bin/tsx` 는 없다. 위
   「매번 물리는 것들」 의 `./node_modules/.bin/tsx` 는 `apps/server` 기준이다.
 - 임시 프로젝트는 저장소 밖(`/tmp` 아래 새 디렉터리)에 만든다. 끝나면 서버를 내리고 디렉터리를 지운다.
+- 에이전트가 돌릴 때는 `</dev/null` 로 stdin 을 닫고 덮어쓰기 확인이 있는 명령(`import` 등)에 `--yes` 를 준다 —
+  안 그러면 프롬프트를 기다리며 셸 타임아웃까지 멈춘다.
 
 ### 다중 사용자 스모크(실시간 등)
 
@@ -239,6 +245,10 @@ import 하면 된다.
 만으로 결론 내지 않는다」 와 `browser` 스택 `03-cdp.md` 의 예외가 갖는다. ERDD 에서 이것이 위험한
 이유는 증상이다 — **캔버스 노드 대부분이 `visibility: hidden` 인 채로 남는데, 고치려는 렌더 버그의
 증상과 구분되지 않는다.** rAF 대기는 45초 CDP 타임아웃으로 끝나 렌더러가 멈춘 것으로 오인하기 쉽다.
+
+로그인이 필요 없는 렌더 측정(노드 폭·겹침)은 `erdd serve` 를 독립 헤드리스 브라우저로 연다. playwright-core 의
+기본 브라우저 빌드가 설치본과 다르면 `chromium.launch({ executablePath })` 로
+`~/Library/Caches/ms-playwright/chromium_headless_shell-*/…/chrome-headless-shell` 을 지정한다.
 
 ---
 

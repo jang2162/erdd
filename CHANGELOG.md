@@ -24,8 +24,9 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ### Changed
 
+- The editor's **자동 정렬** (Auto layout) button, including in `erdd serve`, opens a menu of four methods:
+  top to bottom, left to right, by table group, and compact grid.
 - `@erdd/cli` depends on `@dagrejs/dagre`.
-
 - **Breaking:** All project files now live in one `.erdd/` directory. `erdd.config.yaml` moved to
   `.erdd/config.yaml`, the model files in `erdd/` moved to `.erdd/model/`, and the state files that were
   in `.erdd/` (`base.json`, `sync.json`, `credentials.json`, `draft.json`) moved to `.erdd/local/`.
