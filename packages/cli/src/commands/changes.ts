@@ -41,7 +41,7 @@ function humanStatus(s: LocalChangesStatus): string {
 
 /**
  * `erdd changes` — 변경 기록 상태·생성(guide 「변경 기록 — `.erddc` 문법과 재생 규칙」).
- * 로컬 모드 전용이다. 보는 모델은 **디스크의 `erdd/`** 다(미저장 편집은 포함하지 않는다).
+ * 로컬 모드 전용이다. 보는 모델은 **디스크의 `.erdd/model/`** 다(미저장 편집은 포함하지 않는다).
  */
 export function changes(ctx: ChangesCtx): Promise<number> {
   return run(ctx, async () => {

@@ -26,8 +26,9 @@ afterEach(async () => {
 
 async function project(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'erdd-server-'))
+  await mkdir(join(dir, '.erdd'), { recursive: true })
   await writeFile(
-    join(dir, 'erdd.config.yaml'),
+    join(dir, '.erdd/config.yaml'),
     [
       'dialects: [postgresql]',
       'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -35,7 +36,7 @@ async function project(): Promise<string> {
     ].join('\n'),
     'utf8',
   )
-  await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+  await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
   return dir
 }
 
@@ -229,16 +230,17 @@ describe('startLocalServer', () => {
     })()
 
     await sleep(100)
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
 
     expect(await chunk).toContain('reload')
     await reader.cancel()
   }, 10_000)
 
-  it('erdd/ 가 기동 시점에 없어도, 나중에 생기면 그 안의 변경을 SSE 로 알린다', async () => {
+  it('.erdd/model/ 이 기동 시점에 없어도, 나중에 생기면 그 안의 변경을 SSE 로 알린다', async () => {
     const cwd = await mkdtemp(join(tmpdir(), 'erdd-server-'))
+    await mkdir(join(cwd, '.erdd'), { recursive: true })
     await writeFile(
-      join(cwd, 'erdd.config.yaml'),
+      join(cwd, '.erdd/config.yaml'),
       [
         'dialects: [postgresql]',
         'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -246,7 +248,7 @@ describe('startLocalServer', () => {
       ].join('\n'),
       'utf8',
     )
-    // erdd/ 는 일부러 만들지 않는다 — `init --local` 직후 첫 `serve` 상태를 그대로 재현한다.
+    // .erdd/model/ 은 일부러 만들지 않는다 — `init --local` 직후 첫 `serve` 상태를 그대로 재현한다.
     const s = await start(cwd)
     const res = await fetch(`${s.url}/local/events`)
     const reader = res.body!.getReader()
@@ -261,8 +263,8 @@ describe('startLocalServer', () => {
     })()
 
     await sleep(100)
-    await mkdir(join(cwd, 'erdd/tables'), { recursive: true })
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await mkdir(join(cwd, '.erdd/model/tables'), { recursive: true })
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
 
     expect(await chunk).toContain('reload')
     await reader.cancel()
@@ -344,7 +346,7 @@ describe('startLocalServer', () => {
     })()
 
     await sleep(100)
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
 
     expect(await chunk).toContain('blocked')
     await reader.cancel()
@@ -353,7 +355,7 @@ describe('startLocalServer', () => {
   it('이미 blocked 인 상태로 접속해도 즉시 blocked 를 받는다', async () => {
     const cwd = await project()
     // 기동 전에 미리 깨뜨려 둔다 — 기동 로드 자체가 실패한 채로 뜬다.
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
     const s = await start(cwd)
     const res = await fetch(`${s.url}/local/events`)
     const reader = res.body!.getReader()
@@ -367,7 +369,7 @@ describe('startLocalServer', () => {
     const cwd = await project()
     const s = await start(cwd)
     await sleep(100)
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
     await sleep(500)
     const url = `${s.url}/trpc/model.get?input=${encodeURIComponent(JSON.stringify({ projectId: LOCAL_PROJECT_ID }))}`
     const body = (await (await fetch(url)).json()) as {
@@ -376,12 +378,13 @@ describe('startLocalServer', () => {
     expect(Object.values(body.result.data.model.tables)[0]!.physicalName).toBe('MBR')
   }, 10_000)
 
-  it('외부 erdd.config.yaml 편집이 project.get 에 반영된다', async () => {
+  it('외부 .erdd/config.yaml 편집이 project.get 에 반영된다', async () => {
     const cwd = await project()
     const s = await start(cwd)
     await sleep(100)
+    await mkdir(join(cwd, '.erdd'), { recursive: true })
     await writeFile(
-      join(cwd, 'erdd.config.yaml'),
+      join(cwd, '.erdd/config.yaml'),
       [
         'dialects: [mysql]',
         'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -416,13 +419,13 @@ describe('startLocalServer', () => {
     const reloads = () => messages.join('').split('"reload"').length - 1
     expect(reloads()).toBe(1)
 
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
     await sleep(500)
     expect(reloads()).toBe(2)
 
     // 같은 내용을 그대로 다시 쓴다 — 모델은 바뀌지 않는다. 감시는 다시 발화해도(플랫폼에
     // 따라 다름) 필터가 걸러 reload 가 늘지 않아야 한다.
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
     await sleep(500)
     expect(reloads()).toBe(2)
 
@@ -437,11 +440,11 @@ describe('로컬 저장 라우트', () => {
 
     await mutate(s.url, [createMbr()])
     await sleep(500) // 드래프트 디바운스 통과
-    // 저장 전 — erdd/tables 가 비어 있다.
-    expect(await readdir(join(cwd, 'erdd/tables'))).toEqual([])
+    // 저장 전 — .erdd/model/tables 가 비어 있다.
+    expect(await readdir(join(cwd, '.erdd/model/tables'))).toEqual([])
 
     expect(await post(s.url, LOCAL_SAVE_PATH)).toMatchObject({ ok: true })
-    expect(await readdir(join(cwd, 'erdd/tables'))).toEqual(['MBR.yaml'])
+    expect(await readdir(join(cwd, '.erdd/model/tables'))).toEqual(['MBR.yaml'])
   }, 10_000)
 
   it('저장은 status 를 SSE 로 알린다 — 다른 탭의 표시가 함께 내려간다', async () => {
@@ -470,7 +473,7 @@ describe('로컬 저장 라우트', () => {
 
   it('밖에서 파일이 바뀌면 저장이 거절되고, discard 가 그것을 푼다', async () => {
     const cwd = await project()
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
     const s = await start(cwd)
 
     await mutate(s.url, [
@@ -482,7 +485,11 @@ describe('로컬 저장 라우트', () => {
       },
     ])
     await sleep(500)
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE.replace('회원', '고객'), 'utf8')
+    await writeFile(
+      join(cwd, '.erdd/model/tables/MBR.yaml'),
+      MBR_TABLE.replace('회원', '고객'),
+      'utf8',
+    )
     await sleep(500)
 
     expect(await post(s.url, LOCAL_SAVE_PATH)).toMatchObject({ ok: false, reason: 'external' })
@@ -492,7 +499,7 @@ describe('로컬 저장 라우트', () => {
 
   it('keep 은 external 을 풀고 저장을 통과시킨다', async () => {
     const cwd = await project()
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
     const s = await start(cwd)
 
     await mutate(s.url, [
@@ -504,14 +511,18 @@ describe('로컬 저장 라우트', () => {
       },
     ])
     await sleep(500)
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE.replace('회원', '고객'), 'utf8')
+    await writeFile(
+      join(cwd, '.erdd/model/tables/MBR.yaml'),
+      MBR_TABLE.replace('회원', '고객'),
+      'utf8',
+    )
     await sleep(500)
     expect(await post(s.url, LOCAL_SAVE_PATH)).toMatchObject({ ok: false })
 
     expect(await post(s.url, LOCAL_KEEP_PATH)).toMatchObject({ ok: true })
     expect(await post(s.url, LOCAL_SAVE_PATH)).toMatchObject({ ok: true })
     // 「내 편집 유지」를 골랐으므로 화면의 내용이 파일이 된다.
-    expect(await readFile(join(cwd, 'erdd/tables/MBR.yaml'), 'utf8')).toContain('멤버')
+    expect(await readFile(join(cwd, '.erdd/model/tables/MBR.yaml'), 'utf8')).toContain('멤버')
   }, 10_000)
 
   /**
@@ -583,7 +594,7 @@ describe('로컬 저장 라우트', () => {
     }
     expect(Object.values(body.result.data.model.tables)[0]!.physicalName).toBe('MBR')
     // 파일에는 여전히 없다 — 저장하지 않았으므로.
-    expect(await readdir(join(cwd, 'erdd/tables'))).toEqual([])
+    expect(await readdir(join(cwd, '.erdd/model/tables'))).toEqual([])
   }, 10_000)
 })
 
@@ -647,8 +658,8 @@ describe('변경 기록 엔드포인트', () => {
       file: string
     }
     expect(created).toMatchObject({ ok: true, statementCount: 1 })
-    expect(await readdir(join(cwd, 'erdd/changes'))).toEqual([
-      created.file.slice('erdd/changes/'.length),
+    expect(await readdir(join(cwd, '.erdd/model/changes'))).toEqual([
+      created.file.slice('.erdd/model/changes/'.length),
     ])
     expect(await postJson(s.url, LOCAL_CHANGES_PATH)).toMatchObject({ pending: { count: 0 } })
   }, 10_000)
@@ -674,8 +685,9 @@ describe('변경 기록 엔드포인트', () => {
 
   it('서버에 연결된 프로젝트면 상태는 오류, 생성은 local-only 로 거절하고 파일을 만들지 않는다', async () => {
     const cwd = await projectWithTable()
+    await mkdir(join(cwd, '.erdd'), { recursive: true })
     await writeFile(
-      join(cwd, 'erdd.config.yaml'),
+      join(cwd, '.erdd/config.yaml'),
       [
         'serverUrl: http://localhost:9',
         `projectId: ${T}`,
@@ -699,12 +711,14 @@ describe('변경 기록 엔드포인트', () => {
       reason: 'local-only',
       message,
     })
-    await expect(readdir(join(cwd, 'erdd/changes'))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readdir(join(cwd, '.erdd/model/changes'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
   }, 10_000)
 
   it('파일이 깨져 편집이 잠겼으면(blocked) 생성을 거절하고 파일을 만들지 않는다', async () => {
     const cwd = await projectWithTable()
-    await writeFile(join(cwd, 'erdd/tables/BROKEN.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/BROKEN.yaml'), 'name: [불완전\n', 'utf8')
     const s = await start(cwd)
     const message = '파일이 깨져 편집이 잠겨 있습니다 — 파일을 고친 뒤 다시 하세요'
     expect(await postJson(s.url, LOCAL_CHANGES_PATH)).toMatchObject({
@@ -716,7 +730,9 @@ describe('변경 기록 엔드포인트', () => {
       reason: 'blocked',
       message,
     })
-    await expect(readdir(join(cwd, 'erdd/changes'))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(readdir(join(cwd, '.erdd/model/changes'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
   }, 10_000)
 
   it('동시에 두 번 생성하면 하나만 기록되고 다른 하나는 empty 로 거절한다', async () => {
@@ -730,7 +746,7 @@ describe('변경 기록 엔드포인트', () => {
     expect(results.filter((r) => !r.ok)).toEqual([
       { ok: false, reason: 'empty', message: '기록할 변경이 없습니다' },
     ])
-    expect(await readdir(join(cwd, 'erdd/changes'))).toHaveLength(1)
+    expect(await readdir(join(cwd, '.erdd/model/changes'))).toHaveLength(1)
   }, 10_000)
 
   it('기록 파일을 써도 브라우저에 reload 를 보내지 않는다', async () => {
@@ -794,7 +810,7 @@ describe('감시 콜백 — config 와 파일이 함께 바뀔 때', () => {
   /** 미저장 편집을 하나 만들어 둔다 — 그 뒤의 밖 변경은 채택되지 않고 external 이 선다. */
   async function dirtyServer(): Promise<{ cwd: string; s: LocalServer }> {
     const cwd = await project()
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/tables/MBR.yaml'), MBR_TABLE, 'utf8')
     const s = await start(cwd)
     await mutate(s.url, [
       {
@@ -812,9 +828,10 @@ describe('감시 콜백 — config 와 파일이 함께 바뀔 때', () => {
     const { cwd, s } = await dirtyServer()
     const ev = await listen(s.url)
     await sleep(100)
-    await writeFile(join(cwd, 'erdd/words.yaml'), WORDS, 'utf8')
+    await writeFile(join(cwd, '.erdd/model/words.yaml'), WORDS, 'utf8')
+    await mkdir(join(cwd, '.erdd'), { recursive: true })
     await writeFile(
-      join(cwd, 'erdd.config.yaml'),
+      join(cwd, '.erdd/config.yaml'),
       [...CONFIG, 'dictionaries: [{ id: L1, name: 표준 }]', ''].join('\n'),
       'utf8',
     )
@@ -829,8 +846,9 @@ describe('감시 콜백 — config 와 파일이 함께 바뀔 때', () => {
     const ev = await listen(s.url)
     for (let i = 0; i < 50 && count(ev.text(), '"reload"') === 0; i += 1) await sleep(20)
     expect(count(ev.text(), '"reload"')).toBe(1)
+    await mkdir(join(cwd, '.erdd'), { recursive: true })
     await writeFile(
-      join(cwd, 'erdd.config.yaml'),
+      join(cwd, '.erdd/config.yaml'),
       [...CONFIG, 'dictionaries: [{ id: L1, name: 표준 }]', ''].join('\n'),
       'utf8',
     )
@@ -843,9 +861,14 @@ describe('감시 콜백 — config 와 파일이 함께 바뀔 때', () => {
     const { cwd, s } = await dirtyServer()
     const ev = await listen(s.url)
     await sleep(100)
-    await writeFile(join(cwd, 'erdd/tables/MBR.yaml'), MBR_TABLE.replace('회원', '고객'), 'utf8')
     await writeFile(
-      join(cwd, 'erdd.config.yaml'),
+      join(cwd, '.erdd/model/tables/MBR.yaml'),
+      MBR_TABLE.replace('회원', '고객'),
+      'utf8',
+    )
+    await mkdir(join(cwd, '.erdd'), { recursive: true })
+    await writeFile(
+      join(cwd, '.erdd/config.yaml'),
       ['dialects: [mysql]', CONFIG[1], ''].join('\n'),
       'utf8',
     )

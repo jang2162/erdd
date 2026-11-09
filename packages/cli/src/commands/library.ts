@@ -22,7 +22,7 @@ type ListedLibrary = LibraryRow & { orgName: string | null }
 
 /**
  * 라이브러리 관리 명령은 프로젝트 없이 돈다 — 관리자가 CI·빈 디렉터리에서 부른다. 서버 주소는
- * --server, 없으면 erdd.config.yaml 의 serverUrl. 토큰은 다른 명령과 같은 resolveToken 순서다.
+ * --server, 없으면 .erdd/config.yaml 의 serverUrl. 토큰은 다른 명령과 같은 resolveToken 순서다.
  */
 async function libraryClient(ctx: LibraryCtx): Promise<ApiClient> {
   if (ctx.client !== undefined) return ctx.client

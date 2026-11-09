@@ -78,8 +78,10 @@ describe('init', () => {
       projectId: 'p1',
     })
     expect(code).toBe(0)
-    expect(await readFile(join(dir, 'erdd.config.yaml'), 'utf8')).toContain('projectId: p1')
-    expect(await readFile(join(dir, '.erdd/credentials.json'), 'utf8')).toContain('erdd_pat_x')
+    expect(await readFile(join(dir, '.erdd/config.yaml'), 'utf8')).toContain('projectId: p1')
+    expect(await readFile(join(dir, '.erdd/local/credentials.json'), 'utf8')).toContain(
+      'erdd_pat_x',
+    )
     expect(await readFile(join(dir, '.gitignore'), 'utf8')).toContain('.erdd/')
     expect(JSON.parse(out.join(''))).toMatchObject({ projectId: 'p1', projectName: '커머스' })
   })
@@ -205,8 +207,9 @@ describe('init', () => {
 
     // 재-init 은 깨진 config 를 덮어 고치는 길이다 — 옛 config 를 읽지 못해도 막지 않고, 이을 구독도 없다.
     it('옛 config 가 깨져 있으면 재-init 은 성공하고 구독은 비운다', async () => {
+      await mkdir(join(dir, '.erdd'), { recursive: true })
       await writeFile(
-        join(dir, 'erdd.config.yaml'),
+        join(dir, '.erdd/config.yaml'),
         [
           'serverUrl: https://erdd.example.com',
           'projectId: p1',
@@ -262,6 +265,15 @@ describe('init --local', () => {
     const dir = await tmpdir()
     await init({ cwd: dir, json: true, yes: true, strict: false, local: true })
     expect(await readFile(join(dir, '.gitignore'), 'utf8')).toContain('.erdd/')
+  })
+
+  it('빈 디렉터리에서 .erdd/config.yaml 과 .gitignore 를 만들고 루트에 옛 config 를 두지 않는다', async () => {
+    const dir = await tmpdir()
+    const code = await init({ cwd: dir, json: true, yes: true, strict: false, local: true })
+    expect(code).toBe(0)
+    expect(existsSync(join(dir, '.erdd/config.yaml'))).toBe(true)
+    expect(existsSync(join(dir, 'erdd.config.yaml'))).toBe(false)
+    expect(await readFile(join(dir, '.gitignore'), 'utf8')).toBe('.erdd/local/\n')
   })
 
   it('이미 config 가 있으면 덮어쓰지 않고 실패한다', async () => {
@@ -368,18 +380,22 @@ describe('init --create', () => {
       dialects: ['mysql'],
       dictionaries: [],
     })
-    expect(await readFile(join(dir, '.erdd/credentials.json'), 'utf8')).toContain('erdd_pat_x')
+    expect(await readFile(join(dir, '.erdd/local/credentials.json'), 'utf8')).toContain(
+      'erdd_pat_x',
+    )
     const emptyTree = modelToFiles(createEmptyModel()).tree
-    expect(JSON.parse(await readFile(join(dir, '.erdd/base.json'), 'utf8'))).toEqual(emptyTree)
-    expect(JSON.parse(await readFile(join(dir, '.erdd/sync.json'), 'utf8'))).toMatchObject({
+    expect(JSON.parse(await readFile(join(dir, '.erdd/local/base.json'), 'utf8'))).toEqual(
+      emptyTree,
+    )
+    expect(JSON.parse(await readFile(join(dir, '.erdd/local/sync.json'), 'utf8'))).toMatchObject({
       revisionSeq: 0,
     })
-    // erdd/ 도 빈 서버를 pull 한 것과 같다 — 비어 있으면 push·diff 가 「erdd/ 아래에 파일이 없습니다」로 막힌다.
+    // .erdd/model/ 도 빈 서버를 pull 한 것과 같다 — 비어 있으면 push·diff 가 「.erdd/model/ 아래에 파일이 없습니다」로 막힌다.
     expect(await readTree(dir)).toEqual(emptyTree)
     const plan = await planAgainstEmptyServer()
     expect(plan).toMatchObject({ ops: [], conflicts: [] })
     expect(JSON.parse(out.join(''))).toEqual({
-      configPath: 'erdd.config.yaml',
+      configPath: '.erdd/config.yaml',
       projectId: CREATED,
       projectName: '주문시스템',
       migrated: false,
@@ -410,7 +426,7 @@ describe('init --create', () => {
     expect(await init({ ...base, org: '없는팀', cwd: dir, client })).toBe(1)
     expect(JSON.parse(out.join('')).error.code).toBe('NOT_FOUND')
     expect(calls).toEqual([])
-    expect(existsSync(join(dir, 'erdd.config.yaml'))).toBe(false)
+    expect(existsSync(join(dir, '.erdd/config.yaml'))).toBe(false)
   })
 
   // 서버의 min(1) 은 공백을 통과시켜 공백 이름 프로젝트가 생긴다 — 대화형 입력처럼 다듬어 거른다.
@@ -445,15 +461,15 @@ describe('init --create', () => {
   })
 
   // readTree 를 서버에 만들기 **전에** 한다 — 뒤에서 YAML 오류로 멈추면 빈 서버 프로젝트가 남는다.
-  it('erdd/ 의 YAML 이 깨져 있으면 서버를 부르기 전에 VALIDATION', async () => {
-    await mkdir(join(dir, 'erdd'), { recursive: true })
-    await writeFile(join(dir, 'erdd/words.yaml'), 'a: [')
+  it('.erdd/model/ 의 YAML 이 깨져 있으면 서버를 부르기 전에 VALIDATION', async () => {
+    await mkdir(join(dir, '.erdd/model'), { recursive: true })
+    await writeFile(join(dir, '.erdd/model/words.yaml'), 'a: [')
     const { client, calls } = createClient()
     expect(await init({ ...base, cwd: dir, client })).toBe(1)
     expect(JSON.parse(out.join('')).error.code).toBe('VALIDATION')
     expect(client.query).not.toHaveBeenCalled()
     expect(calls).toEqual([])
-    expect(existsSync(join(dir, 'erdd.config.yaml'))).toBe(false)
+    expect(existsSync(join(dir, '.erdd/config.yaml'))).toBe(false)
   })
 
   it('--org 가 없으면 대화형으로 조직을 고르고, 비대화형이면 USAGE', async () => {
@@ -466,7 +482,7 @@ describe('init --create', () => {
     expect(second.calls[0]!.input).toMatchObject({ orgId: ORG })
   })
 
-  it('로컬 전용 프로젝트를 이관한다 — erdd/ 는 그대로, config 의 규칙을 생성값으로 보낸다', async () => {
+  it('로컬 전용 프로젝트를 이관한다 — .erdd/model/ 은 그대로, config 의 규칙을 생성값으로 보낸다', async () => {
     await init({
       cwd: dir,
       json: true,
@@ -476,12 +492,12 @@ describe('init --create', () => {
       dialect: 'oracle',
       namingCase: 'lower_snake',
     })
-    await mkdir(join(dir, 'erdd'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model'), { recursive: true })
     await writeFile(
-      join(dir, 'erdd/words.yaml'),
+      join(dir, '.erdd/model/words.yaml'),
       'words:\n  - logicalName: 주문\n    abbreviation: ORD\n',
     )
-    const before = await readFile(join(dir, 'erdd/words.yaml'), 'utf8')
+    const before = await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')
     out.length = 0
     const { client, calls } = createClient()
     expect(await init({ ...base, cwd: dir, client })).toBe(0)
@@ -490,9 +506,9 @@ describe('init --create', () => {
       namingRules: { ...DEFAULT_NAMING_RULES, case: 'lower_snake' },
       tableOptions: DEFAULT_TABLE_OPTIONS,
     })
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toBe(before)
-    // 이관은 erdd/ 에 파일을 더하지도 않는다 — 빈 트리의 다른 파일(groups.yaml 등)이 생기면 안 된다.
-    expect(Object.keys(await readTree(dir))).toEqual(['erdd/words.yaml'])
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toBe(before)
+    // 이관은 .erdd/model/ 에 파일을 더하지도 않는다 — 빈 트리의 다른 파일(groups.yaml 등)이 생기면 안 된다.
+    expect(Object.keys(await readTree(dir))).toEqual(['.erdd/model/words.yaml'])
     const cfg = await readConfig(dir)
     expect(cfg).toMatchObject({
       serverUrl: 'https://erdd.example.com',
@@ -509,9 +525,9 @@ describe('init --create', () => {
   })
 
   // config 가 커밋 지점이다 — 로컬 쓰기가 중간에 끊기면 base 없이 연결된 config 가 남아 다음
-  // pull 이 erdd/ 를 덮는 함정에 빠진다. 앞 단계 파일 자리를 디렉터리로 막아 쓰기를 실패시킨다.
+  // pull 이 .erdd/model/ 을 덮는 함정에 빠진다. 앞 단계 파일 자리를 디렉터리로 막아 쓰기를 실패시킨다.
   describe('로컬 쓰기가 중간에 실패하면 config 는 연결되지 않은 채 남는다', () => {
-    for (const blocked of ['.erdd/base.json', '.erdd/sync.json', '.gitignore']) {
+    for (const blocked of ['.erdd/local/base.json', '.erdd/local/sync.json', '.gitignore']) {
       it(`${blocked} 쓰기 실패 — 이관`, async () => {
         await init({ cwd: dir, json: true, yes: false, strict: false, local: true })
         await rm(join(dir, blocked), { force: true })
@@ -523,11 +539,11 @@ describe('init --create', () => {
       })
     }
 
-    it('.erdd/base.json 쓰기 실패 — 새 디렉터리', async () => {
-      await mkdir(join(dir, '.erdd/base.json'), { recursive: true })
+    it('.erdd/local/base.json 쓰기 실패 — 새 디렉터리', async () => {
+      await mkdir(join(dir, '.erdd/local/base.json'), { recursive: true })
       const { client } = createClient()
       expect(await init({ ...base, cwd: dir, client })).not.toBe(0)
-      expect(existsSync(join(dir, 'erdd.config.yaml'))).toBe(false)
+      expect(existsSync(join(dir, '.erdd/config.yaml'))).toBe(false)
     })
   })
 
@@ -567,8 +583,9 @@ describe('init --create', () => {
       ['{ case: UPPER_SNAKE, separator: "-", maxLengthBytes: 30 }', 'separator'],
       ['{ case: UPPER_SNAKE, separator: _, maxLengthBytes: 0 }', 'maxLengthBytes'],
     ] as const) {
+      await mkdir(join(dir, '.erdd'), { recursive: true })
       await writeFile(
-        join(dir, 'erdd.config.yaml'),
+        join(dir, '.erdd/config.yaml'),
         `dialects: [postgresql]\nnamingRules: ${rules}\n`,
       )
       out.length = 0
@@ -576,7 +593,7 @@ describe('init --create', () => {
       expect(await init({ ...base, cwd: dir, client })).toBe(1)
       expect(JSON.parse(out.join('')).error).toEqual({
         code: 'VALIDATION',
-        message: `erdd.config.yaml의 namingRules.${key}가 올바르지 않습니다`,
+        message: `.erdd/config.yaml의 namingRules.${key}가 올바르지 않습니다`,
       })
       expect(calls).toEqual([])
       expect(client.query).not.toHaveBeenCalled()
@@ -609,7 +626,7 @@ describe('init --create', () => {
     expect(err.message).toBe(
       '프로젝트 생성 권한이 없습니다 — 조직 관리자에게 프로젝트를 만들어 달라고 한 뒤 erdd init --project <id> 로 연결하세요',
     )
-    expect(existsSync(join(dir, 'erdd.config.yaml'))).toBe(false)
+    expect(existsSync(join(dir, '.erdd/config.yaml'))).toBe(false)
     expect(existsSync(join(dir, '.erdd'))).toBe(false)
   })
 
@@ -620,13 +637,13 @@ describe('init --create', () => {
     const err = JSON.parse(out.join('')).error
     expect(err.code).toBe('UNAUTHORIZED')
     expect(err.message).toBe('서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요')
-    expect(existsSync(join(dir, 'erdd.config.yaml'))).toBe(false)
+    expect(existsSync(join(dir, '.erdd/config.yaml'))).toBe(false)
     expect(existsSync(join(dir, '.erdd'))).toBe(false)
-    expect(existsSync(join(dir, 'erdd'))).toBe(false)
+    expect(existsSync(join(dir, '.erdd/model'))).toBe(false)
   })
 
-  // 이관 중이면 --project 로 연결한 뒤의 pull 이 erdd/ 를 덮는다 — 커밋과 수동 절차로 보낸다.
-  it('이관 중 생성 권한이 없으면 erdd/ 를 커밋하고 수동 절차를 따르라고 안내한다', async () => {
+  // 이관 중이면 --project 로 연결한 뒤의 pull 이 .erdd/model/ 을 덮는다 — 커밋과 수동 절차로 보낸다.
+  it('이관 중 생성 권한이 없으면 .erdd/model/ 을 커밋하고 수동 절차를 따르라고 안내한다', async () => {
     await init({ cwd: dir, json: true, yes: false, strict: false, local: true })
     out.length = 0
     const { client } = createClient({ forbid: true })
@@ -634,16 +651,16 @@ describe('init --create', () => {
     const err = JSON.parse(out.join('')).error
     expect(err.code).toBe('FORBIDDEN')
     expect(err.message).toBe(
-      '프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, erdd/ 를 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요',
+      '프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, .erdd/model/ 을 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요',
     )
     expect((await readConfig(dir)).projectId).toBeNull()
   })
 
   // push 는 저장된 파일만 올린다 — serve 에서 저장한 뒤 push 해야 하는 줄 알게 한다.
-  it('이관할 때 미저장 편집(.erdd/draft.json)이 있으면 알린다', async () => {
+  it('이관할 때 미저장 편집(.erdd/local/draft.json)이 있으면 알린다', async () => {
     await init({ cwd: dir, json: true, yes: false, strict: false, local: true })
-    await mkdir(join(dir, '.erdd'), { recursive: true })
-    await writeFile(join(dir, '.erdd/draft.json'), '{}')
+    await mkdir(join(dir, '.erdd/local'), { recursive: true })
+    await writeFile(join(dir, '.erdd/local/draft.json'), '{}')
     err.length = 0
     expect(await init({ ...base, cwd: dir, client: createClient().client })).toBe(0)
     expect(err.join('')).toContain(UNSAVED_NOTICE)
@@ -655,22 +672,22 @@ describe('init --create', () => {
     expect(err.join('')).not.toContain(UNSAVED_NOTICE)
   })
 
-  // config 만 지운 디렉터리나 다른 곳에서 받아 둔 erdd/ — 다음 push 가 그 파일 전부를 「추가」로 올린다.
-  it('config 가 없어도 erdd/ 에 파일이 있으면 diff 로 확인한 뒤 push 하라고 안내한다', async () => {
-    await mkdir(join(dir, 'erdd'), { recursive: true })
+  // config 만 지운 디렉터리나 다른 곳에서 받아 둔 .erdd/model/ — 다음 push 가 그 파일 전부를 「추가」로 올린다.
+  it('config 가 없어도 .erdd/model/ 에 파일이 있으면 diff 로 확인한 뒤 push 하라고 안내한다', async () => {
+    await mkdir(join(dir, '.erdd/model'), { recursive: true })
     await writeFile(
-      join(dir, 'erdd/words.yaml'),
+      join(dir, '.erdd/model/words.yaml'),
       'words:\n  - logicalName: 주문\n    abbreviation: ORD\n',
     )
     expect(await init({ ...base, json: false, cwd: dir, client: createClient().client })).toBe(0)
     expect(out.join('')).toBe(
       '서버 프로젝트 주문시스템을(를) 만들어 연결했습니다. erdd diff로 확인한 뒤 erdd push로 올리세요.\n',
     )
-    expect(Object.keys(await readTree(dir))).toEqual(['erdd/words.yaml'])
+    expect(Object.keys(await readTree(dir))).toEqual(['.erdd/model/words.yaml'])
 
     const dir2 = await tmpdir()
-    await mkdir(join(dir2, 'erdd'), { recursive: true })
-    await writeFile(join(dir2, 'erdd/words.yaml'), 'words: []\n')
+    await mkdir(join(dir2, '.erdd/model'), { recursive: true })
+    await writeFile(join(dir2, '.erdd/model/words.yaml'), 'words: []\n')
     out.length = 0
     expect(await init({ ...base, cwd: dir2, client: createClient().client })).toBe(0)
     expect(JSON.parse(out.join(''))).toMatchObject({ migrated: false, hasLocalFiles: true })

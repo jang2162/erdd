@@ -92,7 +92,7 @@ describe('import', () => {
       dryRun: false,
     })
     expect(code).toBe(0)
-    const names = await readdir(join(dir, 'erdd/tables'))
+    const names = await readdir(join(dir, '.erdd/model/tables'))
     expect(names.sort()).toEqual(['MBR.yaml', 'ORD.yaml'])
   })
 
@@ -106,7 +106,10 @@ describe('import', () => {
       dryRun: false,
     })
     expect(code).toBe(0)
-    expect((await readdir(join(dir, 'erdd/tables'))).sort()).toEqual(['MBR.yaml', 'PRD.yaml'])
+    expect((await readdir(join(dir, '.erdd/model/tables'))).sort()).toEqual([
+      'MBR.yaml',
+      'PRD.yaml',
+    ])
   })
 
   it('--format 이 확장자를 이긴다', async () => {
@@ -121,7 +124,10 @@ describe('import', () => {
       dryRun: false,
     })
     expect(code).toBe(0)
-    expect((await readdir(join(dir, 'erdd/tables'))).sort()).toEqual(['MBR.yaml', 'PRD.yaml'])
+    expect((await readdir(join(dir, '.erdd/model/tables'))).sort()).toEqual([
+      'MBR.yaml',
+      'PRD.yaml',
+    ])
   })
 
   it('확장자로 형식을 못 정하면 내용을 추정하지 않고 USAGE(2)로 끝난다', async () => {
@@ -171,15 +177,15 @@ describe('import', () => {
     await seedPulled(dir, model())
     await importCommand({ cwd: dir, json: true, ...yes, file: await ddlFile(), dryRun: false })
     const tree = await readTree(dir)
-    expect((tree['erdd/tables/MBR.yaml'] as Record<string, unknown>)['id']).toBe('tb1')
-    expect(tree['erdd/tables/ORD.yaml']).toBeDefined()
+    expect((tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>)['id']).toBe('tb1')
+    expect(tree['.erdd/model/tables/ORD.yaml']).toBeDefined()
   })
 
   it('새 엔티티 id 를 uuidv7 로 파일에 바로 박는다 — new: 임시 id 가 새지 않는다', async () => {
     await seedPulled(dir, model())
     // 사용자가 손으로 만든 id 없는 테이블 파일. filesToModel 이 임시 id 를 붙이는 자리다.
     await writeFile(
-      join(dir, 'erdd/tables/CUST.yaml'),
+      join(dir, '.erdd/model/tables/CUST.yaml'),
       'name: CUST\nlogicalName: 고객\ncolumns:\n  - name: CUST_NO\n    logicalName: 고객번호\n    type: BIGINT\n    pk: true\n',
       'utf8',
     )
@@ -191,13 +197,13 @@ describe('import', () => {
       dryRun: false,
     })
     expect(code).toBe(0)
-    const names = await readdir(join(dir, 'erdd/tables'))
+    const names = await readdir(join(dir, '.erdd/model/tables'))
     for (const n of names) {
-      const raw = await readFile(join(dir, 'erdd/tables', n), 'utf8')
+      const raw = await readFile(join(dir, '.erdd/model/tables', n), 'utf8')
       expect(raw).not.toContain('new:')
     }
     const tree = await readTree(dir)
-    const ordId = (tree['erdd/tables/ORD.yaml'] as Record<string, unknown>)['id']
+    const ordId = (tree['.erdd/model/tables/ORD.yaml'] as Record<string, unknown>)['id']
     expect(ordId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   })
 
@@ -291,7 +297,7 @@ describe('import', () => {
   it('로컬 파일 파싱 오류면 validate 와 같은 봉투로 1이고 아무것도 쓰지 않는다', async () => {
     await seedPulled(dir, model())
     const tree = await readTree(dir)
-    ;(tree['erdd/tables/MBR.yaml'] as Record<string, unknown>)['group'] = '없는그룹'
+    ;(tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>)['group'] = '없는그룹'
     await writeTree(dir, tree)
     out.length = 0
     const code = await importCommand({
@@ -305,7 +311,7 @@ describe('import', () => {
     const parsed = JSON.parse(out.join('')) as { ok: boolean; parseErrors: unknown[] }
     expect(parsed.ok).toBe(false)
     expect(JSON.stringify(parsed.parseErrors)).toContain('없는그룹')
-    expect((await readdir(join(dir, 'erdd/tables'))).sort()).toEqual(['MBR.yaml'])
+    expect((await readdir(join(dir, '.erdd/model/tables'))).sort()).toEqual(['MBR.yaml'])
   })
   /**
    * ⚠️ **DBML 에는 detectDialect 를 쓰지 않는다.** DBML 의 속성 문법(`[pk, increment, …]`)이
@@ -356,7 +362,7 @@ Table "PRD" {
   it('어느 방언을 왜 골랐는지 사람용 출력에 적는다 — 조용히 고르지 않는다', async () => {
     await seedPulled(dir, model())
     await importCommand({ cwd: dir, json: false, ...yes, file: await ddlFile(), dryRun: true })
-    expect(out.join('')).toContain('erdd.config.yaml')
+    expect(out.join('')).toContain('.erdd/config.yaml')
     out.length = 0
     const mysqlDdl =
       'CREATE TABLE ORD (ORD_NO bigint NOT NULL AUTO_INCREMENT, PRIMARY KEY (ORD_NO));'
@@ -383,7 +389,7 @@ Table "PRD" {
 
 /**
  * 가져오기의 테이블 옵션 반영(설계 §5.5-3). `erdd import` 는 **이미 로컬 파일을 쓰는 명령**이고
- * 확인 프롬프트도 있으므로 같은 승인 아래 `erdd.config.yaml` 도 쓴다.
+ * 확인 프롬프트도 있으므로 같은 승인 아래 `.erdd/config.yaml` 도 쓴다.
  *
  * ⚠️ **「안 쓴다」쪽 두 건이 없으면 「항상 덮어쓴다」로 바꿔도 초록이다.** 세 갈래를 각각 잠근다.
  */
@@ -456,7 +462,7 @@ describe('import — 테이블 옵션 반영', () => {
       }),
     ).toBe(0)
     expect(await cfgMysql()).toBe('ENGINE=MyISAM')
-    expect(out.join('')).toContain('erdd.config.yaml')
+    expect(out.join('')).toContain('.erdd/config.yaml')
     expect(out.join('')).toContain('ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')
   })
 

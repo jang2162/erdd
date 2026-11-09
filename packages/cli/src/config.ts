@@ -1,16 +1,17 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import {
   DIALECTS,
   TableOptionsSchema,
+  TREE_ROOT,
   type Dialect,
   type FileTree,
   type NamingRules,
   type TableOptions,
 } from '@erdd/core'
 import { subscriptionPath } from './commands/dict-file.js'
-import { CliError } from './output.js'
+import { CliError, note } from './output.js'
 
 export type ErddConfig = {
   /** 로컬 전용 프로젝트에는 없다. 서버가 필요한 명령은 requireConnection 을 지난다. */
@@ -40,8 +41,12 @@ export type SyncState = { revisionSeq: number; pulledAt: string }
 // 정의는 core 에 있다(웹도 같은 값을 쓴다). 여기서는 CLI 안에서 짧게 쓰기 위해 넘겨만 준다.
 export { LOCAL_PROJECT_ID } from '@erdd/core'
 
-export const CONFIG_FILE = 'erdd.config.yaml'
-export const STATE_DIR = '.erdd'
+/**
+ * ERDD 소유물은 전부 `.erdd/` 하나에 있다 — `config.yaml`·`model/`(core `TREE_ROOT`)·`lib/`(사전 배포
+ * 파일 권장 자리)은 커밋하고 `local/`(이 체크아웃만의 상태)만 gitignore 한다.
+ */
+export const CONFIG_FILE = '.erdd/config.yaml'
+export const STATE_DIR = '.erdd/local'
 
 const isRec = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -147,7 +152,7 @@ export async function readConfig(cwd: string): Promise<ErddConfig> {
   )
   // dict pull --file 입구(subscriptionPath)의 규칙은 그 입구를 거칠 때만 적용된다 — 손으로 고친
   // dictionaries[].file 은 인자 없는 dict pull·dict list 가 검사 없이 그대로 읽는다. 여기서
-  // 다시 검증해 erdd/ 안·프로젝트 밖 경로를 파일을 읽기 전에 막는다.
+  // 다시 검증해 .erdd/model/ 안·프로젝트 밖 경로를 파일을 읽기 전에 막는다.
   for (const d of dictionaries) {
     if (d.file === undefined) continue
     try {
@@ -187,6 +192,7 @@ export async function writeConfig(cwd: string, config: ErddConfig): Promise<void
   // 빈 구독은 쓰지 않는다 — 사전을 쓰지 않는 프로젝트의 config 에 빈 키가 생겨 diff 가 시끄러워진다.
   const { dictionaries, ...rest } = config
   const out = dictionaries.length > 0 ? { ...rest, dictionaries } : rest
+  await mkdir(join(cwd, dirname(CONFIG_FILE)), { recursive: true })
   await writeFile(join(cwd, CONFIG_FILE), stringifyYaml(out), 'utf8')
 }
 
@@ -230,7 +236,15 @@ export async function writeToken(cwd: string, token: string): Promise<void> {
   await chmod(path, 0o600)
 }
 
-/** .erdd/를 .gitignore에 한 번만 추가한다. 기존 내용은 건드리지 않는다. */
+/** `.erdd/` 디렉터리 전체를 가리는 `.gitignore` 줄. */
+const WHOLE_ERDD_LINES = new Set(['.erdd', '.erdd/', '/.erdd', '/.erdd/'])
+
+/**
+ * `.erdd/local/` 을 `.gitignore` 에 한 번만 추가한다. 기존 내용은 건드리지 않는다.
+ *
+ * ⚠️ `.erdd/` 전체를 가리는 줄이 있으면 경고만 한다 — 그 줄이 남으면 커밋해야 할
+ * `.erdd/config.yaml`·`.erdd/model/` 이 git 에서 조용히 빠진다. 사용자가 쓴 줄이라 고치거나 지우지 않는다.
+ */
 export async function ensureGitignore(cwd: string): Promise<void> {
   const path = join(cwd, '.gitignore')
   let raw = ''
@@ -239,7 +253,15 @@ export async function ensureGitignore(cwd: string): Promise<void> {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
   }
-  if (raw.split('\n').some((line) => line.trim() === `${STATE_DIR}/`)) return
+  const lines = raw.split('\n').map((line) => line.trim())
+  const whole = lines.find((line) => WHOLE_ERDD_LINES.has(line))
+  if (whole !== undefined) {
+    note(
+      `경고: .gitignore 의 '${whole}' 줄이 .erdd/ 를 통째로 가려 ${CONFIG_FILE} 과 ${TREE_ROOT}/ 이 커밋에서 빠집니다. ` +
+        `그 줄을 지우세요 — 가려야 할 것은 ${STATE_DIR}/ 뿐입니다`,
+    )
+  }
+  if (lines.includes(`${STATE_DIR}/`)) return
   const prefix = raw === '' || raw.endsWith('\n') ? raw : `${raw}\n`
   await writeFile(path, `${prefix}${STATE_DIR}/\n`, 'utf8')
 }

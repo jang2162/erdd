@@ -3,7 +3,7 @@
  *
  * **부호 없음(`UNSIGNED`)은 논리 타입의 1급 속성이다**(설계 D1). 정수 3종
  * (`SMALLINT`·`INT`·`BIGINT`)만 열고, 표기는 대문자 접미 `<KIND> UNSIGNED` 하나다
- * (`INT UNSIGNED`). 이 문자열이 `erdd/tables/*.yaml` 과 서버 `columns.type` 에 그대로 박히므로
+ * (`INT UNSIGNED`). 이 문자열이 `.erdd/model/tables/*.yaml` 과 서버 `columns.type` 에 그대로 박히므로
  * 표기를 바꾸는 비용이 곧 데이터 이행 비용이다.
  *
  * ⚠️ **`parseLogicalType`(여기)과 `splitSqlType`(`dialect.ts`)의 역할을 섞지 마라.**

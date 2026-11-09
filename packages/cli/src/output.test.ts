@@ -32,9 +32,9 @@ describe('output', () => {
   it('오류는 json이 아닐 때 stderr로만 나간다', () => {
     const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
     const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
-    emitError(false, new CliError('NO_CONFIG', 'erdd.config.yaml이 없습니다'))
+    emitError(false, new CliError('NO_CONFIG', '.erdd/config.yaml이 없습니다'))
     expect(out).not.toHaveBeenCalled()
-    expect(err.mock.calls[0]![0]).toContain('erdd.config.yaml이 없습니다')
+    expect(err.mock.calls[0]![0]).toContain('.erdd/config.yaml이 없습니다')
   })
 
   it('payload가 undefined여도 stdout이 파싱 가능한 JSON이다', () => {

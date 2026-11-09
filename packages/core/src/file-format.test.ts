@@ -216,7 +216,7 @@ describe('modelToFiles', () => {
       custom: {},
     }
     const { tree, issues } = modelToFiles(m)
-    // 트리 키가 erdd/tables/ 밖으로 나가지 않는다.
+    // 트리 키가 .erdd/model/tables/ 밖으로 나가지 않는다.
     for (const key of Object.keys(tree)) {
       expect(key.includes('..')).toBe(false)
       if (key.startsWith(`${TREE_ROOT}/tables/`)) {
@@ -230,14 +230,16 @@ describe('modelToFiles', () => {
 describe('filesToModel', () => {
   it('newId를 주면 신규 객체가 발급된 id를 받고 참조도 그 id로 조립된다', () => {
     const tree = {
-      'erdd/groups.yaml': { groups: [{ name: '회원관리', color: '#eef' }] },
-      'erdd/domains.yaml': {
+      '.erdd/model/groups.yaml': { groups: [{ name: '회원관리', color: '#eef' }] },
+      '.erdd/model/domains.yaml': {
         domains: [{ name: '명칭', logicalType: 'VARCHAR(100)', dialectTypes: {} }],
       },
-      'erdd/words.yaml': { words: [{ logicalName: '회원', abbreviation: 'MBR' }] },
-      'erdd/terms.yaml': { terms: [{ logicalName: '회원번호', physicalName: 'MBR_NO' }] },
-      'erdd/custom-fields.yaml': { customFields: [{ name: 'cf1', target: 'table', type: 'text' }] },
-      'erdd/tables/MBR.yaml': {
+      '.erdd/model/words.yaml': { words: [{ logicalName: '회원', abbreviation: 'MBR' }] },
+      '.erdd/model/terms.yaml': { terms: [{ logicalName: '회원번호', physicalName: 'MBR_NO' }] },
+      '.erdd/model/custom-fields.yaml': {
+        customFields: [{ name: 'cf1', target: 'table', type: 'text' }],
+      },
+      '.erdd/model/tables/MBR.yaml': {
         name: 'MBR',
         logicalName: '회원',
         group: '회원관리',
@@ -253,7 +255,7 @@ describe('filesToModel', () => {
         ],
         indexes: [{ name: 'UX_MBR_01', columns: ['MBR_NO'], unique: true }],
       },
-      'erdd/tables/ORD.yaml': {
+      '.erdd/model/tables/ORD.yaml': {
         name: 'ORD',
         logicalName: '주문',
         columns: [{ name: 'MBR_NO', logicalName: '회원번호', type: 'BIGINT', nullable: false }],
@@ -301,7 +303,7 @@ describe('filesToModel', () => {
 
   it('newId를 주지 않으면 기존 임시 id 동작 그대로다', () => {
     const result = filesToModel({
-      'erdd/tables/MBR.yaml': { name: 'MBR', logicalName: '회원', columns: [] },
+      '.erdd/model/tables/MBR.yaml': { name: 'MBR', logicalName: '회원', columns: [] },
     })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -319,7 +321,7 @@ describe('filesToModel', () => {
 
   it('생략된 기본값을 복원한다', () => {
     const { tree } = modelToFiles(fullModel())
-    const ord = tree['erdd/tables/ORD.yaml'] as Record<string, unknown>
+    const ord = tree['.erdd/model/tables/ORD.yaml'] as Record<string, unknown>
     // 파일에는 unique·identifying이 없다(기본값이라 생략됐다).
     expect(JSON.stringify(ord)).not.toContain('"unique"')
     const result = filesToModel(tree)
@@ -332,7 +334,7 @@ describe('filesToModel', () => {
 
   it('이름 참조가 해소되지 않으면 issue를 낸다', () => {
     const { tree } = modelToFiles(fullModel())
-    const mbr = tree['erdd/tables/MBR.yaml'] as Record<string, unknown>
+    const mbr = tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>
     ;(mbr as { group: string }).group = '없는그룹'
     const result = filesToModel(tree)
     expect(result.ok).toBe(false)
@@ -342,7 +344,7 @@ describe('filesToModel', () => {
 
   it('관계가 없는 부모 테이블을 가리키면 issue를 낸다', () => {
     const { tree } = modelToFiles(fullModel())
-    const ord = tree['erdd/tables/ORD.yaml'] as { relations: { to: string }[] }
+    const ord = tree['.erdd/model/tables/ORD.yaml'] as { relations: { to: string }[] }
     ord.relations[0]!.to = 'NOPE'
     const result = filesToModel(tree)
     expect(result.ok).toBe(false)
@@ -352,7 +354,7 @@ describe('filesToModel', () => {
 
   it('id 없는 객체는 신규 표시가 붙은 유일한 임시 id를 받는다', () => {
     const { tree } = modelToFiles(fullModel())
-    const mbr = tree['erdd/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
+    const mbr = tree['.erdd/model/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
     mbr.columns.push({ name: 'NEW_COL', logicalName: '새컬럼', type: 'INT' })
     const result = filesToModel(tree)
     expect(result.ok).toBe(true)
@@ -364,7 +366,7 @@ describe('filesToModel', () => {
 
   it('같은 테이블에 id 없는 컬럼이 둘이어도 둘 다 남는다', () => {
     const { tree } = modelToFiles(fullModel())
-    const mbr = tree['erdd/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
+    const mbr = tree['.erdd/model/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
     mbr.columns.push({ name: 'NEW_A', logicalName: '가', type: 'INT' })
     mbr.columns.push({ name: 'NEW_B', logicalName: '나', type: 'INT' })
     const result = filesToModel(tree)
@@ -381,8 +383,8 @@ describe('filesToModel', () => {
 
   it('id 없는 테이블이 둘이어도 둘 다 남는다', () => {
     const { tree } = modelToFiles(fullModel())
-    tree['erdd/tables/NEW_A.yaml'] = { name: 'NEW_A', logicalName: '가', columns: [] }
-    tree['erdd/tables/NEW_B.yaml'] = { name: 'NEW_B', logicalName: '나', columns: [] }
+    tree['.erdd/model/tables/NEW_A.yaml'] = { name: 'NEW_A', logicalName: '가', columns: [] }
+    tree['.erdd/model/tables/NEW_B.yaml'] = { name: 'NEW_B', logicalName: '나', columns: [] }
     const result = filesToModel(tree)
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -393,7 +395,7 @@ describe('filesToModel', () => {
 
   it('도메인 이름이 중복되면 issue를 낸다', () => {
     const { tree } = modelToFiles(fullModel())
-    const file = tree['erdd/domains.yaml'] as { domains: Record<string, unknown>[] }
+    const file = tree['.erdd/model/domains.yaml'] as { domains: Record<string, unknown>[] }
     file.domains.push({ id: 'd2', name: '명', logicalType: 'VARCHAR(50)', dialectTypes: {} })
     const result = filesToModel(tree)
     expect(result.ok).toBe(false)
@@ -403,7 +405,7 @@ describe('filesToModel', () => {
 
   it('테이블 물리명이 중복되면 issue를 낸다', () => {
     const { tree } = modelToFiles(fullModel())
-    tree['erdd/tables/MBR.copy.yaml'] = {
+    tree['.erdd/model/tables/MBR.copy.yaml'] = {
       id: 'tbX',
       name: 'MBR',
       logicalName: '회원사본',
@@ -429,7 +431,7 @@ describe('filesToModel', () => {
     name: string,
     logicalName: string,
   ): Record<string, unknown> => ({
-    ...structuredClone(tree['erdd/tables/MBR_DTL.yaml'] as Record<string, unknown>),
+    ...structuredClone(tree['.erdd/model/tables/MBR_DTL.yaml'] as Record<string, unknown>),
     name,
     logicalName,
   })
@@ -441,21 +443,21 @@ describe('filesToModel', () => {
     // MBR_DTL을 복사한다 — 아무도 부모로 참조하지 않는 테이블이라 id 충돌 말고는
     // 다른 이슈가 섞이지 않는다(참조 오류로 우연히 ok:false가 되면 이 테스트는 무의미하다).
     const { tree } = modelToFiles(fullModel())
-    tree['erdd/tables/PAY.yaml'] = copiedFile(tree, 'PAY', '결제')
+    tree['.erdd/model/tables/PAY.yaml'] = copiedFile(tree, 'PAY', '결제')
     const result = filesToModel(tree)
     expect(result.ok).toBe(false)
     if (result.ok) return
     const dup = result.issues.find((i) => i.message.includes('tb3'))
     expect(dup).toBeDefined()
-    expect(dup!.path).toBe('erdd/tables/PAY.yaml') // 뒤에 온 파일에서 보고한다
-    expect(dup!.message).toContain('erdd/tables/MBR_DTL.yaml') // 먼저 쓴 파일도 짚어 준다
+    expect(dup!.path).toBe('.erdd/model/tables/PAY.yaml') // 뒤에 온 파일에서 보고한다
+    expect(dup!.message).toContain('.erdd/model/tables/MBR_DTL.yaml') // 먼저 쓴 파일도 짚어 준다
   })
 
   it('newId를 줘도(push 경로) 명시된 id 중복은 그대로 issue다', () => {
     // push는 newId를 넘겨 id 없는 객체에 uuid를 발급한다 — 그 경로에서도 막아야
     // 파괴적인 반영 전에 걸러진다.
     const { tree } = modelToFiles(fullModel())
-    tree['erdd/tables/PAY.yaml'] = copiedFile(tree, 'PAY', '결제')
+    tree['.erdd/model/tables/PAY.yaml'] = copiedFile(tree, 'PAY', '결제')
     let n = 0
     const result = filesToModel(tree, { newId: () => `gen-${(n += 1)}` })
     expect(result.ok).toBe(false)
@@ -465,7 +467,7 @@ describe('filesToModel', () => {
 
   it('한 파일 안에서 id가 중복돼도 issue를 낸다', () => {
     const { tree } = modelToFiles(fullModel())
-    const mbr = tree['erdd/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
+    const mbr = tree['.erdd/model/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
     mbr.columns.push({ ...mbr.columns[0]!, name: 'MBR_NO_2' })
     const result = filesToModel(tree)
     expect(result.ok).toBe(false)
@@ -476,15 +478,15 @@ describe('filesToModel', () => {
   it('서로 다른 컬렉션이 같은 id를 써도 문제 삼지 않는다', () => {
     // 컬렉션 키는 컬렉션별로 독립이라 덮어쓰기가 일어나지 않는다.
     const result = filesToModel({
-      'erdd/groups.yaml': { groups: [{ id: 'x1', name: '공통' }] },
-      'erdd/tables/MBR.yaml': { id: 'x1', name: 'MBR', logicalName: '회원', columns: [] },
+      '.erdd/model/groups.yaml': { groups: [{ id: 'x1', name: '공통' }] },
+      '.erdd/model/tables/MBR.yaml': { id: 'x1', name: 'MBR', logicalName: '회원', columns: [] },
     })
     expect(result.ok).toBe(true)
   })
 
   /**
    * 🔥 구분력은 픽스처가 진다 — **파일명과 물리명이 달라야** 한다. 같으면 재조립
-   * (`erdd/tables/${name}.yaml`)과 실제 경로가 같은 값이 되어 아무것도 잠기지 않는다.
+   * (`.erdd/model/tables/${name}.yaml`)과 실제 경로가 같은 값이 되어 아무것도 잠기지 않는다.
    *
    * 이 상태는 예외가 아니라 **정규 동선이 만든다.** SKILL.md 가 "테이블 파일 이름을 직접
    * 바꾸지 않는다 … 이름을 바꾸려면 파일 안의 name을 고친다"고 시키므로, 개명 직후 파일은
@@ -493,15 +495,20 @@ describe('filesToModel', () => {
   it('테이블마다 읽어 온 실제 파일 경로를 함께 돌려준다', () => {
     const result = filesToModel({
       // 물리명은 MEMBER 로 개명됐는데 파일명은 아직 MBR.yaml 이다.
-      'erdd/tables/MBR.yaml': { id: 'tb1', name: 'MEMBER', logicalName: '회원', columns: [] },
-      'erdd/tables/ORD.yaml': { id: 'tb2', name: 'ORD', logicalName: '주문', columns: [] },
+      '.erdd/model/tables/MBR.yaml': {
+        id: 'tb1',
+        name: 'MEMBER',
+        logicalName: '회원',
+        columns: [],
+      },
+      '.erdd/model/tables/ORD.yaml': { id: 'tb2', name: 'ORD', logicalName: '주문', columns: [] },
     })
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.model.tables['tb1']!.physicalName).toBe('MEMBER')
     expect(result.tableFiles).toEqual({
-      tb1: 'erdd/tables/MBR.yaml', // 물리명에서 재조립하면 MEMBER.yaml — 없는 파일이다
-      tb2: 'erdd/tables/ORD.yaml',
+      tb1: '.erdd/model/tables/MBR.yaml', // 물리명에서 재조립하면 MEMBER.yaml — 없는 파일이다
+      tb2: '.erdd/model/tables/ORD.yaml',
     })
   })
 })
@@ -513,14 +520,16 @@ describe('filesToModel', () => {
  */
 function treeWithNewEverywhere(): FileTree {
   return {
-    'erdd/groups.yaml': { groups: [{ name: '회원관리', color: '#eef' }] },
-    'erdd/domains.yaml': {
+    '.erdd/model/groups.yaml': { groups: [{ name: '회원관리', color: '#eef' }] },
+    '.erdd/model/domains.yaml': {
       domains: [{ name: '명칭', logicalType: 'VARCHAR(100)', dialectTypes: {} }],
     },
-    'erdd/words.yaml': { words: [{ logicalName: '회원', abbreviation: 'MBR' }] },
-    'erdd/terms.yaml': { terms: [{ logicalName: '회원번호', physicalName: 'MBR_NO' }] },
-    'erdd/custom-fields.yaml': { customFields: [{ name: 'cf1', target: 'table', type: 'text' }] },
-    'erdd/tables/MBR.yaml': {
+    '.erdd/model/words.yaml': { words: [{ logicalName: '회원', abbreviation: 'MBR' }] },
+    '.erdd/model/terms.yaml': { terms: [{ logicalName: '회원번호', physicalName: 'MBR_NO' }] },
+    '.erdd/model/custom-fields.yaml': {
+      customFields: [{ name: 'cf1', target: 'table', type: 'text' }],
+    },
+    '.erdd/model/tables/MBR.yaml': {
       name: 'MBR',
       logicalName: '회원',
       group: '회원관리',
@@ -536,7 +545,7 @@ function treeWithNewEverywhere(): FileTree {
       ],
       indexes: [{ name: 'UX_MBR_01', columns: ['MBR_NO'], unique: true }],
     },
-    'erdd/tables/ORD.yaml': {
+    '.erdd/model/tables/ORD.yaml': {
       name: 'ORD',
       logicalName: '주문',
       columns: [{ name: 'MBR_NO', logicalName: '회원번호', type: 'BIGINT', nullable: false }],
@@ -619,7 +628,7 @@ describe('filesToModel — assignedTree (push 멱등성)', () => {
   it('이미 적힌 id는 그대로 두고 새로 발급하지 않는다', () => {
     const result = filesToModel(
       {
-        'erdd/tables/MBR.yaml': {
+        '.erdd/model/tables/MBR.yaml': {
           id: 'table-keep',
           name: 'MBR',
           logicalName: '회원',
@@ -630,7 +639,7 @@ describe('filesToModel — assignedTree (push 멱등성)', () => {
     )
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    const file = result.assignedTree!['erdd/tables/MBR.yaml'] as {
+    const file = result.assignedTree!['.erdd/model/tables/MBR.yaml'] as {
       id: string
       columns: { id: string }[]
     }
@@ -667,14 +676,18 @@ describe('filesToModel — assignedTree (push 멱등성)', () => {
     let n = 0
     const result = filesToModel(
       {
-        'erdd/tables/MBR.yaml': { name: 'MBR', logicalName: '회원', columns: [shared, shared] },
+        '.erdd/model/tables/MBR.yaml': {
+          name: 'MBR',
+          logicalName: '회원',
+          columns: [shared, shared],
+        },
       },
       { newId: () => `id-${++n}` },
     )
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.issues).toHaveLength(1)
-    expect(result.issues[0]!.path).toBe('erdd/tables/MBR.yaml')
+    expect(result.issues[0]!.path).toBe('.erdd/model/tables/MBR.yaml')
     // 사용자 파일에는 지울 id 자체가 없다 — "id를 지우세요"는 실행 불가능한 지시다.
     expect(result.issues[0]!.message).toContain('anchor/alias')
     expect(result.issues[0]!.message).not.toContain('id를 지우세요')
@@ -687,13 +700,17 @@ describe('filesToModel — assignedTree (push 멱등성)', () => {
     // 참조 동일성은 id와 무관하게 보이므로 두 갈래의 판정이 같아야 한다.
     const shared = { name: 'MBR_NO', logicalName: '회원번호', type: 'BIGINT' }
     const tree = {
-      'erdd/tables/MBR.yaml': { name: 'MBR', logicalName: '회원', columns: [shared, shared] },
+      '.erdd/model/tables/MBR.yaml': {
+        name: 'MBR',
+        logicalName: '회원',
+        columns: [shared, shared],
+      },
     }
     const result = filesToModel(tree)
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.issues).toHaveLength(1)
-    expect(result.issues[0]!.path).toBe('erdd/tables/MBR.yaml')
+    expect(result.issues[0]!.path).toBe('.erdd/model/tables/MBR.yaml')
     expect(result.issues[0]!.message).toContain('anchor/alias')
   })
 
@@ -703,7 +720,7 @@ describe('filesToModel — assignedTree (push 멱등성)', () => {
     // 합쳐질 것이 없다 — 여기까지 오류로 세우면 멀쩡한 파일이 막힌다.
     const sharedTypes = { postgresql: 'BIGINT' }
     const result = filesToModel({
-      'erdd/domains.yaml': {
+      '.erdd/model/domains.yaml': {
         domains: [
           { id: 'd1', name: '식별자', logicalType: 'number', dialectTypes: sharedTypes },
           { id: 'd2', name: '수량', logicalType: 'number', dialectTypes: sharedTypes },
@@ -717,7 +734,7 @@ describe('filesToModel — assignedTree (push 멱등성)', () => {
     // 없는 부모 테이블을 가리키는 관계 — 기존 테스트가 쓰는 것과 같은 실패 경로다.
     const result = filesToModel(
       {
-        'erdd/tables/ORD.yaml': {
+        '.erdd/model/tables/ORD.yaml': {
           name: 'ORD',
           logicalName: '주문',
           columns: [],
@@ -806,12 +823,12 @@ describe('origins.yaml', () => {
 
   it('출처를 origins.yaml 로 쓰고, 사전 파일에는 싣지 않으며, 다시 읽으면 복원된다', () => {
     const { tree } = modelToFiles(withWord())
-    expect(tree['erdd/origins.yaml']).toEqual({
+    expect(tree['.erdd/model/origins.yaml']).toEqual({
       origins: [
         { id: 'w1', kind: 'word', library: 'L1', item: 'S1', version: 3, base: origin.base },
       ],
     })
-    expect(tree['erdd/words.yaml']).toEqual({
+    expect(tree['.erdd/model/words.yaml']).toEqual({
       words: [{ id: 'w1', logicalName: '고객', abbreviation: 'CUST' }],
     })
     const r = filesToModel(tree)
@@ -819,7 +836,7 @@ describe('origins.yaml', () => {
   })
 
   it('출처가 0건이면 origins.yaml 을 만들지 않는다', () => {
-    expect(modelToFiles(withWord(null)).tree).not.toHaveProperty('erdd/origins.yaml')
+    expect(modelToFiles(withWord(null)).tree).not.toHaveProperty('.erdd/model/origins.yaml')
   })
 
   it('여러 종류의 출처를 id 오름차순으로 쓴다', () => {
@@ -835,25 +852,25 @@ describe('origins.yaml', () => {
       description: null,
       origin: { libraryId: 'L1', sourceId: 'S0', sourceVersion: 1, base: {} },
     }
-    const list = (modelToFiles(m).tree['erdd/origins.yaml'] as { origins: { id: string }[] })
+    const list = (modelToFiles(m).tree['.erdd/model/origins.yaml'] as { origins: { id: string }[] })
       .origins
     expect(list.map((o) => o.id)).toEqual(['d0', 'w1'])
   })
 
   it('가리키는 엔티티가 없는 줄은 조용히 무시하고 다음 쓰기에서 사라진다', () => {
     const { tree } = modelToFiles(withWord())
-    tree['erdd/words.yaml'] = { words: [] } // 사람이 단어를 지웠다
+    tree['.erdd/model/words.yaml'] = { words: [] } // 사람이 단어를 지웠다
     const r = filesToModel(tree)
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.warnings).toEqual([])
-    expect(modelToFiles(r.model).tree).not.toHaveProperty('erdd/origins.yaml')
+    expect(modelToFiles(r.model).tree).not.toHaveProperty('.erdd/model/origins.yaml')
   })
 
   it('id 가 프로토타입 키여도 엔티티로 오인하지 않는다', () => {
     const { tree } = modelToFiles(withWord())
-    const [o] = (tree['erdd/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
-    tree['erdd/origins.yaml'] = {
+    const [o] = (tree['.erdd/model/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
+    tree['.erdd/model/origins.yaml'] = {
       origins: [
         { ...o, id: '__proto__' },
         { ...o, id: 'constructor' },
@@ -867,8 +884,8 @@ describe('origins.yaml', () => {
 
   it('같은 id 의 출처가 두 번이면 파일 오류다', () => {
     const { tree } = modelToFiles(withWord())
-    const list = (tree['erdd/origins.yaml'] as { origins: unknown[] }).origins
-    tree['erdd/origins.yaml'] = { origins: [list[0], list[0]] }
+    const list = (tree['.erdd/model/origins.yaml'] as { origins: unknown[] }).origins
+    tree['.erdd/model/origins.yaml'] = { origins: [list[0], list[0]] }
     const r = filesToModel(tree)
     expect(r.ok).toBe(false)
     if (r.ok) return
@@ -877,16 +894,16 @@ describe('origins.yaml', () => {
 
   it('kind 가 실제 엔티티 종류와 다르면 파일 오류다', () => {
     const { tree } = modelToFiles(withWord())
-    const [o] = (tree['erdd/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
-    tree['erdd/origins.yaml'] = { origins: [{ ...o, kind: 'term' }] }
+    const [o] = (tree['.erdd/model/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
+    tree['.erdd/model/origins.yaml'] = { origins: [{ ...o, kind: 'term' }] }
     const r = filesToModel(tree)
     expect(r.ok).toBe(false)
   })
 
   it('객체가 아닌 줄은 파일 오류이고, 좌표는 원래 배열의 번호다', () => {
     const { tree } = modelToFiles(withWord())
-    const [o] = (tree['erdd/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
-    tree['erdd/origins.yaml'] = { origins: ['garbage', 42, { ...o, version: '3' }] }
+    const [o] = (tree['.erdd/model/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
+    tree['.erdd/model/origins.yaml'] = { origins: ['garbage', 42, { ...o, version: '3' }] }
     const r = filesToModel(tree)
     expect(r.ok).toBe(false)
     if (r.ok) return
@@ -925,7 +942,7 @@ describe('origins.yaml', () => {
         origin,
       }
     }
-    const list = (modelToFiles(m).tree['erdd/origins.yaml'] as { origins: { id: string }[] })
+    const list = (modelToFiles(m).tree['.erdd/model/origins.yaml'] as { origins: { id: string }[] })
       .origins
     // localeCompare 는 a1 → B1 이다. 코드 단위로는 대문자가 앞선다.
     expect(list.map((o) => o.id)).toEqual(['B1', 'a1'])
@@ -933,8 +950,9 @@ describe('origins.yaml', () => {
 
   it('읽은 출처의 base 는 입력 트리와 참조를 공유하지 않는다', () => {
     const { tree } = modelToFiles(withWord())
-    const [o] = (tree['erdd/origins.yaml'] as { origins: { base: Record<string, unknown> }[] })
-      .origins
+    const [o] = (
+      tree['.erdd/model/origins.yaml'] as { origins: { base: Record<string, unknown> }[] }
+    ).origins
     const r = filesToModel(tree)
     expect(r.ok).toBe(true)
     if (!r.ok) return
@@ -944,18 +962,18 @@ describe('origins.yaml', () => {
 
   it('필수 키가 빠지거나 version 이 정수가 아니면 파일 오류다', () => {
     const { tree } = modelToFiles(withWord())
-    const [o] = (tree['erdd/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
-    tree['erdd/origins.yaml'] = { origins: [{ ...o, version: '3' }] }
+    const [o] = (tree['.erdd/model/origins.yaml'] as { origins: Record<string, unknown>[] }).origins
+    tree['.erdd/model/origins.yaml'] = { origins: [{ ...o, version: '3' }] }
     expect(filesToModel(tree).ok).toBe(false)
-    tree['erdd/origins.yaml'] = { origins: [{ ...o, base: undefined }] }
+    tree['.erdd/model/origins.yaml'] = { origins: [{ ...o, base: undefined }] }
     expect(filesToModel(tree).ok).toBe(false)
-    tree['erdd/origins.yaml'] = { origins: [{ ...o, library: undefined }] }
+    tree['.erdd/model/origins.yaml'] = { origins: [{ ...o, library: undefined }] }
     expect(filesToModel(tree).ok).toBe(false)
-    tree['erdd/origins.yaml'] = { origins: [{ ...o, item: undefined }] }
+    tree['.erdd/model/origins.yaml'] = { origins: [{ ...o, item: undefined }] }
     expect(filesToModel(tree).ok).toBe(false)
-    tree['erdd/origins.yaml'] = { origins: [{ ...o, kind: 'foo' }] }
+    tree['.erdd/model/origins.yaml'] = { origins: [{ ...o, kind: 'foo' }] }
     expect(filesToModel(tree).ok).toBe(false)
-    tree['erdd/origins.yaml'] = { origins: [{ ...o, base: [] }] }
+    tree['.erdd/model/origins.yaml'] = { origins: [{ ...o, base: [] }] }
     expect(filesToModel(tree).ok).toBe(false)
   })
 })

@@ -7,9 +7,9 @@ import { watchProject } from './watch.js'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-// erdd/ 재귀 감시가 플랫폼에서 막히는 경우(Linux 구버전 등)는 이 워크트리(darwin)에서
+// .erdd/model/ 재귀 감시가 플랫폼에서 막히는 경우(Linux 구버전 등)는 이 워크트리(darwin)에서
 // 실제로 재현할 수 없다 — recursive:true 는 여기서 지원된다. 그래서 fs.watch 자체는
-// 실제 파일시스템으로 위임하되, 첫 호출(=erdd/ 재귀 감시 시도)만 mockImplementationOnce
+// 실제 파일시스템으로 위임하되, 첫 호출(=.erdd/model/ 재귀 감시 시도)만 mockImplementationOnce
 // 로 가로채 ERR_FEATURE_UNAVAILABLE_ON_PLATFORM 을 던지게 해서 폴백 분기를 실제로 태운다.
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
@@ -24,9 +24,93 @@ afterEach(() => {
 })
 
 describe('watchProject', () => {
-  it('erdd/ 안의 파일 변경을 알린다', async () => {
+  // 감시 대상은 `.erdd/model/`(재귀)과 `.erdd/config.yaml` 뿐이다. 서버가 쓰는 `.erdd/local/`
+  // (draft.json 등)에 반응하면 저장할 때마다 자기 쓰기가 「외부 변경」으로 돌아온다.
+  const startWatch = (dir: string) => {
+    let hits = 0
+    const w = watchProject(
+      dir,
+      () => {
+        hits += 1
+      },
+      { debounceMs: 20 },
+    )
+    return { w, hits: () => hits }
+  }
+
+  it('.erdd/model/tables/ 안의 파일 쓰기를 알린다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
+    await sleep(50)
+    const { w, hits } = startWatch(dir)
+    try {
+      await sleep(50)
+      await writeFile(join(dir, '.erdd/model/tables/A.yaml'), 'name: A\n', 'utf8')
+      await sleep(200)
+      expect(hits()).toBeGreaterThanOrEqual(1)
+    } finally {
+      w.close()
+    }
+  })
+
+  it('.erdd/config.yaml 쓰기를 알린다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
+    await mkdir(join(dir, '.erdd/model'), { recursive: true })
+    await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [postgresql]\n', 'utf8')
+    await sleep(50)
+    const { w, hits } = startWatch(dir)
+    try {
+      await sleep(50)
+      await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [oracle]\n', 'utf8')
+      await sleep(200)
+      expect(hits()).toBeGreaterThanOrEqual(1)
+    } finally {
+      w.close()
+    }
+  })
+
+  it('.erdd/local/draft.json 쓰기는 알리지 않는다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
+    await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [postgresql]\n', 'utf8')
+    await sleep(50)
+    const { w, hits } = startWatch(dir)
+    try {
+      await sleep(50)
+      await mkdir(join(dir, '.erdd/local'), { recursive: true })
+      await writeFile(join(dir, '.erdd/local/draft.json'), '{}\n', 'utf8')
+      await sleep(200)
+      expect(hits()).toBe(0)
+    } finally {
+      w.close()
+    }
+  })
+
+  // `.erdd/model/` 이 없으면 `.erdd/` 를 비재귀로 보며 model/ 이 생기기를 기다린다 — 그 감시에
+  // `local/` 이 생기는 이벤트가 걸리므로 걸러야 한다.
+  it('.erdd/model/ 이 아직 없을 때도 .erdd/local/ 쓰기는 알리지 않고 config 쓰기는 알린다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
+    await mkdir(join(dir, '.erdd'), { recursive: true })
+    await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [postgresql]\n', 'utf8')
+    await sleep(50)
+    const { w, hits } = startWatch(dir)
+    try {
+      await sleep(50)
+      await mkdir(join(dir, '.erdd/local'), { recursive: true })
+      await writeFile(join(dir, '.erdd/local/draft.json'), '{}\n', 'utf8')
+      await sleep(200)
+      expect(hits()).toBe(0)
+      await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [oracle]\n', 'utf8')
+      await sleep(200)
+      expect(hits()).toBeGreaterThanOrEqual(1)
+    } finally {
+      w.close()
+    }
+  })
+
+  it('.erdd/model/ 안의 파일 변경을 알린다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     let hits = 0
     const w = watchProject(
       dir,
@@ -37,7 +121,7 @@ describe('watchProject', () => {
     )
     try {
       await sleep(50)
-      await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
+      await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
       await sleep(200)
       expect(hits).toBeGreaterThanOrEqual(1)
     } finally {
@@ -47,7 +131,7 @@ describe('watchProject', () => {
 
   it('연속 변경을 한 번으로 뭉친다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     let hits = 0
     const w = watchProject(
       dir,
@@ -59,7 +143,7 @@ describe('watchProject', () => {
     try {
       await sleep(50)
       for (let i = 0; i < 5; i++) {
-        await writeFile(join(dir, `erdd/tables/T${i}.yaml`), `name: T${i}\n`, 'utf8')
+        await writeFile(join(dir, `.erdd/model/tables/T${i}.yaml`), `name: T${i}\n`, 'utf8')
       }
       await sleep(300)
       expect(hits).toBe(1)
@@ -68,10 +152,10 @@ describe('watchProject', () => {
     }
   })
 
-  it('erdd.config.yaml 변경도 알린다', async () => {
+  it('.erdd/config.yaml 변경도 알린다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
-    await mkdir(join(dir, 'erdd'), { recursive: true })
-    await writeFile(join(dir, 'erdd.config.yaml'), 'dialects: [postgresql]\n', 'utf8')
+    await mkdir(join(dir, '.erdd/model'), { recursive: true })
+    await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [postgresql]\n', 'utf8')
     let hits = 0
     const w = watchProject(
       dir,
@@ -82,7 +166,7 @@ describe('watchProject', () => {
     )
     try {
       await sleep(50)
-      await writeFile(join(dir, 'erdd.config.yaml'), 'dialects: [oracle]\n', 'utf8')
+      await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [oracle]\n', 'utf8')
       await sleep(200)
       expect(hits).toBeGreaterThanOrEqual(1)
     } finally {
@@ -90,14 +174,18 @@ describe('watchProject', () => {
     }
   })
 
-  it('erdd/ 가 없어도 던지지 않는다', async () => {
+  it('.erdd/model/ 이 없어도 던지지 않는다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
     const w = watchProject(dir, () => {}, { debounceMs: 20 })
     w.close()
   })
 
-  it('erdd/ 가 없는 상태에서 시작해도, 나중에 생기면 그 안의 변경을 잡는다', async () => {
+  it('.erdd/model/ 이 없는 상태에서 시작해도, 나중에 생기면 그 안의 변경을 잡는다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
+    // serve 는 config 가 있어야 뜨므로 `.erdd/` 는 언제나 있다 — model/ 만 없는 상태다.
+    await mkdir(join(dir, '.erdd'), { recursive: true })
+    await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [postgresql]\n', 'utf8')
+    await sleep(50)
     let hits = 0
     const w = watchProject(
       dir,
@@ -108,10 +196,10 @@ describe('watchProject', () => {
     )
     try {
       await sleep(50)
-      await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+      await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
       await sleep(100)
       const hitsAfterCreate = hits
-      await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
+      await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
       await sleep(200)
       expect(hits).toBeGreaterThan(hitsAfterCreate)
     } finally {
@@ -119,8 +207,12 @@ describe('watchProject', () => {
     }
   })
 
-  it('erdd/ 가 나중에 생겨도 close() 뒤에는 알리지 않는다', async () => {
+  it('.erdd/model/ 이 나중에 생겨도 close() 뒤에는 알리지 않는다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
+    // serve 는 config 가 있어야 뜨므로 `.erdd/` 는 언제나 있다 — model/ 만 없는 상태다.
+    await mkdir(join(dir, '.erdd'), { recursive: true })
+    await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [postgresql]\n', 'utf8')
+    await sleep(50)
     let hits = 0
     const w = watchProject(
       dir,
@@ -130,18 +222,18 @@ describe('watchProject', () => {
       { debounceMs: 20 },
     )
     await sleep(50)
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     await sleep(100)
     const hitsBeforeClose = hits
     w.close()
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
     await sleep(200)
     expect(hits).toBe(hitsBeforeClose)
   })
 
   it('close 뒤에는 알리지 않는다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     // macOS FSEvents 는 재귀 감시자를 만들기 직전(수~십수 ms 이내)에 일어난 디렉터리 생성을
     // "이력" 이벤트로 뒤늦게 배달할 때가 있다 — mkdir 바로 뒤에 watchProject 를 부르면 그
     // mkdir 자체가 close() 전에 onChange 를 한 번 울려 이 테스트(닫힌 뒤의 무시)가 흔들린다
@@ -157,7 +249,7 @@ describe('watchProject', () => {
     )
     await sleep(50)
     w.close()
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
     await sleep(200)
     expect(hits).toBe(0)
   })
@@ -177,7 +269,7 @@ describe('watchProject', () => {
     '감시 등록이 그 밖의 이유로 실패해도 던지지 않는다',
     async () => {
       const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
-      const target = join(dir, 'erdd')
+      const target = join(dir, '.erdd/model')
       await mkdir(target, { recursive: true })
       await chmod(target, 0o000)
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -196,13 +288,13 @@ describe('watchProject', () => {
     },
   )
 
-  it('재귀 감시가 플랫폼에서 막히면 erdd/ 와 erdd/tables/ 를 비재귀로 감시한다', async () => {
+  it('재귀 감시가 플랫폼에서 막히면 .erdd/model/ 와 .erdd/model/tables/ 를 비재귀로 감시한다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     const unsupported = Object.assign(new Error('recursive watch unsupported'), {
       code: 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM',
     })
-    // 첫 호출(=erdd/ 재귀 시도)만 실패시키고 나머지는 실제 fs.watch 로 위임한다.
+    // 첫 호출(=.erdd/model/ 재귀 시도)만 실패시키고 나머지는 실제 fs.watch 로 위임한다.
     mockWatch.mockImplementationOnce(() => {
       throw unsupported
     })
@@ -216,11 +308,11 @@ describe('watchProject', () => {
     )
     try {
       const paths = mockWatch.mock.calls.map(([p]) => p)
-      expect(paths).toContain(join(dir, 'erdd'))
-      expect(paths).toContain(join(dir, 'erdd/tables'))
+      expect(paths).toContain(join(dir, '.erdd/model'))
+      expect(paths).toContain(join(dir, '.erdd/model/tables'))
 
       await sleep(50)
-      await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
+      await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: MBR\n', 'utf8')
       await sleep(200)
       expect(hits).toBeGreaterThanOrEqual(1)
     } finally {
@@ -230,10 +322,10 @@ describe('watchProject', () => {
 
   it('FSWatcher 오류가 나도 프로세스가 죽지 않는다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     const w = watchProject(dir, () => {}, { debounceMs: 20 })
     try {
-      // erdd/ 를 감시하는 실제 FSWatcher 를 잡아 비동기 오류를 흉내낸다. 리스너가 없는
+      // .erdd/model/ 을 감시하는 실제 FSWatcher 를 잡아 비동기 오류를 흉내낸다. 리스너가 없는
       // EventEmitter 에 'error' 를 emit 하면 Node 가 그 자리에서 다시 던진다 — 'error'
       // 리스너가 붙어 있어야 여기서 던지지 않는다.
       const rawWatcher = mockWatch.mock.results[0]?.value

@@ -313,7 +313,7 @@ export async function startLocalServer(opts: {
 
   const watcher = watchProject(cwd, () => {
     void (async () => {
-      // 로컬 모드에는 방언·명명 규칙 편집 UI 가 없다 — erdd.config.yaml 을 직접 고치는 것이
+      // 로컬 모드에는 방언·명명 규칙 편집 UI 가 없다 — .erdd/config.yaml 을 직접 고치는 것이
       // 유일한 방법이고, 그 변경이 project.get 에 반영돼야 한다. ctx 가 들고 있는 것과 같은
       // 객체를 제자리에서 갱신해야 다음 요청이 새 값을 본다(project.update 뒤와 같은 이유로
       // 새 객체를 만들어 갈아끼우면 안 된다).
@@ -330,7 +330,7 @@ export async function startLocalServer(opts: {
         }
       } catch (err) {
         // config 가 깨졌다고 서버가 죽으면 안 된다 — 기존 값을 유지하고 경고만 남긴다.
-        console.warn('[local server] erdd.config.yaml 을 다시 읽지 못했습니다:', err)
+        console.warn('[local server] .erdd/config.yaml 을 다시 읽지 못했습니다:', err)
       }
 
       await store.load()

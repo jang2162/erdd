@@ -21,8 +21,8 @@ const rec = (id: string, name: string): SnapshotRecord => ({
 })
 
 async function writeOld(cwd: string, snapshots: unknown[]): Promise<void> {
-  await mkdir(join(cwd, '.erdd'), { recursive: true })
-  await writeFile(join(cwd, '.erdd/snapshots.json'), JSON.stringify({ snapshots }), 'utf8')
+  await mkdir(join(cwd, '.erdd/local'), { recursive: true })
+  await writeFile(join(cwd, '.erdd/local/snapshots.json'), JSON.stringify({ snapshots }), 'utf8')
 }
 
 const exists = async (cwd: string, rel: string): Promise<boolean> => {
@@ -51,8 +51,8 @@ describe('migrateSnapshots', () => {
 
     // ⚠️ 지우지 않는다 — gitignore 된 파일이라 남겨도 저장소가 더러워지지 않고,
     //    이행이 잘못됐을 때 되돌릴 유일한 근거다.
-    expect(await exists(cwd, '.erdd/snapshots.json.migrated')).toBe(true)
-    expect(await exists(cwd, '.erdd/snapshots.json')).toBe(false)
+    expect(await exists(cwd, '.erdd/local/snapshots.json.migrated')).toBe(true)
+    expect(await exists(cwd, '.erdd/local/snapshots.json')).toBe(false)
   })
 
   /**
@@ -78,7 +78,10 @@ describe('migrateSnapshots', () => {
     await migrateSnapshots(cwd)
 
     // 사용자가 .migrated 를 되돌린 경우를 흉내 낸다.
-    await rename(join(cwd, '.erdd/snapshots.json.migrated'), join(cwd, '.erdd/snapshots.json'))
+    await rename(
+      join(cwd, '.erdd/local/snapshots.json.migrated'),
+      join(cwd, '.erdd/local/snapshots.json'),
+    )
     const r = await migrateSnapshots(cwd)
     expect(r!.moved).toEqual([])
     expect((await listSnapshots(cwd)).length).toBe(1)
@@ -86,10 +89,10 @@ describe('migrateSnapshots', () => {
 
   it('옛 파일이 깨져 있어도 던지지 않고 옮길 것 없음으로 끝낸다', async () => {
     const cwd = await dir()
-    await mkdir(join(cwd, '.erdd'), { recursive: true })
-    await writeFile(join(cwd, '.erdd/snapshots.json'), '{ 깨진', 'utf8')
+    await mkdir(join(cwd, '.erdd/local'), { recursive: true })
+    await writeFile(join(cwd, '.erdd/local/snapshots.json'), '{ 깨진', 'utf8')
     const r = await migrateSnapshots(cwd)
     expect(r).toEqual({ moved: [], skipped: [] })
-    expect(await exists(cwd, '.erdd/snapshots.json.migrated')).toBe(true)
+    expect(await exists(cwd, '.erdd/local/snapshots.json.migrated')).toBe(true)
   })
 })

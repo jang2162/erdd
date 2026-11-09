@@ -14,7 +14,7 @@ export function status(ctx: CommandCtx): Promise<number> {
         ? { added: [], modified: [], deleted: [] }
         : diffTrees(base, await readTree(ctx.cwd))
     const total = changes.added.length + changes.modified.length + changes.deleted.length
-    // 미저장 편집은 `erdd/` 에 없다 — 위 `changes` 에 잡히지 않으므로 따로 알려야 한다.
+    // 미저장 편집은 `.erdd/model/` 에 없다 — 위 `changes` 에 잡히지 않으므로 따로 알려야 한다.
     const unsavedDraft = await hasDraft(ctx.cwd)
 
     const human = [

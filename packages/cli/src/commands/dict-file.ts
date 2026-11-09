@@ -6,18 +6,20 @@ import {
   parseLibraryFile,
   type LibraryFileDoc,
 } from '@erdd/core'
+import { CONFIG_FILE, STATE_DIR } from '../config.js'
 import { CliError } from '../output.js'
 
 /**
  * 구독에 적을 사전 파일 경로. 커밋되는 config 가 가리키므로 프로젝트 안이어야 하고(다른 체크아웃에서도
- * 같은 파일), `erdd/` 는 모델 파일 트리라 둘 수 없다.
+ * 같은 파일), `.erdd/model/` 은 모델 파일 트리라, `.erdd/local/` 은 gitignore 라 다른 체크아웃에 없어서
+ * 둘 수 없다. 권장 자리는 `.erdd/lib/` 다.
  */
 export function subscriptionPath(cwd: string, raw: string): string {
   const rel = relative(cwd, resolve(cwd, raw))
   if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     throw new CliError(
       'USAGE',
-      `사전 파일은 프로젝트 안에 두세요: ${raw} — erdd.config.yaml 이 다른 체크아웃에서도 같은 파일을 가리켜야 합니다`,
+      `사전 파일은 프로젝트 안에 두세요: ${raw} — ${CONFIG_FILE} 이 다른 체크아웃에서도 같은 파일을 가리켜야 합니다`,
     )
   }
   const posix = rel.split(sep).join('/')
@@ -25,6 +27,12 @@ export function subscriptionPath(cwd: string, raw: string): string {
     throw new CliError(
       'USAGE',
       `사전 파일을 ${TREE_ROOT}/ 안에 둘 수 없습니다: ${posix} — 그 디렉터리는 모델 파일 트리입니다`,
+    )
+  }
+  if (posix === STATE_DIR || posix.startsWith(`${STATE_DIR}/`)) {
+    throw new CliError(
+      'USAGE',
+      `사전 파일을 ${STATE_DIR}/ 안에 둘 수 없습니다: ${posix} — gitignore 되는 디렉터리라 다른 체크아웃에는 없습니다`,
     )
   }
   return posix

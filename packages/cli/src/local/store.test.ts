@@ -16,8 +16,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 async function project(files: Record<string, string>): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'erdd-local-'))
+  await mkdir(join(dir, '.erdd'), { recursive: true })
   await writeFile(
-    join(dir, 'erdd.config.yaml'),
+    join(dir, '.erdd/config.yaml'),
     [
       'dialects: [postgresql]',
       'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -56,7 +57,7 @@ describe('FileStore.load', () => {
   })
 
   it('테이블 파일을 모델로 읽는다', async () => {
-    const store = new FileStore(await project({ 'erdd/tables/MBR.yaml': MBR }))
+    const store = new FileStore(await project({ '.erdd/model/tables/MBR.yaml': MBR }))
     const s = await store.load()
     expect(s.ok).toBe(true)
     expect(Object.values(s.model.tables)[0]!.physicalName).toBe('MBR')
@@ -65,8 +66,8 @@ describe('FileStore.load', () => {
   it('layout.yaml 의 좌표와 메모를 모델에 꽂는다', async () => {
     const store = new FileStore(
       await project({
-        'erdd/tables/MBR.yaml': MBR,
-        'erdd/layout.yaml': [
+        '.erdd/model/tables/MBR.yaml': MBR,
+        '.erdd/model/layout.yaml': [
           'tables:',
           '  - id: 018f6b0e-0000-7000-8000-000000000001',
           '    name: MBR',
@@ -89,7 +90,7 @@ describe('FileStore.load', () => {
   })
 
   it('layout.yaml 이 없어도 모델을 연다', async () => {
-    const store = new FileStore(await project({ 'erdd/tables/MBR.yaml': MBR }))
+    const store = new FileStore(await project({ '.erdd/model/tables/MBR.yaml': MBR }))
     const s = await store.load()
     expect(s.ok).toBe(true)
     // 좌표는 gridPositions 가 정한다 — 구체적 값이 아니라 "숫자로 정해졌다"만 잠근다.
@@ -99,11 +100,13 @@ describe('FileStore.load', () => {
 
   it('id 없는 신규 객체에 uuid 를 발급하고 파일에 되쓴다', async () => {
     const dir = await project({
-      'erdd/tables/ORD.yaml': ['name: ORD', 'logicalName: 주문', 'columns: []', ''].join('\n'),
+      '.erdd/model/tables/ORD.yaml': ['name: ORD', 'logicalName: 주문', 'columns: []', ''].join(
+        '\n',
+      ),
     })
     const s = await new FileStore(dir).load()
     expect(s.ok).toBe(true)
-    const written = await readFile(join(dir, 'erdd/tables/ORD.yaml'), 'utf8')
+    const written = await readFile(join(dir, '.erdd/model/tables/ORD.yaml'), 'utf8')
     expect(written).toMatch(/id: [0-9a-f-]{36}/)
     // 되쓴 id 가 메모리 모델의 id 와 같아야 한다 — 다르면 다음 로드에서 다른 객체가 된다.
     expect(written).toContain(Object.keys(s.model.tables)[0]!)
@@ -112,8 +115,8 @@ describe('FileStore.load', () => {
   it('layout.yaml 의 망가진 항목은 걸러 격자로 떨어뜨린다', async () => {
     const store = new FileStore(
       await project({
-        'erdd/tables/MBR.yaml': MBR,
-        'erdd/layout.yaml': [
+        '.erdd/model/tables/MBR.yaml': MBR,
+        '.erdd/model/layout.yaml': [
           'tables:',
           '  - id: 018f6b0e-0000-7000-8000-000000000001',
           '    name: MBR',
@@ -139,8 +142,8 @@ describe('FileStore.load', () => {
    */
   it('layout.yaml 을 파싱하지 못하면 편집을 잠그고, 메모가 파일에서 사라지지 않는다', async () => {
     const dir = await project({
-      'erdd/tables/MBR.yaml': MBR,
-      'erdd/layout.yaml': [
+      '.erdd/model/tables/MBR.yaml': MBR,
+      '.erdd/model/layout.yaml': [
         'notes:',
         '  - id: 018f6b0e-0000-7000-8000-000000000009',
         '    content: 정산 배치는 매일 02:00 — 잃으면 안 되는 사용자 메모',
@@ -165,8 +168,8 @@ describe('FileStore.load', () => {
   it('빈 layout.yaml 은 손상이 아니다 — 빈 layout 으로 연다', async () => {
     const store = new FileStore(
       await project({
-        'erdd/tables/MBR.yaml': MBR,
-        'erdd/layout.yaml': '# 주석만 있는 파일\n',
+        '.erdd/model/tables/MBR.yaml': MBR,
+        '.erdd/model/layout.yaml': '# 주석만 있는 파일\n',
       }),
     )
     const s = await store.load()
@@ -175,12 +178,12 @@ describe('FileStore.load', () => {
   })
 
   it('YAML 이 깨지면 실패를 알리고 마지막 정상 모델을 유지한다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     const first = await store.load()
     expect(first.ok).toBe(true)
 
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
     const second = await store.load()
     expect(second.ok).toBe(false)
     // 모델은 직전 정상값 그대로다 — 성한 메모리 모델로 깨진 파일을 덮어쓰면 안 되므로
@@ -192,7 +195,7 @@ describe('FileStore.load', () => {
   it('참조 무결성이 깨져도 실패로 본다', async () => {
     const store = new FileStore(
       await project({
-        'erdd/tables/MBR.yaml': [
+        '.erdd/model/tables/MBR.yaml': [
           'id: 018f6b0e-0000-7000-8000-000000000001',
           'name: MBR',
           'logicalName: 회원',
@@ -209,20 +212,20 @@ describe('FileStore.load', () => {
   })
 
   it('깨진 파일이 고쳐지면 다시 정상으로 돌아온다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
     expect((await store.load()).ok).toBe(false)
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), MBR, 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), MBR, 'utf8')
     expect((await store.load()).ok).toBe(true)
   })
 
   it('layout.yaml 을 읽지 못하는 IO 오류(디렉터리 등)는 던지지 않고 ok:false 로 알린다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     // layout.yaml 자리에 파일이 아니라 디렉터리를 둔다 — readFile 이 ENOENT 가 아닌
     // EISDIR 로 던진다. readLayout 의 재던짐이 fail() 을 거치지 않으면 load() 자체가 reject 된다.
-    await mkdir(join(dir, 'erdd/layout.yaml'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/layout.yaml'), { recursive: true })
     const store = new FileStore(dir)
     // reject 됐다면 이 await 가 던져 테스트가 실패한다 — load() 가 resolve 하는 것 자체가 증거다.
     const s = await store.load()
@@ -233,16 +236,18 @@ describe('FileStore.load', () => {
 
   it('신규 id 되쓰기의 쓰기 실패는 던지지 않고 ok:false 로 알린다', async () => {
     const dir = await project({
-      'erdd/tables/ORD.yaml': ['name: ORD', 'logicalName: 주문', 'columns: []', ''].join('\n'),
+      '.erdd/model/tables/ORD.yaml': ['name: ORD', 'logicalName: 주문', 'columns: []', ''].join(
+        '\n',
+      ),
     })
     // 대상 파일을 읽기 전용으로 만든다 — id 를 발급한 뒤 되쓰려는 writeFile 이 EACCES 로 던진다.
-    await chmod(join(dir, 'erdd/tables/ORD.yaml'), 0o444)
+    await chmod(join(dir, '.erdd/model/tables/ORD.yaml'), 0o444)
     const store = new FileStore(dir)
     try {
       const s = await store.load()
       expect(s.ok).toBe(false)
     } finally {
-      await chmod(join(dir, 'erdd/tables/ORD.yaml'), 0o644)
+      await chmod(join(dir, '.erdd/model/tables/ORD.yaml'), 0o644)
     }
   })
 })
@@ -279,8 +284,8 @@ describe('FileStore.mutate', () => {
     await store.mutate([createTable('t1', 'MBR')])
     await store.flush()
     expect((await store.save()).ok).toBe(true)
-    expect(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')).toContain('name: MBR')
-    expect(await readFile(join(dir, 'erdd/layout.yaml'), 'utf8')).toContain('t1')
+    expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toContain('name: MBR')
+    expect(await readFile(join(dir, '.erdd/model/layout.yaml'), 'utf8')).toContain('t1')
   })
 
   it('연속 mutate 가 순서대로 적용된다', async () => {
@@ -296,10 +301,10 @@ describe('FileStore.mutate', () => {
   })
 
   it('읽기 전용 상태에서는 mutate 를 거절한다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
     await store.load()
     await expect(store.mutate([createTable('t9', 'X')])).rejects.toThrow()
   })
@@ -405,8 +410,8 @@ describe('FileStore.mutate', () => {
     expect(store.dirty).toBe(true)
 
     // 외부 편집기가 파일을 깨뜨린다. (편집은 이제 파일을 만들지 않으므로 디렉터리를 직접 만든다.)
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
-    await writeFile(join(dir, 'erdd/tables/A.yaml'), 'name: [불완전\n', 'utf8')
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
+    await writeFile(join(dir, '.erdd/model/tables/A.yaml'), 'name: [불완전\n', 'utf8')
 
     // load() 를 시작만 하고(readTree 의 실제 파일 IO 로 곧장 양보한다) 기다리지 않는다.
     const loadPromise = store.load()
@@ -438,9 +443,9 @@ describe('FileStore.mutate', () => {
     await store.flush()
 
     // 에이전트가 밖에서 새 테이블 파일을 쓴다.
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     await writeFile(
-      join(dir, 'erdd/tables/ORD.yaml'),
+      join(dir, '.erdd/model/tables/ORD.yaml'),
       [
         'id: 018f6b0e-0000-7000-8000-0000000000aa',
         'name: ORD',
@@ -466,7 +471,7 @@ describe('FileStore.mutate', () => {
     // 그러나 조용하지 않다 — 사용자가 고를 수 있도록 알린다.
     expect(store.external).toBe(true)
     // 그리고 파일은 손대지 않았다(자동 병합도, 덮어쓰기도 없다).
-    expect(await readFile(join(dir, 'erdd/tables/ORD.yaml'), 'utf8')).toContain('name: ORD')
+    expect(await readFile(join(dir, '.erdd/model/tables/ORD.yaml'), 'utf8')).toContain('name: ORD')
   })
 
   it('flush() 가 쓰기에 실패하면 dirty 를 유지해 다음 flush 가 재시도한다', async () => {
@@ -475,11 +480,11 @@ describe('FileStore.mutate', () => {
     await store.load()
     await store.mutate([createTable('t1', 'A')])
     // 드래프트의 임시 파일 자리에 디렉터리를 둔다 — writeFile 이 EISDIR 로 던져 flush() 가 실패한다.
-    await mkdir(join(dir, '.erdd/draft.json.tmp'), { recursive: true })
+    await mkdir(join(dir, '.erdd/local/draft.json.tmp'), { recursive: true })
     await expect(store.flush()).rejects.toThrow()
     expect(await hasDraft(dir)).toBe(false)
     // 실패했으니 #draftPending 이 꺼지면 안 된다 — 장애물을 치우면 다음 flush 가 실제로 써야 한다.
-    await rm(join(dir, '.erdd/draft.json.tmp'), { recursive: true, force: true })
+    await rm(join(dir, '.erdd/local/draft.json.tmp'), { recursive: true, force: true })
     await store.flush()
     expect(await hasDraft(dir)).toBe(true)
     expect(store.dirty).toBe(true)
@@ -503,7 +508,7 @@ describe('FileStore.save 의 쓰기 규칙', () => {
 
     // B.yaml 을 사람이 손으로 다듬은 형태로 바꾼다 — **값은 그대로**고 포맷과 주석만 다르다.
     // 정규화 재작성이 돌면 주석이 사라지고 들여쓰기가 바뀌므로 바이트 비교로 잡힌다.
-    const bPath = join(dir, 'erdd/tables/B.yaml')
+    const bPath = join(dir, '.erdd/model/tables/B.yaml')
     const handwritten = `# 손으로 붙인 주석 — 재작성되면 사라진다\n${JSON.stringify(
       parseYaml(await readFile(bPath, 'utf8')),
       null,
@@ -528,7 +533,7 @@ describe('FileStore.save 의 쓰기 규칙', () => {
     expect(await readFile(bPath, 'utf8')).toBe(handwritten)
     expect((await stat(bPath)).mtimeMs).toBe(before.mtimeMs)
     // 대조군 — 실제로 바뀐 파일은 쓰인다.
-    expect(await readFile(join(dir, 'erdd/tables/A.yaml'), 'utf8')).toContain('가나')
+    expect(await readFile(join(dir, '.erdd/model/tables/A.yaml'), 'utf8')).toContain('가나')
   })
 
   it('모델에서 사라진 테이블의 파일은 여전히 지운다', async () => {
@@ -538,7 +543,7 @@ describe('FileStore.save 의 쓰기 규칙', () => {
     await store.mutate([createTable('t1', 'A'), createTable('t2', 'B')])
     await store.flush()
     expect((await store.save()).ok).toBe(true)
-    expect(await readFile(join(dir, 'erdd/tables/B.yaml'), 'utf8')).toContain('name: B')
+    expect(await readFile(join(dir, '.erdd/model/tables/B.yaml'), 'utf8')).toContain('name: B')
 
     await store.mutate([
       {
@@ -550,7 +555,7 @@ describe('FileStore.save 의 쓰기 규칙', () => {
     ])
     await store.flush()
     expect((await store.save()).ok).toBe(true)
-    await expect(readFile(join(dir, 'erdd/tables/B.yaml'), 'utf8')).rejects.toThrow()
+    await expect(readFile(join(dir, '.erdd/model/tables/B.yaml'), 'utf8')).rejects.toThrow()
   })
 })
 
@@ -578,27 +583,27 @@ describe('FileStore 드래프트', () => {
    * ⚠️ 픽스처의 테이블 파일에 `id` 가 **이미 있어야 한다** — 없으면 `#loadOnce` 의 신규 id
    * 되쓰기가 파일을 건드려, 이 테스트가 「편집이 안 썼다」가 아니라 「되쓰기가 썼다」를 재게 된다.
    */
-  it('편집과 flush 는 erdd/ 를 건드리지 않는다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+  it('편집과 flush 는 .erdd/model/ 을 건드리지 않는다', async () => {
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
-    const before = await stat(join(dir, 'erdd/tables/MBR.yaml'))
-    const bodyBefore = await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')
+    const before = await stat(join(dir, '.erdd/model/tables/MBR.yaml'))
+    const bodyBefore = await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')
 
     await store.mutate([renameMbr('MBR2')])
     await store.flush()
 
-    expect(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')).toBe(bodyBefore)
-    expect((await stat(join(dir, 'erdd/tables/MBR.yaml'))).mtimeMs).toBe(before.mtimeMs)
+    expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toBe(bodyBefore)
+    expect((await stat(join(dir, '.erdd/model/tables/MBR.yaml'))).mtimeMs).toBe(before.mtimeMs)
     // 개명 결과가 새 파일로 새어 나가지도 않는다.
-    await expect(readFile(join(dir, 'erdd/tables/MBR2.yaml'), 'utf8')).rejects.toThrow()
+    await expect(readFile(join(dir, '.erdd/model/tables/MBR2.yaml'), 'utf8')).rejects.toThrow()
     // 대신 드래프트가 생겼다.
     expect(await hasDraft(dir)).toBe(true)
     expect(store.dirty).toBe(true)
   })
 
   it('드래프트에 담긴 모델이 편집 결과다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
@@ -616,7 +621,7 @@ describe('FileStore 드래프트', () => {
    * 저장을 하게 된다. **그래서 `#dirty` 는 플래그가 아니라 내용 비교다.**
    */
   it('편집을 되돌리면 dirty 가 내려가고 드래프트 파일이 지워진다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
@@ -637,7 +642,7 @@ describe('FileStore 드래프트', () => {
   })
 
   it('adoptDraft 가 재시작을 넘어 편집을 되살린다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const first = new FileStore(dir)
     await first.load()
     await first.mutate([renameMbr('MBR2')])
@@ -649,7 +654,9 @@ describe('FileStore 드래프트', () => {
     expect(second.state.model.tables[MBR_ID]!.physicalName).toBe('MBR2')
     expect(second.dirty).toBe(true)
     // 파일은 여전히 옛 이름이다 — 저장하지 않았으므로.
-    expect(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')).toContain('name: MBR\n')
+    expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toContain(
+      'name: MBR\n',
+    )
   })
 
   /**
@@ -657,14 +664,14 @@ describe('FileStore 드래프트', () => {
    * 브랜치가 바뀐 줄 모른 채 저장해 남의 변경을 덮는다.
    */
   it('드래프트의 기준선이 지금 파일과 다르면 external 을 함께 세운다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const first = new FileStore(dir)
     await first.load()
     await first.mutate([renameMbr('MBR2')])
     await first.flush()
 
     await writeFile(
-      join(dir, 'erdd/tables/MBR.yaml'),
+      join(dir, '.erdd/model/tables/MBR.yaml'),
       MBR.replace('logicalName: 회원', 'logicalName: 멤버'),
       'utf8',
     )
@@ -678,9 +685,9 @@ describe('FileStore 드래프트', () => {
   })
 
   it('손상 드래프트는 얹지 않고 파일 그대로 연다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
-    await mkdir(join(dir, '.erdd'), { recursive: true })
-    await writeFile(join(dir, '.erdd/draft.json'), '{"model":{}}', 'utf8')
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
+    await mkdir(join(dir, '.erdd/local'), { recursive: true })
+    await writeFile(join(dir, '.erdd/local/draft.json'), '{"model":{}}', 'utf8')
 
     const store = new FileStore(dir)
     await store.load()
@@ -694,19 +701,19 @@ describe('FileStore 드래프트', () => {
    * 성공하는 순간 얹는다 — 그때까지 편집은 어차피 잠겨 있다.
    */
   it('파일이 깨진 채로 기동하면 드래프트를 들고 있다가 복구 시 얹는다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const first = new FileStore(dir)
     await first.load()
     await first.mutate([renameMbr('MBR2')])
     await first.flush()
 
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
     const second = new FileStore(dir)
     expect((await second.load()).ok).toBe(false)
     await second.adoptDraft()
     expect(second.dirty).toBe(false) // 아직 얹지 않았다
 
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), MBR, 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), MBR, 'utf8')
     expect((await second.load()).ok).toBe(true)
     expect(second.state.model.tables[MBR_ID]!.physicalName).toBe('MBR2')
     expect(second.dirty).toBe(true)
@@ -715,7 +722,7 @@ describe('FileStore 드래프트', () => {
 
 describe('FileStore.save', () => {
   it('저장이 파일을 쓰고 드래프트를 지우고 dirty 를 내린다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
@@ -724,8 +731,8 @@ describe('FileStore.save', () => {
     const r = await store.save()
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.written).toContain('erdd/tables/MBR2.yaml')
-    expect(r.deleted).toContain('erdd/tables/MBR.yaml')
+    expect(r.written).toContain('.erdd/model/tables/MBR2.yaml')
+    expect(r.deleted).toContain('.erdd/model/tables/MBR.yaml')
     expect(store.dirty).toBe(false)
     expect(await hasDraft(dir)).toBe(false)
   })
@@ -744,8 +751,8 @@ describe('FileStore.save', () => {
     const [r] = await Promise.all([saving, mutating])
     // save 가 #chain 밖이면 디스크를 다시 읽는 사이 mutate 가 먼저 커밋돼 B 까지 파일로 나간다.
     expect(r).toMatchObject({ ok: true })
-    await expect(stat(join(dir, 'erdd/tables/A.yaml'))).resolves.toBeDefined()
-    await expect(stat(join(dir, 'erdd/tables/B.yaml'))).rejects.toThrow()
+    await expect(stat(join(dir, '.erdd/model/tables/A.yaml'))).resolves.toBeDefined()
+    await expect(stat(join(dir, '.erdd/model/tables/B.yaml'))).rejects.toThrow()
     expect(store.unsaved).toBe(true) // B 는 저장 뒤의 편집이라 미저장으로 남는다
     expect(Object.keys(store.state.model.tables).sort()).toEqual(['t1', 't2'])
   })
@@ -756,7 +763,7 @@ describe('FileStore.save', () => {
    * 알파벳 순서면 `origins.yaml` 이 `words.yaml` 보다 앞선다 — 그 순서가 이 테스트가 잡는 것이다.
    */
   it('사전 내용과 출처가 함께 바뀌는 저장은 origins.yaml 을 마지막에 쓴다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     const origin = {
@@ -786,11 +793,11 @@ describe('FileStore.save', () => {
     // layout.yaml 은 트리 밖(좌표·메모)이라 트리 쓰기 뒤에 따로 쓴다 — 순서 불변식의 대상이 아니다.
     const written = spy.mock.calls
       .map(([p]) => String(p))
-      .filter((p) => p.startsWith(join(dir, 'erdd') + '/'))
+      .filter((p) => p.startsWith(join(dir, '.erdd/model') + '/'))
       .map((p) => p.slice(dir.length + 1))
       .filter((p) => p !== LAYOUT_FILE)
-    expect(written).toContain('erdd/words.yaml')
-    expect(written.at(-1)).toBe('erdd/origins.yaml')
+    expect(written).toContain('.erdd/model/words.yaml')
+    expect(written.at(-1)).toBe('.erdd/model/origins.yaml')
     // 보고는 여전히 정렬된 목록이다.
     if (r.ok) expect(r.written).toEqual([...r.written].sort())
   })
@@ -801,7 +808,7 @@ describe('FileStore.save', () => {
    * 않는다(`#base` 의 두 서명 주석 참조).
    */
   it('편집이 없으면 저장이 아무것도 쓰지 않는다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     expect(store.dirty).toBe(false)
@@ -815,7 +822,7 @@ describe('FileStore.save', () => {
    * 그래서 이 테스트는 **감시를 쓰지 않고** FileStore 만으로 그 창을 만든다.
    */
   it('저장 직전에 디스크를 다시 읽어, 밖에서 바뀌었으면 거절한다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
@@ -823,27 +830,27 @@ describe('FileStore.save', () => {
 
     // 감시를 거치지 않고 파일만 바꾼다 — store 는 아직 모른다.
     await writeFile(
-      join(dir, 'erdd/tables/MBR.yaml'),
+      join(dir, '.erdd/model/tables/MBR.yaml'),
       MBR.replace('logicalName: 회원', 'logicalName: 멤버'),
       'utf8',
     )
-    const body = await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')
+    const body = await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')
 
     expect(await store.save()).toMatchObject({ ok: false, reason: 'external' })
     expect(store.external).toBe(true)
     // 파일이 그대로여야 한다 — 이것이 요점이다.
-    expect(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')).toBe(body)
+    expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toBe(body)
     expect(await hasDraft(dir)).toBe(true)
   })
 
   it('파일이 깨져 있으면 blocked 로 거절하고 드래프트를 남긴다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
     await store.flush()
 
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'name: [불완전\n', 'utf8')
     await store.load()
 
     expect(await store.save()).toMatchObject({ ok: false, reason: 'blocked' })
@@ -857,14 +864,14 @@ describe('FileStore.save', () => {
    * 없음」과 어긋난다. 배너 문구가 이 대가를 말해야 한다.
    */
   it('keep 뒤의 저장은 화면이 곧 파일이 된다 — 밖에서 추가된 파일이 지워진다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
     await store.flush()
 
     await writeFile(
-      join(dir, 'erdd/tables/NEW.yaml'),
+      join(dir, '.erdd/model/tables/NEW.yaml'),
       [
         'id: 018f6b0e-0000-7000-8000-0000000000ff',
         'name: NEW',
@@ -881,12 +888,12 @@ describe('FileStore.save', () => {
     const r = await store.save()
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.deleted).toContain('erdd/tables/NEW.yaml')
-    await expect(readFile(join(dir, 'erdd/tables/NEW.yaml'), 'utf8')).rejects.toThrow()
+    expect(r.deleted).toContain('.erdd/model/tables/NEW.yaml')
+    await expect(readFile(join(dir, '.erdd/model/tables/NEW.yaml'), 'utf8')).rejects.toThrow()
   })
 
   it('discard 는 드래프트를 버리고 디스크를 채택한다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
@@ -905,7 +912,9 @@ describe('FileStore.save', () => {
    */
   it('신규 id 되쓰기는 외부 변경으로 오인되지 않는다', async () => {
     const dir = await project({
-      'erdd/tables/ORD.yaml': ['name: ORD', 'logicalName: 주문', 'columns: []', ''].join('\n'),
+      '.erdd/model/tables/ORD.yaml': ['name: ORD', 'logicalName: 주문', 'columns: []', ''].join(
+        '\n',
+      ),
     })
     const store = new FileStore(dir)
     await store.load() // 여기서 id 가 발급돼 파일에 되쓰인다
@@ -940,14 +949,14 @@ describe('FileStore 상태 전이', () => {
    * 기능 자체가 죽는다.
    */
   it('디스크를 채택하면 external 이 내려간다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
 
     await store.mutate([renameMbr('MBR2')])
     await store.flush()
     await writeFile(
-      join(dir, 'erdd/tables/MBR.yaml'),
+      join(dir, '.erdd/model/tables/MBR.yaml'),
       MBR.replace('logicalName: 회원', 'logicalName: 멤버'),
       'utf8',
     )
@@ -978,7 +987,7 @@ describe('FileStore 상태 전이', () => {
    * `unsaved` 가 참이라 **밖에서 온 변경이 채택되지 않아 「파일 → 화면」 자동 반영이 죽는다.**
    */
   it('드래프트가 파일과 같으면 그 파일을 치우고 외부 변경을 계속 반영한다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const first = new FileStore(dir)
     await first.load()
     await first.mutate([renameMbr('MBR2')])
@@ -1006,7 +1015,7 @@ describe('FileStore 상태 전이', () => {
 
     // 그리고 밖에서 온 변경이 정상적으로 채택된다(배너가 뜨지 않는다).
     await writeFile(
-      join(dir, 'erdd/tables/ORD.yaml'),
+      join(dir, '.erdd/model/tables/ORD.yaml'),
       [
         'id: 018f6b0e-0000-7000-8000-0000000000aa',
         'name: ORD',
@@ -1027,7 +1036,7 @@ describe('FileStore 상태 전이', () => {
 
   /** `keep()` 뒤에 「저장할 것이 남았는가」가 실제로 다시 계산돼야 헤더가 거짓말하지 않는다. */
   it('keep 뒤에 dirty 가 다시 계산된다', async () => {
-    const dir = await project({ 'erdd/tables/MBR.yaml': MBR })
+    const dir = await project({ '.erdd/model/tables/MBR.yaml': MBR })
     const store = new FileStore(dir)
     await store.load()
     await store.mutate([renameMbr('MBR2')])
@@ -1035,11 +1044,11 @@ describe('FileStore 상태 전이', () => {
 
     // 밖의 변경이 **화면과 같은 내용**이다 — keep 뒤에는 저장할 것이 없어야 한다.
     await writeFile(
-      join(dir, 'erdd/tables/MBR2.yaml'),
+      join(dir, '.erdd/model/tables/MBR2.yaml'),
       MBR.replace('name: MBR', 'name: MBR2'),
       'utf8',
     )
-    await rm(join(dir, 'erdd/tables/MBR.yaml'))
+    await rm(join(dir, '.erdd/model/tables/MBR.yaml'))
     await store.load()
     expect(store.external).toBe(true)
 

@@ -20,7 +20,7 @@ export const MERGE_KINDS: readonly MergeKind[] = ENTITY_KINDS.filter(
  *   2) 충돌 출력에 보여줄 필드 이름(사용자가 파일에서 실제로 보는 이름)
  *   3) FILE_INVISIBLE_FIELDS와 짝을 이뤄 "새 엔티티 필드를 분류하지 않으면 테스트가 깨지는" 게이트
  * 괄호 표기는 파일에 전용 키가 없고 배열 위치·파일 소속으로 표현되는 것들이다.
- * `출처`는 사전 파일이 아니라 erdd/origins.yaml 의 한 줄이다 — 그 파일에 실제로 있으므로 괄호를
+ * `출처`는 사전 파일이 아니라 .erdd/model/origins.yaml 의 한 줄이다 — 그 파일에 실제로 있으므로 괄호를
  * 쓰지 않고, 필드 충돌의 경로도 그 파일로 낸다(mergeModels).
  */
 export const FILE_FIELDS: Record<MergeKind, Record<string, string>> = {
@@ -94,7 +94,7 @@ export const FILE_FIELDS: Record<MergeKind, Record<string, string>> = {
 /** 파일에 담기지 않는 필드. 병합 대상이 아니고 push가 절대 건드리지 않는다. */
 export const FILE_INVISIBLE_FIELDS: Record<MergeKind, readonly string[]> = {
   tableGroup: [],
-  // origin 은 erdd/origins.yaml 에 실려 파일이 진실이다(병합 필드). 객체 전체를 한 값으로 비교한다.
+  // origin 은 .erdd/model/origins.yaml 에 실려 파일이 진실이다(병합 필드). 객체 전체를 한 값으로 비교한다.
   domain: [],
   word: [],
   term: [],
@@ -194,7 +194,7 @@ function ownerTableId(kind: MergeKind, e: Entity): string {
 /**
  * 충돌이 실린 파일. **실제 경로를 알면 그것을 쓰고, 모르면 물리명에서 재조립한다.**
  *
- * ⚠️ 재조립(`erdd/tables/<물리명>.yaml`)이 뒤로 밀린 이유: 파일명과 물리명은 정규 동선에서
+ * ⚠️ 재조립(`.erdd/model/tables/<물리명>.yaml`)이 뒤로 밀린 이유: 파일명과 물리명은 정규 동선에서
  * 어긋난다. SKILL.md 가 "테이블 파일 이름을 직접 바꾸지 않는다 … 이름을 바꾸려면 파일 안의
  * `name`을 고친다"고 시키고 파일명은 다음 `pull`이 따라오기 때문이다. 개명 직후 local 의
  * 물리명은 `MEMBER`인데 디스크의 파일은 `MBR.yaml`이라, 재조립한 경로는 **없는 파일**이 된다.

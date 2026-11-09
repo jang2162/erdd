@@ -10,7 +10,8 @@ import {
 export type FileTree = Record<string, unknown>
 export type FileIssue = { path: string; message: string }
 
-export const TREE_ROOT = 'erdd'
+/** 모델 파일 트리의 루트. CLI 프로젝트에서 커밋되는 `.erdd/` 의 `model/` 이다. */
+export const TREE_ROOT = '.erdd/model'
 export const ORIGINS_FILE = `${TREE_ROOT}/origins.yaml`
 export const TOP_LEVEL_FILES = [
   `${TREE_ROOT}/groups.yaml`,
@@ -45,7 +46,7 @@ export function tableFileName(model: ProjectModel, tableId: string): string {
 /**
  * 파일명으로 쓸 수 없는 물리명. 설계는 물리명이 [A-Za-z_][A-Za-z0-9_]* 범위라고 전제했지만
  * Table.physicalName은 z.string()이라 그 전제를 강제하는 코드가 없다. 경로 구분자나 ..가
- * 들어오면 erdd/tables/ 밖에 파일이 쓰인다.
+ * 들어오면 .erdd/model/tables/ 밖에 파일이 쓰인다.
  */
 export function unsafeFileName(physicalName: string): boolean {
   if (physicalName === '' || physicalName === '.' || physicalName === '..') return true
@@ -299,7 +300,7 @@ export type FilesToModelResult =
       /**
        * 테이블 id → **그 테이블을 읽어 온 실제 파일 경로.**
        *
-       * ⚠️ 소비처가 `erdd/tables/${physicalName}.yaml`로 **재조립하면 안 되는** 이유가
+       * ⚠️ 소비처가 `.erdd/model/tables/${physicalName}.yaml`로 **재조립하면 안 되는** 이유가
        * 여기 있다. 파일명과 물리명은 정규 동선에서 어긋난다 — 개명은 파일 안의 `name`을
        * 고치는 것이고(SKILL.md), 파일명은 다음 `pull`이 따라온다. 그 사이에 재조립하면
        * 없는 파일을, 두 테이블이 이름을 맞바꿨다면 **있는 남의 파일**을 가리킨다.

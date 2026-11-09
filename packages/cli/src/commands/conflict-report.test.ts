@@ -3,7 +3,7 @@ import type { MergeConflict } from '@erdd/core'
 import { renderConflicts } from './conflict-report.js'
 
 const field = (over: Partial<MergeConflict>): MergeConflict => ({
-  path: 'erdd/tables/MBR.yaml',
+  path: '.erdd/model/tables/MBR.yaml',
   kind: 'column',
   entityId: 'c2',
   label: '컬럼 MBR.MBR_NM',
@@ -34,7 +34,7 @@ describe('renderConflicts', () => {
       [
         '충돌 2건 — push를 중단했습니다.',
         '',
-        'erdd/tables/MBR.yaml',
+        '.erdd/model/tables/MBR.yaml',
         '  컬럼 MBR.MBR_NM · logicalName',
         '    기준  회원명',
         '    로컬  회원 이름',
@@ -52,7 +52,7 @@ describe('renderConflicts', () => {
   it('경로 오름차순, 같은 파일 안에서는 라벨 오름차순이다', () => {
     const out = renderConflicts([
       field({
-        path: 'erdd/words.yaml',
+        path: '.erdd/model/words.yaml',
         kind: 'word',
         entityId: 'w1',
         label: '단어 회원',
@@ -89,7 +89,7 @@ describe('renderConflicts', () => {
 
   it('출처 중복은 무엇을 지울지 말하고, 기준이 없으면 (삭제됨)이 아니라 (없음)이다', () => {
     const dup = field({
-      path: 'erdd/words.yaml',
+      path: '.erdd/model/words.yaml',
       kind: 'word',
       entityId: 'id-B',
       label: '단어 고객',
@@ -105,7 +105,9 @@ describe('renderConflicts', () => {
     )
     expect(out).toContain('    기준  (없음)')
     expect(out).toContain('    로컬  고객 (id id-B) · v2 · 항목 S1')
-    expect(renderConflicts([{ ...dup, path: 'erdd/origins.yaml', field: '출처' }])).toContain(
+    expect(
+      renderConflicts([{ ...dup, path: '.erdd/model/origins.yaml', field: '출처' }]),
+    ).toContain(
       '  단어 고객 · 같은 공용 사전 항목이 두 번 들어왔습니다 — 이 항목의 출처 줄을 지워 연결을 풀고 다시 push 하세요',
     )
   })

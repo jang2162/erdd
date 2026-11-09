@@ -8,6 +8,7 @@ import {
   formatStatements,
   planChanges,
   stampToIso,
+  TREE_ROOT,
   type ChangesetSource,
   type ChangesPlan,
   type LocalChangesCreateResult,
@@ -18,10 +19,10 @@ import {
 import type { ErddConfig } from '../config.js'
 
 /**
- * 변경 기록 디렉터리. `erdd/` 아래라 커밋 대상이다. 트리 로더(`readTree`)는 `TOP_LEVEL_FILES` 와
+ * 변경 기록 디렉터리. `.erdd/model/` 아래라 커밋 대상이다. 트리 로더(`readTree`)는 `TOP_LEVEL_FILES` 와
  * `tables/` 만 읽으므로 여기를 모델로 오인하지 않는다.
  */
-export const CHANGES_DIR = 'erdd/changes'
+export const CHANGES_DIR = `${TREE_ROOT}/changes`
 
 export type ChangesContext = {
   cwd: string

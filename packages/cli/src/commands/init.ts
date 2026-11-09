@@ -8,6 +8,7 @@ import {
   modelToFiles,
   NamingRulesStrictSchema,
   TableOptionsStrictSchema,
+  TREE_ROOT,
   type Dialect,
   type NamingRules,
   type TableOptions,
@@ -81,7 +82,7 @@ export function init(ctx: InitCtx): Promise<number> {
     if (ctx.local === true) {
       // 서버 왕복이 전부 없다. 방언과 대소문자 규칙만 여기서 정하고, 나머지 명명 규칙
       // (separator·logicalSeparator·maxLengthBytes·템플릿)은 기본값으로 시작해 이후 GUI 의
-      // 설정 화면이나 erdd.config.yaml 직접 편집으로 바꾼다.
+      // 설정 화면이나 .erdd/config.yaml 직접 편집으로 바꾼다.
       await writeConfig(ctx.cwd, {
         serverUrl: null,
         projectId: null,
@@ -189,7 +190,7 @@ function assertServerSettings(
 }
 
 /**
- * 서버에 빈 프로젝트를 만들고 연결한다. 로컬 전용 config 가 있으면 그 규칙으로 만들고 `erdd/` 는
+ * 서버에 빈 프로젝트를 만들고 연결한다. 로컬 전용 config 가 있으면 그 규칙으로 만들고 `.erdd/model/` 은
  * 건드리지 않는다 — 기준선을 **빈 모델**로 두므로 다음 `erdd push` 가 로컬 스키마 전부를 「추가」로 올린다.
  * `pull` 로 빈 서버 상태를 받아 덮은 뒤 되얹던 수동 절차를 대체한다.
  */
@@ -219,8 +220,8 @@ async function createAndConnect(ctx: InitCtx, configExists: boolean): Promise<nu
   assertServerSettings('namingRules', NamingRulesStrictSchema, settings.namingRules)
   assertServerSettings('tableOptions', TableOptionsStrictSchema, settings.tableOptions)
 
-  // 기준선(빈 모델)과 erdd/ 가 어긋나지 않게 한다. 비어 있으면 빈 서버를 pull 한 것처럼 빈 트리를
-  // 쓴다 — 안 쓰면 base 만 파일을 갖고 erdd/ 는 비어, push·diff 가 「erdd/ 아래에 파일이 없습니다」로
+  // 기준선(빈 모델)과 .erdd/model/ 이 어긋나지 않게 한다. 비어 있으면 빈 서버를 pull 한 것처럼 빈 트리를
+  // 쓴다 — 안 쓰면 base 만 파일을 갖고 .erdd/model/ 은 비어, push·diff 가 「.erdd/model/ 아래에 파일이 없습니다」로
   // 막힌다. 파일이 있으면(이관) 한 바이트도 건드리지 않는다. 서버에 만들기 **전에** 읽는다 —
   // 읽다 실패하면(YAML 오류) 반쯤 만들어진 서버 프로젝트가 남는다.
   const writeEmptyTree = Object.keys(await readTree(ctx.cwd)).length === 0
@@ -287,11 +288,11 @@ async function createAndConnect(ctx: InitCtx, configExists: boolean): Promise<nu
   } catch (err) {
     if (err instanceof CliError && err.code === 'FORBIDDEN') {
       // 이관 중에는 --project 로 연결하라고 보내지 않는다 — 그 연결에는 기준선이 없어 다음 pull 이
-      // erdd/ 를 서버의 빈 상태로 덮는다. 커밋해 두고 되얹는 수동 절차가 그 함정을 피한다.
+      // .erdd/model/ 을 서버의 빈 상태로 덮는다. 커밋해 두고 되얹는 수동 절차가 그 함정을 피한다.
       throw new CliError(
         'FORBIDDEN',
         existing !== null
-          ? '프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, erdd/ 를 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요'
+          ? `프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, ${TREE_ROOT}/ 을 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요`
           : '프로젝트 생성 권한이 없습니다 — 조직 관리자에게 프로젝트를 만들어 달라고 한 뒤 erdd init --project <id> 로 연결하세요',
       )
     }
@@ -300,7 +301,7 @@ async function createAndConnect(ctx: InitCtx, configExists: boolean): Promise<nu
 
   // 기준선 = 빈 서버 프로젝트. push 가 요구하는 base 를 pull 없이 세운다.
   // ⚠️ config 를 **마지막에** 쓴다 — config 가 커밋 지점이다. 먼저 쓰면 그 뒤에서 끊겼을 때 base 없이
-  // 연결된 config 가 남고, 사용자의 자연스러운 다음 수(erdd pull)가 erdd/ 를 서버의 빈 상태로 덮는다.
+  // 연결된 config 가 남고, 사용자의 자연스러운 다음 수(erdd pull)가 .erdd/model/ 을 서버의 빈 상태로 덮는다.
   // 이 순서면 중간 실패는 「로컬 전용(또는 없는) config + 쓸모없는 base」로 남는다 — 로컬 모드는
   // base 를 읽지 않고, 재실행이 전부 다시 쓴다. 남는 것은 서버의 빈 프로젝트 하나뿐이다.
   const emptyTree = modelToFiles(createEmptyModel()).tree
@@ -318,7 +319,7 @@ async function createAndConnect(ctx: InitCtx, configExists: boolean): Promise<nu
     dictionaries: existing?.dictionaries ?? [],
   })
 
-  // 다음 push 가 올릴 로컬 스키마가 있다 — 이관이거나, config 없이 erdd/ 만 있던 디렉터리(config 만
+  // 다음 push 가 올릴 로컬 스키마가 있다 — 이관이거나, config 없이 .erdd/model/ 만 있던 디렉터리(config 만
   // 지웠거나 다른 곳에서 받아 둔 파일)다. 후자도 push 가 전부 「추가」로 올리므로 diff 로 먼저 보게 한다.
   const pushNext = existing !== null || !writeEmptyTree
   // push 는 저장된 파일만 올린다 — 미저장 편집은 serve 에서 저장해야 이관에 실린다.

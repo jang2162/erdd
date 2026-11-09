@@ -13,8 +13,9 @@ import { LOCAL_PROJECT_ID, readConfig } from '../config.js'
 
 async function ctx(): Promise<LocalContext> {
   const cwd = await mkdtemp(join(tmpdir(), 'erdd-router-'))
+  await mkdir(join(cwd, '.erdd'), { recursive: true })
   await writeFile(
-    join(cwd, 'erdd.config.yaml'),
+    join(cwd, '.erdd/config.yaml'),
     [
       'dialects: [postgresql]',
       'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -91,7 +92,7 @@ const MISSING_SNAPSHOT = '00000000-0000-7000-8000-0000000000aa'
 
 /**
  * 손상된 스냅샷 파일을 직접 만든다 — 라우터를 거치지 않아야 담을 수 있는 모양이다.
- * 새 포맷은 **하나당 파일 하나**(`erdd/snapshots/<id>.json.gz`)라 레코드마다 파일을 쓴다.
+ * 새 포맷은 **하나당 파일 하나**(`.erdd/model/snapshots/<id>.json.gz`)라 레코드마다 파일을 쓴다.
  */
 async function writeSnapshotsFile(
   cwd: string,
@@ -118,7 +119,7 @@ describe('로컬 라우터', () => {
     expect(p.canManage).toBe(true)
   })
 
-  it('project.update 가 erdd.config.yaml 에 되쓴다', async () => {
+  it('project.update 가 .erdd/config.yaml 에 되쓴다', async () => {
     const c = await ctx()
     const call = createLocalRouter().createCaller(c)
     await call.project.update({ projectId: LOCAL_PROJECT_ID, namingRules: LOWER_SNAKE })
@@ -126,7 +127,7 @@ describe('로컬 라우터', () => {
   })
 
   /**
-   * 이 경로가 쓰는 대상은 `erdd.config.yaml` 이다 — 오염되면 `readConfig` 가 거절해 프로젝트가
+   * 이 경로가 쓰는 대상은 `.erdd/config.yaml` 이다 — 오염되면 `readConfig` 가 거절해 프로젝트가
    * 아예 열리지 않는다. 서버와 **같은** core 스키마로 막는지 확인한다.
    */
   it('없는 방언·모자란 명명 규칙은 거절하고 config 를 건드리지 않는다', async () => {
@@ -163,7 +164,7 @@ describe('로컬 라우터', () => {
   it('project.update 는 구독(dictionaries)을 보존한다', async () => {
     const c = await ctx()
     await writeFile(
-      join(c.cwd, 'erdd.config.yaml'),
+      join(c.cwd, '.erdd/config.yaml'),
       [
         'dialects: [postgresql]',
         'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -189,7 +190,7 @@ describe('로컬 라우터', () => {
     const c = await ctx()
     expect(c.config.dictionaries).toEqual([])
     await writeFile(
-      join(c.cwd, 'erdd.config.yaml'),
+      join(c.cwd, '.erdd/config.yaml'),
       [
         'dialects: [postgresql]',
         'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -346,10 +347,10 @@ describe('로컬 라우터', () => {
   })
 
   /**
-   * ③ 스냅샷은 이제 **커밋 대상**(`erdd/snapshots/<id>.json.gz`)이라 머지 충돌·부분 체크아웃처럼
+   * ③ 스냅샷은 이제 **커밋 대상**(`.erdd/model/snapshots/<id>.json.gz`)이라 머지 충돌·부분 체크아웃처럼
    * 손으로 열지 않아도 반쪽이 되는 경로가 있고, `.gz` 는 눈으로 손상을 못 본다. 반쪽짜리 `model` 을
    * 그대로 복원하면 `{ ...createEmptyModel(), ...s.model }` 정규화가 **「유효한 빈 모델」**을 만들고,
-   * 그것은 무결성 검사에 걸릴 것이 없어 통과한 뒤 flush 가 사용자의 `erdd/` 를 통째로 비운다.
+   * 그것은 무결성 검사에 걸릴 것이 없어 통과한 뒤 flush 가 사용자의 `.erdd/model/` 을 통째로 비운다.
    * 오류도 로그도 없는 조용한 데이터 손실이라 반드시 막아야 한다.
    *
    * ⚠️ **`model` 키가 없는 것과 `{}` 인 것은 손상 모양만 한 끗 다를 뿐 결과가 같다** — 둘 다 잠근다.

@@ -18,7 +18,7 @@ const draftOf = (over: Partial<Draft> = {}): Draft => ({
 
 /** 라우터를 거치지 않아야 담을 수 있는 모양을 직접 만든다. */
 async function writeRaw(cwd: string, body: string): Promise<void> {
-  await mkdir(join(cwd, '.erdd'), { recursive: true })
+  await mkdir(join(cwd, '.erdd/local'), { recursive: true })
   await writeFile(join(cwd, DRAFT_FILE), body, 'utf8')
 }
 
@@ -45,13 +45,13 @@ describe('draft', () => {
     const cwd = await dir()
     await writeDraft(cwd, draftOf())
     await writeDraft(cwd, draftOf({ seq: 8 }))
-    expect(await readdir(join(cwd, '.erdd'))).toEqual(['draft.json'])
+    expect(await readdir(join(cwd, '.erdd/local'))).toEqual(['draft.json'])
   })
 
   /**
    * 🔥 **드래프트 복원에서 가장 중요한 방어다.** 반쪽짜리 `model` 을 그대로 얹으면
    * `{ ...createEmptyModel(), ...model }` 정규화가 「유효한 빈 모델」을 만들고, 그것은 무결성
-   * 검사에 걸릴 것이 없어 통과한 뒤 **다음 저장이 사용자의 `erdd/` 를 통째로 비운다.**
+   * 검사에 걸릴 것이 없어 통과한 뒤 **다음 저장이 사용자의 `.erdd/model/` 을 통째로 비운다.**
    * `snapshots.ts` 의 `snapshotModel` 이 막는 것과 같은 사고이고 **더 나쁘다** — 스냅샷은
    * 사용자가 복원을 눌러야 닿지만 드래프트는 기동 시 자동으로 얹힌다.
    *

@@ -80,7 +80,7 @@ describe('push', () => {
   it('파일 수정을 op로 만들어 expectedSeq와 함께 보낸다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -98,7 +98,7 @@ describe('push', () => {
   it('충돌이 있으면 model.push를 부르지 않고 1로 끝난다', async () => {
     const server = fullModel()
     await seed(server) // base = 원래 서버 상태
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -133,7 +133,7 @@ describe('push', () => {
     const server = fullModel()
     await seed(server)
     // SKILL.md가 시키는 개명 — 파일명은 그대로 두고 파일 안의 name만 고친다.
-    const path = join(dir, 'erdd/tables/MBR_DTL.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR_DTL.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8'))
@@ -151,7 +151,10 @@ describe('push', () => {
       conflicts: Array<{ entityId: string; path: string }>
     }
     expect(payload.conflicts).toHaveLength(1)
-    expect(payload.conflicts[0]).toMatchObject({ entityId: 'c6', path: 'erdd/tables/MBR_DTL.yaml' })
+    expect(payload.conflicts[0]).toMatchObject({
+      entityId: 'c6',
+      path: '.erdd/model/tables/MBR_DTL.yaml',
+    })
   })
 
   /**
@@ -167,7 +170,7 @@ describe('push', () => {
   it('충돌 갈래의 사람용 출력은 renderConflicts를 거친다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -189,7 +192,7 @@ describe('push', () => {
   it('삭제가 있으면 확인을 받고, 거절하면 CANCELLED로 끝난다', async () => {
     const server = fullModel()
     await seed(server)
-    await rm(join(dir, 'erdd/tables/MBR_DTL.yaml'))
+    await rm(join(dir, '.erdd/model/tables/MBR_DTL.yaml'))
     const { client, pushCalls } = stub(server)
     const code = await push({
       cwd: dir,
@@ -207,7 +210,7 @@ describe('push', () => {
   it('성공하면 트리와 base를 서버 상태로 다시 쓴다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -226,7 +229,7 @@ describe('push', () => {
     })
     expect(await push({ cwd: dir, json: true, yes: true, strict: false, client })).toBe(0)
 
-    const base = JSON.parse(await readFile(join(dir, '.erdd/base.json'), 'utf8')) as Record<
+    const base = JSON.parse(await readFile(join(dir, '.erdd/local/base.json'), 'utf8')) as Record<
       string,
       unknown
     >
@@ -236,7 +239,7 @@ describe('push', () => {
   it('반영 성공 후 파일 갱신(syncDown)이 실패하면 커밋됐음을 알리고 재전송하지 않는다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -274,7 +277,7 @@ describe('push', () => {
     // model.push를 한 번 더 보낸다. syncDown 이후는 재시도 대상이 아니어야 한다.
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -305,7 +308,7 @@ describe('push', () => {
   it('CONFLICT를 한 번 만나면 다시 계산해 재시도한다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -327,7 +330,7 @@ describe('push', () => {
   it('CONFLICT 재시도는 계획을 다시 계산한다 — 두 번째 model.push는 새 expectedSeq를 보낸다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -357,7 +360,7 @@ describe('push', () => {
   it('두 번 연속 CONFLICT면 실패한다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -373,14 +376,14 @@ describe('push', () => {
     expect(JSON.parse(out.join(''))).toMatchObject({ error: { code: 'CONFLICT' } })
   })
 
-  it('erdd/를 통째로 지운 상태는 전체 삭제로 해석하지 않는다', async () => {
+  it('.erdd/model/를 통째로 지운 상태는 전체 삭제로 해석하지 않는다', async () => {
     const server = fullModel()
     await seed(server)
-    await rm(join(dir, 'erdd'), { recursive: true })
+    await rm(join(dir, '.erdd/model'), { recursive: true })
     const { client, pushCalls } = stub(server)
     expect(await push({ cwd: dir, json: true, yes: true, strict: false, client })).toBe(1)
     expect(pushCalls).toHaveLength(0)
-    expect(out.join('')).toContain('erdd/ 아래에 파일이 없습니다')
+    expect(out.join('')).toContain('.erdd/model/ 아래에 파일이 없습니다')
   })
 
   it('base가 없으면 pull을 안내한다', async () => {
@@ -517,7 +520,7 @@ describe('push', () => {
   it('-m으로 받은 요약이 하이픈으로 시작해도 그대로 model.push의 summary가 된다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -538,7 +541,7 @@ describe('push', () => {
   it('--message로 받은 요약도 그대로 summary가 된다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -556,7 +559,7 @@ describe('push', () => {
   it('-m ""(빈 요약)은 서버 스키마에 걸리기 전에 자동 요약으로 대체한다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -578,8 +581,8 @@ describe('push', () => {
     const server = fullModel()
     await seed(server)
     const { tree } = modelToFiles(server)
-    tree['erdd/tables/PAY.yaml'] = {
-      ...(tree['erdd/tables/MBR_DTL.yaml'] as Record<string, unknown>),
+    tree['.erdd/model/tables/PAY.yaml'] = {
+      ...(tree['.erdd/model/tables/MBR_DTL.yaml'] as Record<string, unknown>),
       name: 'PAY',
       logicalName: '결제',
     }
@@ -589,7 +592,7 @@ describe('push', () => {
     expect(await push({ cwd: dir, json: true, yes: true, strict: false, client })).toBe(1)
     expect(pushCalls).toHaveLength(0)
     expect(out.join('')).toContain('tb3')
-    expect(out.join('')).toContain('erdd/tables/PAY.yaml')
+    expect(out.join('')).toContain('.erdd/model/tables/PAY.yaml')
   })
 
   it('model.push가 CONFLICT가 아닌 이유로 실패하면 반영 여부를 모른다고 알린다', async () => {
@@ -598,7 +601,7 @@ describe('push', () => {
     // 반영 여부 자체는 여전히 모른다 — 성공으로 뭉뚱그리지 않고 그 사실을 그대로 알려야 한다.
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -631,7 +634,7 @@ describe('push', () => {
     // 만료된 사용자가 인증 오류 대신 "반영 여부를 확인할 수 없습니다"를 읽게 된다.
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -656,7 +659,7 @@ describe('push', () => {
   it('model.push가 CONFLICT가 아닌 이유로 실패하면 사람용 문구가 확인 방법을 알려 준다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -682,7 +685,7 @@ describe('push', () => {
     // 다른 표기를 쓰는 회귀를 이 테스트가 잡을 수 있다(따로 검증하면 한쪽만 옳아도 통과한다).
     const original = fullModel()
     await seed(original)
-    await rm(join(dir, 'erdd/tables/MBR_DTL.yaml'))
+    await rm(join(dir, '.erdd/model/tables/MBR_DTL.yaml'))
 
     const server = fullModel()
     delete server.domains['d1']
@@ -711,7 +714,7 @@ describe('push', () => {
     // 경로는 어느 테스트도 지나가지 않아, 항상 CANCELLED를 던지는 회귀도 전부 통과한다.
     const server = fullModel()
     await seed(server)
-    await rm(join(dir, 'erdd/tables/MBR_DTL.yaml'))
+    await rm(join(dir, '.erdd/model/tables/MBR_DTL.yaml'))
     const { client, pushCalls } = stub(server, { pushImpl: applyingPush(server, 2) })
     let asked: string | null = null
     const code = await push({
@@ -797,11 +800,11 @@ describe('push', () => {
     // 파일이 아니라 commands.test.ts의 pull·status·validate가 맡는다**(실측: sync-down.ts의
     // writeTree 호출을 무력화하면 push.test.ts는 전부 통과하고 commands.test.ts만 실패한다).
     // 같은 파일의 '성공하면 트리와 base를 서버 상태로 다시 쓴다'는 제목과 달리
-    // `.erdd/base.json`만 단언하므로 트리 쓰기의 근거가 되지 못한다.
+    // `.erdd/local/base.json`만 단언하므로 트리 쓰기의 근거가 되지 못한다.
     const server = fullModel()
     await seed(server)
     await writeFile(
-      join(dir, 'erdd/tables/PAY.yaml'),
+      join(dir, '.erdd/model/tables/PAY.yaml'),
       'name: PAY\nlogicalName: 결제\ncolumns:\n  - name: PAY_NO\n    logicalName: 결제번호\n    type: BIGINT\n    pk: true\n    nullable: false\n',
     )
 
@@ -812,7 +815,7 @@ describe('push', () => {
     const sent = (pushCalls[0] as { ops: Op[] }).ops
     const created = sent.find((o) => o.entity === 'table' && o.action === 'create')
     if (created === undefined) throw new Error('table create op가 sent에 없다')
-    const file = await readFile(join(dir, 'erdd/tables/PAY.yaml'), 'utf8')
+    const file = await readFile(join(dir, '.erdd/model/tables/PAY.yaml'), 'utf8')
     expect(file).toContain(created.entityId) // 발급된 id가 파일에 채워졌다
 
     // 두 번째 push — 파일의 id가 서버 엔티티를 가리키므로 아무 op도 나오지 않는다.
@@ -826,7 +829,7 @@ describe('push', () => {
     // 나오면 이 CLI의 주 소비자(에이전트)가 원인을 알 수 없다.
     const server = fullModel()
     await seed(server)
-    await rm(join(dir, 'erdd/tables/MBR_DTL.yaml'))
+    await rm(join(dir, '.erdd/model/tables/MBR_DTL.yaml'))
     const { client, pushCalls } = stub(server)
     const code = await push({ cwd: dir, json: true, yes: false, strict: false, client })
     expect(code).toBe(1)
@@ -837,7 +840,7 @@ describe('push', () => {
   it('-m 뒤에 실제 플래그(--json)가 오면 값 없음으로 보고 자동 요약을 쓴다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -856,12 +859,12 @@ describe('push', () => {
   /** MBR 테이블에 id 없는 컬럼을 하나 더한다 — 계획에 create가 하나 생긴다. */
   const addNewColumn = async (name = 'NEW_COL'): Promise<void> => {
     const tree = await readTree(dir)
-    const mbr = tree['erdd/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
+    const mbr = tree['.erdd/model/tables/MBR.yaml'] as { columns: Record<string, unknown>[] }
     mbr.columns.push({ name, logicalName: '새컬럼', type: 'INT' })
     await writeTree(dir, tree)
   }
 
-  /** erdd/ 아래 파일들의 **원문**. readTree(파싱 결과)는 재작성 자체를 구별하지 못한다. */
+  /** .erdd/model/ 아래 파일들의 **원문**. readTree(파싱 결과)는 재작성 자체를 구별하지 못한다. */
   const rawTree = async (): Promise<Record<string, string>> => {
     const out: Record<string, string> = {}
     for (const rel of Object.keys(await readTree(dir))) {
@@ -953,7 +956,7 @@ describe('push', () => {
     const server = fullModel()
     await seed(server)
     await writeFile(
-      join(dir, 'erdd/tables/새테이블.yaml'),
+      join(dir, '.erdd/model/tables/새테이블.yaml'),
       stringifyYaml({
         name: 'NEWTBL',
         logicalName: '새테이블',
@@ -970,11 +973,13 @@ describe('push', () => {
     })
     expect(await push({ cwd: dir, json: true, yes: true, strict: false, client })).toBe(1)
 
-    const written = parseYaml(await readFile(join(dir, 'erdd/tables/새테이블.yaml'), 'utf8')) as {
+    const written = parseYaml(
+      await readFile(join(dir, '.erdd/model/tables/새테이블.yaml'), 'utf8'),
+    ) as {
       id?: string
     }
     expect(typeof written.id).toBe('string')
-    await expect(readFile(join(dir, 'erdd/tables/NEWTBL.yaml'), 'utf8')).rejects.toThrow()
+    await expect(readFile(join(dir, '.erdd/model/tables/NEWTBL.yaml'), 'utf8')).rejects.toThrow()
   })
 
   it('CONFLICT로 다시 계산해도 신규 id가 바뀌지 않는다', async () => {
@@ -995,7 +1000,9 @@ describe('push', () => {
     expect(createdColumnId(pushCalls, 1)).toBe(createdColumnId(pushCalls, 0))
     // 기록은 첫 시도에서 일어났고 두 번째 reserveIds는 쓸 것이 없어 빈 배열을 돌려준다.
     // 시도마다 덮어쓰면 여기가 []가 되어, "파일에 기록해 두었다"는 문구와 봉투가 어긋난다.
-    expect(lastJson<{ reservedFiles: string[] }>().reservedFiles).toEqual(['erdd/tables/MBR.yaml'])
+    expect(lastJson<{ reservedFiles: string[] }>().reservedFiles).toEqual([
+      '.erdd/model/tables/MBR.yaml',
+    ])
   })
 
   it('CONFLICT 재계산에서 충돌이 나면 이미 기록한 파일을 봉투에 싣는다', async () => {
@@ -1003,7 +1010,7 @@ describe('push', () => {
     // 워킹트리는 이미 재작성됐는데 봉투가 말하지 않으면 --json 소비자가 알 길이 없다.
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 로컬'),
@@ -1026,7 +1033,7 @@ describe('push', () => {
     const payload = lastJson<{ ok: boolean; conflicts: unknown[]; reservedFiles: string[] }>()
     expect(payload.ok).toBe(false)
     expect(payload.conflicts.length).toBeGreaterThan(0)
-    expect(payload.reservedFiles).toEqual(['erdd/tables/MBR.yaml'])
+    expect(payload.reservedFiles).toEqual(['.erdd/model/tables/MBR.yaml'])
   })
 
   it('CONFLICT 재계산에서 op 상한을 넘어도 이미 기록한 파일을 알린다', async () => {
@@ -1079,15 +1086,15 @@ describe('push', () => {
     }>()
     expect(payload.error.code).toBe('VALIDATION')
     expect(payload.error.message).toContain(String(MAX_OPS_PER_MUTATION))
-    expect(payload.error.reservedFiles).toEqual(['erdd/tables/MBR.yaml'])
+    expect(payload.error.reservedFiles).toEqual(['.erdd/model/tables/MBR.yaml'])
   })
 
   it('삭제 확인에서 취소하면 파일에 아무것도 기록하지 않는다', async () => {
     const original = fullModel()
     await seed(original)
-    await rm(join(dir, 'erdd/tables/MBR_DTL.yaml')) // 삭제를 만든다
+    await rm(join(dir, '.erdd/model/tables/MBR_DTL.yaml')) // 삭제를 만든다
     await addNewColumn() // 신규 항목도 함께 만든다
-    await markUntouched('erdd/tables/MBR.yaml') // 기록 대상 파일에 표식을 남긴다
+    await markUntouched('.erdd/model/tables/MBR.yaml') // 기록 대상 파일에 표식을 남긴다
     const before = await rawTree()
 
     const { client, pushCalls } = stub(fullModel())
@@ -1110,7 +1117,7 @@ describe('push', () => {
     // 새 id를 발급해 사본 문제가 부활한다. 그 선택을 고정한다.
     const original = fullModel()
     await seed(original)
-    await rm(join(dir, 'erdd/tables/MBR_DTL.yaml')) // 삭제 확인을 부르는 변경
+    await rm(join(dir, '.erdd/model/tables/MBR_DTL.yaml')) // 삭제 확인을 부르는 변경
     await addNewColumn() // 기록할 신규 항목
 
     let attempt = 0
@@ -1139,7 +1146,7 @@ describe('push', () => {
     expect(pushCalls).toHaveLength(1)
     expect(lastJson<{ error: { code: string } }>().error.code).toBe('CANCELLED')
 
-    const mbr = parseYaml(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')) as {
+    const mbr = parseYaml(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')) as {
       columns: Array<{ name: string; id?: string }>
     }
     const created = mbr.columns.find((c) => c.name === 'NEW_COL')
@@ -1150,13 +1157,13 @@ describe('push', () => {
     const original = fullModel()
     await seed(original)
     // 같은 필드를 로컬과 서버가 서로 다르게 고친다.
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 로컬'),
     )
     await addNewColumn()
-    await markUntouched('erdd/tables/MBR.yaml')
+    await markUntouched('.erdd/model/tables/MBR.yaml')
     const before = await rawTree()
 
     const server = fullModel()
@@ -1171,7 +1178,7 @@ describe('push', () => {
   it('보낼 변경이 없으면 파일에 아무것도 기록하지 않는다', async () => {
     const server = fullModel()
     await seed(server)
-    await markUntouched('erdd/tables/MBR.yaml')
+    await markUntouched('.erdd/model/tables/MBR.yaml')
     const before = await rawTree()
 
     const { client } = stub(server)
@@ -1189,7 +1196,7 @@ describe('push', () => {
     const server = fullModel()
     await seed(server)
     await addNewColumn()
-    const target = join(dir, 'erdd/tables/MBR.yaml')
+    const target = join(dir, '.erdd/model/tables/MBR.yaml')
     await chmod(target, 0o444)
 
     // 앞의 expect가 실패해도 권한은 되돌린다 — 되돌리지 않으면 이 테스트의 실패가
@@ -1202,7 +1209,7 @@ describe('push', () => {
       expect(pushCalls).toHaveLength(0)
       const payload = lastJson<{ error: { code: string; message: string } }>()
       expect(payload.error.code).toBe('VALIDATION')
-      expect(payload.error.message).toContain('erdd/tables/MBR.yaml')
+      expect(payload.error.message).toContain('.erdd/model/tables/MBR.yaml')
       expect(payload.error.message).toContain('쓰기 권한')
     } finally {
       await chmod(target, 0o644)
@@ -1217,7 +1224,7 @@ describe('push', () => {
     await seed(server)
     await addNewColumn() // reserveIds가 실제로 비교를 하도록 신규 항목을 만든다
     await writeFile(
-      join(dir, 'erdd/tables/CYC.yaml'),
+      join(dir, '.erdd/model/tables/CYC.yaml'),
       '&root\nname: CYC\nlogicalName: 순환\ncolumns: []\nself: *root\n',
       'utf8',
     )
@@ -1227,7 +1234,7 @@ describe('push', () => {
     expect(pushCalls).toHaveLength(0) // 서버로 아무것도 나가지 않는다
     const payload = lastJson<{ error: { code: string; message: string } }>()
     expect(payload.error.code).toBe('VALIDATION')
-    expect(payload.error.message).toContain('erdd/tables/CYC.yaml')
+    expect(payload.error.message).toContain('.erdd/model/tables/CYC.yaml')
     expect(payload.error.message).toContain('순환 참조')
   })
 
@@ -1238,7 +1245,9 @@ describe('push', () => {
 
     const { client } = stub(server, { pushImpl: applyingPush(server, 2) })
     expect(await push({ cwd: dir, json: true, yes: true, strict: false, client })).toBe(0)
-    expect(lastJson<{ reservedFiles: string[] }>().reservedFiles).toEqual(['erdd/tables/MBR.yaml'])
+    expect(lastJson<{ reservedFiles: string[] }>().reservedFiles).toEqual([
+      '.erdd/model/tables/MBR.yaml',
+    ])
   })
 
   it('반영 여부 불명 문구가 다시 push해도 안전하다고 알린다', async () => {
@@ -1268,7 +1277,7 @@ describe('push', () => {
     // git diff로 확인하러 간다. 결론("다시 push하면 수렴한다")은 두 갈래 모두에서 참이다.
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -1300,7 +1309,7 @@ describe('push', () => {
     }
     // 옛 CLI 가 쓴 트리 — origins.yaml 이 없다.
     const { tree } = modelToFiles(server)
-    delete tree['erdd/origins.yaml']
+    delete tree['.erdd/model/origins.yaml']
     await writeTree(dir, tree)
     await writeBase(dir, tree)
     const { client } = stub(server)
@@ -1326,7 +1335,7 @@ describe('push', () => {
     }
     await seed(server)
     // 로컬이 출처를 잃었다(예: 출처를 모르는 옛 스냅샷 복원) — 사전 파일은 그대로다.
-    await rm(join(dir, 'erdd/origins.yaml'))
+    await rm(join(dir, '.erdd/model/origins.yaml'))
 
     const { client, pushCalls } = stub(server)
     expect(await push({ cwd: dir, json: true, yes: true, strict: false, client })).toBe(0)
@@ -1383,7 +1392,7 @@ describe('push', () => {
       expect.objectContaining({
         reason: 'duplicate-origin',
         entityId: '018f6b0e-0000-7000-8000-0000000000b2',
-        path: 'erdd/words.yaml',
+        path: '.erdd/model/words.yaml',
       }),
     ])
     expect(plan.ops).toEqual([])
@@ -1404,9 +1413,9 @@ describe('push', () => {
     }
     // 옛 CLI 가 쓴 base — origins.yaml 이 없다. 로컬은 그 단어를 지웠다.
     const { tree } = modelToFiles(server)
-    delete tree['erdd/origins.yaml']
+    delete tree['.erdd/model/origins.yaml']
     await writeBase(dir, tree)
-    await writeTree(dir, { ...tree, 'erdd/words.yaml': { words: [] } })
+    await writeTree(dir, { ...tree, '.erdd/model/words.yaml': { words: [] } })
     const { client } = stub(server)
     const plan = await buildPlan(
       dir,

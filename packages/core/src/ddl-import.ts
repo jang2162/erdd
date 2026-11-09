@@ -71,7 +71,7 @@ export type DdlImportPlan = {
    *
    * ⚠️ **적용은 `applyDdlImport` 밖이다.** 프로젝트 설정은 op 로그 밖이라 실행 취소가
    * 닿지 않는다 — 모델 변경에 섞으면 되돌리기가 반쪽이 된다(설계 §5.5-3).
-   * 웹은 체크박스 + `project.update`, CLI 는 `erdd.config.yaml` 되쓰기로 **따로** 반영한다.
+   * 웹은 체크박스 + `project.update`, CLI 는 `.erdd/config.yaml` 되쓰기로 **따로** 반영한다.
    */
   tableOptions: string | null
   opCountEstimate: number

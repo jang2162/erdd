@@ -10,9 +10,9 @@ export function pull(ctx: CommandCtx): Promise<number> {
     const connection = requireConnection(config)
     const client = await clientFor(ctx)
 
-    // 로컬 변경 확인. base 가 없으면 erdd/ 의 파일 전부를 변경으로 본다 — 기준선 없이 연결된
-    // 상태(init --project 직후, init --create 이관이 끊긴 뒤)에서 확인 없이 erdd/ 를 비우던 경로를
-    // 막는다. erdd/ 가 비어 있으면(진짜 최초 pull) 잃을 것이 없어 묻지 않는다.
+    // 로컬 변경 확인. base 가 없으면 .erdd/model/ 의 파일 전부를 변경으로 본다 — 기준선 없이 연결된
+    // 상태(init --project 직후, init --create 이관이 끊긴 뒤)에서 확인 없이 .erdd/model/ 을 비우던 경로를
+    // 막는다. .erdd/model/ 이 비어 있으면(진짜 최초 pull) 잃을 것이 없어 묻지 않는다.
     if (!ctx.yes) {
       const changes = diffTrees((await readBase(ctx.cwd)) ?? {}, await readTree(ctx.cwd))
       const touched = [...changes.added, ...changes.modified, ...changes.deleted]

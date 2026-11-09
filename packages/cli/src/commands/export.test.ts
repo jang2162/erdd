@@ -129,7 +129,7 @@ describe('export', () => {
     })
     expect(code).toBe(0)
     expect(err.join('')).toContain('oracle')
-    expect(err.join('')).toContain('erdd.config.yaml')
+    expect(err.join('')).toContain('.erdd/config.yaml')
   })
 
   it('ddlWarnings 는 stderr 로 낸다 — stdout 파이프를 오염시키지 않는다', async () => {
@@ -171,7 +171,7 @@ describe('export', () => {
   it('파일 파싱 오류면 validate 와 같은 봉투로 1로 끝난다', async () => {
     await seedPulled(dir, model())
     const tree = await readTree(dir)
-    ;(tree['erdd/tables/MBR.yaml'] as Record<string, unknown>)['group'] = '없는그룹'
+    ;(tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>)['group'] = '없는그룹'
     await writeTree(dir, tree)
     out.length = 0
     const code = await exportCommand({ cwd: dir, json: true, ...base, format: 'ddl' })
@@ -188,7 +188,7 @@ describe('export', () => {
  * 따로 단언한다(설계 §5.4·§8.2). 웹 `export-dialog` 에도 짝이 되는 단언이 있다.
  */
 describe('export — 테이블 옵션 배선', () => {
-  it('erdd.config.yaml 의 테이블 옵션이 DDL 에 나간다', async () => {
+  it('.erdd/config.yaml 의 테이블 옵션이 DDL 에 나간다', async () => {
     await writeConfig(dir, {
       ...TEST_CONFIG,
       dialects: ['mysql'],

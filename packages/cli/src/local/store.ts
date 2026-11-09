@@ -11,6 +11,7 @@ import {
   layoutFromModel,
   modelToFiles,
   OpApplyError,
+  TREE_ROOT,
   validateModelIntegrity,
   type FileTree,
   type LayoutData,
@@ -24,7 +25,7 @@ import {
 import { canonical, readTree, writeTreeChanges } from '../tree.js'
 import { readDraft, removeDraft, writeDraft, type Draft } from './draft.js'
 
-export const LAYOUT_FILE = 'erdd/layout.yaml'
+export const LAYOUT_FILE = `${TREE_ROOT}/layout.yaml`
 const WRITE_DEBOUNCE_MS = 300
 
 export class LocalStoreError extends Error {}
@@ -262,7 +263,7 @@ export class FileStore {
    *
    * 읽는 사이에 편집이 커밋되면 그 결과는 낡은 것이라 확정할 수 없다(`#commitLoad` 참조).
    * **그렇다고 버리기만 하면 그 로드가 들고 온 「밖의 변경」이 통째로 사라진다** — 그 사이
-   * 에이전트가 만든 `erdd/tables/*.yaml` 이 메모리 모델에 영영 못 들어오고, 화면에도 안 뜬다.
+   * 에이전트가 만든 `.erdd/model/tables/*.yaml` 이 메모리 모델에 영영 못 들어오고, 화면에도 안 뜬다.
    * 그래서 **버린 뒤 다시 읽는다.**
    *
    * 겹친 편집을 만나면 **그냥 다시 읽는다.** 옛 구현은 다시 읽기 전에 대기 중인 편집을 먼저
@@ -276,7 +277,7 @@ export class FileStore {
       if (!stale) return state
       // 재시도 상한. 편집이 끊임없이 들어오면(드래그) 언제까지고 겹칠 수 있다.
       // ⚠️ **그때 결과를 버리지 않고 `#external` 을 세운다.** 옛 구현은 버려도 「자기 flush 가
-      // 다시 감시를 깨운다」가 회수해 줬는데, 편집이 더 이상 `erdd/` 를 쓰지 않으므로 그 회수
+      // 다시 감시를 깨운다」가 회수해 줬는데, 편집이 더 이상 `.erdd/model/` 을 쓰지 않으므로 그 회수
       // 경로가 사라졌다 — 버리면 이 로드가 들고 온 밖의 변경 알림이 통째로 증발한다. 편집이
       // 쉼 없이 들어오는 중이면 어차피 곧 미저장이므로 「미저장 + 외부 변경」과 같은 처리다.
       if (attempt >= MAX_LOAD_ATTEMPTS) {
@@ -302,7 +303,7 @@ export class FileStore {
     try {
       tree = await readTree(this.#cwd)
     } catch (err) {
-      return fail([{ path: 'erdd/', message: (err as Error).message }])
+      return fail([{ path: `${TREE_ROOT}/`, message: (err as Error).message }])
     }
 
     // newId 를 넘겨 **처음부터 최종 id 로** 조립한다. 나중에 리맵하면 참조 필드 하나만
@@ -314,7 +315,7 @@ export class FileStore {
 
     const issues = validateModelIntegrity(result.model)
     if (issues.length > 0) {
-      return fail(issues.map((i) => ({ path: 'erdd/', message: i.message })))
+      return fail(issues.map((i) => ({ path: `${TREE_ROOT}/`, message: i.message })))
     }
 
     // 발급한 id 를 파일에 되쓴다. 안 쓰면 다음 로드가 또 새 id 를 발급해 같은 테이블이
@@ -500,7 +501,7 @@ export class FileStore {
   /**
    * 대기 중인 **드래프트** 쓰기를 지금 끝낸다. 프로세스 종료 전에 반드시 부른다.
    *
-   * ⚠️ 여기서 쓰는 대상은 `.erdd/draft.json` 이다 — `erdd/` 에 쓰지 않는다. 사용자의 편집이
+   * ⚠️ 여기서 쓰는 대상은 `.erdd/local/draft.json` 이다 — `.erdd/model/` 에 쓰지 않는다. 사용자의 편집이
    * 파일에 닿는 것은 `save()` 뿐이다.
    *
    * `#dirty` 를 여기서 **다시 계산한다.** 내용 비교 비용(`modelToFiles` 한 번)이 드는 유일한

@@ -19,12 +19,12 @@ beforeEach(async () => {
 })
 
 const TREE = {
-  'erdd/tables/MBR.yaml': { id: 'tb1', name: 'MBR', columns: [] },
-  'erdd/groups.yaml': { groups: [] },
-  'erdd/words.yaml': { words: [] },
-  'erdd/terms.yaml': { terms: [] },
-  'erdd/domains.yaml': { domains: [] },
-  'erdd/custom-fields.yaml': { customFields: [] },
+  '.erdd/model/tables/MBR.yaml': { id: 'tb1', name: 'MBR', columns: [] },
+  '.erdd/model/groups.yaml': { groups: [] },
+  '.erdd/model/words.yaml': { words: [] },
+  '.erdd/model/terms.yaml': { terms: [] },
+  '.erdd/model/domains.yaml': { domains: [] },
+  '.erdd/model/custom-fields.yaml': { customFields: [] },
 }
 
 describe('tree', () => {
@@ -35,28 +35,28 @@ describe('tree', () => {
 
   it('YAML로 쓴다', async () => {
     await writeTree(dir, TREE)
-    const raw = await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')
+    const raw = await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')
     expect(raw).toContain('name: MBR')
     expect(raw).not.toContain('"name"')
   })
 
   it('이번 트리에 없는 테이블 파일을 지운다', async () => {
     await writeTree(dir, TREE)
-    await writeFile(join(dir, 'erdd/tables/GONE.yaml'), 'id: x\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/GONE.yaml'), 'id: x\n', 'utf8')
     const { deleted } = await writeTree(dir, TREE)
-    expect(deleted).toEqual(['erdd/tables/GONE.yaml'])
-    expect(await readdir(join(dir, 'erdd/tables'))).toEqual(['MBR.yaml'])
+    expect(deleted).toEqual(['.erdd/model/tables/GONE.yaml'])
+    expect(await readdir(join(dir, '.erdd/model/tables'))).toEqual(['MBR.yaml'])
   })
 
   it('소유하지 않은 파일은 지우지 않는다', async () => {
     await writeTree(dir, TREE)
-    await mkdir(join(dir, 'erdd/docs'), { recursive: true })
-    await writeFile(join(dir, 'erdd/docs/note.md'), '메모\n', 'utf8')
-    await writeFile(join(dir, 'erdd/README.md'), '읽어줘\n', 'utf8')
+    await mkdir(join(dir, '.erdd/model/docs'), { recursive: true })
+    await writeFile(join(dir, '.erdd/model/docs/note.md'), '메모\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/README.md'), '읽어줘\n', 'utf8')
     const { deleted } = await writeTree(dir, TREE)
     expect(deleted).toEqual([])
-    expect(await readFile(join(dir, 'erdd/docs/note.md'), 'utf8')).toBe('메모\n')
-    expect(await readFile(join(dir, 'erdd/README.md'), 'utf8')).toBe('읽어줘\n')
+    expect(await readFile(join(dir, '.erdd/model/docs/note.md'), 'utf8')).toBe('메모\n')
+    expect(await readFile(join(dir, '.erdd/model/README.md'), 'utf8')).toBe('읽어줘\n')
   })
 
   it('diffTrees가 추가·수정·삭제를 가른다', () => {
@@ -77,15 +77,18 @@ describe('tree', () => {
     const cyclic: Record<string, unknown> = { name: 'CYC' }
     cyclic['self'] = cyclic
     expect(() =>
-      diffTrees({ 'erdd/tables/CYC.yaml': { name: 'CYC' } }, { 'erdd/tables/CYC.yaml': cyclic }),
+      diffTrees(
+        { '.erdd/model/tables/CYC.yaml': { name: 'CYC' } },
+        { '.erdd/model/tables/CYC.yaml': cyclic },
+      ),
     ).toThrow(CliError)
     try {
-      canonical(cyclic, 'erdd/tables/CYC.yaml')
+      canonical(cyclic, '.erdd/model/tables/CYC.yaml')
       expect.unreachable('순환 참조인데 던지지 않았다')
     } catch (err) {
       expect(err).toBeInstanceOf(CliError)
       expect((err as CliError).code).toBe('VALIDATION')
-      expect((err as CliError).message).toContain('erdd/tables/CYC.yaml')
+      expect((err as CliError).message).toContain('.erdd/model/tables/CYC.yaml')
     }
   })
 
@@ -93,38 +96,44 @@ describe('tree', () => {
     // alias가 늘 순환인 것은 아니다 — 두 자리가 같은 값을 나눠 쓰기만 하는 파일은 walk가
     // 정상 종료한다. "이미 본 것 전부"를 순환으로 세면 지금 도는 파일이 막힌다.
     const shared = { postgresql: 'BIGINT' }
-    expect(canonical({ a: shared, b: shared }, 'erdd/domains.yaml')).toBe(
-      canonical({ a: { postgresql: 'BIGINT' }, b: { postgresql: 'BIGINT' } }, 'erdd/domains.yaml'),
+    expect(canonical({ a: shared, b: shared }, '.erdd/model/domains.yaml')).toBe(
+      canonical(
+        { a: { postgresql: 'BIGINT' }, b: { postgresql: 'BIGINT' } },
+        '.erdd/model/domains.yaml',
+      ),
     )
   })
 
   it('대소문자만 다른 이름으로 바뀌어도 새 파일이 남는다', async () => {
     await writeTree(dir, {
       ...TREE,
-      'erdd/tables/MBR.yaml': { id: 'tb1', name: 'MBR', columns: [] },
+      '.erdd/model/tables/MBR.yaml': { id: 'tb1', name: 'MBR', columns: [] },
     })
     // 서버에서 MBR → mbr로 개명된 상황.
     const renamed = { ...TREE }
-    delete (renamed as Record<string, unknown>)['erdd/tables/MBR.yaml']
-    const next = { ...renamed, 'erdd/tables/mbr.yaml': { id: 'tb1', name: 'mbr', columns: [] } }
+    delete (renamed as Record<string, unknown>)['.erdd/model/tables/MBR.yaml']
+    const next = {
+      ...renamed,
+      '.erdd/model/tables/mbr.yaml': { id: 'tb1', name: 'mbr', columns: [] },
+    }
     await writeTree(dir, next)
     const after = await readTree(dir)
     // 대소문자 무시 파일시스템에서도 테이블 파일이 살아 있어야 한다.
-    const tablePaths = Object.keys(after).filter((p) => p.startsWith('erdd/tables/'))
+    const tablePaths = Object.keys(after).filter((p) => p.startsWith('.erdd/model/tables/'))
     expect(tablePaths).toHaveLength(1)
     expect(after[tablePaths[0]!]).toMatchObject({ id: 'tb1' })
   })
 
   it('.yaml로 끝나는 디렉터리가 있어도 최상위 파일 정리를 계속한다', async () => {
     await writeTree(dir, TREE)
-    await mkdir(join(dir, 'erdd/tables/WEIRD.yaml'), { recursive: true })
-    await writeFile(join(dir, 'erdd/tables/GONE.yaml'), 'id: x\n', 'utf8')
+    await mkdir(join(dir, '.erdd/model/tables/WEIRD.yaml'), { recursive: true })
+    await writeFile(join(dir, '.erdd/model/tables/GONE.yaml'), 'id: x\n', 'utf8')
     // 최상위 파일 하나가 빠진 트리 — 그것도 지워져야 한다.
     const partial = { ...TREE }
-    delete (partial as Record<string, unknown>)['erdd/terms.yaml']
+    delete (partial as Record<string, unknown>)['.erdd/model/terms.yaml']
     const { deleted } = await writeTree(dir, partial)
-    expect(deleted).toContain('erdd/tables/GONE.yaml')
-    expect(deleted).toContain('erdd/terms.yaml') // EISDIR로 중단되면 여기까지 못 온다
+    expect(deleted).toContain('.erdd/model/tables/GONE.yaml')
+    expect(deleted).toContain('.erdd/model/terms.yaml') // EISDIR로 중단되면 여기까지 못 온다
   })
 
   it('디스크를 거친 왕복이 모델을 보존한다', async () => {
@@ -322,7 +331,7 @@ describe('writeTreeChanges', () => {
     return calls
       .sort((a, b) => a[0] - b[0])
       .map(([, op]) => op.replace(`${dir}/`, ''))
-      .filter((op) => op.includes('erdd/'))
+      .filter((op) => op.includes('.erdd/model/'))
   }
 
   it('origins.yaml 은 쓰기든 삭제든 사전 내용 파일 뒤에 한다', async () => {
@@ -330,31 +339,31 @@ describe('writeTreeChanges', () => {
       origins: [{ id: 'w1', kind: 'word', library: 'L1', item: 'S1', version: 1, base: {} }],
     }
     const base = {
-      'erdd/words.yaml': { words: [{ id: 'w1', logicalName: '고객' }] },
-      'erdd/origins.yaml': origins,
+      '.erdd/model/words.yaml': { words: [{ id: 'w1', logicalName: '고객' }] },
+      '.erdd/model/origins.yaml': origins,
     }
     await writeTree(dir, base)
 
     vi.mocked(fsp.writeFile).mockClear()
     vi.mocked(fsp.rm).mockClear()
     const next = {
-      'erdd/words.yaml': { words: [{ id: 'w1', logicalName: '고객명' }] },
-      'erdd/origins.yaml': { origins: [{ ...origins.origins[0]!, version: 2 }] },
+      '.erdd/model/words.yaml': { words: [{ id: 'w1', logicalName: '고객명' }] },
+      '.erdd/model/origins.yaml': { origins: [{ ...origins.origins[0]!, version: 2 }] },
     }
     expect(await writeTreeChanges(dir, base, next)).toEqual({
-      written: ['erdd/origins.yaml', 'erdd/words.yaml'],
+      written: ['.erdd/model/origins.yaml', '.erdd/model/words.yaml'],
       deleted: [],
     })
-    expect(ops()).toEqual(['write erdd/words.yaml', 'write erdd/origins.yaml'])
+    expect(ops()).toEqual(['write .erdd/model/words.yaml', 'write .erdd/model/origins.yaml'])
 
     vi.mocked(fsp.writeFile).mockClear()
     vi.mocked(fsp.rm).mockClear()
-    const unlinked = { 'erdd/words.yaml': { words: [{ id: 'w1', logicalName: '고객' }] } }
+    const unlinked = { '.erdd/model/words.yaml': { words: [{ id: 'w1', logicalName: '고객' }] } }
     expect(await writeTreeChanges(dir, next, unlinked)).toEqual({
-      written: ['erdd/words.yaml'],
-      deleted: ['erdd/origins.yaml'],
+      written: ['.erdd/model/words.yaml'],
+      deleted: ['.erdd/model/origins.yaml'],
     })
-    expect(ops()).toEqual(['write erdd/words.yaml', 'rm erdd/origins.yaml'])
+    expect(ops()).toEqual(['write .erdd/model/words.yaml', 'rm .erdd/model/origins.yaml'])
     expect(await readTree(dir)).toEqual(unlinked)
   })
 })

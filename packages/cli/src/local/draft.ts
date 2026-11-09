@@ -39,7 +39,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
  *
  * 🔥 `ProjectModelSchema` 로 판정하는 것이 요점이다. 손으로 만든 모양 검사(`model` 키 유무)로는
  * 부족하다 — `{}` 가 그대로 통과해 `{ ...createEmptyModel(), ...model }` 정규화에서 「유효한 빈
- * 모델」이 되고, 무결성 검사에 걸릴 것이 없어 통과한 뒤 **다음 저장이 `erdd/` 를 통째로 비운다.**
+ * 모델」이 되고, 무결성 검사에 걸릴 것이 없어 통과한 뒤 **다음 저장이 `.erdd/model/` 을 통째로 비운다.**
  * `snapshots.ts` 의 같은 방어와 한 벌이고, 그쪽보다 위험하다 — 스냅샷은 사용자가 복원을 눌러야
  * 닿지만 드래프트는 기동 시 자동으로 얹힌다.
  *

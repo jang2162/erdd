@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi, afterEach } from 'vitest'
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createEmptyModel, type ProjectModel } from '@erdd/core'
@@ -119,8 +119,8 @@ describe('pull', () => {
     })
     expect(code).toBe(0)
     const tree = await readTree(dir)
-    expect(Object.keys(tree)).toContain('erdd/tables/MBR.yaml')
-    expect(JSON.parse(await readFile(join(dir, '.erdd/sync.json'), 'utf8'))).toMatchObject({
+    expect(Object.keys(tree)).toContain('.erdd/model/tables/MBR.yaml')
+    expect(JSON.parse(await readFile(join(dir, '.erdd/local/sync.json'), 'utf8'))).toMatchObject({
       revisionSeq: 42,
     })
     expect(JSON.parse(out.join(''))).toMatchObject({ revisionSeq: 42, tables: 1 })
@@ -144,7 +144,7 @@ describe('pull', () => {
         },
       }),
     })
-    const raw = await readFile(join(dir, 'erdd.config.yaml'), 'utf8')
+    const raw = await readFile(join(dir, '.erdd/config.yaml'), 'utf8')
     expect(raw).toContain('oracle')
     expect(raw).toContain('lower_snake')
   })
@@ -152,7 +152,7 @@ describe('pull', () => {
   it('로컬 변경이 있으면 확인을 받고, 거절하면 CANCELLED로 끝난다', async () => {
     await pull({ cwd: dir, json: true, yes: false, strict: false, client: stubClient() })
     out.length = 0
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'id: tb1\nname: CHANGED\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'id: tb1\nname: CHANGED\n', 'utf8')
     const confirm = vi.fn(async () => false)
     const code = await pull({
       cwd: dir,
@@ -165,12 +165,12 @@ describe('pull', () => {
     expect(confirm).toHaveBeenCalled()
     expect(code).toBe(1)
     expect(JSON.parse(out.join('')).error.code).toBe('CANCELLED')
-    expect(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')).toContain('CHANGED')
+    expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toContain('CHANGED')
   })
 
   it('--yes면 확인 없이 덮어쓴다', async () => {
     await pull({ cwd: dir, json: true, yes: false, strict: false, client: stubClient() })
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'id: tb1\nname: CHANGED\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'id: tb1\nname: CHANGED\n', 'utf8')
     const confirm = vi.fn(async () => false)
     const code = await pull({
       cwd: dir,
@@ -182,7 +182,7 @@ describe('pull', () => {
     })
     expect(confirm).not.toHaveBeenCalled()
     expect(code).toBe(0)
-    expect(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')).toContain('MBR')
+    expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toContain('MBR')
   })
 
   // 리뷰 초점 1 — syncDown 이 config 를 서버 값으로 통째로 새로 만들며 구독을 지우면 안 된다.
@@ -198,7 +198,7 @@ describe('pull', () => {
     expect((await readConfig(dir)).dictionaries).toEqual([{ id: 'L1', name: '표준' }])
   })
 
-  it('최초 pull은 erdd/ 가 비어 있으면 확인하지 않는다', async () => {
+  it('최초 pull은 .erdd/model/ 이 비어 있으면 확인하지 않는다', async () => {
     const confirm = vi.fn(async () => false)
     const code = await pull({
       cwd: dir,
@@ -212,14 +212,14 @@ describe('pull', () => {
     expect(code).toBe(0)
   })
 
-  // base 없이 연결된 상태(init --project 직후, 이관 실패 뒤)의 pull 이 확인 없이 erdd/ 를 비우면 안 된다.
-  describe('base 가 없어도 erdd/ 에 파일이 있으면', () => {
+  // base 없이 연결된 상태(init --project 직후, 이관 실패 뒤)의 pull 이 확인 없이 .erdd/model/ 을 비우면 안 된다.
+  describe('base 가 없어도 .erdd/model/ 에 파일이 있으면', () => {
     const LOCAL = 'words:\n  - logicalName: 주문\n    abbreviation: ORD\n'
     beforeEach(async () => {
       await writeTree(dir, {
-        'erdd/words.yaml': { words: [{ logicalName: '주문', abbreviation: 'ORD' }] },
+        '.erdd/model/words.yaml': { words: [{ logicalName: '주문', abbreviation: 'ORD' }] },
       })
-      await writeFile(join(dir, 'erdd/words.yaml'), LOCAL, 'utf8')
+      await writeFile(join(dir, '.erdd/model/words.yaml'), LOCAL, 'utf8')
     })
 
     it('비대화형이면 --yes 를 안내하며 CANCELLED 로 멈추고 파일을 건드리지 않는다', async () => {
@@ -235,9 +235,9 @@ describe('pull', () => {
       expect(error.code).toBe('CANCELLED')
       expect(error.message).toContain('--yes')
       expect(err.join('')).toContain('로컬 변경 1건이 덮어쓰기 됩니다:')
-      expect(err.join('')).toContain('  erdd/words.yaml')
-      expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toBe(LOCAL)
-      expect(Object.keys(await readTree(dir))).toEqual(['erdd/words.yaml'])
+      expect(err.join('')).toContain('  .erdd/model/words.yaml')
+      expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toBe(LOCAL)
+      expect(Object.keys(await readTree(dir))).toEqual(['.erdd/model/words.yaml'])
     })
 
     it('대화형이면 확인을 받고, 거절하면 사용자가 취소했습니다', async () => {
@@ -257,7 +257,7 @@ describe('pull', () => {
         code: 'CANCELLED',
         message: '사용자가 취소했습니다',
       })
-      expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toBe(LOCAL)
+      expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toBe(LOCAL)
     })
 
     it('--yes 면 확인 없이 서버 상태로 덮는다', async () => {
@@ -273,11 +273,12 @@ describe('pull', () => {
         }),
       ).toBe(0)
       expect(confirm).not.toHaveBeenCalled()
-      expect(Object.keys(await readTree(dir))).toContain('erdd/tables/MBR.yaml')
+      expect(Object.keys(await readTree(dir))).toContain('.erdd/model/tables/MBR.yaml')
     })
   })
 
   it('연결 설정이 없으면 pull이 NO_CONFIG로 실패한다', async () => {
+    await mkdir(join(dir, '.erdd'), { recursive: true })
     await writeFile(
       join(dir, CONFIG_FILE),
       [
@@ -307,9 +308,9 @@ describe('status', () => {
   it('파일을 고치면 modified로 잡는다', async () => {
     await pull({ cwd: dir, json: true, yes: false, strict: false, client: stubClient() })
     out.length = 0
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), 'id: tb1\nname: CHANGED\n', 'utf8')
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'id: tb1\nname: CHANGED\n', 'utf8')
     await status({ cwd: dir, json: true, yes: false, strict: false })
-    expect(JSON.parse(out.join('')).changes.modified).toEqual(['erdd/tables/MBR.yaml'])
+    expect(JSON.parse(out.join('')).changes.modified).toEqual(['.erdd/model/tables/MBR.yaml'])
   })
 
   it('status는 서버를 부르지 않는다', async () => {
@@ -336,7 +337,7 @@ describe('validate', () => {
   it('해소되지 않는 이름 참조는 parseErrors로 잡고 1로 끝난다', async () => {
     await pull({ cwd: dir, json: true, yes: false, strict: false, client: stubClient() })
     const tree = await readTree(dir)
-    ;(tree['erdd/tables/MBR.yaml'] as Record<string, unknown>)['group'] = '없는그룹'
+    ;(tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>)['group'] = '없는그룹'
     await writeTree(dir, tree)
     out.length = 0
     const code = await validate({ cwd: dir, json: true, yes: false, strict: false })
@@ -376,7 +377,7 @@ describe('validate', () => {
     // 객체를 두 자리에 놓는지까지 보려면 트리를 직접 만들지 말고 YAML 원문을 써야 한다.
     await pull({ cwd: dir, json: true, yes: false, strict: false, client: stubClient() })
     await writeFile(
-      join(dir, 'erdd/tables/MBR.yaml'),
+      join(dir, '.erdd/model/tables/MBR.yaml'),
       'id: tb1\nname: MBR\nlogicalName: 회원\ncolumns:\n  - &c\n    id: c1\n    name: MBR_NO\n    logicalName: 회원번호\n    type: BIGINT\n  - *c\n',
       'utf8',
     )
@@ -494,7 +495,7 @@ describe('validate 경고 좌표', () => {
     await validate({ cwd: dir, json: false, yes: false, strict: false })
     // 경로가 줄 머리에 오고 뒤에 라벨·메시지가 붙는다 — 경로를 그대로 복사해 열 수 있어야 한다.
     expect(out.join('')).toMatch(
-      /\n {2}erdd\/tables\/MBR\.yaml {2}MBR\.MBR_NO {2}등록되지 않은 단어가 있습니다: 회원번호(\n|$)/,
+      /\n {2}\.erdd\/model\/tables\/MBR\.yaml {2}MBR\.MBR_NO {2}등록되지 않은 단어가 있습니다: 회원번호(\n|$)/,
     )
   })
 
@@ -505,7 +506,11 @@ describe('validate 경고 좌표', () => {
     const w = warningsOf().find((x) => x.kind === 'type-mismatch')
     // 관계는 자식 테이블 파일에 실린다(FILE_FIELDS의 childTableId: '(소속 테이블)').
     // 부모 파일을 가리키면 사용자가 연 파일에 그 관계가 없다.
-    expect(w).toMatchObject({ scope: 'relationship', entityId: 'r1', path: 'erdd/tables/ORD.yaml' })
+    expect(w).toMatchObject({
+      scope: 'relationship',
+      entityId: 'r1',
+      path: '.erdd/model/tables/ORD.yaml',
+    })
     expect(w?.label).toBe('→ MBR')
   })
 
@@ -549,7 +554,7 @@ describe('validate 경고 좌표', () => {
     out.length = 0
     await validate({ cwd: dir, json: true, yes: false, strict: false })
     const w = warningsOf().find((x) => x.kind === 'too-long' && x.scope === 'table')
-    expect(w?.path).toBe('erdd/tables/MBR_REGISTRATION_HISTORY_DETAIL.yaml')
+    expect(w?.path).toBe('.erdd/model/tables/MBR_REGISTRATION_HISTORY_DETAIL.yaml')
     expect(w?.label).toBe('MBR_REGISTRATION_HISTORY_DETAIL')
   })
 
@@ -608,7 +613,7 @@ describe('validate 경고 좌표', () => {
     // 🔥 이것은 손편집 일탈이 아니라 **정규 동선**이다. SKILL.md 가 "테이블 파일 이름을 직접
     // 바꾸지 않는다 … 이름을 바꾸려면 파일 안의 name을 고친다"고 시킨다 — 파일명은 다음
     // pull이 따라온다. 그래서 개명 직후에는 파일이 MBR.yaml 인데 물리명은 MEMBER 다.
-    // 물리명에서 경로를 재조립하면 erdd/tables/MEMBER.yaml — **없는 파일**을 가리킨다.
+    // 물리명에서 경로를 재조립하면 .erdd/model/tables/MEMBER.yaml — **없는 파일**을 가리킨다.
     // validate 는 push 전 검사라 바로 이 창에서 돌아간다. 수렴(pull)은 그 뒤에나 온다.
     // ⚠️ 구분력은 픽스처의 이 어긋남이 진다 — name 을 MBR 로 두면 재조립과 실제 경로가
     // 같은 값이 되어 아무것도 잠기지 않는다.
@@ -640,7 +645,7 @@ describe('validate 경고 좌표', () => {
     }
     await seedPulled(dir, m)
     const tree = await readTree(dir)
-    ;(tree['erdd/tables/MBR.yaml'] as Record<string, unknown>)['name'] = 'MEMBER'
+    ;(tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>)['name'] = 'MEMBER'
     await writeTree(dir, tree)
 
     out.length = 0
@@ -648,13 +653,13 @@ describe('validate 경고 좌표', () => {
     const warnings = warningsOf()
     expect(warnings.length).toBeGreaterThan(0)
     // 열면 그 경고가 실제로 들어 있는 파일이라야 한다.
-    expect(warnings.every((w) => w.path === 'erdd/tables/MBR.yaml')).toBe(true)
+    expect(warnings.every((w) => w.path === '.erdd/model/tables/MBR.yaml')).toBe(true)
     // 라벨은 파일에 적힌 이름 그대로다 — 개명 뒤 파일에는 MEMBER 라고 적혀 있다.
     expect(warnings.some((w) => w.label === 'MEMBER.MBR_NO')).toBe(true)
 
     out.length = 0
     await validate({ cwd: dir, json: false, yes: false, strict: false })
-    expect(out.join('')).not.toContain('erdd/tables/MEMBER.yaml')
+    expect(out.join('')).not.toContain('.erdd/model/tables/MEMBER.yaml')
   })
 
   it('이름을 맞바꾼 두 테이블이 서로의 파일을 가리키지 않는다', async () => {
@@ -687,8 +692,8 @@ describe('validate 경고 좌표', () => {
     }
     await seedPulled(dir, m)
     const tree = await readTree(dir)
-    ;(tree['erdd/tables/MBR.yaml'] as Record<string, unknown>)['name'] = 'ORD'
-    ;(tree['erdd/tables/ORD.yaml'] as Record<string, unknown>)['name'] = 'MBR'
+    ;(tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>)['name'] = 'ORD'
+    ;(tree['.erdd/model/tables/ORD.yaml'] as Record<string, unknown>)['name'] = 'MBR'
     await writeTree(dir, tree)
 
     out.length = 0
@@ -699,20 +704,20 @@ describe('validate 경고 좌표', () => {
         .map((w) => [w.label, w.path]),
     )
     // 파일에 ORD 라고 적힌 테이블은 MBR.yaml 에 들어 있다 — 재조립하면 정확히 뒤바뀐다.
-    expect(byLabel.get('ORD')).toBe('erdd/tables/MBR.yaml')
-    expect(byLabel.get('MBR')).toBe('erdd/tables/ORD.yaml')
+    expect(byLabel.get('ORD')).toBe('.erdd/model/tables/MBR.yaml')
+    expect(byLabel.get('MBR')).toBe('.erdd/model/tables/ORD.yaml')
   })
 
   it('물리명이 비어도 좌표가 그 테이블이 들어 있는 실제 파일을 가리킨다', async () => {
     // ⚠️ 이 테스트는 **의미가 바뀌었다.** 예전에는 「없는 경로를 가리키지 않는다」였다 —
-    // 좌표를 물리명에서 재조립하던 시절에는 물리명이 비면 'erdd/tables/.yaml'이라는 없는
+    // 좌표를 물리명에서 재조립하던 시절에는 물리명이 비면 '.erdd/model/tables/.yaml'이라는 없는
     // 파일이 나와서, 좌표를 아예 내지 않는 것(path: null)이 할 수 있는 최선이었다.
     // 이제 좌표는 filesToModel이 실제로 읽어 온 경로다. 만들 거짓 경로 자체가 없으므로
     // 좌표를 버릴 이유도 없다 — 물리명이 빈 테이블도 자기가 들어 있는 파일을 올바로
     // 가리킨다. **막던 것이 고쳐졌다.**
     // 라벨은 그대로 둔다 — 파일에 그렇게 적혀 있는 것이 사실이다.
     // 🔥 구분력은 픽스처의 빈 물리명이 진다. 그것을 되돌리면 재조립과 실제 경로가 같은 값이
-    // 되어(둘 다 erdd/tables/MBR.yaml) 이 테스트는 아무것도 잠그지 못한다.
+    // 되어(둘 다 .erdd/model/tables/MBR.yaml) 이 테스트는 아무것도 잠그지 못한다.
     const m = createEmptyModel()
     m.tables['tb1'] = {
       id: 'tb1',
@@ -741,14 +746,14 @@ describe('validate 경고 좌표', () => {
     }
     await seedPulled(dir, m)
     const tree = await readTree(dir)
-    ;(tree['erdd/tables/MBR.yaml'] as Record<string, unknown>)['name'] = ''
+    ;(tree['.erdd/model/tables/MBR.yaml'] as Record<string, unknown>)['name'] = ''
     await writeTree(dir, tree)
 
     out.length = 0
     await validate({ cwd: dir, json: true, yes: false, strict: false })
     const warnings = warningsOf()
     expect(warnings.length).toBeGreaterThan(0)
-    expect(warnings.every((w) => w.path === 'erdd/tables/MBR.yaml')).toBe(true)
+    expect(warnings.every((w) => w.path === '.erdd/model/tables/MBR.yaml')).toBe(true)
     expect(warnings.some((w) => w.label === '.MBR_NO')).toBe(true)
 
     out.length = 0
@@ -756,7 +761,7 @@ describe('validate 경고 좌표', () => {
     // ⚠️ 이 줄은 **잠금이 아니다.** 재조립으로 되돌려도 바로 위 경로 단언이 먼저 잡고,
     // 커밋 전 원형(가드가 좌표를 버리던 시절)에서도 통과했다 — 검출력이 0 이다.
     // 옛 거짓 경로의 모양을 기록으로 남기는 줄이니 여기에 기대지 마라.
-    expect(out.join('')).not.toContain('erdd/tables/.yaml')
+    expect(out.join('')).not.toContain('.erdd/model/tables/.yaml')
   })
 
   it('--json의 경고 객체에 path·label이 실린다', async () => {
@@ -773,7 +778,7 @@ describe('validate 경고 좌표', () => {
       entityId: 'c1',
       tableId: 'tb1',
       message: '등록되지 않은 단어가 있습니다: 회원번호',
-      path: 'erdd/tables/MBR.yaml',
+      path: '.erdd/model/tables/MBR.yaml',
       label: 'MBR.MBR_NO',
     })
   })

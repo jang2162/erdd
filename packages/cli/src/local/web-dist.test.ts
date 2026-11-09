@@ -74,8 +74,9 @@ describe('startLocalServer 와 webDist', () => {
   async function project(): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-webdist-cwd-'))
     dirs.push(dir)
+    await mkdir(join(dir, '.erdd'), { recursive: true })
     await writeFile(
-      join(dir, 'erdd.config.yaml'),
+      join(dir, '.erdd/config.yaml'),
       [
         'dialects: [postgresql]',
         'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',
@@ -83,7 +84,7 @@ describe('startLocalServer 와 webDist', () => {
       ].join('\n'),
       'utf8',
     )
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
     return dir
   }
 

@@ -25,7 +25,7 @@ describe('buildPlan', () => {
   it('충돌이 있으면 ops는 항상 빈 배열이다 — merged에 남은 서버 값으로 diff하지 않는다', async () => {
     const server = fullModel()
     await seedPulled(dir, server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     let content = await readFile(path, 'utf8')
     // c2.logicalName은 서버와 충돌시키고, c1.comment는 로컬만 바꿔 충돌 없이 정상 병합되게
     // 한다. 후자가 diffModels로 새는지가 관건이다: 충돌 게이트가 없으면 merged/applied는

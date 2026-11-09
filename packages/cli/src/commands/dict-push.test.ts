@@ -164,8 +164,8 @@ const ctx = (c: ApiClient, extra: Partial<DictPushCtx> = {}): DictPushCtx => ({
 describe('dict push', () => {
   it('push 하지 않은 로컬 변경이 있으면 서버를 부르지 않고 거절한다', async () => {
     await seed(serverModel())
-    const words = await readFile(join(dir, 'erdd/words.yaml'), 'utf8')
-    await writeFile(join(dir, 'erdd/words.yaml'), words.replace('ORD', 'ORDR'))
+    const words = await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')
+    await writeFile(join(dir, '.erdd/model/words.yaml'), words.replace('ORD', 'ORDR'))
     const { client: c, calls } = client(serverModel(), true)
     expect(await dictPush(ctx(c))).toBe(1)
     expect(JSON.parse(out.join('')).error.message).toContain('erdd push')
@@ -193,7 +193,7 @@ describe('dict push', () => {
         },
       },
     ])
-    expect(await readTree(dir)).toHaveProperty('erdd/origins.yaml')
+    expect(await readTree(dir)).toHaveProperty('.erdd/model/origins.yaml')
     // syncDown 이 config 를 다시 써도 구독은 남는다.
     expect((await readConfig(dir)).dictionaries).toEqual([{ id: 'L1', name: '표준' }])
     expect(JSON.parse(out.at(-1)!)).toMatchObject({
@@ -407,8 +407,8 @@ describe('dict push', () => {
     await seed(serverModel())
     const { client: c, calls } = client(serverModel(), true)
     const confirm = async () => {
-      const words = await readFile(join(dir, 'erdd/words.yaml'), 'utf8')
-      await writeFile(join(dir, 'erdd/words.yaml'), words.replace('ORD', 'ORDR'))
+      const words = await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')
+      await writeFile(join(dir, '.erdd/model/words.yaml'), words.replace('ORD', 'ORDR'))
       return true
     }
     expect(await dictPush(ctx(c, { yes: false, json: false, confirm }))).toBe(1)
@@ -417,8 +417,8 @@ describe('dict push', () => {
       '승격했습니다 — 신규 1 · 갱신 0. 파일 갱신에 실패했습니다 — erdd pull을 실행하세요',
     )
     // 사용자의 편집이 그대로다.
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toContain('ORDR')
-    expect(await readTree(dir)).not.toHaveProperty('erdd/origins.yaml')
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toContain('ORDR')
+    expect(await readTree(dir)).not.toHaveProperty('.erdd/model/origins.yaml')
   })
 
   it('쓸 수 없는 전역 라이브러리는 계획·확인 전에 거절한다', async () => {
@@ -687,10 +687,10 @@ describe('dict push', () => {
   })
 
   // serve 화면에 고친 값이 떠 있어도 올라가는 것은 파일(=보관함)의 값이다 — push 와 같은 알림을 낸다.
-  it('미저장 편집(.erdd/draft.json)이 있으면 알린다', async () => {
+  it('미저장 편집(.erdd/local/draft.json)이 있으면 알린다', async () => {
     await seed(serverModel())
-    await mkdir(join(dir, '.erdd'), { recursive: true })
-    await writeFile(join(dir, '.erdd/draft.json'), '{}')
+    await mkdir(join(dir, '.erdd/local'), { recursive: true })
+    await writeFile(join(dir, '.erdd/local/draft.json'), '{}')
     expect(await dictPush(ctx(client(serverModel(), true).client))).toBe(0)
     expect(err.join('')).toContain(UNSAVED_NOTICE)
   })

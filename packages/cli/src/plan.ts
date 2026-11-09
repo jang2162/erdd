@@ -10,9 +10,10 @@ import {
   type Op,
   type PrunedRef,
   type ProjectModel,
+  TREE_ROOT,
 } from '@erdd/core'
 import type { ApiClient } from './client.js'
-import { readBase, type Connection } from './config.js'
+import { readBase, STATE_DIR, type Connection } from './config.js'
 import { CliError } from './output.js'
 import { readTree } from './tree.js'
 
@@ -49,10 +50,10 @@ export async function buildPlan(
   }
   const localTree = await readTree(cwd)
   if (Object.keys(localTree).length === 0 && Object.keys(baseTree).length > 0) {
-    // erdd/를 통째로 지운 상태를 "전부 삭제"로 해석하지 않는다 — rm -rf 사고를 막는다.
+    // .erdd/model/을 통째로 지운 상태를 "전부 삭제"로 해석하지 않는다 — rm -rf 사고를 막는다.
     throw new CliError(
       'VALIDATION',
-      'erdd/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 지우고, 아니라면 erdd pull로 되돌리세요',
+      `${TREE_ROOT}/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 지우고, 아니라면 erdd pull로 되돌리세요`,
     )
   }
 
@@ -69,7 +70,10 @@ export async function buildPlan(
   // base는 항상 서버가 쓴 트리라 id가 완전하다 — newId가 필요 없다.
   const baseResult = filesToModel(baseTree)
   if (!baseResult.ok) {
-    throw new CliError('VALIDATION', '.erdd/base.json이 손상됐습니다. erdd pull로 다시 받으세요')
+    throw new CliError(
+      'VALIDATION',
+      `${STATE_DIR}/base.json이 손상됐습니다. erdd pull로 다시 받으세요`,
+    )
   }
 
   const { model: server, seq } = await client.query<{ model: ProjectModel; seq: number }>(

@@ -386,7 +386,7 @@ describe('main', () => {
     expect(
       await main(['init', '--local', '--dialect', 'mysql', '--case', 'lower_snake', '--json'], dir),
     ).toBe(0)
-    const yaml = await readFile(join(dir, 'erdd.config.yaml'), 'utf8')
+    const yaml = await readFile(join(dir, '.erdd/config.yaml'), 'utf8')
     expect(yaml).toContain('mysql')
     expect(yaml).toContain('lower_snake')
   })

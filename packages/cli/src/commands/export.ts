@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { ddlWarnings, filesToModel, generateDbml, generateDdl, type Dialect } from '@erdd/core'
-import { readConfig } from '../config.js'
+import { CONFIG_FILE, readConfig } from '../config.js'
 import { UNSAVED_NOTICE, hasDraft } from '../local/draft.js'
 import { emit, note } from '../output.js'
 import { readTree } from '../tree.js'
@@ -26,7 +26,7 @@ export type ExportCtx = CommandCtx & {
  * 떨어진다** — 방언이 다른 프로젝트로 옮기면 컬럼 타입이 조용히 달라진다(리뷰가 실측으로 찾은
  * 구멍이다. `roundtrip.test.ts` 의 「방언이 다른 프로젝트로 되읽어도」가 이것을 잠근다).
  *
- * `erdd.config.yaml` 에 이름 필드를 새로 만들지 않은 이유는 파일 포맷 변경이 딸려 오기 때문이다
+ * `.erdd/config.yaml` 에 이름 필드를 새로 만들지 않은 이유는 파일 포맷 변경이 딸려 오기 때문이다
  * (읽기·쓰기·기본값 주입·매뉴얼, 연결 모드에서는 서버 동기화 여부까지).
  *
  * 공백·한글·하이픈은 `quoteDbmlIdent` 가 큰따옴표로 감싸므로 그대로 안전하다. 루트에서 부르면
@@ -49,7 +49,7 @@ export function dbmlProjectName(cwd: string): string | undefined {
  */
 export function exportCommand(ctx: ExportCtx): Promise<number> {
   return run(ctx, async () => {
-    // 미저장 편집은 `erdd/` 에 없다 — 이 명령이 보는 것과 화면이 보는 것이 다르다.
+    // 미저장 편집은 `.erdd/model/` 에 없다 — 이 명령이 보는 것과 화면이 보는 것이 다르다.
     if (await hasDraft(ctx.cwd)) note(UNSAVED_NOTICE)
     const config = await readConfig(ctx.cwd)
     const result = filesToModel(await readTree(ctx.cwd))
@@ -71,7 +71,7 @@ export function exportCommand(ctx: ExportCtx): Promise<number> {
     // 정상적인 쓰임이다. 다만 조용히 하지는 않는다(설정과 다른 산출물이 나간 것이다).
     if (!config.dialects.includes(dialect)) {
       note(
-        `알림: ${dialect}는 erdd.config.yaml의 dialects에 없습니다(${config.dialects.join(', ')}). 그대로 내보냅니다`,
+        `알림: ${dialect}는 ${CONFIG_FILE}의 dialects에 없습니다(${config.dialects.join(', ')}). 그대로 내보냅니다`,
       )
     }
 

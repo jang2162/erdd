@@ -118,7 +118,7 @@ export function createLocalRouter() {
       })),
 
       /**
-       * ⚠️ 서버와 **같은** core 스키마로 검증한다. 이 경로가 쓰는 대상은 `erdd.config.yaml` 이고,
+       * ⚠️ 서버와 **같은** core 스키마로 검증한다. 이 경로가 쓰는 대상은 `.erdd/config.yaml` 이고,
        * 그것이 오염되면 `readConfig` 가 거절해 **프로젝트가 아예 열리지 않는다** — 화면 하나가
        * 잘못 보내는 것으로 그 자리까지 가게 두면 안 된다. 검증 실패는 zod 가 BAD_REQUEST 로 낸다.
        *
@@ -134,7 +134,7 @@ export function createLocalRouter() {
             dialects: z.array(z.enum(DIALECTS)).min(1).optional(),
             namingRules: NamingRulesStrictSchema.optional(),
             // 서버와 같은 이유로 **strict** 다 — 한 방언만 보낸 화면이 나머지 셋을 지우면
-            // `erdd.config.yaml` 이 그대로 오염된다.
+            // `.erdd/config.yaml` 이 그대로 오염된다.
             tableOptions: TableOptionsStrictSchema.optional(),
           }),
         )

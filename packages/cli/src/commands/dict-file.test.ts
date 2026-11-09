@@ -12,10 +12,31 @@ describe('subscriptionPath', () => {
     )
     expect(subscriptionPath(cwd, '/work/proj/lib/a.yaml')).toBe('lib/a.yaml')
   })
-  it('erdd/ 안과 루트 밖을 거부한다', () => {
-    expect(() => subscriptionPath(cwd, 'erdd/std.erdd-lib.yaml')).toThrow(/erdd\//)
+  it('.erdd/model/ 안과 루트 밖을 거부한다', () => {
+    expect(() => subscriptionPath(cwd, '.erdd/model/std.erdd-lib.yaml')).toThrow(/\.erdd\/model\//)
     expect(() => subscriptionPath(cwd, '../other/std.erdd-lib.yaml')).toThrow(/프로젝트 안/)
     expect(() => subscriptionPath(cwd, '/tmp/std.erdd-lib.yaml')).toThrow(/프로젝트 안/)
+  })
+  it('.erdd/lib/ 의 사전 파일은 받는다', () => {
+    expect(subscriptionPath(cwd, '.erdd/lib/std.erdd-lib.yaml')).toBe('.erdd/lib/std.erdd-lib.yaml')
+  })
+  it('.erdd/model/ 안과 .erdd/model 자체를 거부한다', () => {
+    expect(() => subscriptionPath(cwd, '.erdd/model/std.erdd-lib.yaml')).toThrow(
+      expect.objectContaining({ code: 'USAGE' }),
+    )
+    expect(() => subscriptionPath(cwd, '.erdd/model')).toThrow(
+      expect.objectContaining({ code: 'USAGE' }),
+    )
+  })
+  it('.erdd/local/ 안과 .erdd/local 자체를 거부한다 — gitignore 라 다른 체크아웃에 없다', () => {
+    for (const raw of ['.erdd/local/std.erdd-lib.yaml', '.erdd/local']) {
+      expect(() => subscriptionPath(cwd, raw)).toThrow(
+        expect.objectContaining({
+          code: 'USAGE',
+          message: expect.stringMatching(/\.erdd\/local\/.*다른 체크아웃/),
+        }),
+      )
+    }
   })
   it('..로 시작하는 이름의 디렉터리는 루트 밖이 아니다', () => {
     expect(subscriptionPath(cwd, '..vendor/a.yaml')).toBe('..vendor/a.yaml')

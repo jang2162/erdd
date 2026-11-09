@@ -118,8 +118,8 @@ const namedWord = (
 })
 type OriginRow = { id: string; library: string; item: string; version: number }
 const origins = async (): Promise<OriginRow[]> =>
-  ((await readTree(dir))['erdd/origins.yaml'] as { origins: OriginRow[] } | undefined)?.origins ??
-  []
+  ((await readTree(dir))['.erdd/model/origins.yaml'] as { origins: OriginRow[] } | undefined)
+    ?.origins ?? []
 
 describe('dict pull', () => {
   it('신규 항목을 words.yaml·origins.yaml 에 쓰고 구독을 남긴다', async () => {
@@ -128,10 +128,10 @@ describe('dict pull', () => {
       await dictPull(ctx(client([LIB], { L1: [word('S1', 1, 'CUST')] }), { library: '표준' })),
     ).toBe(0)
     const tree = await readTree(dir)
-    expect((tree['erdd/words.yaml'] as { words: { abbreviation: string }[] }).words).toEqual([
-      expect.objectContaining({ abbreviation: 'CUST' }),
-    ])
-    expect((tree['erdd/origins.yaml'] as { origins: unknown[] }).origins).toEqual([
+    expect((tree['.erdd/model/words.yaml'] as { words: { abbreviation: string }[] }).words).toEqual(
+      [expect.objectContaining({ abbreviation: 'CUST' })],
+    )
+    expect((tree['.erdd/model/origins.yaml'] as { origins: unknown[] }).origins).toEqual([
       expect.objectContaining({ library: 'L1', item: 'S1', version: 1 }),
     ])
     expect((await readConfig(dir)).dictionaries).toEqual([{ id: 'L1', name: '표준' }])
@@ -143,7 +143,7 @@ describe('dict pull', () => {
     await seed(m)
     const c = client([LIB], { L1: [word('S1', 1, 'CUST')] })
     await dictPull(ctx(c, { library: 'L1' }))
-    expect(await readTree(dir)).not.toHaveProperty('erdd/origins.yaml')
+    expect(await readTree(dir)).not.toHaveProperty('.erdd/model/origins.yaml')
     expect(lastReport()).toMatchObject({
       adopted: 0,
       nameClashSkipped: [{ kind: '단어', name: '고객' }],
@@ -159,9 +159,9 @@ describe('dict pull', () => {
     })
     const tree = await readTree(dir)
     expect(
-      (tree['erdd/words.yaml'] as { words: { id: string; abbreviation: string }[] }).words,
+      (tree['.erdd/model/words.yaml'] as { words: { id: string; abbreviation: string }[] }).words,
     ).toEqual([expect.objectContaining({ id: 'w1', abbreviation: 'CUST' })])
-    expect((tree['erdd/origins.yaml'] as { origins: { id: string }[] }).origins).toEqual([
+    expect((tree['.erdd/model/origins.yaml'] as { origins: { id: string }[] }).origins).toEqual([
       expect.objectContaining({ id: 'w1', item: 'S1' }),
     ])
   })
@@ -190,11 +190,11 @@ describe('dict pull', () => {
       unlinkable: [],
       adoptDiffers: differs,
     })
-    expect(await readTree(dir)).not.toHaveProperty('erdd/origins.yaml')
+    expect(await readTree(dir)).not.toHaveProperty('.erdd/model/origins.yaml')
     // theirs 는 이 갈래에서 연결하지 않는다 — 원본 값으로 바꾸려면 로컬 항목을 지우고 다시 받는다
     await dictPull(ctx(c, { adopt: true, conflicts: 'theirs' }))
     expect(lastReport()).toMatchObject({ adopted: 0, adoptDiffers: differs })
-    expect(await readTree(dir)).not.toHaveProperty('erdd/origins.yaml')
+    expect(await readTree(dir)).not.toHaveProperty('.erdd/model/origins.yaml')
   })
 
   it('--adopt --conflicts ours 는 내용이 달라도 로컬 값을 둔 채 연결한다', async () => {
@@ -209,7 +209,7 @@ describe('dict pull', () => {
       }),
     )
     expect(lastReport()).toMatchObject({ adopted: 1, adoptDiffers: [] })
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toContain('CSTMR')
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toContain('CSTMR')
     expect(await origins()).toEqual([expect.objectContaining({ id: 'w1', item: 'S1' })])
   })
 
@@ -256,9 +256,9 @@ describe('dict pull', () => {
     const tree = await readTree(dir)
     // 선착은 sourceId 순(core planResync) — S1 이 w1 을 잡는다.
     expect(
-      (tree['erdd/origins.yaml'] as { origins: { id: string; item: string }[] }).origins,
+      (tree['.erdd/model/origins.yaml'] as { origins: { id: string; item: string }[] }).origins,
     ).toEqual([expect.objectContaining({ id: 'w1', item: 'S1' })])
-    expect((tree['erdd/words.yaml'] as { words: unknown[] }).words).toHaveLength(1)
+    expect((tree['.erdd/model/words.yaml'] as { words: unknown[] }).words).toHaveLength(1)
   })
 
   it('target 이 다른 같은 이름 커스텀 항목은 연결할 수 없음으로 보고하고 --adopt 여도 연결하지 않는다', async () => {
@@ -301,7 +301,7 @@ describe('dict pull', () => {
       nameClashSkipped: [],
       unlinkable: [{ kind: '커스텀 항목', name: '비고' }],
     })
-    expect(await readTree(dir)).not.toHaveProperty('erdd/origins.yaml')
+    expect(await readTree(dir)).not.toHaveProperty('.erdd/model/origins.yaml')
   })
 
   it('여러 라이브러리는 config 순서로 모델을 이어받는다 — 앞 구독이 연결한 항목을 뒤 구독이 다시 잡지 않는다', async () => {
@@ -338,7 +338,7 @@ describe('dict pull', () => {
     expect(rows.every((o) => o.library === 'L1')).toBe(true)
     expect(rows.map((o) => o.item).sort()).toEqual(['SA', 'SA2'])
     const words = (
-      (await readTree(dir))['erdd/words.yaml'] as {
+      (await readTree(dir))['.erdd/model/words.yaml'] as {
         words: { logicalName: string; abbreviation: string }[]
       }
     ).words
@@ -371,7 +371,7 @@ describe('dict pull', () => {
     await dictPull(ctx(client([LIB], { L1: [word('S1', 1, 'CUST')] }), { library: 'L1' }))
     await dictPull(ctx(client([LIB], { L1: [word('S1', 2, 'CUS')] })))
     expect(lastReport()).toMatchObject({ added: 0, autoUpdated: 1, conflicts: [] })
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toContain('CUS\n')
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toContain('CUS\n')
     expect((await origins())[0]).toMatchObject({ item: 'S1', version: 2 })
   })
 
@@ -387,13 +387,16 @@ describe('dict pull', () => {
     await dictPull(ctx(client([LIB], { L1: [word('S1', 2, 'CUS')] })))
     const written = spy.mock.calls
       .map(([p]) => String(p))
-      .filter((p) => p.includes(`${join(dir, 'erdd')}/`))
+      .filter((p) => p.includes(`${join(dir, '.erdd/model')}/`))
     expect(written.map((p) => p.slice(dir.length + 1))).toEqual([
-      'erdd/words.yaml',
-      'erdd/origins.yaml',
+      '.erdd/model/words.yaml',
+      '.erdd/model/origins.yaml',
     ])
     // 보고는 여전히 정렬된 목록이다.
-    expect(JSON.parse(out.at(-1)!).written).toEqual(['erdd/origins.yaml', 'erdd/words.yaml'])
+    expect(JSON.parse(out.at(-1)!).written).toEqual([
+      '.erdd/model/origins.yaml',
+      '.erdd/model/words.yaml',
+    ])
   })
 
   it('원본에서 사라진 항목은 로컬에 남기고 그 수를 보고한다', async () => {
@@ -411,7 +414,7 @@ describe('dict pull', () => {
     )
     await dictPull(ctx(client([LIB], { L1: [] })))
     expect(lastReport()).toMatchObject({ detached: 1 })
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toContain('CUST')
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toContain('CUST')
   })
 
   it('사람용 출력은 라이브러리별 집계와 이름 중복 세 갈래, 반영한 파일을 보인다', async () => {
@@ -448,7 +451,7 @@ describe('dict pull', () => {
         '  이름 중복 1 — 내용이 달라 연결하지 않음 (--adopt --conflicts ours 로 로컬 값을 유지한 채 연결)',
         '    단어 주소  (abbreviation)',
         '  이름 중복 1 — 연결할 수 없음 (같은 이름 항목을 다른 원본이 차지했거나 커스텀 항목의 적용 대상이 다릅니다)',
-        '반영했습니다 — erdd/origins.yaml, erdd/words.yaml',
+        '반영했습니다 — .erdd/model/origins.yaml, .erdd/model/words.yaml',
         '',
       ].join('\n'),
     )
@@ -458,22 +461,22 @@ describe('dict pull', () => {
     await seed(createEmptyModel())
     await dictPull(ctx(client([LIB], { L1: [word('S1', 1, 'CUST')] }), { library: 'L1' }))
     // 로컬에서 약어를 고친다
-    const words = await readFile(join(dir, 'erdd/words.yaml'), 'utf8')
-    await writeFile(join(dir, 'erdd/words.yaml'), words.replace('CUST', 'CSTMR'))
+    const words = await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')
+    await writeFile(join(dir, '.erdd/model/words.yaml'), words.replace('CUST', 'CSTMR'))
     const v2 = client([LIB], { L1: [word('S1', 2, 'CUS')] })
     expect(await dictPull(ctx(v2))).toBe(0)
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toContain('CSTMR')
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toContain('CSTMR')
     expect(lastReport().conflicts).toHaveLength(1)
     await dictPull(ctx(v2, { conflicts: 'theirs' }))
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toContain('CUS\n')
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toContain('CUS\n')
   })
 
   /** 로컬 약어 CSTMR, 원본 v1 CUST → v2 CUS 인 충돌을 만든다. */
   async function seedConflict(): Promise<ApiClient> {
     await seed(createEmptyModel())
     await dictPull(ctx(client([LIB], { L1: [word('S1', 1, 'CUST')] }), { library: 'L1' }))
-    const words = await readFile(join(dir, 'erdd/words.yaml'), 'utf8')
-    await writeFile(join(dir, 'erdd/words.yaml'), words.replace('CUST', 'CSTMR'))
+    const words = await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')
+    await writeFile(join(dir, '.erdd/model/words.yaml'), words.replace('CUST', 'CSTMR'))
     return client([LIB], { L1: [word('S1', 2, 'CUS')] })
   }
 
@@ -481,7 +484,7 @@ describe('dict pull', () => {
     const v2 = await seedConflict()
     await dictPull(ctx(v2, { conflicts: 'ours' }))
     expect(lastReport().conflicts).toEqual([expect.objectContaining({ decision: 'keep' })])
-    expect(await readFile(join(dir, 'erdd/words.yaml'), 'utf8')).toContain('CSTMR')
+    expect(await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')).toContain('CSTMR')
     expect((await origins())[0]).toMatchObject({ item: 'S1', version: 2 })
     await dictPull(ctx(v2))
     expect(lastReport()).toMatchObject({ conflicts: [], kept: 1 })
@@ -507,25 +510,25 @@ describe('dict pull', () => {
   it('--dry-run 은 파일도 config 도 쓰지 않는다', async () => {
     await seed(createEmptyModel())
     const before = await readTree(dir)
-    const cfgBefore = await readFile(join(dir, 'erdd.config.yaml'), 'utf8')
+    const cfgBefore = await readFile(join(dir, '.erdd/config.yaml'), 'utf8')
     expect(
       await dictPull(
         ctx(client([LIB], { L1: [word('S1', 1, 'CUST')] }), { library: 'L1', dryRun: true }),
       ),
     ).toBe(0)
     expect(await readTree(dir)).toEqual(before)
-    expect(await readFile(join(dir, 'erdd.config.yaml'), 'utf8')).toBe(cfgBefore)
+    expect(await readFile(join(dir, '.erdd/config.yaml'), 'utf8')).toBe(cfgBefore)
     expect(JSON.parse(out.at(-1)!)).toMatchObject({ dryRun: true, libraries: [{ added: 1 }] })
   })
 
   it('id 없는 로컬 단어가 있어도 파일에 new: 임시 id 를 쓰지 않는다', async () => {
     await seed(createEmptyModel())
     await writeFile(
-      join(dir, 'erdd/words.yaml'),
+      join(dir, '.erdd/model/words.yaml'),
       'words:\n  - logicalName: 주문\n    abbreviation: ORD\n',
     )
     await dictPull(ctx(client([LIB], { L1: [word('S1', 1, 'CUST')] }), { library: 'L1' }))
-    const raw = await readFile(join(dir, 'erdd/words.yaml'), 'utf8')
+    const raw = await readFile(join(dir, '.erdd/model/words.yaml'), 'utf8')
     expect(raw).not.toContain('new:')
     expect(raw).toContain('ORD')
   })
@@ -534,13 +537,16 @@ describe('dict pull', () => {
     await seed(createEmptyModel())
     const handmade =
       'name: MBR\nlogicalName: 회원\ncolumns:\n  - name: MBR_NO\n    pk: true\n    nullable: false\n    type: bigint\n'
-    await mkdir(join(dir, 'erdd/tables'), { recursive: true })
-    await writeFile(join(dir, 'erdd/tables/MBR.yaml'), handmade)
+    await mkdir(join(dir, '.erdd/model/tables'), { recursive: true })
+    await writeFile(join(dir, '.erdd/model/tables/MBR.yaml'), handmade)
     expect(
       await dictPull(ctx(client([LIB], { L1: [word('S1', 1, 'CUST')] }), { library: 'L1' })),
     ).toBe(0)
-    expect(JSON.parse(out.at(-1)!).written).toEqual(['erdd/origins.yaml', 'erdd/words.yaml'])
-    expect(await readFile(join(dir, 'erdd/tables/MBR.yaml'), 'utf8')).toBe(handmade)
+    expect(JSON.parse(out.at(-1)!).written).toEqual([
+      '.erdd/model/origins.yaml',
+      '.erdd/model/words.yaml',
+    ])
+    expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toBe(handmade)
   })
 
   it('사라진 구독은 경고하고 건너뛰되 구독은 지우지 않는다', async () => {
@@ -652,7 +658,7 @@ describe('dict pull --file', () => {
       file: 'vendor/std.erdd-lib.yaml',
     })
     const words = (
-      (await readTree(dir))['erdd/words.yaml'] as { words: { abbreviation: string }[] }
+      (await readTree(dir))['.erdd/model/words.yaml'] as { words: { abbreviation: string }[] }
     ).words
     expect(words.map((w) => w.abbreviation)).toEqual(['CSTMR'])
   })

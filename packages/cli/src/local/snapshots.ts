@@ -2,19 +2,19 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
-import { ProjectModelSchema, type ProjectModel } from '@erdd/core'
+import { ProjectModelSchema, TREE_ROOT, type ProjectModel } from '@erdd/core'
 
 /**
- * 스냅샷은 **커밋 대상**이다(`erdd/` 아래). 하나당 파일 하나라 새 스냅샷이 새 blob 하나만 더하고
+ * 스냅샷은 **커밋 대상**이다(`.erdd/model/` 아래). 하나당 파일 하나라 새 스냅샷이 새 blob 하나만 더하고
  * 기존 blob 을 재사용한다 — 단일 파일이면 만들 때마다 전체가 새 blob 이 되어 저장소가 빠르게 부푼다.
  *
  * ⚠️ **`readTree`/`writeTree` 는 이 디렉터리를 보지 않는다** — `TOP_LEVEL_FILES`와
- * `erdd/tables/*.yaml` 만 훑기 때문이다. 그래서 모델 파싱에 섞이지 않고 `erdd pull` 의
- * `writeTree` 가 지우지도 않는다. 다만 `watchProject` 는 `erdd/` 를 재귀 감시하므로 스냅샷을 쓸
+ * `.erdd/model/tables/*.yaml` 만 훑기 때문이다. 그래서 모델 파싱에 섞이지 않고 `erdd pull` 의
+ * `writeTree` 가 지우지도 않는다. 다만 `watchProject` 는 `.erdd/model/` 을 재귀 감시하므로 스냅샷을 쓸
  * 때마다 감시가 깨어난다 — 읽어 봐야 `readTree` 결과가 그대로라 기준선이 움직이지 않아 아무것도
  * 브로드캐스트되지 않는다(무해).
  */
-export const SNAPSHOTS_DIR = 'erdd/snapshots'
+export const SNAPSHOTS_DIR = `${TREE_ROOT}/snapshots`
 export const SNAPSHOTS_INDEX = `${SNAPSHOTS_DIR}/index.yaml`
 
 /** 파일은 있는데 내용을 복원에 쓸 수 없다. 「없다」와 **반드시 구별해서** 알린다. */
@@ -176,7 +176,7 @@ export async function listSnapshots(cwd: string): Promise<SnapshotMeta[]> {
  *
  * 🔥 판정은 `ProjectModelSchema` 로 한다 — 손으로 만든 모양 검사(`model` 키 유무)로는 `{}` 가
  * 통과해 `{ ...createEmptyModel(), ...model }` 정규화에서 「유효한 빈 모델」이 되고, 무결성 검사에
- * 걸릴 것이 없어 통과한 뒤 **복원 후 저장이 사용자의 `erdd/` 를 통째로 비운다.** 이 방어는
+ * 걸릴 것이 없어 통과한 뒤 **복원 후 저장이 사용자의 `.erdd/model/` 을 통째로 비운다.** 이 방어는
  * 새 포맷에서 오히려 더 필요하다 — 스냅샷이 커밋 대상이 되면서 머지 충돌·부분 체크아웃처럼
  * 「손으로 열지 않아도 반쪽이 되는」 경로가 생겼고, `.gz` 는 눈으로 손상을 못 본다.
  *

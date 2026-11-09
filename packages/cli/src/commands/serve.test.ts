@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -15,8 +15,9 @@ const mockSpawn = vi.mocked(spawn)
 
 async function project(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'erdd-serve-'))
+  await mkdir(join(dir, '.erdd'), { recursive: true })
   await writeFile(
-    join(dir, 'erdd.config.yaml'),
+    join(dir, '.erdd/config.yaml'),
     [
       'dialects: [postgresql]',
       'namingRules: { case: UPPER_SNAKE, separator: _, maxLengthBytes: 30 }',

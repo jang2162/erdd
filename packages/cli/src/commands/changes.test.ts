@@ -48,17 +48,19 @@ describe('erdd changes', () => {
   it('기록이 없으면 스키마 전체가 미기록으로 보인다', async () => {
     expect(await status()).toBe(0)
     const text = out.join('')
-    expect(text).toContain('변경 기록 0건 (erdd/changes/)')
+    expect(text).toContain('변경 기록 0건 (.erdd/model/changes/)')
     expect(text).toContain('미기록 변경 4문장 — erdd changes new <이름> 으로 기록합니다')
     expect(text).toContain('  create table MBR ')
   })
 
   it('new 로 기록하면 미기록이 없어진다', async () => {
     expect(await create('초기')).toBe(0)
-    expect(out.join('')).toMatch(/기록했습니다: erdd\/changes\/\d{14}_초기\.erddc \(문장 4개\)/)
+    expect(out.join('')).toMatch(
+      /기록했습니다: \.erdd\/model\/changes\/\d{14}_초기\.erddc \(문장 4개\)/,
+    )
     out = []
     expect(await status()).toBe(0)
-    expect(out.join('')).toContain('변경 기록 1건 (erdd/changes/)')
+    expect(out.join('')).toContain('변경 기록 1건 (.erdd/model/changes/)')
     expect(out.join('')).toContain('미기록 변경 없음')
   })
 
@@ -98,13 +100,13 @@ describe('erdd changes', () => {
   })
 
   it('미저장 편집이 있으면 new 를 거절한다', async () => {
-    await mkdir(join(dir, '.erdd'), { recursive: true })
-    await writeFile(join(dir, '.erdd/draft.json'), '{}', 'utf8')
+    await mkdir(join(dir, '.erdd/local'), { recursive: true })
+    await writeFile(join(dir, '.erdd/local/draft.json'), '{}', 'utf8')
     expect(await create('초기')).toBe(1)
     expect(err.join('')).toContain(
       '저장하지 않은 편집이 있습니다. 먼저 erdd serve 화면에서 저장한 뒤 변경 기록을 만드세요',
     )
-    await expect(readdir(join(dir, 'erdd/changes'))).rejects.toThrow()
+    await expect(readdir(join(dir, '.erdd/model/changes'))).rejects.toThrow()
   })
 
   it('--json 거절 봉투는 서버 연결이면 reason local-only 를 싣는다', async () => {
@@ -134,8 +136,8 @@ describe('erdd changes', () => {
   })
 
   it('--json 거절 봉투는 미저장 편집이면 reason unsaved 를 싣는다', async () => {
-    await mkdir(join(dir, '.erdd'), { recursive: true })
-    await writeFile(join(dir, '.erdd/draft.json'), '{}', 'utf8')
+    await mkdir(join(dir, '.erdd/local'), { recursive: true })
+    await writeFile(join(dir, '.erdd/local/draft.json'), '{}', 'utf8')
     expect(
       await changes({
         cwd: dir,
@@ -162,25 +164,25 @@ describe('erdd changes', () => {
   })
 
   it('깨진 기록 파일은 파일·줄과 함께 1 로 멈춘다', async () => {
-    await mkdir(join(dir, 'erdd/changes'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/changes'), { recursive: true })
     await writeFile(
-      join(dir, 'erdd/changes/20260101000000_x.erddc'),
+      join(dir, '.erdd/model/changes/20260101000000_x.erddc'),
       "changeset 'x' {\n  format: 1\n  created: 'c'\n}\nbogus  @t1\n",
       'utf8',
     )
     expect(await status()).toBe(1)
-    expect(out.join('')).toContain('오류: erdd/changes/20260101000000_x.erddc 5행:')
+    expect(out.join('')).toContain('오류: .erdd/model/changes/20260101000000_x.erddc 5행:')
   })
 
   it('깨진 기록이 있으면 new 도 파일·줄과 함께 거절한다', async () => {
-    await mkdir(join(dir, 'erdd/changes'), { recursive: true })
+    await mkdir(join(dir, '.erdd/model/changes'), { recursive: true })
     await writeFile(
-      join(dir, 'erdd/changes/20260101000000_x.erddc'),
+      join(dir, '.erdd/model/changes/20260101000000_x.erddc'),
       "changeset 'x' {\n  format: 1\n  created: 'c'\n}\nbogus  @t1\n",
       'utf8',
     )
     expect(await create('초기')).toBe(1)
-    expect(err.join('')).toContain('erdd/changes/20260101000000_x.erddc 5행:')
+    expect(err.join('')).toContain('.erdd/model/changes/20260101000000_x.erddc 5행:')
   })
 })
 

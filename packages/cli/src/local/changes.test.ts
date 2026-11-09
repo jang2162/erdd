@@ -32,14 +32,14 @@ describe('readChangeSources', () => {
     await writeFile(join(dir, CHANGES_DIR, 'README.md'), '#', 'utf8')
     await writeFile(join(dir, CHANGES_DIR, '.gitkeep'), '', 'utf8')
     expect(await readChangeSources(dir)).toEqual([
-      { file: 'erdd/changes/a.erddc', text: 'A' },
-      { file: 'erdd/changes/b.erddc', text: 'B' },
+      { file: '.erdd/model/changes/a.erddc', text: 'A' },
+      { file: '.erdd/model/changes/b.erddc', text: 'B' },
     ])
   })
 })
 
 describe('writeChange', () => {
-  it('erdd/changes/<시각>_<이름>.erddc 를 쓰고, 다시 만들면 기록할 변경이 없다고 거절한다', async () => {
+  it('.erdd/model/changes/<시각>_<이름>.erddc 를 쓰고, 다시 만들면 기록할 변경이 없다고 거절한다', async () => {
     const r = await writeChange(ctx(), {
       name: '초기 스키마',
       baseline: false,
@@ -47,11 +47,11 @@ describe('writeChange', () => {
     })
     expect(r).toEqual({
       ok: true,
-      file: 'erdd/changes/20260923041200_초기-스키마.erddc',
+      file: '.erdd/model/changes/20260923041200_초기-스키마.erddc',
       statementCount: 4,
     })
     const parsed = parseChangeset(
-      await readFile(join(dir, 'erdd/changes/20260923041200_초기-스키마.erddc'), 'utf8'),
+      await readFile(join(dir, '.erdd/model/changes/20260923041200_초기-스키마.erddc'), 'utf8'),
     )
     expect(parsed).toMatchObject({
       ok: true,
@@ -72,23 +72,25 @@ describe('writeChange', () => {
       baseline: false,
       now: new Date('2026-01-01T00:00:00Z'),
     })
-    expect(r).toMatchObject({ ok: true, file: 'erdd/changes/29990101000001_b.erddc' })
+    expect(r).toMatchObject({ ok: true, file: '.erdd/model/changes/29990101000001_b.erddc' })
   })
 
-  it('위험한 이름도 erdd/changes 안의 안전한 파일명이 된다', async () => {
+  it('위험한 이름도 .erdd/model/changes 안의 안전한 파일명이 된다', async () => {
     const r = await writeChange(ctx(), {
       name: '../a/b: c*?',
       baseline: false,
       now: new Date('2026-09-23T04:12:00Z'),
     })
-    expect(r).toMatchObject({ ok: true, file: 'erdd/changes/20260923041200_ab-c.erddc' })
+    expect(r).toMatchObject({ ok: true, file: '.erdd/model/changes/20260923041200_ab-c.erddc' })
     expect(await readdir(join(dir, CHANGES_DIR))).toEqual(['20260923041200_ab-c.erddc'])
   })
 
-  it('트리 로더는 erdd/changes 를 모델 파일로 읽지 않는다', async () => {
+  it('트리 로더는 .erdd/model/changes 를 모델 파일로 읽지 않는다', async () => {
     await writeTree(dir, modelToFiles(buildSampleModel()).tree)
     await writeChange(ctx(), { name: 'x', baseline: false })
-    expect(Object.keys(await readTree(dir)).some((k) => k.startsWith('erdd/changes'))).toBe(false)
+    expect(Object.keys(await readTree(dir)).some((k) => k.startsWith('.erdd/model/changes'))).toBe(
+      false,
+    )
   })
 })
 

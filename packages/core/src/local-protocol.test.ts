@@ -14,10 +14,10 @@ describe('parseLocalEvent', () => {
       parseLocalEvent(
         JSON.stringify({
           type: 'blocked',
-          failures: [{ path: 'erdd/', message: '깨졌다' }],
+          failures: [{ path: '.erdd/model/', message: '깨졌다' }],
         }),
       ),
-    ).toEqual({ type: 'blocked', failures: [{ path: 'erdd/', message: '깨졌다' }] })
+    ).toEqual({ type: 'blocked', failures: [{ path: '.erdd/model/', message: '깨졌다' }] })
     expect(
       parseLocalEvent(JSON.stringify({ type: 'status', dirty: true, external: false })),
     ).toEqual({ type: 'status', dirty: true, external: false })

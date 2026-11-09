@@ -15,7 +15,7 @@ import {
   type ParsedDbml,
   type ParsedDdl,
 } from '@erdd/core'
-import { readConfig, writeConfig, type ErddConfig } from '../config.js'
+import { CONFIG_FILE, readConfig, writeConfig, type ErddConfig } from '../config.js'
 import { UNSAVED_NOTICE, hasDraft } from '../local/draft.js'
 import { CliError, emit, note } from '../output.js'
 import { readTree, writeTree } from '../tree.js'
@@ -73,7 +73,7 @@ function resolveDialect(
     const fromType = dt === null || dt === undefined ? null : dialectFromDatabaseType(dt)
     if (fromType !== null) return { dialect: fromType, source: 'Project의 database_type' }
   }
-  return { dialect: config.dialects[0]!, source: 'erdd.config.yaml의 dialects[0]' }
+  return { dialect: config.dialects[0]!, source: `${CONFIG_FILE}의 dialects[0]` }
 }
 
 function planSummary(plan: DdlImportPlan): {
@@ -102,7 +102,7 @@ function planSummary(plan: DdlImportPlan): {
  * `filesToModel` 에도 `newId` 를 준다 — 안 주면 id 없는 사용자 파일이 `new:` 임시 id 를 받고,
  * 그 모델을 그대로 `modelToFiles` 로 되쓰면 **임시 id 가 파일에 새어 나간다.**
  *
- * ⚠️ **서버 반영은 하지 않는다.** `.erdd/base.json`·`sync.json` 을 건드리지 않으므로 가져온
+ * ⚠️ **서버 반영은 하지 않는다.** `.erdd/local/base.json`·`sync.json` 을 건드리지 않으므로 가져온
  * 결과는 `status` 에 로컬 변경으로 보이고, 반영은 기존대로 `erdd push` 다.
  *
  * ⚠️ **`writeTree` 가 파일명을 물리명 기준으로 정규화한다**(`syncDown` 과 같은 동작) — 사용자가
@@ -110,7 +110,7 @@ function planSummary(plan: DdlImportPlan): {
  */
 export function importCommand(ctx: ImportCtx): Promise<number> {
   return run(ctx, async () => {
-    // 미저장 편집은 `erdd/` 에 없다 — 이 명령이 보는 것과 화면이 보는 것이 다르다.
+    // 미저장 편집은 `.erdd/model/` 에 없다 — 이 명령이 보는 것과 화면이 보는 것이 다르다.
     if (await hasDraft(ctx.cwd)) note(UNSAVED_NOTICE)
     if (ctx.file === undefined || ctx.file === '') {
       throw new CliError('USAGE', '가져올 파일 경로가 필요합니다: erdd import <파일>')
@@ -175,7 +175,7 @@ export function importCommand(ctx: ImportCtx): Promise<number> {
       currentOption !== plan.tableOptions
     const optionLines = tableOptionsApplied
       ? [
-          `테이블 옵션 '${plan.tableOptions!}'을 erdd.config.yaml 의 ${dialect} 칸에 반영합니다`,
+          `테이블 옵션 '${plan.tableOptions!}'을 ${CONFIG_FILE} 의 ${dialect} 칸에 반영합니다`,
           // ⚠️ 이 한 줄이 없으면 사용자는 서버에도 들어간 줄 안다.
           ...(config.projectId !== null
             ? [
@@ -185,7 +185,7 @@ export function importCommand(ctx: ImportCtx): Promise<number> {
         ]
       : tableOptionsConflict
         ? [
-            `테이블 옵션 '${plan.tableOptions!}'은 erdd.config.yaml 의 ${dialect} 칸` +
+            `테이블 옵션 '${plan.tableOptions!}'은 ${CONFIG_FILE} 의 ${dialect} 칸` +
               `('${currentOption}')과 달라 반영하지 않았습니다 — 바꾸려면 그 파일을 직접 고치세요`,
           ]
         : []

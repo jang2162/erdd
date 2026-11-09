@@ -227,7 +227,7 @@ describe('mergeModels — 필드 단위', () => {
     const { conflicts } = mergeModels(base, local, server)
     expect(conflicts).toHaveLength(1)
     expect(conflicts[0]).toEqual({
-      path: 'erdd/tables/MBR.yaml',
+      path: '.erdd/model/tables/MBR.yaml',
       kind: 'column',
       entityId: 'c2',
       label: '컬럼 MBR.MBR_NM',
@@ -275,7 +275,7 @@ describe('mergeModels — 필드 단위', () => {
     server.words['w1']!.abbreviation = 'MB'
     const { conflicts } = mergeModels(base, local, server)
     expect(conflicts[0]).toMatchObject({
-      path: 'erdd/words.yaml',
+      path: '.erdd/model/words.yaml',
       label: '단어 회원',
       field: 'abbreviation',
     })
@@ -319,7 +319,7 @@ describe('mergeModels — 필드 단위', () => {
     mutate({ local, server })
     const { conflicts } = mergeModels(base, local, server)
     expect(conflicts).toHaveLength(1)
-    expect(conflicts[0]).toMatchObject({ kind, path: `erdd/${file}` })
+    expect(conflicts[0]).toMatchObject({ kind, path: `.erdd/model/${file}` })
   })
 
   /**
@@ -338,16 +338,18 @@ describe('mergeModels — 필드 단위', () => {
     server.columns['c6']!.logicalName = '메모'
 
     // 실제 경로를 안 주면 지금까지처럼 재조립한다 — 그것이 이 픽스처가 겨냥하는 거짓 경로다.
-    expect(mergeModels(base, local, server).conflicts[0]!.path).toBe('erdd/tables/MBR_DETAIL.yaml')
+    expect(mergeModels(base, local, server).conflicts[0]!.path).toBe(
+      '.erdd/model/tables/MBR_DETAIL.yaml',
+    )
 
     const { conflicts } = mergeModels(base, local, server, {
-      tableFiles: { tb3: 'erdd/tables/MBR_DTL.yaml' },
+      tableFiles: { tb3: '.erdd/model/tables/MBR_DTL.yaml' },
     })
     expect(conflicts).toHaveLength(1)
     expect(conflicts[0]).toMatchObject({
       kind: 'column',
       entityId: 'c6',
-      path: 'erdd/tables/MBR_DTL.yaml',
+      path: '.erdd/model/tables/MBR_DTL.yaml',
     })
   })
 
@@ -368,14 +370,14 @@ describe('mergeModels — 필드 단위', () => {
 
     // 지운 파일은 tableFiles 에 없다. 다른 테이블 것이 들어 있어도 이 조회는 빗나간다.
     const { conflicts } = mergeModels(base, local, server, {
-      tableFiles: { tb1: 'erdd/tables/MBR.yaml' },
+      tableFiles: { tb1: '.erdd/model/tables/MBR.yaml' },
     })
     expect(conflicts).toHaveLength(1)
     expect(conflicts[0]).toMatchObject({
       kind: 'column',
       entityId: 'c6',
       reason: 'local-delete',
-      path: 'erdd/tables/MBR_DTL.yaml',
+      path: '.erdd/model/tables/MBR_DTL.yaml',
     })
   })
 
@@ -392,7 +394,7 @@ describe('mergeModels — 필드 단위', () => {
       entityId: 'r1',
       field: 'name',
       reason: 'field',
-      path: 'erdd/tables/ORD.yaml',
+      path: '.erdd/model/tables/ORD.yaml',
     })
   })
 })
@@ -698,7 +700,7 @@ describe('origin 병합', () => {
     expect(conflicts[0]).toMatchObject({
       field: '출처',
       reason: 'field',
-      path: 'erdd/origins.yaml',
+      path: '.erdd/model/origins.yaml',
       base: null,
       local: 'v2 · 항목 S1',
       server: 'v3 · 항목 S1',
@@ -737,7 +739,7 @@ describe('origin 병합', () => {
           entityId: 'id-B',
           reason: 'duplicate-origin',
           field: '*',
-          path: 'erdd/words.yaml',
+          path: '.erdd/model/words.yaml',
           base: null,
           local: '고객 (id id-B) · v2 · 항목 S1',
           server: '고객 (id id-A) · v2 · 항목 S1',
@@ -756,7 +758,7 @@ describe('origin 병합', () => {
           entityId: 'id-B',
           reason: 'duplicate-origin',
           field: '출처',
-          path: 'erdd/origins.yaml',
+          path: '.erdd/model/origins.yaml',
           base: null,
         }),
       ])
@@ -783,7 +785,7 @@ describe('origin 병합', () => {
     const { conflicts } = mergeModels(word(X), createEmptyModel(), fileVisibleModel(server))
     expect(conflicts).toEqual([
       expect.objectContaining({
-        path: 'erdd/words.yaml',
+        path: '.erdd/model/words.yaml',
         reason: 'local-delete',
         changedFields: ['abbreviation'],
       }),

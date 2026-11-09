@@ -44,7 +44,7 @@ describe('diff', () => {
   it('올릴 변경과 내려올 변경을 나눠 보여준다', async () => {
     const server = fullModel()
     await seed(server) // base = 원래 상태
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -87,7 +87,7 @@ describe('diff', () => {
   it('충돌이 있어도 기본은 0이고 --strict면 1이다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -115,7 +115,7 @@ describe('diff', () => {
   it('--json은 up·down·conflicts를 담는다', async () => {
     const server = fullModel()
     await seed(server)
-    const path = join(dir, 'erdd/tables/MBR.yaml')
+    const path = join(dir, '.erdd/model/tables/MBR.yaml')
     await writeFile(
       path,
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
@@ -147,7 +147,7 @@ describe('diff', () => {
     await seed(server)
     // 테이블 파일을 통째로 지운다 — added/removed 엔트리는 항상 fields: []이므로
     // (model-diff.ts) diff.ts 의 `section` 이 가진 "fields가 없으면 헤드만 반환" 분기를 지나가게 한다.
-    await rm(join(dir, 'erdd/tables/MBR_DTL.yaml'))
+    await rm(join(dir, '.erdd/model/tables/MBR_DTL.yaml'))
     const { client } = stub(server)
     expect(await diff({ cwd: dir, json: false, yes: false, strict: false, client })).toBe(0)
     const text = out.join('')

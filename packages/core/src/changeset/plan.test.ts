@@ -55,7 +55,12 @@ describe('planChanges', () => {
   })
 
   it('기록을 만든 뒤에는 미기록이 없고, 목록에 이름·문장 수가 보인다', () => {
-    const r0 = record([], buildSampleModel(), 'erdd/changes/20260101000000_초기.erddc', '초기')
+    const r0 = record(
+      [],
+      buildSampleModel(),
+      '.erdd/model/changes/20260101000000_초기.erddc',
+      '초기',
+    )
     const plan = planChanges(input([r0], buildSampleModel()))
     expect(plan.pending).toEqual([])
     expect(plan.records).toEqual([
@@ -212,14 +217,14 @@ describe('planChanges', () => {
 
   it('id 가 없는 항목(파일에서 새로 만든 것)이 있으면 멈춘다', () => {
     const m = buildSampleModel()
-    m.tables['new:erdd/tables/X.yaml#table[0]'] = {
+    m.tables['new:.erdd/model/tables/X.yaml#table[0]'] = {
       ...m.tables['t1']!,
-      id: 'new:erdd/tables/X.yaml#table[0]',
+      id: 'new:.erdd/model/tables/X.yaml#table[0]',
       physicalName: 'X',
     }
     const plan = planChanges(input([], m))
     expect(plan.error?.message).toContain('erdd serve')
-    expect(plan.error?.message).toContain('erdd/tables/X.yaml')
+    expect(plan.error?.message).toContain('.erdd/model/tables/X.yaml')
   })
 
   it('큰 스키마와 기록 30건도 2초 안에 상태를 낸다', () => {
@@ -325,11 +330,15 @@ describe('파일명 규칙', () => {
   it('시각은 max(지금, 마지막 기록 + 1초) 다', () => {
     const now = new Date('2026-09-23T04:12:00.500Z')
     expect(changesetStamp(now, [])).toBe('20260923041200')
-    expect(changesetStamp(now, ['erdd/changes/20260923041200_a.erddc'])).toBe('20260923041201')
-    expect(changesetStamp(now, ['erdd/changes/29990101000000_future.erddc', 'README.md'])).toBe(
-      '29990101000001',
+    expect(changesetStamp(now, ['.erdd/model/changes/20260923041200_a.erddc'])).toBe(
+      '20260923041201',
     )
-    expect(changesetStamp(now, ['erdd/changes/29990101000000_note.txt'])).toBe('20260923041200')
+    expect(
+      changesetStamp(now, ['.erdd/model/changes/29990101000000_future.erddc', 'README.md']),
+    ).toBe('29990101000001')
+    expect(changesetStamp(now, ['.erdd/model/changes/29990101000000_note.txt'])).toBe(
+      '20260923041200',
+    )
   })
   it('시각을 ISO 로 바꾼다', () => {
     expect(stampToIso('20260923041200')).toBe('2026-09-23T04:12:00Z')
