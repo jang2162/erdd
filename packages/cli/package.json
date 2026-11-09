@@ -47,6 +47,7 @@
     "prepack": "node scripts/check-web-bundle.mjs && node scripts/bundle-docs.mjs"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.0.0",
     "@erdd/core": "workspace:^",
     "@fastify/static": "^10.1.2",
     "@trpc/server": "^11.18.0",

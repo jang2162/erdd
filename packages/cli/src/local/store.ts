@@ -31,7 +31,7 @@ const WRITE_DEBOUNCE_MS = 300
 export class LocalStoreError extends Error {}
 
 /** layout.yaml 을 파일 단위로 파싱하지 못했다. `load()` 가 이것을 `fail()` 로 옮긴다. */
-class LayoutParseError extends Error {}
+export class LayoutParseError extends Error {}
 
 export type LoadFailure = { path: string; message: string }
 
@@ -93,7 +93,7 @@ function baseOf(outcome: { tree: FileTree; layout: LayoutData; model: ProjectMod
  * **항목 단위 방어는 관대한 채로 둔다** — 좌표가 숫자가 아닌 항목 하나 때문에 파일 전체를
  * 거절하면 복구가 더 어렵다(아래 `isTableLayout` 주석 참조).
  */
-async function readLayout(cwd: string): Promise<LayoutData> {
+export async function readLayout(cwd: string): Promise<LayoutData> {
   let raw: string
   try {
     raw = await readFile(join(cwd, LAYOUT_FILE), 'utf8')

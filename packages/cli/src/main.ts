@@ -5,8 +5,10 @@ import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import {
   DIALECTS,
+  LAYOUT_STRATEGIES,
   RESOURCE_KINDS,
   type Dialect,
+  type LayoutStrategy,
   type NamingRules,
   type ResourceKind,
 } from '@erdd/core'
@@ -20,6 +22,7 @@ import { diff } from './commands/diff.js'
 import { exportCommand, type ExportFormat } from './commands/export.js'
 import { importCommand } from './commands/import.js'
 import { init } from './commands/init.js'
+import { LAYOUT_TARGETS, layout, type LayoutTarget } from './commands/layout.js'
 import { libraryExport, libraryImport, libraryList } from './commands/library.js'
 import { pull } from './commands/pull.js'
 import { push } from './commands/push.js'
@@ -42,6 +45,8 @@ const USAGE = `사용법: erdd <명령> [옵션]
   export       로컬 파일을 DDL·DBML로 내보낸다(stdout 또는 -o 파일)
   import <파일> DDL·DBML 파일을 로컬 파일에 가져온다(머지 — 서버 반영은 push)
   serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)
+  layout       배치를 다시 계산한다 — 로컬은 layout.yaml, 서버 연결이면 서버 좌표(확인 후)
+  layout --revert 직전 erdd layout 의 좌표 변경을 되돌린다
   skill install 에이전트 스킬 문서를 프로젝트에 설치한다
   changes      변경 기록 상태 — 미기록 변경 미리보기(로컬 모드 전용)
   changes new <이름> 미기록 변경을 ${CHANGES_DIR}/ 에 기록한다
@@ -67,7 +72,7 @@ const USAGE = `사용법: erdd <명령> [옵션]
   --dialect <방언>       export·import·init --local·--create 전용
                         export·import는 기본이 ${CONFIG_FILE}의 dialects[0], init --local·--create는 postgresql
   -o <경로>             export·library export 전용 — 산출물을 쓸 파일(없으면 stdout)
-  --dry-run             import·dict pull·library import 전용 — 계획만 보고 파일을 쓰지 않는다
+  --dry-run             import·dict pull·library import·layout 전용 — 계획만 보고 파일을 쓰지 않는다
   --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)
                         push·library import 는 올릴/가져올 라이브러리
   --file <경로>          dict pull 전용 — 서버에서 내보낸 라이브러리 파일에서 받는다(서버 연결 불필요)
@@ -85,6 +90,10 @@ const USAGE = `사용법: erdd <명령> [옵션]
   --status <상태>        dict requests 전용 — pending·resolved·rejected·cancelled
   --port <번호>          serve 전용 — 기본 4300
   --no-open             serve 전용 — 브라우저를 자동으로 열지 않는다
+  --hints <파일>         layout 전용 — 묶음·순서·방향 힌트(YAML)
+  --strategy <방식>      layout 전용 — tb(기본)·lr·groups·grid
+  --target <server|file> layout 전용 — 기본은 서버 연결이면 server, 아니면 file
+  --revert              layout 전용 — 직전 erdd layout 을 되돌린다
   --check               changes 전용 — 미기록 변경이 있으면 종료 코드 1
   --baseline            changes new 전용 — 첫 기록을 「이미 DB 에 있음」으로 표시
   -v, --version         버전을 출력한다
@@ -419,6 +428,29 @@ export async function main(argv: string[], cwd: string): Promise<number> {
         json,
         `알 수 없는 library 하위 명령: ${sub ?? '(없음)'} — list | export | import`,
       )
+    }
+    case 'layout': {
+      const strategy = enumFlag<LayoutStrategy>(argv, 'strategy', LAYOUT_STRATEGIES)
+      if (!strategy.ok) return usageError(json, strategy.message)
+      const target = enumFlag<LayoutTarget>(argv, 'target', LAYOUT_TARGETS)
+      if (!target.ok) return usageError(json, target.message)
+      if (argv.includes('--hints') && flagValue(argv, 'hints') === undefined)
+        return usageError(json, '--hints 값이 빠졌습니다')
+      const hints = flagValue(argv, 'hints')
+      const revert = argv.includes('--revert')
+      const dryRun = argv.includes('--dry-run')
+      if (hints !== undefined && strategy.value !== undefined)
+        return usageError(json, '--hints 와 --strategy 는 함께 쓸 수 없습니다')
+      if (revert && (hints !== undefined || strategy.value !== undefined || dryRun))
+        return usageError(json, '--revert 는 --hints·--strategy·--dry-run 과 함께 쓸 수 없습니다')
+      return layout({
+        ...ctx,
+        hints,
+        strategy: strategy.value,
+        target: target.value,
+        dryRun,
+        revert,
+      })
     }
     case 'skill':
       return skill({

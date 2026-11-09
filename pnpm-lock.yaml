@@ -184,6 +184,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@dagrejs/dagre':
+        specifier: ^3.0.0
+        version: 3.0.0
       '@erdd/core':
         specifier: workspace:^
         version: link:../core
