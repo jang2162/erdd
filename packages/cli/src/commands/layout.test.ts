@@ -1,15 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
-import { layoutFromModel, modelToFiles, type LayoutData, type ProjectModel } from '@erdd/core'
+import {
+  MAX_OPS_PER_MUTATION,
+  layoutFromModel,
+  modelToFiles,
+  type LayoutData,
+  type Op,
+  type ProjectModel,
+} from '@erdd/core'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
 import { writeConfig } from '../config.js'
 import { DRAFT_FILE } from '../local/draft.js'
 import { LAYOUT_UNDO_FILE } from '../local/layout-undo.js'
 import { LAYOUT_FILE } from '../local/store.js'
-import { TEST_CONFIG } from '../testing/harness.js'
+import { TEST_CONFIG, seedPulled, stubClient } from '../testing/harness.js'
+import { CliError } from '../output.js'
+import { writeLayoutUndo } from '../local/layout-undo.js'
 import { writeTree } from '../tree.js'
 import { main } from '../main.js'
 import { layout, type LayoutCtx } from './layout.js'
@@ -243,5 +252,193 @@ describe('erdd layout — file 대상', () => {
     expect(await layout(ctx({ strategy: 'groups' }))).toBe(0)
     expect(out.join('')).toBe('옮길 테이블이 없습니다\n')
     expect(await readFile(join(dir, LAYOUT_FILE), 'utf8')).toBe(first)
+  })
+})
+
+/** `.erdd/` 아래 파일 전부(경로 → 내용). layout-undo.json 은 뺀다 — 서버 대상도 그것은 쓴다. */
+async function snapshotFiles(): Promise<Record<string, string>> {
+  const outMap: Record<string, string> = {}
+  const walk = async (rel: string) => {
+    for (const e of await readdir(join(dir, rel), { withFileTypes: true })) {
+      const r = `${rel}/${e.name}`
+      if (e.isDirectory()) await walk(r)
+      else if (r !== LAYOUT_UNDO_FILE) outMap[r] = await readFile(join(dir, r), 'utf8')
+    }
+  }
+  await walk('.erdd')
+  return outMap
+}
+
+type PushInput = { projectId: string; expectedSeq: number; ops: Op[]; summary: string }
+
+describe('erdd layout — server 대상', () => {
+  let server: ProjectModel
+  beforeEach(async () => {
+    server = richModel()
+    await writeConfig(dir, { ...TEST_CONFIG, dialects: [...TEST_CONFIG.dialects] })
+    await seedPulled(dir, server)
+  })
+
+  /** push 를 받으면 서버 모델에 좌표를 얹고 seq 를 올리는 스텁. */
+  function liveServer(start = 117) {
+    let seq = start
+    const stub = stubClient(server, {
+      getImpl: () => ({ model: structuredClone(server), seq }),
+      pushImpl: async (input) => {
+        for (const op of (input as PushInput).ops) {
+          if (op.action !== 'update' || op.entity !== 'table') continue
+          server.tables[op.entityId]!.position = op.changes['position']!.to as {
+            x: number
+            y: number
+          }
+        }
+        return { seq: ++seq }
+      },
+    })
+    return stub
+  }
+
+  it('서버 연결 프로젝트의 기본 대상은 server 다 — model.get 뒤 model.push 를 expectedSeq·summary 「자동 정렬 (CLI)」로 한 번 부르고, op 은 전부 entity table·changes 는 position 하나뿐이다', async () => {
+    const { client, pushCalls } = liveServer()
+    expect(await layout(ctx({ client, yes: true, strategy: 'lr' }))).toBe(0)
+    expect(pushCalls).toHaveLength(1)
+    const input = pushCalls[0] as PushInput
+    expect(input).toMatchObject({
+      projectId: TEST_CONFIG.projectId,
+      expectedSeq: 117,
+      summary: '자동 정렬 (CLI)',
+    })
+    expect(input.ops.length).toBe(5)
+    for (const op of input.ops) {
+      expect(op).toMatchObject({ action: 'update', entity: 'table' })
+      expect(Object.keys((op as Extract<Op, { action: 'update' }>).changes)).toEqual(['position'])
+    }
+    expect(out.join('')).toBe('테이블 5개를 옮겼습니다 — 서버 (seq 118)\n')
+  })
+
+  it('로컬 파일·base.json·layout.yaml 을 건드리지 않는다', async () => {
+    const before = await snapshotFiles()
+    const { client } = liveServer()
+    expect(await layout(ctx({ client, yes: true, strategy: 'grid' }))).toBe(0)
+    expect(await snapshotFiles()).toEqual(before)
+  })
+
+  it('--yes 없이 confirm 이 없으면 확정 문구로 멈추고 push 를 부르지 않는다, confirm 이 false 면 CANCELLED', async () => {
+    const { client, pushCalls } = liveServer()
+    expect(await layout(ctx({ client, json: true, strategy: 'lr' }))).toBe(1)
+    expect(lastJson().error).toMatchObject({
+      code: 'CANCELLED',
+      message: '확인이 필요한 변경입니다 — 비대화형(--json)에서는 --yes를 함께 주세요',
+    })
+    expect(err.join('')).toContain('테이블 5개의 서버 좌표를 바꿉니다.')
+    const questions: string[] = []
+    const confirm = async (q: string) => {
+      questions.push(q)
+      return false
+    }
+    expect(await layout(ctx({ client, confirm, strategy: 'lr' }))).toBe(1)
+    expect(questions).toEqual(['계속할까요?'])
+    expect(err.join('')).toContain('사용자가 취소했습니다')
+    expect(pushCalls).toHaveLength(0)
+  })
+
+  it('CONFLICT 면 다시 받아 다시 계산해 한 번 더 보내고, 두 번째도 CONFLICT 면 실패한다', async () => {
+    let gets = 0
+    let pushes = 0
+    const { client, pushCalls } = stubClient(server, {
+      getImpl: () => {
+        gets++
+        return { model: structuredClone(server), seq: 117 + gets }
+      },
+      pushImpl: async () => {
+        pushes++
+        if (pushes === 1) throw new CliError('CONFLICT', '동시 수정이 감지됐습니다')
+        return { seq: 200 }
+      },
+    })
+    expect(await layout(ctx({ client, yes: true, strategy: 'lr' }))).toBe(0)
+    expect(gets).toBe(2)
+    expect(pushCalls.map((c) => (c as PushInput).expectedSeq)).toEqual([118, 119])
+    expect(out.join('')).toContain('(seq 200)')
+
+    const always = stubClient(server, {
+      pushImpl: async () => {
+        throw new CliError('CONFLICT', '동시 수정이 감지됐습니다')
+      },
+    })
+    expect(
+      await layout(ctx({ client: always.client, yes: true, strategy: 'lr', json: true })),
+    ).toBe(1)
+    expect(always.pushCalls).toHaveLength(2)
+    expect(lastJson().error.code).toBe('CONFLICT')
+  })
+
+  it('op 이 5000 을 넘으면 push 를 부르지 않고 실패한다', async () => {
+    for (let i = 0; i <= MAX_OPS_PER_MUTATION; i++) {
+      const id = `x${String(i).padStart(5, '0')}`
+      server.tables[id] = { ...server.tables['t5']!, id, physicalName: `X${i}` }
+    }
+    const { client, pushCalls } = liveServer()
+    expect(await layout(ctx({ client, yes: true, strategy: 'grid', json: true }))).toBe(1)
+    expect(lastJson().error.code).toBe('VALIDATION')
+    expect(lastJson().error.message).toContain(String(MAX_OPS_PER_MUTATION))
+    expect(pushCalls).toHaveLength(0)
+  })
+
+  it('--revert(server) 는 서버의 지금 좌표가 after 와 같은 테이블만 되돌리고, 다른 projectId 의 기록이면 VALIDATION', async () => {
+    const original = structuredClone(server)
+    const { client, pushCalls } = liveServer()
+    expect(await layout(ctx({ client, yes: true, strategy: 'grid' }))).toBe(0)
+    // 그 사이 다른 사용자가 웹에서 CD 를 옮겼다.
+    server.tables['t5']!.position = { x: 4242, y: 4242 }
+    out = []
+    expect(await layout(ctx({ client, yes: true, revert: true }))).toBe(0)
+    expect(out.join('')).toBe(
+      '테이블 4개를 되돌렸습니다 (건너뜀 1개 — 그 사이 옮겨졌거나 지워졌습니다)\n',
+    )
+    const revertPush = pushCalls[1] as PushInput
+    expect(revertPush.ops.map((o) => o.entityId).sort()).toEqual(['t1', 't2', 't3', 't4'])
+    for (const id of ['t1', 't2', 't3', 't4'])
+      expect(server.tables[id]!.position).toEqual(original.tables[id]!.position)
+    expect(server.tables['t5']!.position).toEqual({ x: 4242, y: 4242 })
+    expect(await exists(LAYOUT_UNDO_FILE)).toBe(false)
+
+    await writeLayoutUndo(dir, {
+      formatVersion: 1,
+      target: 'server',
+      projectId: 'other-project',
+      createdAt: '2026-11-09T00:00:00.000Z',
+      tables: { t1: { before: { x: 0, y: 0 }, after: { x: 1, y: 1 } } },
+    })
+    expect(await layout(ctx({ client, yes: true, revert: true, json: true }))).toBe(1)
+    expect(lastJson().error.code).toBe('VALIDATION')
+    expect(pushCalls).toHaveLength(2)
+  })
+
+  it('--revert(server) 도 확인을 받는다', async () => {
+    const { client, pushCalls } = liveServer()
+    expect(await layout(ctx({ client, yes: true, strategy: 'grid' }))).toBe(0)
+    expect(await layout(ctx({ client, revert: true, json: true }))).toBe(1)
+    expect(lastJson().error.code).toBe('CANCELLED')
+    expect(pushCalls).toHaveLength(1)
+    expect(await exists(LAYOUT_UNDO_FILE)).toBe(true)
+  })
+
+  it('--target file 은 서버를 부르지 않고 layout.yaml 에 쓴다', async () => {
+    const calls: string[] = []
+    const client = {
+      query: async (p: string) => {
+        calls.push(p)
+        throw new Error('서버를 부르면 안 된다')
+      },
+      mutate: async (p: string) => {
+        calls.push(p)
+        throw new Error('서버를 부르면 안 된다')
+      },
+    } as unknown as LayoutCtx['client']
+    expect(await layout(ctx({ client, target: 'file', strategy: 'lr' }))).toBe(0)
+    expect(calls).toEqual([])
+    expect(out.join('')).toContain(`옮겼습니다 — ${LAYOUT_FILE}`)
+    expect((await readLayoutFile()).tables).toHaveLength(5)
   })
 })
