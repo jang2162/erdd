@@ -1008,3 +1008,23 @@ describe('Canvas — 노드 이름', () => {
     expect(screen.queryByText('TB_SLS_MBR')).not.toBeInTheDocument()
   })
 })
+
+describe('Canvas — 그룹 영역 크기', () => {
+  it('그룹 색상 영역의 폭은 지금 보기 방식으로 잰다', () => {
+    // t1 의 긴 물리명은 물리명 보기에서만 보인다. 영역 폭이 보기 방식을 따라 달라져야 한다.
+    const m = buildSampleModel()
+    m.tables['t1'] = { ...m.tables['t1']!, physicalName: 'TB_MEMBER_GRADE_HISTORY_DETAIL_INFO_X' }
+    // t2 를 t1 아래로 두어 영역의 오른쪽 끝을 t1 이 정하게 한다.
+    m.tables['t2'] = { ...m.tables['t2']!, position: { x: 0, y: 300 } }
+    useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
+    renderCanvas()
+    const groupWidth = () =>
+      (lastProps().nodes as { id: string; width?: number }[]).find((n) => n.id === 'group:g1')!
+        .width!
+    act(() => useEditorStore.getState().setViewMode('physical'))
+    const phys = groupWidth()
+    act(() => useEditorStore.getState().setViewMode('logical'))
+    const logi = groupWidth()
+    expect(phys).toBeGreaterThan(logi)
+  })
+})

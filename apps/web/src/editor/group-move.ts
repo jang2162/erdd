@@ -3,6 +3,7 @@ import {
   estimateTableSizes,
   MIN_TABLE_WIDTH,
   type LayoutSize,
+  type SizeMode,
   type Position,
   type ProjectModel,
   type Table,
@@ -29,8 +30,8 @@ export type Sizes = ReadonlyMap<string, LayoutSize>
  * 드롭 1회가 수백 ms다. 겹침 회피는 **이동 대상이 아닌 테이블 전부**의 크기를 알아야 하므로 그 비용이
  * 그대로 곱해진다. 그래서 한 번에 재 돌려 쓴다.
  */
-function allSizes(model: ProjectModel): Sizes {
-  return estimateTableSizes(model, Object.keys(model.tables))
+function allSizes(model: ProjectModel, mode: SizeMode): Sizes {
+  return estimateTableSizes(model, Object.keys(model.tables), mode)
 }
 
 function tableRect(t: Table, sizes: Sizes): Bounds {
@@ -129,13 +130,15 @@ export function planGroupMove(
   model: ProjectModel,
   tableIds: readonly string[],
   targetGroupId: string | null,
+  /** 지금 보기 방식. 그룹 영역(`buildGroupNodes`)과 같은 기준으로 재야 영역끼리 간격이 맞는다. */
+  mode: SizeMode = 'both',
 ): { id: string; position: Position }[] {
   if (targetGroupId === null) return []
   const moving = tableIds.map((id) => model.tables[id]).filter((t): t is Table => t !== undefined)
   if (moving.length === 0) return []
 
   const movingIds = new Set(moving.map((t) => t.id))
-  const sizes = allSizes(model)
+  const sizes = allSizes(model, mode)
   const anchors = Object.values(model.tables).filter(
     (t) => t.groupId === targetGroupId && !movingIds.has(t.id),
   )

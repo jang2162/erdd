@@ -141,6 +141,26 @@ describe('BulkPanel', () => {
     expect(useEditorStore.getState().undoStack).toHaveLength(1)
   })
 
+  it('그룹 이동의 간격은 지금 보기 방식의 폭으로 잰다 — 그룹 영역과 같은 기준', async () => {
+    // 앵커 t3 의 긴 물리명은 논리 보기에서 보이지 않는다. 그 보기에서는 최소 폭 192 로 잰다.
+    mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
+    const m = modelWithAnchoredG2()
+    m.tables['t3'] = { ...m.tables['t3']!, physicalName: 'TB_ORDER_PAYMENT_SETTLEMENT_HISTORY_X' }
+    useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
+    grantEditPermission()
+    useEditorStore.getState().setViewMode('logical')
+    useEditorStore.getState().selectTables(['t1', 't2'])
+    renderPanel()
+
+    await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
+    await waitFor(() =>
+      expect(useEditorStore.getState().model.tables['t1']?.position).toEqual({
+        x: 1000 + 192 + 60,
+        y: 500,
+      }),
+    )
+  })
+
   it('그룹을 옮기면 대상 그룹 오른쪽으로 상대 배치를 유지한 채 좌표를 옮긴다', async () => {
     // 기준은 **그룹 변경 전** 모델이다. 변경 후 모델을 넘기면 이동 대상 t1·t2가 이미 g2 멤버라
     // 자기 자신이 기준 bbox에 섞여 dy가 0이 된다(앵커 t3의 y=500이 반영되지 않는다).

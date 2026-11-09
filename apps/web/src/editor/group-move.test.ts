@@ -212,4 +212,14 @@ describe('크기 추정', () => {
       { id: 'a1', position: { x: w + 60, y: 0 } },
     ])
   })
+
+  it('보기 방식을 받아 그 보기의 폭으로 잰다 — 그룹 영역(buildGroupNodes)과 같은 기준', () => {
+    const long = { ...tbl('b1', 'gB', 0, 0), physicalName: 'TB_MEMBER_ADDRESS_HISTORY_DETAIL_X' }
+    const model = modelWith([long, tbl('a1', 'gA', 500, 100)], ['gA', 'gB'])
+    const phys = planGroupMove(model, ['a1'], 'gB', 'physical')[0]!.position.x
+    const logi = planGroupMove(model, ['a1'], 'gB', 'logical')[0]!.position.x
+    // 긴 물리명은 물리 보기에서만 보인다. 논리 보기의 b1 은 최소 폭 192.
+    expect(logi).toBe(192 + 60)
+    expect(phys).toBeGreaterThan(logi)
+  })
 })

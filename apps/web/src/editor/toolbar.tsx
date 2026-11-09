@@ -112,6 +112,17 @@ export function Toolbar({ projectId }: { projectId: string }) {
       ids.map((id) => {
         const m = rf.getNode(id)?.measured
         const est = estimated.get(id)!
+        // 「그룹별」은 큰 쪽을 넣는다 — 그룹 색상 영역은 추정 크기로 그려지므로(buildGroupNodes),
+        // 실측만 넣으면 영역이 묶음 상자 밖으로 나가 이웃 묶음의 영역과 겹칠 수 있다.
+        if (strategy === 'groups') {
+          return [
+            id,
+            {
+              width: Math.max(m?.width ?? 0, est.width),
+              height: Math.max(m?.height ?? 0, est.height),
+            },
+          ]
+        }
         return [id, { width: m?.width ?? est.width, height: m?.height ?? est.height }]
       }),
     )

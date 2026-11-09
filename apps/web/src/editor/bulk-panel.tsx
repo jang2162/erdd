@@ -7,6 +7,7 @@ import { useModelMutation, type Mutate } from './use-model.js'
 import { clearTableGroupPosition, moveTable } from './model-edits.js'
 import { createGroupWith } from './group-edits.js'
 import { planGroupMove } from './group-move.js'
+import { sizeModeOf } from './group-nodes.js'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -70,8 +71,10 @@ export function applyGroupMove(
   // 전원이 이미 대상 그룹이면 아무 뜻도 없는 Revision이 하나 생긴다 — 아예 내지 않는다.
   // ⚠️ "항목마다 거른다"가 **아니다.** 섞인 선택에서 이미 대상 그룹에 있던 것도 함께 옮겨야
   // groupPosition이 전원 비워져 그룹 뷰에서 갈라지지 않는다(위 ⚠️).
-  const model = useEditorStore.getState().model
+  const { model, viewMode } = useEditorStore.getState()
   if (ids.every((id) => model.tables[id]?.groupId === targetGroupId)) return
+  // 그룹 영역(canvas → buildGroupNodes)과 같은 보기 방식으로 잰다 — 갈리면 영역끼리 간격이 어긋난다.
+  const mode = sizeModeOf(viewMode)
   void mutate(
     (m) => {
       let next = m
@@ -79,7 +82,7 @@ export function applyGroupMove(
         next = setTableGroup(next, id, targetGroupId)
         next = clearTableGroupPosition(next, id)
       }
-      for (const move of planGroupMove(m, ids, targetGroupId)) {
+      for (const move of planGroupMove(m, ids, targetGroupId, mode)) {
         next = moveTable(next, move.id, move.position)
       }
       return next
