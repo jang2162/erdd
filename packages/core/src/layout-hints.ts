@@ -25,7 +25,9 @@ export const LayoutHintsSchema = z.strictObject(HintsShape)
 const LooseHintsSchema = z.object({
   direction: z.unknown().optional(),
   flow: z.unknown().optional(),
-  clusters: z.array(z.object({ name: z.unknown().optional(), tables: z.array(z.string()) })),
+  // 원소는 unknown 이다 — 숫자 하나 때문에 통째로 실패하면 나머지 이름 검사를 못 한다. 그 원소는
+  // 엄격한 판이 이미 경로와 함께 낸다.
+  clusters: z.array(z.object({ name: z.unknown().optional(), tables: z.array(z.unknown()) })),
 })
 
 export type LayoutHintIssue = { path: string; message: string }
@@ -96,7 +98,17 @@ export function resolveLayoutHints(
     if (model.tables[ref] !== undefined) return { id: ref }
     const ids = byPhysical.get(ref) ?? []
     if (ids.length === 1) return { id: ids[0]! }
-    if (ids.length === 0) return { error: `테이블 ${ref} 이(가) 없습니다` }
+    if (ids.length === 0) {
+      // 물리명은 대소문자를 가린다. 에이전트가 소문자로 적는 일이 잦아 무엇이 맞는지 알려 준다.
+      const lower = ref.toLowerCase()
+      const near = [...byPhysical.keys()].filter((n) => n.toLowerCase() === lower).sort()
+      return {
+        error:
+          near.length > 0
+            ? `테이블 ${ref} 이(가) 없습니다 — 대소문자가 다른 ${near.join(', ')} 이 있습니다`
+            : `테이블 ${ref} 이(가) 없습니다`,
+      }
+    }
     return {
       error: `물리명 ${ref} 인 테이블이 여럿입니다 — id 로 가리키세요: ${[...ids].sort().join(', ')}`,
     }
@@ -107,6 +119,7 @@ export function resolveLayoutHints(
   const lists: string[][] = clusters.map(() => [])
   clusters.forEach((c, ci) => {
     c.tables.forEach((ref, ti) => {
+      if (typeof ref !== 'string') return
       const r = resolve(ref)
       const path = `clusters[${ci}].tables[${ti}]`
       if ('error' in r) {

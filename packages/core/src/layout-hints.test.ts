@@ -65,6 +65,24 @@ describe('resolveLayoutHints', () => {
     expect(got.find((i) => i.path === 'clusters[1].tables[1]')!.message).toContain('a')
   })
 
+  it('tables 에 문자열이 아닌 원소가 섞여도 나머지 이름 검사를 이어 가 전부 모은다', () => {
+    const got = issues({ clusters: [{ tables: ['NOPE', 3, 'ORD'] }, { tables: ['ORD'] }] })
+    const paths = got.map((i) => i.path)
+    expect(paths).toContain('clusters[0].tables[1]') // 숫자
+    expect(paths).toContain('clusters[0].tables[0]') // 없는 테이블
+    expect(paths).toContain('clusters[1].tables[0]') // 두 묶음
+  })
+
+  it('없는 물리명이 대소문자만 다른 테이블과 맞으면 그 이름을 안내한다', () => {
+    const got = issues({ clusters: [{ tables: ['mbr', 'nope'] }] })
+    expect(got.find((i) => i.path === 'clusters[0].tables[0]')!.message).toBe(
+      '테이블 mbr 이(가) 없습니다 — 대소문자가 다른 MBR 이 있습니다',
+    )
+    expect(got.find((i) => i.path === 'clusters[0].tables[1]')!.message).toBe(
+      '테이블 nope 이(가) 없습니다',
+    )
+  })
+
   it('형식 오류(방향 값·빈 tables)도 경로와 함께 낸다', () => {
     const got = issues({ direction: 'UP', clusters: [{ tables: [] }] })
     const paths = got.map((i) => i.path)
