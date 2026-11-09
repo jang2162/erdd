@@ -43,7 +43,8 @@ pnpm dev            # web :5173(127.0.0.1), server :3000
 | 워크트리 B | 3002 | 5175 | 4302 | `erdd_dev_b` | `erdd_test_b` |
 
 서버 포트는 `PORT`, vite 프록시 타깃은 `ERDD_SERVER_PORT`(**같은 값을 준다**), vite 포트는
-`ERDD_WEB_PORT` 다. CLI 로컬 서버(`erdd serve`) 포트는 `--port` 로 준다(기본 4300). 셋을 함께 주면 루트 `pnpm dev` 하나로 그 트랙이 통째로 뜬다.
+`ERDD_WEB_PORT` 다. 셋을 함께 주면 루트 `pnpm dev` 하나로 그 트랙이 통째로 뜬다.
+CLI 로컬 서버(`erdd serve`) 포트는 `--port` 로 준다(기본 4300).
 
 ```bash
 PORT=3001 ERDD_SERVER_PORT=3001 ERDD_WEB_PORT=5174 pnpm dev

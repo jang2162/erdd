@@ -347,7 +347,8 @@
   최상위 파일 정리까지 건너뛴다.
 - **루트에 `erdd.config.yaml`·`erdd/` 를 두는 배치는 읽지도 옮기지도 않는다.** 그 배치에서 명령을 돌리면
   `NO_CONFIG` 로 멈춘다. 옛 배치를 알아채는 자리는 위 「프로젝트 파일은 `.erdd/` 하나에 있다」 의 `.gitignore`
-  경고 하나뿐이다.
+  경고 하나뿐이다. ⚠️ 경고는 cwd 의 `.gitignore` 한 파일의 줄만 본다 — 상위 디렉터리의 `.gitignore`,
+  `.git/info/exclude`, 전역 excludes 에 있는 줄은 경고 없이 `.erdd/` 를 가린다.
 - **`.erdd/` 자체가 없을 때 `watchProject` 의 폴백은 없다.** `serve` 는 `.erdd/config.yaml` 이 있어야
   뜨므로 닿지 않는 경로다. config 없이 감시를 거는 호출부가 생기면 감시가 조용히 없다 — 그때는 프로젝트
   루트를 비재귀로 보고 `.erdd` 가 생기기를 기다리는 단계를 더한다.

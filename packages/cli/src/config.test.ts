@@ -332,6 +332,8 @@ describe('config', () => {
     '/.erdd/',
     '.erdd/*',
     '.erdd/**',
+    '/.erdd/*',
+    '/.erdd/**',
     '**/.erdd',
     '**/.erdd/',
     '.erdd/  ',
