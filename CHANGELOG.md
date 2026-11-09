@@ -9,6 +9,28 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** All project files now live in one `.erdd/` directory. `erdd.config.yaml` moved to
+  `.erdd/config.yaml`, the model files in `erdd/` moved to `.erdd/model/`, and the state files that were
+  in `.erdd/` (`base.json`, `sync.json`, `credentials.json`, `draft.json`) moved to `.erdd/local/`.
+  `.erdd/lib/` is the recommended place for distribution files (`*.erdd-lib.yaml`).
+- **Breaking:** `erdd init` adds `.erdd/local/` to `.gitignore` instead of `.erdd/`. If `.gitignore`
+  still has a line that ignores the whole `.erdd` directory, `erdd init` prints a warning and leaves
+  the line alone.
+- **Breaking:** `TREE_ROOT` in `@erdd/core` is now `.erdd/model`, so the file trees that `modelToFiles`
+  returns use the new paths.
+- `erdd dict pull --file` refuses paths under `.erdd/local/`, because other checkouts do not have
+  gitignored files.
+
+### Removed
+
+- **Breaking:** The CLI no longer reads the old layout and does not migrate it. To move a project,
+  move `erdd.config.yaml` to `.erdd/config.yaml`, `erdd/` to `.erdd/model/`, and the files in the
+  old `.erdd/` to `.erdd/local/`. Then replace the `.erdd/` line in `.gitignore` with `.erdd/local/`.
+  Without that last step, git ignores `.erdd/config.yaml` and `.erdd/model/`.
+- `erdd serve` no longer moves an old `.erdd/snapshots.json` into `erdd/snapshots/`.
+
 ## [0.7.0] - 2026-10-20
 
 ### Added

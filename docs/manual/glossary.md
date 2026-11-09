@@ -149,11 +149,11 @@ followed by an English translation in parentheses where it matters.
 | connected project | 연결된 프로젝트 | |
 | source of truth | 진실 원천 | |
 | working copy | 작업 사본 | |
-| baseline | 기준 시점 | `.erdd/base.json`. The same word as the CLI message `기준 시점이 없습니다` |
+| baseline | 기준 시점 | `.erdd/local/base.json`. The same word as the CLI message `기준 시점이 없습니다` |
 | 3-way merge | 3-way 병합 | |
-| draft | 드래프트 | `.erdd/draft.json` |
+| draft | 드래프트 | `.erdd/local/draft.json` |
 | unsaved edits | 미저장 편집 | |
-| change records | 변경 기록 | `erdd/changes/` |
+| change records | 변경 기록 | `.erdd/model/changes/` |
 | unrecorded changes | 미기록 변경 | |
 | storage (server project) | 보관함 | How the CLI manual refers to the server project when using `erdd dict` |
 | migration (moving a local project to a server) | 이관 | Not a DB migration |

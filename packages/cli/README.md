@@ -46,19 +46,19 @@ Installing creates `node_modules/.bin/erdd`. Run it with `pnpm exec erdd …` (o
 
 ## Two ways to use it
 
-|                  | **Local mode**                                                      | **Server mode**                                                                                      |
-| ---------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| When             | You design alone. There is no server, or you do not want to run one | Several people edit the same project at the same time                                                |
-| Source of truth  | The `erdd/` files                                                   | The server database (local files are a working copy)                                                 |
-| What you need    | This package only. No account, no database                          | An ERDD server and an access token on top                                                            |
-| Edit history     | **git commits**                                                     | Server revisions (+ git)                                                                             |
-| Layout and memos | `erdd/layout.yaml` (commit it)                                      | The server database. Moves made in `erdd serve` still land in `erdd/layout.yaml` (see warning below) |
+|                  | **Local mode**                                                      | **Server mode**                                                                                             |
+| ---------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| When             | You design alone. There is no server, or you do not want to run one | Several people edit the same project at the same time                                                       |
+| Source of truth  | The `.erdd/model/` files                                            | The server database (local files are a working copy)                                                        |
+| What you need    | This package only. No account, no database                          | An ERDD server and an access token on top                                                                   |
+| Edit history     | **git commits**                                                     | Server revisions (+ git)                                                                                    |
+| Layout and memos | `.erdd/model/layout.yaml` (commit it)                               | The server database. Moves made in `erdd serve` still land in `.erdd/model/layout.yaml` (see warning below) |
 
 **The two are not exclusive.** You can open a server-connected project with `erdd serve` to tidy up the
 diagram.
 
 > [!WARNING]
-> **Whether `erdd/layout.yaml` exists depends on using `erdd serve`, not on the mode.** If you move tables
+> **Whether `.erdd/model/layout.yaml` exists depends on using `erdd serve`, not on the mode.** If you move tables
 > or write memos in the `serve` screen of a server-connected project, that file is created and updated.
 > It holds **memo text** as well as coordinates, so do not delete it as leftover. **Commit it.** It does
 > **not travel to or from the server**: `push` does not send it and `pull` does not overwrite it. Layout on
@@ -67,12 +67,12 @@ diagram.
 ### Local mode: no server, account, or database
 
 ```bash
-erdd init --local          # creates erdd.config.yaml (serverUrl and projectId are null)
+erdd init --local          # creates .erdd/config.yaml (serverUrl and projectId are null)
 erdd serve                 # opens the editor at http://127.0.0.1:4300 with no login screen
-                           # edits become erdd/ files only when you press Save (Cmd+S)
+                           # edits become .erdd/model/ files only when you press Save (Cmd+S)
 # ... edit in the browser and save with Cmd+S ...
 erdd validate              # checks referential integrity and naming rules
-git add erdd erdd.config.yaml && git commit -m "schema: add member grade column"
+git add .erdd && git commit -m "schema: add member grade column"
 ```
 
 That commit is **the whole history** in local mode. Undo with `git revert` and compare with `git diff`.
@@ -82,7 +82,7 @@ That commit is **the whole history** in local mode. Undo with `git revert` and c
 ```bash
 erdd init                  # asks for the server URL, token, and project
 erdd pull                  # writes the server schema to files (overwrites local changes)
-# ... edit files under erdd/ ...
+# ... edit files under .erdd/model/ ...
 erdd validate              # pre-check without calling the server
 erdd diff                  # previews outgoing changes, incoming changes, and conflicts
 erdd push -m "add member grade column"
@@ -90,25 +90,25 @@ erdd push -m "add member grade column"
 
 ## Commands
 
-| Command                             | What it does                                                                                                                                                                     | Mode            |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `erdd init`                         | Connects to a server (URL, token, project). Non-interactive: `--server` · `--token` · `--project`. Overwrite an existing config with `--yes`                                     | Server          |
-| `erdd init --create`                | Creates a project on the server and connects to it (`--org` · `--name`). A local-only project keeps its `erdd/` and migrates. Follow with `diff` → `push`                        | Server          |
-| `erdd init --local`                 | Creates a local-only project with no server (`--dialect` · `--case`)                                                                                                             | Local           |
-| `erdd serve`                        | Starts a local server for editing in the browser (`--port` · `--no-open`)                                                                                                        | Both            |
-| `erdd validate`                     | Checks referential integrity and naming rules without a server (`--strict`)                                                                                                      | Both            |
-| `erdd export`                       | Exports local files as DDL or DBML (`--format` · `--dialect` · `-o`). Only the body goes to stdout; warnings go to stderr                                                        | Both            |
-| `erdd import <file>`                | **Merges** a DDL or DBML file into local files (`--format` · `--dialect` · `--dry-run`). Use `push` to send it to the server                                                     | Both            |
-| `erdd status`                       | Shows connection info and local changes without calling the server                                                                                                               | Both            |
-| `erdd pull`                         | Writes the server schema to files                                                                                                                                                | **Server only** |
-| `erdd diff`                         | Previews outgoing changes, incoming changes, and conflicts (`--strict`)                                                                                                          | **Server only** |
-| `erdd push`                         | Applies changes to the server (three-way merge; stops on conflict)                                                                                                               | **Server only** |
-| `erdd dict list·pull·push·requests` | Fetches organization and global shared dictionaries (`pull` records origins in `erdd/origins.yaml`) and uploads them (`push` sends a promotion request when you lack permission) | **Server only** |
-| `erdd skill install`                | Installs the agent skill document into the project (`--dir` · `--force`)                                                                                                         | Both            |
+| Command                             | What it does                                                                                                                                                                            | Mode            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `erdd init`                         | Connects to a server (URL, token, project). Non-interactive: `--server` · `--token` · `--project`. Overwrite an existing config with `--yes`                                            | Server          |
+| `erdd init --create`                | Creates a project on the server and connects to it (`--org` · `--name`). A local-only project keeps its `.erdd/model/` and migrates. Follow with `diff` → `push`                        | Server          |
+| `erdd init --local`                 | Creates a local-only project with no server (`--dialect` · `--case`)                                                                                                                    | Local           |
+| `erdd serve`                        | Starts a local server for editing in the browser (`--port` · `--no-open`)                                                                                                               | Both            |
+| `erdd validate`                     | Checks referential integrity and naming rules without a server (`--strict`)                                                                                                             | Both            |
+| `erdd export`                       | Exports local files as DDL or DBML (`--format` · `--dialect` · `-o`). Only the body goes to stdout; warnings go to stderr                                                               | Both            |
+| `erdd import <file>`                | **Merges** a DDL or DBML file into local files (`--format` · `--dialect` · `--dry-run`). Use `push` to send it to the server                                                            | Both            |
+| `erdd status`                       | Shows connection info and local changes without calling the server                                                                                                                      | Both            |
+| `erdd pull`                         | Writes the server schema to files                                                                                                                                                       | **Server only** |
+| `erdd diff`                         | Previews outgoing changes, incoming changes, and conflicts (`--strict`)                                                                                                                 | **Server only** |
+| `erdd push`                         | Applies changes to the server (three-way merge; stops on conflict)                                                                                                                      | **Server only** |
+| `erdd dict list·pull·push·requests` | Fetches organization and global shared dictionaries (`pull` records origins in `.erdd/model/origins.yaml`) and uploads them (`push` sends a promotion request when you lack permission) | **Server only** |
+| `erdd skill install`                | Installs the agent skill document into the project (`--dir` · `--force`)                                                                                                                | Both            |
 
 > [!WARNING]
 > **In a local-only project, `pull`, `push`, and `diff` stop with exit code `1`.** There is no server to
-> call (`erdd.config.yaml에 연결 설정이 없습니다 …`). In local mode, git takes the place of those three.
+> call (`.erdd/config.yaml에 연결 설정이 없습니다 …`). In local mode, git takes the place of those three.
 > `status` runs in local mode, but it has no baseline (the last pull), so it always reports no local
 > changes.
 
@@ -121,7 +121,7 @@ erdd skill install                 # → .claude/skills/erdd/SKILL.md
 ```
 
 This installs the bundled skill document. **It covers both modes.** The agent first checks `serverUrl` in
-`erdd.config.yaml` to detect the mode. It then follows the matching workflow (`pull` → `push` in server
+`.erdd/config.yaml` to detect the mode. It then follows the matching workflow (`pull` → `push` in server
 mode, file edits plus git commits in local mode) and its prohibitions. Change the install location with
 `--dir`.
 

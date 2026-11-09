@@ -110,7 +110,7 @@ SQL 을 실행하고 **FK 는 NOT DEFERRABLE 이다.** → **참조 대상(부�
 - **`packages/core/src/file-format.ts` 의 쓰기·읽기** — 실제 YAML.
   ⚠️ **`FILE_FIELDS` 만 넣으면 완전성 게이트는 통과하는데 CLI 왕복이 성립하지 않는다.**
   - **필드를 별도 파일로 뺄 때는 `TOP_LEVEL_FILES` 에 등록한다** — 사전 4종의 `origin` 이 그렇게
-    `erdd/origins.yaml`(`ORIGINS_FILE`)로 나가 있다. 등록하지 않으면 CLI `tree.ts` 의 `readTree` 가
+    `.erdd/model/origins.yaml`(`ORIGINS_FILE`)로 나가 있다. 등록하지 않으면 CLI `tree.ts` 의 `readTree` 가
     그 파일을 읽지 않고(`push`·`diff`·`status` 가 못 본다) `writeTree` 가 지울 대상에서도 빠지며,
     `dict pull` 의 쓰기 대상(`DICTIONARY_FILES`)에도 들지 않는다.
   - ⚠️ **새 파일은 `TOP_LEVEL_FILES` 의 끝에 붙인다.** `file-merge.ts` 가 앞 다섯

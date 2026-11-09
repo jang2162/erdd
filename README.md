@@ -84,14 +84,14 @@ This example uses local mode, so you need no server.
    중지하려면 Ctrl+C
    ```
 
-   The browser opens the editor. Edits become files under `erdd/` when you press **저장** (Save) or
+   The browser opens the editor. Edits become files under `.erdd/model/` when you press **저장** (Save) or
    Cmd+S.
 
 3. After you save, check the model and commit it.
 
    ```bash
    pnpm exec erdd validate
-   git add erdd erdd.config.yaml && git commit -m "Add schema"
+   git add .erdd && git commit -m "Add schema"
    ```
 
    ```text

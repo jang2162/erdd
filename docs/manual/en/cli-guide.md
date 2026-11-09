@@ -19,12 +19,12 @@ explanation next to it where it matters.
 **What** — Synchronizes, in both directions, an ERD model whose source of truth is the web UI with local files.
 
 ```text
-  [ ERDD server ]  ◀── push ──  erdd/*.yaml  ── git commit ──▶  [ Repository ]
+  [ ERDD server ]  ◀── push ──  .erdd/model/*.yaml  ── git commit ──▶  [ Repository ]
   (source of truth) ── pull ──▶  (working copy)                  (review, history)
 ```
 
 - **Schema changes appear alongside code in PR reviews.** One table is one file, so the diff is readable.
-- **An AI agent understands the DB structure by reading `erdd/`**, without digging through migrations or ORM code.
+- **An AI agent understands the DB structure by reading `.erdd/model/`**, without digging through migrations or ORM code.
 - **An agent edits the files and runs `push`, and a designer continues refining on the web.** A push is recorded as a
   revision and broadcast on the real-time channel, exactly like a web edit.
 
@@ -33,15 +33,15 @@ explanation next to it where it matters.
 | Premise | Meaning |
 |---|---|
 | The server is the source of truth | Local files are a working copy. `pull` overwrites local files with the server state. |
-| The files hold **only the semantic information of the schema** | Layout coordinates and notes are not in the **schema files** (`erdd/tables/*.yaml` and the top-level dictionary files) (→ [section 8](#8-what-the-files-do-not-hold)). Shared dictionary sources are kept separately in `erdd/origins.yaml` (→ [5.8](#58-erddoriginsyaml--shared-dictionary-sources)). |
-| Every command works **from the current directory** | Run them in the project root, where `erdd.config.yaml` is. |
+| The files hold **only the semantic information of the schema** | Layout coordinates and notes are not in the **schema files** (`.erdd/model/tables/*.yaml` and the top-level dictionary files) (→ [section 8](#8-what-the-files-do-not-hold)). Shared dictionary sources are kept separately in `.erdd/model/origins.yaml` (→ [5.8](#58-erddmodeloriginsyaml--shared-dictionary-sources)). |
+| Every command works **from the current directory** | Run them in the project root, where `.erdd/config.yaml` is. |
 
 **There are two ways to run it, and the first two premises above assume "a project connected to a server".** Local
-mode, opened with `erdd serve`, has no server, account, or DB, and the `erdd/` files themselves are the source of
+mode, opened with `erdd serve`, has no server, account, or DB, and the `.erdd/model/` files themselves are the source of
 truth. The browser shows the same web editor (→ [3.4](#34-local-mode--using-it-without-a-server)). Layout coordinates
-and notes go into `erdd/layout.yaml`, and this is independent of the mode. Even if you open a server-connected
+and notes go into `.erdd/model/layout.yaml`, and this is independent of the mode. Even if you open a server-connected
 project with `erdd serve` and edit it, they accumulate in the same file
-(→ [5.7](#57-erddlayoutyaml--layout-coordinates-and-notes)).
+(→ [5.7](#57-erddmodellayoutyaml--layout-coordinates-and-notes)).
 If you plan to use only local mode, the [local mode manual](local-guide.md) alone is enough instead of this document.
 
 **There is no MCP server.** Agent integration is this CLI plus the bundled skill document (→ [section 9](#9-using-it-with-ai-agents)).
@@ -135,8 +135,8 @@ alias erdd='npx tsx /path/to/ERDD/packages/cli/src/main.ts'
 ```
 
 > [!WARNING]
-> **The current directory must be the target project.** The CLI looks for `erdd.config.yaml`, `erdd/`, and `.erdd/`
-> all relative to `process.cwd()`. If you run it inside the ERDD repository, it looks in the wrong place.
+> **The current directory must be the target project.** The CLI looks for `.erdd/` relative to `process.cwd()`. If
+> you run it inside the ERDD repository, it looks in the wrong place.
 
 > [!WARNING]
 > **With this method, you must build the web app once before using `erdd serve`.** The checkout has no bundle. Run
@@ -173,7 +173,7 @@ $ erdd --help
 사용법: erdd <명령> [옵션]
 
 명령
-  init         서버·토큰·프로젝트를 연결하고 erdd.config.yaml을 만든다
+  init         서버·토큰·프로젝트를 연결하고 .erdd/config.yaml을 만든다
   pull         서버 스키마를 파일로 내려받는다
   push         로컬 파일의 변경을 서버에 반영한다
   diff         로컬 파일과 서버의 차이를 미리 본다
@@ -184,7 +184,7 @@ $ erdd --help
   serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)
   skill install 에이전트 스킬 문서를 프로젝트에 설치한다
   changes      변경 기록 상태 — 미기록 변경 미리보기(로컬 모드 전용)
-  changes new <이름> 미기록 변경을 erdd/changes/ 에 기록한다
+  changes new <이름> 미기록 변경을 .erdd/model/changes/ 에 기록한다
   dict <list|pull|push|requests>  공용 사전을 주고받는다
   library <list|export|import>  공용 라이브러리를 파일로 내보내고 가져온다(관리자)
 
@@ -205,7 +205,7 @@ $ erdd --help
   --case <대소문자>      init --local·--create 전용 — UPPER_SNAKE(기본) 또는 lower_snake
   --format <ddl|dbml>   export·import 전용 — export 기본 ddl, import 기본 확장자 판별
   --dialect <방언>       export·import·init --local·--create 전용
-                        export·import는 기본이 erdd.config.yaml의 dialects[0], init --local·--create는 postgresql
+                        export·import는 기본이 .erdd/config.yaml의 dialects[0], init --local·--create는 postgresql
   -o <경로>             export·library export 전용 — 산출물을 쓸 파일(없으면 stdout)
   --dry-run             import·dict pull·library import 전용 — 계획만 보고 파일을 쓰지 않는다
   --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)
@@ -311,12 +311,12 @@ erdd init --server https://erdd.example.com --token "$ERDD_TOKEN" --project 018f
 
 **What it does, in order.**
 
-1. If `erdd.config.yaml` already exists, it asks 「덮어쓸까요?」 ("Overwrite?") (skip with `--yes`; declining exits with `1`).
+1. If `.erdd/config.yaml` already exists, it asks 「덮어쓸까요?」 ("Overwrite?") (skip with `--yes`; declining exits with `1`).
 2. **It first checks with `auth.me` that the token actually works**, so it never creates a config with a bad token.
 3. Without `--project`, it has you choose an organization and then a project.
-4. It gets the project's dialects and naming rules and writes `erdd.config.yaml`.
-5. It writes the token to `.erdd/credentials.json`, with **file mode `0600`** (an existing file is also narrowed every time).
-6. It adds one `.erdd/` line to `.gitignore` (left alone if it is already there).
+4. It gets the project's dialects and naming rules and writes `.erdd/config.yaml`.
+5. It writes the token to `.erdd/local/credentials.json`, with **file mode `0600`** (an existing file is also narrowed every time).
+6. It adds one `.erdd/local/` line to `.gitignore` (left alone if it is already there).
 
 **If you reconnect to the same project on the same server** (to change only the token, for example), the config's
 shared dictionary subscriptions (`dictionaries`) carry over. If you connect to a different project or server, the
@@ -340,15 +340,15 @@ The output reports that it created and connected the server project 주문시스
 | Location | Priority | Use |
 |---|---|---|
 | Environment variable `ERDD_TOKEN` | **High** | CI, containers. An empty string counts as unset. |
-| `.erdd/credentials.json` | Low | Saved by `init`. It is git-ignored. |
+| `.erdd/local/credentials.json` | Low | Saved by `init`. It is git-ignored. |
 
-If the environment variable is set, the file is not read. **`erdd.config.yaml` is committed** and contains no token,
+If the environment variable is set, the file is not read. **`.erdd/config.yaml` is committed** and contains no token,
 so teammates who clone the repository only need to provide their own `ERDD_TOKEN` (they do not need to run `init`
 again).
 
 ### 3.4 Local mode — using it without a server
 
-Opens the same web editor from the `erdd/` files alone, **with no server, account, or DB**. Use it when there is no
+Opens the same web editor from the `.erdd/model/` files alone, **with no server, account, or DB**. Use it when there is no
 server to connect to, or when you want to draw the schema alone inside your repository. This section covers only what
 you need to know on the CLI side. Preparation (building the web bundle), what works in the browser and what does not,
 files and git, and snapshots are in the [local mode manual](local-guide.md). Command option details are in
@@ -363,8 +363,8 @@ http://127.0.0.1:4300 에서 실행 중 (프로젝트: /path/to/my-project)
 중지하려면 Ctrl+C
 ```
 
-**`init --local` creates only `erdd.config.yaml` and one `.erdd/` line in `.gitignore`.** It does not create the
-`erdd/` directory (that appears the first time you edit in the browser). There is no token and no server round trip.
+**`init --local` creates only `.erdd/config.yaml` and one `.erdd/local/` line in `.gitignore`.** It does not create the
+`.erdd/model/` directory (that appears the first time you edit in the browser). There is no token and no server round trip.
 
 ```yaml
 serverUrl: null
@@ -381,8 +381,8 @@ namingRules:
 ```
 
 > [!WARNING]
-> **`--local` does not overwrite, even with `--yes`.** If `erdd.config.yaml` already exists, it stops with
-> `erdd.config.yaml이 이미 있습니다. 지우고 다시 실행하세요` ("erdd.config.yaml already exists. Delete it and run again")
+> **`--local` does not overwrite, even with `--yes`.** If `.erdd/config.yaml` already exists, it stops with
+> `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again")
 > (exit code `1`). There is no server project to fall back on, so overwriting would silently lose the dialects and naming
 > rules.
 
@@ -395,12 +395,12 @@ namingRules:
 > In the repository, the freshly built `apps/web/dist` always wins. Even if you once made a copy in
 > `packages/cli/web` to prepare a release, the screen keeps showing the latest build.
 
-**Edits stay in a draft until you save.** What you change on screen is recorded automatically in `.erdd/draft.json`
-(gitignored), and is written to `erdd/` only when you press `Cmd+S` (or **저장** (Save) in the header), so that
+**Edits stay in a draft until you save.** What you change on screen is recorded automatically in `.erdd/local/draft.json`
+(gitignored), and is written to `.erdd/model/` only when you press `Cmd+S` (or **저장** (Save) in the header), so that
 discarded attempts do not clutter the git diff. Unsaved edits survive stopping and restarting `serve`. When a terminal,
 agent, or `git pull` edits the files, the screen follows without a reload. Moving tables or creating notes goes
-only into `erdd/layout.yaml`, so it does not clutter the schema files' diff
-(→ [5.7](#57-erddlayoutyaml--layout-coordinates-and-notes)).
+only into `.erdd/model/layout.yaml`, so it does not clutter the schema files' diff
+(→ [5.7](#57-erddmodellayoutyaml--layout-coordinates-and-notes)).
 A broken file locks editing. A red banner appears at the top, the bottom bar changes to **읽기 전용** (Read-only),
 and fixing the file unlocks it automatically (→ [local mode manual 4.5](local-guide.md#45-a-broken-file-locks-editing)).
 
@@ -412,10 +412,10 @@ admin; participants (presence) and real-time cursors; shared resources, promotio
 **Using it together with `pull` and `push` — the two forms are not mutually exclusive.**
 
 - Without connection settings (`serverUrl` and `projectId` are `null`), `pull`, `push`, and `diff` stop like this
-  (`1`). The message says that `erdd.config.yaml` has no connection settings.
+  (`1`). The message says that `.erdd/config.yaml` has no connection settings.
 
   ```text
-  오류: erdd.config.yaml에 연결 설정이 없습니다. erdd init으로 서버에 연결하거나 erdd serve로 로컬에서 여세요
+  오류: .erdd/config.yaml에 연결 설정이 없습니다. erdd init으로 서버에 연결하거나 erdd serve로 로컬에서 여세요
   ```
 
 - **`erdd serve` also starts in a project with connection settings.** In that case it opens with the config's
@@ -423,11 +423,11 @@ admin; participants (presence) and real-time cursors; shared resources, promotio
   `pull` and `push`. The flow of opening a pulled project with `serve`, checking and editing it visually, and running
   `push` works as is. If you run `erdd pull` while the GUI is up, the watcher catches it and the screen follows.
 - Moving a project started locally to a server takes one `erdd init --server … --create` command. It creates an
-  empty project on the server and sets the baseline to an empty model, so `erdd/` stays as it is, `erdd diff` shows
+  empty project on the server and sets the baseline to an empty model, so `.erdd/model/` stays as it is, `erdd diff` shows
   everything as additions, and `erdd push` uploads it (→ [6.1](#61-erdd-init)). ⚠️ **Writing the connection settings
-  by hand is not enough.** `push` requires the last-pull baseline (`.erdd/base.json`), so it stops with
+  by hand is not enough.** `push` requires the last-pull baseline (`.erdd/local/base.json`), so it stops with
   `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` ("There is no baseline. Run erdd pull first"), and running `pull`
-  in that state overwrites `erdd/` with the server's empty state. The manual procedure for when you have no project
+  in that state overwrites `.erdd/model/` with the server's empty state. The manual procedure for when you have no project
   creation permission is in [local mode manual 7.2](local-guide.md#72-move-a-project-started-locally-to-a-server).
 
 ---
@@ -435,18 +435,18 @@ admin; participants (presence) and real-time cursors; shared resources, promotio
 ## 4. Everyday workflow
 
 ```text
-  erdd pull ──▶ edit erdd/ files ──▶ erdd validate ──▶ erdd diff ──▶ erdd push
+  erdd pull ──▶ edit .erdd/model/ files ──▶ erdd validate ──▶ erdd diff ──▶ erdd push
       ▲          (editor, agent)       (no server)      (preview)       │
       └─────────────────── on conflict, pull and sort it out ◀─────────┘
 ```
 
 ```bash
 erdd pull                      # get the latest schema (overwrites local changes)
-$EDITOR erdd/tables/MBR.yaml   # edit
+$EDITOR .erdd/model/tables/MBR.yaml   # edit
 erdd validate                  # check referential integrity and naming rules without a server
 erdd diff                      # preview changes to push · changes to pull · conflicts
 erdd push -m "회원 등급 컬럼 추가"
-git add erdd erdd.config.yaml && git commit -m "스키마: 회원 등급 컬럼"
+git add .erdd && git commit -m "스키마: 회원 등급 컬럼"
 ```
 
 - **`status` does not call the server.** It shows only the connection information and whether there are local changes
@@ -454,10 +454,10 @@ git add erdd erdd.config.yaml && git commit -m "스키마: 회원 등급 컬럼"
 - **`validate` does not call the server either.** That makes it a good fit for commit hooks and CI.
 - **A successful `push` automatically runs one more pull.** The `id` of newly created objects is filled into the files,
   and server-side changes that were merged automatically come down too, so the next `status` is clean right away.
-- **What you commit is `erdd/` and `erdd.config.yaml`.** Do not commit `.erdd/`.
+- **What you commit is everything in `.erdd/` except `.erdd/local/`.** Do not commit `.erdd/local/`.
 - **Local mode has no such round trip.** Saving is the files, and committing is the history. Instead of `pull`, `diff`,
   and `push`, keep `erdd serve` running, edit, and run `git commit` (→ [3.4](#34-local-mode--using-it-without-a-server)).
-- **`export` and `import` do not call the server either.** They only read and write the `erdd/` files
+- **`export` and `import` do not call the server either.** They only read and write the `.erdd/model/` files
   (→ [6.9](#69-erdd-export) · [6.10](#610-erdd-import-file)). `import` changes only the files, so in server mode it
   is followed by `diff` → `push`. To export the server's latest state, put `pull` before `export`.
 - **Exchange organization shared dictionaries (words, terms, domains, custom fields) with `erdd dict`.** Receive with
@@ -471,30 +471,32 @@ git add erdd erdd.config.yaml && git commit -m "스키마: 회원 등급 컬럼"
 ### 5.1 Directory layout
 
 ```text
-erdd.config.yaml            # server, project, dialects, naming rules          ← commit
-erdd/                                                             ← commit
-├─ tables/
-│  ├─ MBR.yaml              # one table = one file, file name = physical name
-│  └─ ORD.yaml
-├─ groups.yaml              # table groups
-├─ words.yaml               # word dictionary
-├─ terms.yaml               # term dictionary
-├─ domains.yaml             # domains (type standards)
-├─ custom-fields.yaml       # custom field definitions
-├─ origins.yaml             # shared dictionary sources, written by erdd dict and pull. Do not edit by hand (→ 5.8)
-└─ layout.yaml              # layout coordinates and notes, read and written by erdd serve (→ 5.7)
-.erdd/                                                            ← do not commit
-├─ base.json                # the model at the last pull, the baseline for the 3-way merge
-├─ sync.json                # { "revisionSeq": 42, "pulledAt": "…" }
-├─ credentials.json         # { "token": "erdd_pat_…" }, mode 0600
-└─ draft.json               # local mode's **unsaved edits** (the whole model). Removed on save
+.erdd/
+├─ config.yaml              # server, project, dialects, naming rules                 ← commit
+├─ model/                   # the model files                                         ← commit
+│  ├─ tables/
+│  │  ├─ MBR.yaml           # one table = one file, file name = physical name
+│  │  └─ ORD.yaml
+│  ├─ groups.yaml           # table groups
+│  ├─ words.yaml            # word dictionary
+│  ├─ terms.yaml            # term dictionary
+│  ├─ domains.yaml          # domains (type standards)
+│  ├─ custom-fields.yaml    # custom field definitions
+│  ├─ origins.yaml          # shared dictionary sources, written by erdd dict and pull. Do not edit by hand (→ 5.8)
+│  └─ layout.yaml           # layout coordinates and notes, read and written by erdd serve (→ 5.7)
+├─ lib/                     # recommended place for distribution files (*.erdd-lib.yaml)  ← commit
+└─ local/                   # state of this checkout                                  ← do not commit
+   ├─ base.json             # the model at the last pull, the baseline for the 3-way merge
+   ├─ sync.json             # { "revisionSeq": 42, "pulledAt": "…" }
+   ├─ credentials.json      # { "token": "erdd_pat_…" }, mode 0600
+   └─ draft.json            # local mode's **unsaved edits** (the whole model). Removed on save
 ```
 
 > [!WARNING]
-> **Do not edit anything under `.erdd/`.** It holds the merge baseline and credentials. If it gets damaged, get it
+> **Do not edit anything under `.erdd/local/`.** It holds the merge baseline and credentials. If it gets damaged, get it
 > again with `erdd pull`.
 
-### 5.2 `erdd.config.yaml`
+### 5.2 `.erdd/config.yaml`
 
 ```yaml
 serverUrl: https://erdd.example.com
@@ -551,24 +553,25 @@ dictionaries:
     name: 플랫폼팀 표준 사전      # for display; the next dict pull rewrites it if the name changes on the server
   - id: 01a0cf70-8bb2-7bf8-9635-821049933b45
     name: 데모 사전
-    file: standard.erdd-lib.yaml  # if present, receive from this distribution file instead of the server (erdd dict pull --file)
+    file: .erdd/lib/standard.erdd-lib.yaml  # if present, receive from this distribution file instead of the server (erdd dict pull --file)
 ```
 
 - Without subscriptions, the key itself is not written. A missing key or an empty value (`dictionaries:`) means zero
   subscriptions.
 - Subscriptions remain when `pull`, `push`, or `init` (reconnecting to the same project) rewrites the config.
 - If the shape is wrong (not a list of `{id, name, file?}`), the exit code is `1`:
-  `erdd.config.yaml의 dictionaries는 {id, name, file?} 목록이어야 합니다` ("dictionaries in erdd.config.yaml must be a
+  `.erdd/config.yaml의 dictionaries는 {id, name, file?} 목록이어야 합니다` ("dictionaries in .erdd/config.yaml must be a
   list of {id, name, file?}"). The same id appearing twice is also `1`:
-  `erdd.config.yaml의 dictionaries에 같은 사전(<id>)이 두 번 있습니다` ("the same dictionary (<id>) appears twice").
+  `.erdd/config.yaml의 dictionaries에 같은 사전(<id>)이 두 번 있습니다` ("the same dictionary (<id>) appears twice").
 - To end a subscription, delete its line. Items already received and their sources in `origins.yaml` remain.
 - **`file` is written the first time `erdd dict pull --file <path>` receives a file.** From then on, `erdd dict pull`
   without arguments also receives from the file at this path instead of the server
-  (→ [`--file` in 6.11](#611-erdd-dict--shared-dictionaries)). The path is a POSIX relative path inside the project and
-  cannot be under `erdd/`. Without the key, it means the same as a server subscription. This rule is checked again for
-  values edited by hand. If it is broken, every command that reads the config, including `dict pull` and `dict list`,
+  (→ [`--file` in 6.11](#611-erdd-dict--shared-dictionaries)). The path is a POSIX relative path inside the project.
+  Put the file in `.erdd/lib/`, the recommended place. The path cannot be under `.erdd/model/` (the model files) or
+  `.erdd/local/` (gitignored, so other checkouts do not have it). Without the key, it means the same as a server
+  subscription. This rule is checked again for values edited by hand. If it is broken, every command that reads the config, including `dict pull` and `dict list`,
   stops with exit code `1`:
-  `erdd.config.yaml의 dictionaries(<id>).file 이 규칙을 어깁니다 — …` ("dictionaries(<id>).file breaks the rule: …").
+  `.erdd/config.yaml의 dictionaries(<id>).file 이 규칙을 어깁니다 — …` ("dictionaries(<id>).file breaks the rule: …").
 
 ### 5.3 Table files
 
@@ -642,19 +645,19 @@ in `MBR.1a2b3c4d.yaml`.
 ### 5.4 Dictionary and definition files
 
 ```yaml
-# erdd/groups.yaml
+# .erdd/model/groups.yaml
 groups:
   - { id: 018f…, name: 회원관리, color: '#4f46e5', comment: 회원 도메인 }
 
-# erdd/words.yaml: logical name fragment → abbreviation
+# .erdd/model/words.yaml: logical name fragment → abbreviation
 words:
   - { id: 018f…, logicalName: 회원, abbreviation: MBR, englishName: member, description: … }
 
-# erdd/terms.yaml: logical name → physical name (can also bind a domain)
+# .erdd/model/terms.yaml: logical name → physical name (can also bind a domain)
 terms:
   - { id: 018f…, logicalName: 회원번호, physicalName: MBR_NO, domain: 번호, description: … }
 
-# erdd/domains.yaml: type standards
+# .erdd/model/domains.yaml: type standards
 domains:
   - id: 018f…
     name: 명
@@ -665,7 +668,7 @@ domains:
     allowedValues: []
     description: 사람·사물의 이름
 
-# erdd/custom-fields.yaml: custom field definitions
+# .erdd/model/custom-fields.yaml: custom field definitions
 customFields:
   - id: 018f…
     name: 개인정보여부
@@ -706,16 +709,16 @@ not found), `관계의 부모 테이블 X을 찾지 못했습니다` (the relati
   `diff` and `push` blocks it too.
 
   ```text
-  id 018f…가 erdd/tables/MBR.yaml에도 있습니다 — 복사해서 새로 만든 것이라면 id를 지우세요(그대로 두면 원본을 덮어씁니다)
+  id 018f…가 .erdd/model/tables/MBR.yaml에도 있습니다 — 복사해서 새로 만든 것이라면 id를 지우세요(그대로 두면 원본을 덮어씁니다)
   ```
 
-  The message says the id is also in `erdd/tables/MBR.yaml`, and that if you created this by copying, you should delete
+  The message says the id is also in `.erdd/model/tables/MBR.yaml`, and that if you created this by copying, you should delete
   the id (leaving it overwrites the original).
 
 - ⚠️ **YAML anchors and aliases (`&name` … `*name`) are not supported.** Two entries would silently merge into one, so
   they are blocked with an error. Expand the alias and write the content out for each entry.
 
-### 5.7 `erdd/layout.yaml` — layout coordinates and notes
+### 5.7 `.erdd/model/layout.yaml` — layout coordinates and notes
 
 `erdd serve` reads and writes it, regardless of the mode. If you open a server-connected project with `serve` and
 move tables or write notes, this file is created and updated too. However, **it does not travel to or from the server.**
@@ -739,7 +742,7 @@ notes:
     color: "#FDF6E3"
 ```
 
-- **Moving a table changes only this file.** Not a single character of `erdd/tables/*.yaml` changes. The files were
+- **Moving a table changes only this file.** Not a single character of `.erdd/model/tables/*.yaml` changes. The files were
   split to keep the original reason for taking coordinates out of the schema files (a diff appearing from merely moving
   things).
 - **Entries are identified by `id`.** `name` is for people to read and is not used for matching, so the layout follows
@@ -748,16 +751,16 @@ notes:
 - **If an entry or the whole file is missing, tables fall into a grid sorted by physical name.** A project received
   with `erdd pull` also opens without a coordinates file. Refine it afterward with **자동 정렬** (Auto layout) in the
   editor.
-- ⚠️ **If the whole file does not parse, editing is locked, the same as for any other `erdd/` file.** The file holds not
+- ⚠️ **If the whole file does not parse, editing is locked, the same as for any other `.erdd/model/` file.** The file holds not
   only coordinates but also the text of notes, so leaving it open while broken would make the next save erase the
-  notes with `notes: []`. A red banner (`파일을 읽을 수 없어 편집이 잠겼습니다 — erdd/layout.yaml: …`, "Editing is
+  notes with `notes: []`. A red banner (`파일을 읽을 수 없어 편집이 잠겼습니다 — .erdd/model/layout.yaml: …`, "Editing is
   locked because a file cannot be read") appears, and fixing the file unlocks it
   (→ [3.4](#34-local-mode--using-it-without-a-server)).
 - **A single broken entry is different.** Only that entry, whose coordinates are not numbers or whose fields are
   missing, is filtered out (that table falls into the grid), and the rest open as is. A missing or empty file is not
   damage either.
 
-### 5.8 `erdd/origins.yaml` — shared dictionary sources
+### 5.8 `.erdd/model/origins.yaml` — shared dictionary sources
 
 This file records which library, which item, and which version each item received from a shared dictionary came
 from. `erdd dict pull` and `dict push` write it, and `pull` and `push` exchange it with the server. **It is
@@ -828,16 +831,16 @@ Connects a server, token, and project. → [3.2](#32-erdd-init)
 |---|---|
 | Specific options | `--server <url>` · `--token <token>` · `--project <id>` · `--local` · `--create` · `--org <name\|id>` · `--name <name>` · `--dialect <dialect>` · `--case <UPPER_SNAKE\|lower_snake>` |
 | Server calls | `auth.me`, `org.list` and `project.list` (when choosing), `project.get`. `--create` calls `auth.me`, `org.list`, `project.create` |
-| Files written | `erdd.config.yaml` · `.erdd/credentials.json` · `.gitignore`. `--create` adds `.erdd/base.json` and `.erdd/sync.json` (an empty baseline) |
+| Files written | `.erdd/config.yaml` · `.erdd/local/credentials.json` · `.gitignore`. `--create` adds `.erdd/local/base.json` and `.erdd/local/sync.json` (an empty baseline) |
 
 `--local` creates a local-only project without a server connection → [3.4](#34-local-mode--using-it-without-a-server).
-It never calls the server and does not write `.erdd/credentials.json` either (only `erdd.config.yaml` and
+It never calls the server and does not write `.erdd/local/credentials.json` either (only `.erdd/config.yaml` and
 `.gitignore`). Unlike the other arguments, **it does not overwrite an existing config, even with `--yes`.**
 
 **`--dialect` and `--case` are only for `--local` and `--create`.** A local-only project has no server to get settings
 from, and `--create` must decide the values to create on the server, so only these two are set here. The other naming
 rules (`separator`, `logicalSeparator`, `maxLengthBytes`, templates) start at their defaults, and you change them by
-editing `erdd.config.yaml` directly.
+editing `.erdd/config.yaml` directly.
 
 | Option | Default | Values |
 |---|---|---|
@@ -848,7 +851,7 @@ editing `erdd.config.yaml` directly.
 $ erdd init --local --dialect mysql --case lower_snake
 로컬 전용 프로젝트를 만들었습니다. erdd serve로 여세요
 
-$ cat erdd.config.yaml
+$ cat .erdd/config.yaml
 serverUrl: null
 projectId: null
 dialects:
@@ -880,12 +883,12 @@ three cases depending on the starting state.
 
 | Starting state | What it does |
 |---|---|
-| No `erdd.config.yaml` | Creates an empty project on the server (`--dialect` and `--case` are the creation values; defaults `postgresql` and `UPPER_SNAKE`) and connects to it. If `erdd/` is empty, it also writes the five empty dictionary files, the same state as pulling an empty server |
-| **A local-only config** (`serverUrl: null`): migration | After confirmation, creates the server project with the local config's dialects, naming rules, and table options, and rewrites the config with `serverUrl` and `projectId` filled in (subscriptions stay as they are). **It does not touch a single byte of `erdd/`** |
+| No `.erdd/config.yaml` | Creates an empty project on the server (`--dialect` and `--case` are the creation values; defaults `postgresql` and `UPPER_SNAKE`) and connects to it. If `.erdd/model/` is empty, it also writes the five empty dictionary files, the same state as pulling an empty server |
+| **A local-only config** (`serverUrl: null`): migration | After confirmation, creates the server project with the local config's dialects, naming rules, and table options, and rewrites the config with `serverUrl` and `projectId` filled in (subscriptions stay as they are). **It does not touch a single byte of `.erdd/model/`** |
 | A config already connected to a server | Refused (`1`), so the existing server project is not orphaned |
 
-**The baseline is an empty model.** It sets up the baseline (`.erdd/base.json`) that `push` requires, without a `pull`,
-so if `erdd/` has files (a migration, or a directory that only lacked a config), the next `erdd diff` shows
+**The baseline is an empty model.** It sets up the baseline (`.erdd/local/base.json`) that `push` requires, without a `pull`,
+so if `.erdd/model/` has files (a migration, or a directory that only lacked a config), the next `erdd diff` shows
 everything as additions and `erdd push` uploads it. The guidance message also differs in that case.
 
 ```bash
@@ -893,7 +896,7 @@ everything as additions and `erdd push` uploads it. The guidance message also di
 $ erdd init --server http://127.0.0.1:3004 --token "$T" --create --org 플랫폼팀 --name 스모크 --yes
 서버 프로젝트 스모크을(를) 만들어 연결했습니다. erdd serve로 편집을 시작하세요.
 
-# local-only project (two words in erdd/words.yaml)
+# local-only project (two words in .erdd/model/words.yaml)
 $ erdd init --server http://127.0.0.1:3004 --token "$T" --create --org 플랫폼팀 --name 이관 --yes
 서버 프로젝트 이관을(를) 만들어 연결했습니다. erdd diff로 확인한 뒤 erdd push로 올리세요.
 $ erdd diff
@@ -918,9 +921,9 @@ with `erdd diff` and then uploading with `erdd push`.
 - **A migration uploads only saved files.** If `erdd serve` has unsaved edits, `⚠️ 저장하지 않은 편집이 있습니다 — erdd
   serve 화면에서 저장해야 파일에 반영됩니다` ("⚠️ There are unsaved edits. Save on the erdd serve screen to write them to
   the files") appears before the message.
-- Right after a migration, `erdd status` may show empty dictionary files that were not in `erdd/` as `-`. Their content
+- Right after a migration, `erdd status` may show empty dictionary files that were not in `.erdd/model/` as `-`. Their content
   is an empty list, so they do not affect `diff` or `push`, and one `push` makes them disappear.
-- `erdd/layout.yaml` (layout coordinates and notes) does not go up to the server. Lay out the server side anew with
+- `.erdd/model/layout.yaml` (layout coordinates and notes) does not go up to the server. Lay out the server side anew with
   **자동 정렬** (Auto layout) in the web editor.
 - `--org` is an organization name or id. Without it, you choose interactively. Non-interactively, it is a usage error
   (`2`): `--org를 주거나 대화형으로 실행하세요` ("Pass --org or run interactively"). Without `--name`, it asks
@@ -930,12 +933,12 @@ with `erdd diff` and then uploading with `erdd push`.
   `서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요` ("The server does not support this feature. Upgrade the
   server") (`1`) and writes nothing locally. Reissuing the token does not help.
 - `--create` cannot be combined with `--project` or `--local` (`2`). **During a migration, you cannot pass `--dialect`
-  or `--case` either** (`2`): `로컬 프로젝트를 이관할 때는 erdd.config.yaml의 방언·명명 규칙을 씁니다 — --dialect·--case를
-  빼세요` ("Migrating a local project uses the dialects and naming rules in erdd.config.yaml. Remove --dialect and
+  or `--case` either** (`2`): `로컬 프로젝트를 이관할 때는 .erdd/config.yaml의 방언·명명 규칙을 씁니다 — --dialect·--case를
+  빼세요` ("Migrating a local project uses the dialects and naming rules in .erdd/config.yaml. Remove --dialect and
   --case").
 - If the local config's naming rules or table options do not fit the server's format, it stops **before calling the
-  server** (`1`), pointing to the key, as in `erdd.config.yaml의 namingRules.case가 올바르지 않습니다` ("namingRules.case
-  in erdd.config.yaml is invalid"). It also stops before calling the server if YAML in `erdd/` is broken. This avoids
+  server** (`1`), pointing to the key, as in `.erdd/config.yaml의 namingRules.case가 올바르지 않습니다` ("namingRules.case
+  in .erdd/config.yaml is invalid"). It also stops before calling the server if YAML in `.erdd/model/` is broken. This avoids
   leaving a half-created server project behind.
 
 **When it is blocked.**
@@ -943,17 +946,17 @@ with `erdd diff` and then uploading with `erdd push`.
 | Situation | Message | Exit code |
 |---|---|---|
 | No permission (new directory) | `프로젝트 생성 권한이 없습니다 — 조직 관리자에게 프로젝트를 만들어 달라고 한 뒤 erdd init --project <id> 로 연결하세요` ("No project creation permission. Ask an organization admin to create the project, then connect with erdd init --project <id>") | `1` |
-| No permission (migration) | `프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, erdd/ 를 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요` ("No project creation permission. Ask an organization admin to create an empty project, commit erdd/ to git, and follow the manual procedure in the manual") | `1` |
+| No permission (migration) | `프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, .erdd/model/ 을 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요` ("No project creation permission. Ask an organization admin to create an empty project, commit .erdd/model/ to git, and follow the manual procedure in the manual") | `1` |
 | Already connected | `이미 서버 프로젝트에 연결돼 있습니다 — 다른 프로젝트로 바꾸려면 erdd init --project <id> --yes` ("Already connected to a server project. To switch to another project, use erdd init --project <id> --yes") | `1` |
 | Organization not found | `조직 <이름>을(를) 찾지 못했습니다` ("Organization <name> not found") | `1` |
 | Several organizations with the same name | `이름이 <이름>인 조직이 여럿입니다 — id로 지정하세요` ("Several organizations are named <name>. Specify an id") | `2` |
 
 The migration message, when there is no permission, does not suggest connecting with `--project` because that
-connection has no empty baseline, so the next `pull` would overwrite `erdd/` with the server's empty state. The manual
+connection has no empty baseline, so the next `pull` would overwrite `.erdd/model/` with the server's empty state. The manual
 procedure is in [local mode manual 7.2](local-guide.md#72-move-a-project-started-locally-to-a-server).
 
 `--json` prints `{ configPath, projectId, projectName, migrated, hasLocalFiles }`. `migrated` tells whether a
-local-only config was migrated, and `hasLocalFiles` tells whether `erdd/` had files to upload (that is, whether there is
+local-only config was migrated, and `hasLocalFiles` tells whether `.erdd/model/` had files to upload (that is, whether there is
 something to `diff` and `push` next).
 
 ### 6.2 `erdd pull`
@@ -970,8 +973,8 @@ first shows the list and asks for confirmation ("2 local changes will be overwri
 
 ```text
 로컬 변경 2건이 덮어쓰기 됩니다:
-  erdd/tables/MBR.yaml
-  erdd/words.yaml
+  .erdd/model/tables/MBR.yaml
+  .erdd/model/words.yaml
 계속할까요? [y/N]
 ```
 
@@ -981,19 +984,19 @@ Non-interactively (`--json`) without `--yes`, it cannot ask, so it stops with `�
 `CANCELLED`, exit code `1`).
 
 > [!WARNING]
-> **Even without a baseline (`.erdd/base.json`), it asks if `erdd/` has files.** This happens right after cloning a
+> **Even without a baseline (`.erdd/local/base.json`), it asks if `.erdd/model/` has files.** This happens right after cloning a
 > repository or right after writing only the connection settings. There is nothing to compare against, so every file
-> in `erdd/` shows as a change to be overwritten. It does not ask only when `erdd/` is empty (a true first `pull`).
+> in `.erdd/model/` shows as a change to be overwritten. It does not ask only when `.erdd/model/` is empty (a true first `pull`).
 
 ```text
 $ erdd pull
 로컬 변경 6건이 덮어쓰기 됩니다:
-  erdd/custom-fields.yaml
-  erdd/domains.yaml
-  erdd/groups.yaml
-  erdd/origins.yaml
-  erdd/terms.yaml
-  erdd/words.yaml
+  .erdd/model/custom-fields.yaml
+  .erdd/model/domains.yaml
+  .erdd/model/groups.yaml
+  .erdd/model/origins.yaml
+  .erdd/model/terms.yaml
+  .erdd/model/words.yaml
 계속할까요? [y/N]
 ```
 
@@ -1002,7 +1005,7 @@ reports 「로컬 변경 없음」, no local changes). **If you are attaching a 
 `pull`.** If the server is empty, that schema is erased. Use `erdd init --create` (→ [6.1](#61-erdd-init)).
 
 **Files of tables that disappeared from the server are deleted.** The deletion targets are the files in
-`erdd/tables/*.yaml` that are not on the server, and those of the five top-level files that the server did not send.
+`.erdd/model/tables/*.yaml` that are not on the server, and those of the five top-level files that the server did not send.
 
 > [!WARNING]
 > **If you interrupt `pull` partway (Ctrl+C and the like), the baseline is left older than the tree.** The next
@@ -1010,9 +1013,9 @@ reports 「로컬 변경 없음」, no local changes). **If you are attaching a 
 
 `--json` prints `{ revisionSeq, written, deleted, tables, warnings }`.
 
-**It also receives shared dictionary sources (`erdd/origins.yaml`).** When an import or promotion is done on the web,
+**It also receives shared dictionary sources (`.erdd/model/origins.yaml`).** When an import or promotion is done on the web,
 or a promotion request is approved, the server items get sources, and the next `pull` writes them to `origins.yaml`
-(→ [5.8](#58-erddoriginsyaml--shared-dictionary-sources)).
+(→ [5.8](#58-erddmodeloriginsyaml--shared-dictionary-sources)).
 
 ### 6.3 `erdd status`
 
@@ -1024,8 +1027,8 @@ $ erdd status
 프로젝트 018f6b0e-0000-7000-8000-000000000001
 마지막 pull 리비전 42 (2026-08-14T05:12:33.109Z)
 로컬 변경 2건
-  + erdd/tables/CPN.yaml
-  M erdd/tables/MBR.yaml
+  + .erdd/model/tables/CPN.yaml
+  M .erdd/model/tables/MBR.yaml
 ```
 
 The lines are the server, the project, the revision of the last pull, and the local changes. In a local-only project
@@ -1043,7 +1046,7 @@ $ erdd status
 
 > [!WARNING]
 > **In a local-only project, 「로컬 변경 없음」 (no local changes) stays that way forever.** The comparison baseline
-> `.erdd/base.json` (the last pull point) is never created in the first place, so `status` skips computing changes
+> `.erdd/local/base.json` (the last pull point) is never created in the first place, so `status` skips computing changes
 > altogether. Whatever you changed, it reports 「로컬 변경 없음」 with exit code `0`. In local mode, you see changes with
 > `git status` and `git diff`.
 
@@ -1078,7 +1081,7 @@ incomplete relationship mapping (`incomplete-mapping`), relationship type mismat
 empty (`required-empty`), required custom field missing (`custom-required`), missing logical name separator
 (`missing-logical-separator`).
 
-Naming warnings are computed from `namingRules` and `dialects` in `erdd.config.yaml`. If those settings changed on the
+Naming warnings are computed from `namingRules` and `dialects` in `.erdd/config.yaml`. If those settings changed on the
 server, `pull` first so that the result matches the server.
 
 ### 6.5 `erdd diff`
@@ -1102,7 +1105,7 @@ The output has three parts: changes to push (올릴 변경), changes to pull (�
 - **It uses exactly the same merge engine as `push`**, so what you see here and what is actually applied never diverge.
 - **It is always a 3-way preview.** There is no "relative to the last pull" mode or `--base` flag.
 - **The default exit code is `0`** (informational). With `--strict`, it is `1` when there are conflicts.
-- Without a baseline (`.erdd/base.json`), it stops before calling the server with
+- Without a baseline (`.erdd/local/base.json`), it stops before calling the server with
   `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` ("There is no baseline. Run erdd pull first").
 
 ### 6.6 `erdd push`
@@ -1151,7 +1154,7 @@ deleted, or the group was deleted so the reference was released).
 > non-interactive mode (--json), pass --yes as well") (exit code `1`).
 
 **If there are changes that detach shared dictionary sources, it mentions them in one line before the confirmation**
-(stderr). If you `push` with lines missing from `erdd/origins.yaml`, the sources on the server are dropped too, because
+(stderr). If you `push` with lines missing from `.erdd/model/origins.yaml`, the sources on the server are dropped too, because
 the file is the truth.
 
 ```text
@@ -1167,7 +1170,7 @@ envelope is that count (it is included even when 0).
 | Situation | Message | Reason |
 |---|---|---|
 | Conflict | `충돌 N건 — push를 중단했습니다.` ("N conflicts. push stopped.") | The server stays as it is (→ [section 7](#7-synchronization-and-conflicts)) |
-| `erdd/` is entirely empty, but the baseline has files | `erdd/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 지우고, 아니라면 erdd pull로 되돌리세요` ("There are no files under erdd/. If you intend to delete everything, delete the files individually; otherwise restore with erdd pull") | An `rm -rf` accident is not interpreted as "delete everything" |
+| `.erdd/model/` is entirely empty, but the baseline has files | `.erdd/model/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 지우고, 아니라면 erdd pull로 되돌리세요` ("There are no files under .erdd/model/. If you intend to delete everything, delete the files individually; otherwise restore with erdd pull") | An `rm -rf` accident is not interpreted as "delete everything" |
 | More than 5,000 changes | `변경이 N건으로 한 번에 반영할 수 있는 5000건을 넘습니다. 나눠서 반영하세요` ("N changes exceed the 5000 that can be applied at once. Apply them in parts") | The cap the server accepts per request; push does not split it |
 
 **On success, it pulls automatically.** New `id`s are filled into the files, and server changes merged automatically
@@ -1209,11 +1212,11 @@ http://127.0.0.1:4399 에서 실행 중 (프로젝트: /path/to/my-project)
 | Binding | **Fixed to `127.0.0.1`.** It is a server without authentication, so no option exposes it to the LAN |
 | Host check | If `Host` is not of the `127.0.0.1:<port>` or `localhost:<port>` kind, the response is **403**. Other names (private DNS, `/etc/hosts` aliases, reverse proxies) do not reach it. Binding alone cannot prevent DNS rebinding (an attacker's page reading and writing this server through the browser) |
 | Web bundle | **Serves a prebuilt bundle as static files.** There are two candidates, and it looks at the repository's `apps/web/dist` first. If it exists, it wins; otherwise it falls back to `web/` inside the package (the copy bundled in a registry install). An installed copy cannot have the repository candidate, so the bundled copy is always used. In the repository layout, if neither exists, the server starts but the browser shows only a JSON 404. Run `pnpm -C apps/web build` (→ [local mode manual 2.3](local-guide.md#23-path-b-erdd-repository-checkout--build-the-web-bundle-once)) |
-| Server calls | None. It reads and writes only `erdd.config.yaml` and the `erdd/` files |
-| Files written | `.erdd/draft.json` (on every edit) · `erdd/**` and `erdd/layout.yaml` (**only when you click 저장 (Save)**) · `erdd/snapshots/` (snapshots) · `erdd.config.yaml` (when settings are saved) |
+| Server calls | None. It reads and writes only `.erdd/config.yaml` and the `.erdd/model/` files |
+| Files written | `.erdd/local/draft.json` (on every edit) · `.erdd/model/**` and `.erdd/model/layout.yaml` (**only when you click 저장 (Save)**) · `.erdd/model/snapshots/` (snapshots) · `.erdd/config.yaml` (when settings are saved) |
 
-- **It does not start without `erdd.config.yaml`**: `erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요`
-  ("erdd.config.yaml not found. Run erdd init first") (exit code `1`). Create it with `erdd init --local`.
+- **It does not start without `.erdd/config.yaml`**: `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요`
+  (".erdd/config.yaml not found. Run erdd init first") (exit code `1`). Create it with `erdd init --local`.
 - **It also starts in a project with connection settings.** In that case it opens with the config's `projectId`, and
   otherwise with a fixed id (`00000000-0000-7000-8000-000000000000`). It does not change between runs, so you can
   bookmark the address. Going to `/` takes you to that project's screen.
@@ -1236,13 +1239,13 @@ http://127.0.0.1:4399 에서 실행 중 (프로젝트: /path/to/my-project)
 ### 6.9 `erdd export`
 
 Exports the local files as DDL or DBML. **It does not call the server.** Like `validate`, it is a pure file path
-(`erdd/` → model → DDL). Even in server mode, the local files are the source, so to export the server's latest
+(`.erdd/model/` → model → DDL). Even in server mode, the local files are the source, so to export the server's latest
 state, run `erdd pull` first.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--format <ddl\|dbml>` | `ddl` | Output format. Other values are a usage error (`2`) |
-| `--dialect <dialect>` | `dialects[0]` of `erdd.config.yaml` | Values outside `DIALECTS` are a usage error (`2`) |
+| `--dialect <dialect>` | `dialects[0]` of `.erdd/config.yaml` | Values outside `DIALECTS` are a usage error (`2`) |
 | `-o <path>` | (none = stdout) | File to write. Parent directories are created |
 
 ```bash
@@ -1301,7 +1304,7 @@ With `-o`, the CLI reports the path it wrote (`…에 ddl을 썼습니다`, "wro
 
 ```bash
 $ erdd export --dialect postgresql > schema.sql
-알림: postgresql는 erdd.config.yaml의 dialects에 없습니다(mysql). 그대로 내보냅니다
+알림: postgresql는 .erdd/config.yaml의 dialects에 없습니다(mysql). 그대로 내보냅니다
 #  ↑ stderr; schema.sql gets only the DDL
 ```
 
@@ -1388,7 +1391,7 @@ is adopted (on a tie, the one that appears first in the DDL). The `AUTO_INCREMEN
 partitions are per-table or out of scope, so they are discarded. Tables without options do not vote, so that a dump in
 which half the tables omit them does not lose the value that is there.
 
-There are three rules for applying it to that dialect's field in `erdd.config.yaml`.
+There are three rules for applying it to that dialect's field in `.erdd/config.yaml`.
 
 | Current value of that dialect's field | Behavior |
 |---|---|
@@ -1396,7 +1399,7 @@ There are three rules for applying it to that dialect's field in `erdd.config.ya
 | Same as the adopted value | Nothing happens |
 | Has a different value | **Does not apply it, and reports it** (a value you set is not overwritten silently) |
 
-To change the value, edit `erdd.config.yaml` directly. There is no overwrite flag. The adopted value and whether it was
+To change the value, edit `.erdd/config.yaml` directly. There is no overwrite flag. The adopted value and whether it was
 applied appear in the human-readable output and in `tableOptions` and `tableOptionsApplied` in `--json`.
 
 ```bash
@@ -1406,13 +1409,13 @@ ddl · 방언 mysql(본문에서 감지) · 추가 3개 테이블(컬럼 3 · �
   ...
   [unsigned-dropped] ORD_LOG.C: DECIMAL(10,2)에는 부호 없음을 붙일 수 없어 떨어뜨렸습니다 (원문 decimal(10,2) unsigned)
   [table-option-conflict] ORD_LOG: 테이블 옵션이 'ENGINE=MyISAM DEFAULT CHARSET=latin1'이라 채택값 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'과 다릅니다 — 채택값을 씁니다
-테이블 옵션 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'을 erdd.config.yaml 의 mysql 칸에 반영합니다
+테이블 옵션 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'을 .erdd/config.yaml 의 mysql 칸에 반영합니다
 파일 8개를 썼습니다. erdd push로 서버에 반영하세요
 ```
 
 The warnings report that unsigned was dropped from `DECIMAL(10,2)`, and that `ORD_LOG`'s table options differ from the
 adopted value, which is used instead. The next line reports that the adopted value is applied to the mysql field of
-`erdd.config.yaml`.
+`.erdd/config.yaml`.
 
 > [!WARNING]
 > **In a connected project, it does not reach the server.** In that case the output mentions it in one line
@@ -1439,7 +1442,7 @@ $ erdd import ../a/schema.sql --yes --json | jq '{added, skipped, warnings}'   #
 }
 ```
 
-**It sends nothing to the server.** It does not touch `.erdd/base.json` or `sync.json`, so the imported result appears
+**It sends nothing to the server.** It does not touch `.erdd/local/base.json` or `sync.json`, so the imported result appears
 as local changes in `erdd status`. Applying it is `erdd diff` → `erdd push`, as usual.
 
 > [!WARNING]
@@ -1460,7 +1463,7 @@ $ echo $?
 
 **Unsigned and table options survive the round trip.** MySQL's `INT UNSIGNED` is a first-class property of the
 logical type, so it stays in the model as is, and the table options (`ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`) go into
-`tableOptions` in `erdd.config.yaml` (→ [5.2](#52-erddconfigyaml)). An actual round trip:
+`tableOptions` in `.erdd/config.yaml` (→ [5.2](#52-erddconfigyaml)). An actual round trip:
 
 ```bash
 $ cat src.sql
@@ -1476,7 +1479,7 @@ $ erdd import src.sql --yes
 ddl · 방언 mysql(본문에서 감지) · 추가 1개 테이블(컬럼 4 · 인덱스 0 · 관계 0)
 경고 5건
   ...
-테이블 옵션 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'을 erdd.config.yaml 의 mysql 칸에 반영합니다
+테이블 옵션 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'을 .erdd/config.yaml 의 mysql 칸에 반영합니다
 파일 6개를 썼습니다. erdd push로 서버에 반영하세요
 
 $ erdd export --format ddl -o back.sql --yes
@@ -1533,13 +1536,13 @@ erdd dict requests                                    # this project's promotion
 the project is not connected to a server and suggests connecting with `erdd init --server <url> --create`.
 
 ```text
-오류: 서버에 연결되지 않은 프로젝트입니다. erdd init --server <url> --create 로 연결하세요 (erdd.config.yaml)
+오류: 서버에 연결되지 않은 프로젝트입니다. erdd init --server <url> --create 로 연결하세요 (.erdd/config.yaml)
 ```
 
 | Command | Server calls | Files written |
 |---|---|---|
 | `dict list` | `resource.library.listForProject` | None |
-| `dict pull` | `resource.library.listForProject`, `resource.items.list` | The four dictionary files (`words`, `terms`, `domains`, `custom-fields`), `origins.yaml`, `erdd.config.yaml` (subscriptions) |
+| `dict pull` | `resource.library.listForProject`, `resource.items.list` | The four dictionary files (`words`, `terms`, `domains`, `custom-fields`), `origins.yaml`, `.erdd/config.yaml` (subscriptions) |
 | `dict push` | The two above + `model.get`, `resource.promote` or `promotion.create` | For a direct promotion, the same as `pull` (implicit pull) |
 | `dict requests` | `resource.library.listForProject`, `promotion.listForProject` | None |
 
@@ -1554,7 +1557,7 @@ $ erdd dict list
 Each line gives the library name, its tier (전역 global / 조직 organization), the item count (항목), whether you can write
 to it (쓰기 가능), and its id.
 
-- A leading `*` marks a subscription (`dictionaries` in `erdd.config.yaml`).
+- A leading `*` marks a subscription (`dictionaries` in `.erdd/config.yaml`).
 - **With 쓰기 가능 (writable), `dict push` promotes directly; without it, it becomes a promotion request.** Organization
   libraries can be written only by organization Owners/Admins, and global libraries only by service admins.
 - With no visible libraries, it prints `이 프로젝트에서 보이는 라이브러리가 없습니다` ("No libraries are visible to this
@@ -1570,7 +1573,7 @@ the server project.** What you receive goes up to the storage at the next `erdd 
 $ erdd dict pull --library "플랫폼팀 표준 사전"
 플랫폼팀 표준 사전 (조직)
   추가 4 · 자동 갱신 0 · 연결 0 · 유지 0
-반영했습니다 — erdd/domains.yaml, erdd/origins.yaml, erdd/terms.yaml, erdd/words.yaml
+반영했습니다 — .erdd/model/domains.yaml, .erdd/model/origins.yaml, .erdd/model/terms.yaml, .erdd/model/words.yaml
 
 $ erdd dict pull
 플랫폼팀 표준 사전 (조직)
@@ -1624,14 +1627,14 @@ $ erdd dict pull
   추가 0 · 자동 갱신 1 · 연결 0 · 유지 4
   충돌 1 — 보류(--conflicts theirs|ours 로 정리):
     단어 고객  (abbreviation)
-반영했습니다 — erdd/origins.yaml, erdd/words.yaml
+반영했습니다 — .erdd/model/origins.yaml, .erdd/model/words.yaml
 
 $ erdd dict pull --conflicts theirs
 플랫폼팀 표준 사전 (조직)
   추가 0 · 자동 갱신 0 · 연결 0 · 유지 5
   충돌 1 — 원본 반영:
     단어 고객  (abbreviation)
-반영했습니다 — erdd/origins.yaml, erdd/words.yaml
+반영했습니다 — .erdd/model/origins.yaml, .erdd/model/words.yaml
 ```
 
 A conflict line has the form `kind name  (changed field keys)`. The fields are the file's key names as is, and the
@@ -1645,12 +1648,12 @@ $ erdd dict pull --library "플랫폼팀 표준 사전"
 플랫폼팀 표준 사전 (조직)
   추가 5 · 자동 갱신 0 · 연결 0 · 유지 0
   이름 중복 1 — 건너뜀 (--adopt 로 연결)
-반영했습니다 — erdd/domains.yaml, erdd/origins.yaml, erdd/terms.yaml, erdd/words.yaml
+반영했습니다 — .erdd/model/domains.yaml, .erdd/model/origins.yaml, .erdd/model/terms.yaml, .erdd/model/words.yaml
 
 $ erdd dict pull --adopt
 플랫폼팀 표준 사전 (조직)
   추가 0 · 자동 갱신 0 · 연결 1 · 유지 5
-반영했습니다 — erdd/origins.yaml
+반영했습니다 — .erdd/model/origins.yaml
 ```
 
 The first run reports 1 duplicate name, skipped, that `--adopt` would link. The second run links it.
@@ -1700,13 +1703,13 @@ The first run reports 1 duplicate name, skipped, that `--adopt` would link. The 
 ```bash
 $ erdd init --local
 로컬 전용 프로젝트를 만들었습니다. erdd serve로 여세요
-$ erdd dict pull --file standard.erdd-lib.yaml
-데모 사전 (파일 standard.erdd-lib.yaml)
+$ erdd dict pull --file .erdd/lib/standard.erdd-lib.yaml
+데모 사전 (파일 .erdd/lib/standard.erdd-lib.yaml)
   추가 14 · 자동 갱신 0 · 연결 0 · 유지 0
-반영했습니다 — erdd/custom-fields.yaml, erdd/domains.yaml, erdd/origins.yaml, erdd/terms.yaml, erdd/words.yaml
+반영했습니다 — .erdd/model/custom-fields.yaml, .erdd/model/domains.yaml, .erdd/model/origins.yaml, .erdd/model/terms.yaml, .erdd/model/words.yaml
 
 $ erdd dict pull
-데모 사전 (파일 standard.erdd-lib.yaml)
+데모 사전 (파일 .erdd/lib/standard.erdd-lib.yaml)
   추가 0 · 자동 갱신 0 · 연결 0 · 유지 14
 바뀐 파일이 없습니다
 ```
@@ -1724,8 +1727,11 @@ $ erdd dict pull
     …
   ```
 
+- **Put the file in `.erdd/lib/`.** It is committed, so teammates who clone the repository receive the same file. A
+  path under `.erdd/model/` or `.erdd/local/` is refused (`2`). `.erdd/local/` is gitignored, so other checkouts do not
+  have the file.
 - The first time you receive it, the library is recorded in the config as a file subscription
-  (`dictionaries[].file` in `erdd.config.yaml`, → [5.2](#52-erddconfigyaml)). `erdd dict pull` without arguments reads
+  (`dictionaries[].file` in `.erdd/config.yaml`, → [5.2](#52-erddconfigyaml)). `erdd dict pull` without arguments reads
   that path again. If you get a new version of the distribution file and overwrite it in place, the next `dict pull`
   sees the change. **Passing `--file` again with the same library id turns that subscription line into a file
   subscription** (even if it was a server subscription).
@@ -1737,7 +1743,7 @@ $ erdd dict pull
   바꾸려면 구독 줄을 지우고 --file 로 다시 받으세요
   ```
 
-  To switch to another library, delete that subscription line from `erdd.config.yaml` and receive again with `--file`.
+  To switch to another library, delete that subscription line from `.erdd/config.yaml` and receive again with `--file`.
 - **Every other decision (add, auto update, conflict, duplicate name, `--adopt`) is exactly the same as for a server
   subscription.** Follow the table and rules above as is. `--library` and `--file` cannot be given together
   (`--file 과 --library 는 함께 쓸 수 없습니다`, "--file and --library cannot be used together", `2`).
@@ -1840,13 +1846,13 @@ $ erdd dict pull
   추가 0 · 자동 갱신 1 · 연결 0 · 유지 3
   충돌 1 — 보류(--conflicts theirs|ours 로 정리):
     단어 번호  (abbreviation)
-반영했습니다 — erdd/origins.yaml, erdd/words.yaml
+반영했습니다 — .erdd/model/origins.yaml, .erdd/model/words.yaml
 $ erdd dict pull --conflicts ours
 플랫폼팀 표준 사전 (조직)
   추가 0 · 자동 갱신 0 · 연결 0 · 유지 4
   충돌 1 — 로컬 유지:
     단어 번호  (abbreviation)
-반영했습니다 — erdd/origins.yaml
+반영했습니다 — .erdd/model/origins.yaml
 $ erdd push -m "사전 정리"
 반영했습니다 (리비전 4, 변경 2건)
 $ erdd dict push --library "플랫폼팀 표준 사전" --yes
@@ -1868,7 +1874,7 @@ appear on stderr.
 **The result depends on your permission**: 쓰기 가능 (writable) in `erdd dict list`.
 
 - **Writable → it promotes directly.** The server recalculates after confirmation and skips only the items that drifted
-  in the meantime. On success, it automatically runs `pull` and receives `erdd/origins.yaml` (newly pushed items get a
+  in the meantime. On success, it automatically runs `pull` and receives `.erdd/model/origins.yaml` (newly pushed items get a
   source).
   - Skipped items are listed as `  건너뜀 단어 주문 (그 사이 계획이 바뀜)` ("skipped word 주문 (the plan changed in the
     meantime)") (or `(대상이 사라짐)`, "the target disappeared"), and the exit code is `0`. **If everything was skipped**,
@@ -1922,7 +1928,7 @@ can read a library can export it. The decision rules for import are in 「파일
 in [../../guides/shared-resources.md](../../guides/shared-resources.md).
 
 **It runs without a project.** It is a command admins call from an empty directory or CI. The server address is
-`--server <url>`, or, without it (when run inside a server-connected project), `serverUrl` in `erdd.config.yaml`. If
+`--server <url>`, or, without it (when run inside a server-connected project), `serverUrl` in `.erdd/config.yaml`. If
 neither is available, it stops (`2`). The message says a server address is needed, and to pass `--server <url>` or run
 it in a server-connected project.
 
@@ -1930,7 +1936,7 @@ it in a server-connected project.
 오류: 서버 주소가 필요합니다 — --server <url> 을 주거나 서버에 연결된 프로젝트에서 실행하세요
 ```
 
-The token is looked up in the same order as the other commands (`ERDD_TOKEN` → `.erdd/credentials.json`).
+The token is looked up in the same order as the other commands (`ERDD_TOKEN` → `.erdd/local/credentials.json`).
 
 ```bash
 erdd library list                                                   # visible libraries
@@ -2062,7 +2068,7 @@ of [../../guides/shared-resources.md](../../guides/shared-resources.md).
 
 ### 6.13 `erdd changes`
 
-Local mode only. Records schema edit history (change records) in `erdd/changes/`. What they are and how to use them is
+Local mode only. Records schema edit history (change records) in `.erdd/model/changes/`. What they are and how to use them is
 in [local mode manual 5.6](local-guide.md#56-change-records--the-edit-history-for-writing-migrations), and the syntax is
 in the [change record syntax](../../guides/changeset-format.md).
 
@@ -2075,12 +2081,12 @@ erdd changes new <name> [--baseline] [--json]
 |---|---|---|
 | `erdd changes` | Record count, conflict warnings, preview of unrecorded changes | `0`; `1` if records are broken or a record cannot be created in the current state |
 | `erdd changes --check` | Same as above, and fails if there are unrecorded changes | `1` if there are unrecorded changes |
-| `erdd changes new <name>` | Records unrecorded changes as `erdd/changes/<time>_<name>.erddc` | `0`; `1` if refused |
+| `erdd changes new <name>` | Records unrecorded changes as `.erdd/model/changes/<time>_<name>.erddc` | `0`; `1` if refused |
 | `… --baseline` | Marks the first record as "already in the DB" | `1` if records already exist |
 
 ```bash
 $ erdd changes
-변경 기록 0건 (erdd/changes/)
+변경 기록 0건 (.erdd/model/changes/)
 미기록 변경 1문장 — erdd changes new <이름> 으로 기록합니다
 
   create table MBR [comment: '회원'] {                              @018f6b0e-0000-7000-8000-000000000001
@@ -2089,10 +2095,10 @@ $ erdd changes
   }
 
 $ erdd changes new "초기 스키마"
-기록했습니다: erdd/changes/20260923061230_초기-스키마.erddc (문장 1개)
+기록했습니다: .erdd/model/changes/20260923061230_초기-스키마.erddc (문장 1개)
 
 $ erdd changes
-변경 기록 1건 (erdd/changes/)
+변경 기록 1건 (.erdd/model/changes/)
 미기록 변경 1문장 — erdd changes new <이름> 으로 기록합니다
 
   alter table MBR {                                               @018f6b0e-0000-7000-8000-000000000001
@@ -2103,7 +2109,7 @@ $ erdd changes
 The status lines give the number of change records and the number of unrecorded statements, with a hint to record them
 with `erdd changes new <name>`. `new` reports the file it recorded and its statement count.
 
-- It looks at **`erdd/` on disk**. Unsaved edits are not included, and if there are any, `new` refuses.
+- It looks at **`.erdd/model/` on disk**. Unsaved edits are not included, and if there are any, `new` refuses.
 - `--json` is `{ records, pending, warnings, error, unsaved }` (status) / `{ ok, file, statementCount }` (creation).
   A refusal carries `reason` (`name`, `empty`, `baseline`, `invalid`, `unsaved`, `local-only`) in the error envelope.
 - In a server-connected project, it stops with `변경 기록은 로컬 모드 전용입니다 …` ("Change records are only for local
@@ -2119,8 +2125,8 @@ with `erdd changes new <name>`. `new` reports the file it recorded and its state
 
 | Name | What | Where |
 |---|---|---|
-| **Base** | The model at the last `pull` | `.erdd/base.json` |
-| **Local** | The current content of the `erdd/` files | Working directory |
+| **Base** | The model at the last `pull` | `.erdd/local/base.json` |
+| **Local** | The current content of the `.erdd/model/` files | Working directory |
 | **Server** | The server's current model | `model.get` |
 
 **The comparison is per field.**
@@ -2140,7 +2146,7 @@ different fields.
 ```text
 충돌 2건 — push를 중단했습니다.
 
-erdd/tables/MBR.yaml
+.erdd/model/tables/MBR.yaml
   컬럼 MBR.MBR_NM · logicalName
     기준  회원명
     로컬  회원 이름
@@ -2177,7 +2183,7 @@ are not blocked. What to delete splits into two cases.
 ```text
 충돌 1건 — push를 중단했습니다.
 
-erdd/words.yaml
+.erdd/model/words.yaml
   단어 고객 · 같은 공용 사전 항목이 두 번 들어왔습니다 — 로컬에서 추가한 이 항목을 지우고 다시 push 하세요
     기준  (없음)
     로컬  고객 (id 018f6b0e-0000-7000-8000-0000000000b2) · v1 · 항목 item-1
@@ -2191,8 +2197,8 @@ again.
 
 | Path · message | What happened | What to do |
 |---|---|---|
-| A dictionary file (`erdd/words.yaml` and so on) · `… — 로컬에서 추가한 이 항목을 지우고 다시 push 하세요` ("delete the item you added locally and push again") | An item **newly added** locally points to the same source as a server item | Delete only that item from the dictionary file and `push` again. The server's item comes down with `pull` |
-| `erdd/origins.yaml` · `… — 이 항목의 출처 줄을 지워 연결을 풀고 다시 push 하세요` ("delete this item's source line to unlink it and push again") | Locally, a **source was attached to an existing item** (`--adopt` and the like), but the server has a separate item from the same source | Delete only that item's line in `erdd/origins.yaml` and `push` again. Deleting the item would delete the server's existing data |
+| A dictionary file (`.erdd/model/words.yaml` and so on) · `… — 로컬에서 추가한 이 항목을 지우고 다시 push 하세요` ("delete the item you added locally and push again") | An item **newly added** locally points to the same source as a server item | Delete only that item from the dictionary file and `push` again. The server's item comes down with `pull` |
+| `.erdd/model/origins.yaml` · `… — 이 항목의 출처 줄을 지워 연결을 풀고 다시 push 하세요` ("delete this item's source line to unlink it and push again") | Locally, a **source was attached to an existing item** (`--adopt` and the like), but the server has a separate item from the same source | Delete only that item's line in `.erdd/model/origins.yaml` and `push` again. Deleting the item would delete the server's existing data |
 
 > [!WARNING]
 > **Do not use the resolution steps above (`erdd pull` first) for this conflict.** `pull` overwrites local changes with
@@ -2229,25 +2235,25 @@ sent again, the server sees the same `id`s as "already existing" and treats them
 
 ## 8. What the files do not hold
 
-**The files that travel to and from the server** (`erdd/tables/*.yaml` and the five top-level files) hold only the
+**The files that travel to and from the server** (`.erdd/model/tables/*.yaml` and the five top-level files) hold only the
 semantic information of the schema, to keep the diff clean. The following are not in those files, and `pull` and
 `push` do not touch them either (values on the server are preserved as is).
 
 | Not in the schema files | Where it is handled |
 |---|---|
-| Table layout coordinates (canvas positions, group view coordinates) | On the server DB side, the web editor. Moves made with `erdd serve` go to **`erdd/layout.yaml`, regardless of the mode** (→ [5.7](#57-erddlayoutyaml--layout-coordinates-and-notes)) |
+| Table layout coordinates (canvas positions, group view coordinates) | On the server DB side, the web editor. Moves made with `erdd serve` go to **`.erdd/model/layout.yaml`, regardless of the mode** (→ [5.7](#57-erddmodellayoutyaml--layout-coordinates-and-notes)) |
 | Notes | Same as above |
 
-**Shared dictionary sources do not belong here.** They are in `erdd/origins.yaml` next to the dictionary files, and
-`pull` and `push` exchange them with the server (→ [5.8](#58-erddoriginsyaml--shared-dictionary-sources)).
+**Shared dictionary sources do not belong here.** They are in `.erdd/model/origins.yaml` next to the dictionary files, and
+`pull` and `push` exchange them with the server (→ [5.8](#58-erddmodeloriginsyaml--shared-dictionary-sources)).
 
 > [!WARNING]
-> **`erdd/layout.yaml` does not travel to or from the server either.** Coordinates moved with `erdd serve` are not
+> **`.erdd/model/layout.yaml` does not travel to or from the server either.** Coordinates moved with `erdd serve` are not
 > applied to the server even if you `push`, and `pull` does not overwrite that file. This is also true in server mode.
 > To adjust the server-side layout, use the web editor.
 
 An agent must not try to handle requests such as "move the coordinates" or "leave a note" in the schema files
-(`erdd/tables/*.yaml` and the five top-level files). That information is not in them. Its place is `erdd/layout.yaml`,
+(`.erdd/model/tables/*.yaml` and the five top-level files). That information is not in them. Its place is `.erdd/model/layout.yaml`,
 regardless of the mode, and it accumulates there when a person moves things on the `erdd serve` screen. **Do not
 delete that file as a leftover.** It also contains the text of notes.
 
@@ -2263,15 +2269,15 @@ erdd skill install --dir .agent/skills/erdd --force
 ```
 
 **The document covers both modes.** At the very start, it has the agent determine the mode from `serverUrl` in
-`erdd.config.yaml` (server mode if it has a value together with `projectId`; local mode if both are `null` or the keys
+`.erdd/config.yaml` (server mode if it has a value together with `projectId`; local mode if both are `null` or the keys
 are missing; a configuration error if only one is present → [3.4](#34-local-mode--using-it-without-a-server)), and it
 splits the workflows and prohibitions that differ by mode. Even when installed in a local-only project, the agent does
 not try `pull` or `push` and get blocked with exit code `1`.
 
 The installed document instructs the agent as follows.
 
-- **When it needs to know the schema, read the `erdd/` files instead of digging through migrations or ORM code.**
-- **Determine the mode first.** The source of truth is the server in server mode, and the `erdd/` files themselves in
+- **When it needs to know the schema, read the `.erdd/model/` files instead of digging through migrations or ORM code.**
+- **Determine the mode first.** The source of truth is the server in server mode, and the `.erdd/model/` files themselves in
   local mode.
 - The editing workflow: in server mode, `pull` → edit → `validate` → `diff` → `push`; in local mode, edit → `validate` →
   **git commit** (it also tells the agent that `pull`, `push`, and `diff` stop with exit code `1`).
@@ -2283,12 +2289,12 @@ The installed document instructs the agent as follows.
 - Set column types with `domain` where possible (the per-dialect types, defaults, and allowed values come with it).
 - If `custom-fields.yaml` has an item with `required: true`, fill a value into the target's `custom`.
 - **Do not (both modes)** — change or delete existing `id`s, leave `id`s in a copied file (`validate` blocks it with exit
-  code `1`), rename table files directly, edit `.erdd/`, or edit coordinates by hand (move them on the `erdd serve`
+  code `1`), rename table files directly, edit `.erdd/local/`, or edit coordinates by hand (move them on the `erdd serve`
   screen; coordinates are not in the schema files).
-- **`erdd/layout.yaml` is a committed file that appears, regardless of the mode, when you edit with `erdd serve`**, and
+- **`.erdd/model/layout.yaml` is a committed file that appears, regardless of the mode, when you edit with `erdd serve`**, and
   it contains the text of notes. Do not delete it as a leftover. However, it does not travel to or from the server.
 - **In both modes, the CLI issues `id`s.** The server does not.
-- **What differs by mode** — Shared dictionary sources (`erdd/origins.yaml`) and `erdd dict` apply only to server mode.
+- **What differs by mode** — Shared dictionary sources (`.erdd/model/origins.yaml`) and `erdd dict` apply only to server mode.
   It tells the agent not to edit the source file by hand (if you delete a dictionary item, its line is cleaned up at
   the next save).
 
@@ -2315,8 +2321,8 @@ The installed document instructs the agent as follows.
 - Failures follow the same convention: an error envelope appears on stdout.
 
 ```bash
-$ erdd status --json          # in a directory without erdd.config.yaml
-{"error":{"code":"NO_CONFIG","message":"erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요"}}
+$ erdd status --json          # in a directory without .erdd/config.yaml
+{"error":{"code":"NO_CONFIG","message":".erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요"}}
 $ echo $?
 1
 ```
@@ -2326,7 +2332,7 @@ $ echo $?
 | `code` | Meaning | Exit code |
 |---|---|---|
 | `USAGE` | Command or argument usage error | `2` |
-| `NO_CONFIG` | There is no `erdd.config.yaml` | `1` |
+| `NO_CONFIG` | There is no `.erdd/config.yaml` | `1` |
 | `UNAUTHORIZED` | The token is missing or does not work | `1` |
 | `FORBIDDEN` | No permission | `1` |
 | `NOT_FOUND` | The organization, project, or library was not found | `1` |
@@ -2373,15 +2379,15 @@ $ erdd import ../a/schema.sql --yes --json
 {"ok":true,"format":"ddl","dialect":"mysql","dialectSource":"본문에서 감지",
  "dryRun":false,"added":2,"columns":5,"indexes":1,"relationships":1,"groups":0,
  "skipped":[],"warnings":[],
- "written":["erdd/custom-fields.yaml","erdd/domains.yaml","erdd/groups.yaml",
-            "erdd/tables/mbr.yaml","erdd/tables/ord.yaml","erdd/terms.yaml","erdd/words.yaml"],
+ "written":[".erdd/model/custom-fields.yaml",".erdd/model/domains.yaml",".erdd/model/groups.yaml",
+            ".erdd/model/tables/mbr.yaml",".erdd/model/tables/ord.yaml",".erdd/model/terms.yaml",".erdd/model/words.yaml"],
  "deleted":[]}
 ```
 
 | Key | Meaning |
 |---|---|
 | `format`, `dialect` | The format and dialect actually used |
-| `dialectSource` | Why the dialect was chosen: `"--dialect"` · `"본문에서 감지"` (detected in the body) · `"Project의 database_type"` (the Project's database_type) · `"erdd.config.yaml의 dialects[0]"` (dialects[0] of erdd.config.yaml) |
+| `dialectSource` | Why the dialect was chosen: `"--dialect"` · `"본문에서 감지"` (detected in the body) · `"Project의 database_type"` (the Project's database_type) · `".erdd/config.yaml의 dialects[0]"` (dialects[0] of .erdd/config.yaml) |
 | `dryRun` | Whether it was `--dry-run`. If `true`, `written` and `deleted` are always `[]` |
 | `added` | The number of tables **newly created** (skipped ones are not counted) |
 | `columns`, `indexes`, `relationships`, `groups` | The numbers created along with the new tables |
@@ -2488,47 +2494,47 @@ erdd push --json --yes -m "CI: ${GIT_COMMIT:0:8}"
 | `sh: tsx: command not found` (exit code 127) | The project has no `tsx`. **The symptom of leaving it out differs by package manager.** With pnpm, `npx` fetches it on demand, so it usually runs, but it fails without a network. The flat npm layout fails with `ENOTCACHED` when there is no cache | `pnpm add -D tsx` (→ [2.1](#21-requirements)) |
 | `pnpm exec erdd …` fails with `ERR_PNPM_IGNORED_BUILDS` (`esbuild`) | **This is pnpm 11's behavior.** `pnpm exec` first checks the dependency state by running `pnpm install`, and that install fails when there is a package whose build script is not approved (`esbuild`, which `tsx` pulls in). It is unrelated to `@erdd/cli` and does not happen with pnpm 10 | Approve `esbuild` with `pnpm approve-builds`, as pnpm suggests. Even before that, **calling `./node_modules/.bin/erdd` directly works** (verified) |
 | In the ERDD repository, `packages/cli/src/main.ts` shows as `old mode 100644 / new mode 100755` | The method C installation added the execute bit to the bin entry point | `chmod 644 packages/cli/src/main.ts`. Do not commit it |
-| `erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요` ("erdd.config.yaml not found. Run erdd init first") | You ran it outside the project root, or have not connected yet | Move to the project root, or run `erdd init` |
-| `토큰이 없습니다. ERDD_TOKEN을 설정하거나 erdd init을 실행하세요` ("No token. Set ERDD_TOKEN or run erdd init") | Neither the environment variable nor `.erdd/credentials.json` exists | Fill in one of them |
+| `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요` (".erdd/config.yaml not found. Run erdd init first") | You ran it outside the project root, or have not connected yet | Move to the project root, or run `erdd init` |
+| `토큰이 없습니다. ERDD_TOKEN을 설정하거나 erdd init을 실행하세요` ("No token. Set ERDD_TOKEN or run erdd init") | Neither the environment variable nor `.erdd/local/credentials.json` exists | Fill in one of them |
 | `code: "UNAUTHORIZED"` | The token was revoked, or there is a typo | Reissue it on the web under **설정 → 액세스 토큰** (Settings → Access tokens) |
 | `code: "FORBIDDEN"` | The issuer has no permission on that project | Check the project members and roles. Changing the token does not broaden permissions |
-| `서버 응답에 result가 없습니다 … serverUrl이 ERDD 서버를 가리키는지 확인하세요` ("The server response has no result … check that serverUrl points to an ERDD server") | `serverUrl` points to another server or a proxy | Fix `serverUrl` in `erdd.config.yaml` |
-| `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` ("There is no baseline. Run erdd pull first") | `.erdd/base.json` is missing (right after cloning and the like) | `erdd pull` |
-| `.erdd/base.json이 손상됐습니다. erdd pull로 다시 받으세요` (".erdd/base.json is corrupted. Receive it again with erdd pull") | The baseline file is damaged | `erdd pull` |
+| `서버 응답에 result가 없습니다 … serverUrl이 ERDD 서버를 가리키는지 확인하세요` ("The server response has no result … check that serverUrl points to an ERDD server") | `serverUrl` points to another server or a proxy | Fix `serverUrl` in `.erdd/config.yaml` |
+| `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` ("There is no baseline. Run erdd pull first") | `.erdd/local/base.json` is missing (right after cloning and the like) | `erdd pull` |
+| `.erdd/local/base.json이 손상됐습니다. erdd pull로 다시 받으세요` (".erdd/local/base.json is corrupted. Receive it again with erdd pull") | The baseline file is damaged | `erdd pull` |
 | Untouched files show as local changes in `status` | `pull` was interrupted partway | Receive again with `erdd pull --yes` |
 | `id …가 …에도 있습니다` ("id … is also in …") | You copied a file and did not delete the `id`s | Delete every `id` in the copy (→ [5.6](#56-handling-id--the-most-common-accident)) |
 | `… 항목 하나가 두 번 나타납니다 — YAML anchor/alias …` ("… one item appears twice: YAML anchor/alias …") | You used an anchor or alias | Expand the alias and write it out |
-| `erdd/ 아래에 파일이 없습니다 …` ("There are no files under erdd/ …") | You deleted `erdd/` entirely | If it was a mistake, `erdd pull`. If intended, delete the files individually |
+| `.erdd/model/ 아래에 파일이 없습니다 …` ("There are no files under .erdd/model/ …") | You deleted `.erdd/model/` entirely | If it was a mistake, `erdd pull`. If intended, delete the files individually |
 | `변경이 N건으로 … 5000건을 넘습니다` ("N changes … exceed 5000") | Too many at once | Push in parts |
 | After push, `반영은 성공했습니다 … 파일 갱신에 실패했습니다` ("The apply succeeded … updating the files failed") | The apply finished, and only the automatic pull failed | `erdd pull` |
 | Push reports `반영 여부를 확인할 수 없습니다` ("Cannot confirm whether it was applied") | Transport layer failure | Check with `erdd diff`, then `push` again as is. **Do not use `pull` first** |
-| You changed the dialects or naming rules on the web, but `validate` gives a different result | The local `erdd.config.yaml` is stale | `erdd pull` |
+| You changed the dialects or naming rules on the web, but `validate` gives a different result | The local `.erdd/config.yaml` is stale | `erdd pull` |
 | A file name got a suffix, as in `MBR.1a2b3c4d.yaml` | There are tables whose physical names differ only in case | This is normal behavior. Make the names distinct, and the suffix disappears |
-| `erdd.config.yaml에 연결 설정이 없습니다 …` ("erdd.config.yaml has no connection settings …") | You ran `pull`, `push`, or `diff` in a local-only project | To connect to a server, `erdd init`. To work locally, `erdd serve` (→ [3.4](#34-local-mode--using-it-without-a-server)) |
-| `erdd.config.yaml에 serverUrl과 projectId는 함께 있어야 합니다 …` ("serverUrl and projectId must both be in erdd.config.yaml …") | Only one of the two is written | Write both, or remove both (with neither, the project is local-only) |
-| `erdd.config.yaml이 이미 있습니다. 지우고 다시 실행하세요` ("erdd.config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it |
+| `.erdd/config.yaml에 연결 설정이 없습니다 …` (".erdd/config.yaml has no connection settings …") | You ran `pull`, `push`, or `diff` in a local-only project | To connect to a server, `erdd init`. To work locally, `erdd serve` (→ [3.4](#34-local-mode--using-it-without-a-server)) |
+| `.erdd/config.yaml에 serverUrl과 projectId는 함께 있어야 합니다 …` ("serverUrl and projectId must both be in .erdd/config.yaml …") | Only one of the two is written | Write both, or remove both (with neither, the project is local-only) |
+| `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it |
 | `erdd serve` started, but the browser shows only `{"message":"Route GET:/p/… not found"…}` | The web bundle is missing (this happens only when you use the repository layout; registry installs have the bundle included) | In the ERDD checkout, `pnpm -C apps/web build` |
 | You changed and rebuilt the web app, but the screen does not change | The browser or vite cache, or you did not restart `erdd serve`. **It is not because of leftovers in `packages/cli/web`.** In the repository, `apps/web/dist` always wins | Restart `erdd serve` and reload |
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port` |
-| The **파일을 읽을 수 없어 편집이 잠겼습니다** (Editing is locked because a file cannot be read) banner appears at the top of the browser, and you cannot edit | YAML in `erdd/` is broken | Fix the file the banner points to. Fixing it unlocks automatically |
-| Tables sit side by side in a grid on the `erdd serve` screen (in any mode) | `erdd/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables or running **자동 정렬** (Auto layout) saves coordinates to that file |
+| The **파일을 읽을 수 없어 편집이 잠겼습니다** (Editing is locked because a file cannot be read) banner appears at the top of the browser, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically |
+| Tables sit side by side in a grid on the `erdd serve` screen (in any mode) | `.erdd/model/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables or running **자동 정렬** (Auto layout) saves coordinates to that file |
 | `변경 기록은 로컬 모드 전용입니다 …` ("Change records are only for local mode …") | You ran `erdd changes` in a server-connected project | Server mode has no change records |
 | `서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요` ("The server does not support this feature. Upgrade the server") | The server is older than the CLI and does not open the features that `erdd dict` and `init --create` call to tokens | Ask the server admin to upgrade the server. Reissuing the token does not help |
 | `서버에 연결되지 않은 프로젝트입니다. erdd init --server <url> --create 로 연결하세요 …` ("The project is not connected to a server …") | You ran `erdd dict` in a local-only project | `erdd init --server … --create` (→ [6.1](#61-erdd-init)) |
 | `서버 주소가 필요합니다 — --server <url> 을 주거나 서버에 연결된 프로젝트에서 실행하세요` ("A server address is needed …") | An `erdd library` command has no `--server` and is not inside a connected project | Pass `--server <url>`, or run it in a server-connected project directory (→ [6.12](#612-erdd-library--library-management)) |
 | `push 하지 않은 로컬 변경이 있습니다. erdd push 로 보관함을 먼저 갱신하세요` ("There are local changes you have not pushed …") | Before `dict push`, local changes are not on the server | `erdd push`, then `dict push` again |
 | `서버가 마지막 pull 이후 앞서 나갔습니다 — erdd pull 로 받은 뒤 다시 실행하세요` ("The server moved ahead after the last pull …") | The server changed before `dict push` (someone else's edits, an approved promotion, and so on) | `erdd pull`, then `dict push` again |
-| `파일에서 받은 사전은 올릴 수 없습니다 — 서버에 연결된 뒤 구독의 file 을 지우세요` ("A dictionary received from a file cannot be pushed. Once connected to a server, remove the subscription's file") | The target library of `dict push` is a file subscription (`dictionaries[].file`) | Delete that subscription's `file` line in `erdd.config.yaml`, receive it again as a server subscription with `erdd dict pull --library`, then `dict push` (→ [5.2](#52-erddconfigyaml)) |
+| `파일에서 받은 사전은 올릴 수 없습니다 — 서버에 연결된 뒤 구독의 file 을 지우세요` ("A dictionary received from a file cannot be pushed. Once connected to a server, remove the subscription's file") | The target library of `dict push` is a file subscription (`dictionaries[].file`) | Delete that subscription's `file` line in `.erdd/config.yaml`, receive it again as a server subscription with `erdd dict pull --library`, then `dict push` (→ [5.2](#52-erddconfigyaml)) |
 | `구독한 라이브러리가 없습니다 …` ("No subscribed libraries …") | `dict pull` without arguments, but there are no subscriptions | `erdd dict pull --library <name\|id>` |
 | `dict pull` keeps showing conflicts as deferred | Changed locally, and the source changed too | `--conflicts theirs` (to the source value) or `--conflicts ours` (keep the local value) |
 | `dict pull --adopt` shows `이름 중복 N — 내용이 달라 연결하지 않음 …` and does not link | A local item with the same name has different content from the source | To keep the local value, `--adopt --conflicts ours`. To change to the source value, delete the local item and run `dict pull` again (→ [6.11](#611-erdd-dict--shared-dictionaries)) |
 | `dict pull --file` refuses with `서버에서 내보낸 파일만 받을 수 있습니다(library.id·항목 id·version 필요) …` ("Only files exported by the server can be received …") | You gave a source file written by a person, or a file converted from Excel | Use a distribution file made by `library export` or **내보내기** (Export) on the web (→ [6.12](#612-erdd-library--library-management)) |
-| `dict pull` refuses with `구독 <이름>(<id>) 의 파일 <경로> 은 다른 라이브러리(<id>)입니다 …` ("The file for subscription … is a different library …") | You overwrote the file subscription's path with a file exported from a different library | Delete that subscription line in `erdd.config.yaml` and receive again with `erdd dict pull --file <path>` |
+| `dict pull` refuses with `구독 <이름>(<id>) 의 파일 <경로> 은 다른 라이브러리(<id>)입니다 …` ("The file for subscription … is a different library …") | You overwrote the file subscription's path with a file exported from a different library | Delete that subscription line in `.erdd/config.yaml` and receive again with `erdd dict pull --file <path>` |
 | Push or diff stops with `같은 공용 사전 항목이 두 번 들어왔습니다 — …` ("The same shared dictionary item came in twice …") | The local side separately received a library item the server already received | Delete only that item (or that line in `origins.yaml`) as the message says, and `push` again. **Do not `pull` first** (→ [7.2](#72-when-there-is-a-conflict)) |
 | `프로젝트 생성 권한이 없습니다 — …` ("No project creation permission …") | `init --create` works only for organization Owners/Admins | As the message says, ask an admin to create the project (→ [6.1](#61-erdd-init)) |
 | `이미 서버 프로젝트에 연결돼 있습니다 …` ("Already connected to a server project …") | You ran `init --create` in a connected project | To switch to another project, `erdd init --project <id> --yes` |
 | `확인이 필요합니다 — 비대화형(--json)에서는 --yes를 함께 주세요` ("Confirmation is required …") | `pull` or `init --create` (migration) needed confirmation, but could not ask because of `--json` | Look at the stderr list of what will be overwritten, then pass `--yes` |
-| `origins[N]의 형식이 올바르지 않습니다 …` ("origins[N] has an invalid format …") and similar | You edited `erdd/origins.yaml` by hand | Receive it again with `erdd pull` (→ [5.8](#58-erddoriginsyaml--shared-dictionary-sources)) |
+| `origins[N]의 형식이 올바르지 않습니다 …` ("origins[N] has an invalid format …") and similar | You edited `.erdd/model/origins.yaml` by hand | Receive it again with `erdd pull` (→ [5.8](#58-erddmodeloriginsyaml--shared-dictionary-sources)) |
 
 ---
 
@@ -2551,7 +2557,7 @@ dependency, and the commands were run.
 - The full `--help` output (section 2.5 is the actual output as is).
 - In a directory without settings, the human-readable and `--json` output of `status` with exit code `1`, and the error
   envelope `{"error":{"code":"NO_CONFIG",…}}`.
-- In a minimal tree (`erdd.config.yaml` + 1 table + the 5 top-level files), the human-readable and `--json` output of
+- In a minimal tree (`.erdd/config.yaml` + 1 table + the 5 top-level files), the human-readable and `--json` output of
   `validate`, 3 unregistered word warnings, **`--strict` changing the exit code to `1`**, and the human-readable output
   of `status`.
 - That `diff` stops before calling the server with `기준 시점이 없습니다…` when there is no baseline (exit code `1`).
@@ -2567,23 +2573,23 @@ verbatim from the implementation and the expected values in the tests.
 
 **Verified with real commands.** A local-only project was created in a scratch directory and the commands were run.
 
-- The output of `erdd init --local`, that **it creates only `erdd.config.yaml` and `.gitignore`** (`erdd/` is not
+- The output of `erdd init --local`, that **it creates only `.erdd/config.yaml` and `.gitignore`** (`.erdd/model/` is not
   created), the initial config content (section 3.4 is the actual file as is), and that a rerun stops with
-  `erdd.config.yaml이 이미 있습니다…` (`1`).
+  `.erdd/config.yaml이 이미 있습니다…` (`1`).
 - In a local-only project, the human-readable and `--json` output of `status` (as in section 6.3), that `pull`, `push`,
-  and `diff` stop with `erdd.config.yaml에 연결 설정이 없습니다…` (`1`), and that `validate` works as is.
+  and `diff` stop with `.erdd/config.yaml에 연결 설정이 없습니다…` (`1`), and that `validate` works as is.
 - The two stderr lines of `erdd serve --no-open --port 4399` (as in sections 3.4 and 6.8), that `/` returns 302 to
   `/p/00000000-0000-7000-8000-000000000000`, `포트 4399이 이미 사용 중입니다…` (`1`) when rerunning on the same port, the
   usage error for `--port abc` (`2`), and the full `--help` (section 2.5).
-- That even with connection settings, `push` stops with `기준 시점이 없습니다…` (`1`) when `.erdd/base.json` is missing
+- That even with connection settings, `push` stops with `기준 시점이 없습니다…` (`1`) when `.erdd/local/base.json` is missing
   (the caution about migration in section 3.4).
 
 **Verified in the browser** (the 11 smoke-test items of the local mode cycle) — that `/` goes to the editor and no login
-screen appears, that creating tables and columns creates `erdd/tables/*.yaml` and the 5 top-level files, that dragging
-changes only `erdd/layout.yaml` and leaves the table YAML as is, that notes go into `notes` in `layout.yaml`, that
+screen appears, that creating tables and columns creates `.erdd/model/tables/*.yaml` and the 5 top-level files, that dragging
+changes only `.erdd/model/layout.yaml` and leaves the table YAML as is, that notes go into `notes` in `layout.yaml`, that
 **공용 리소스** (Shared resources), participants, and the user menu are absent, that **버전** (Versions) has only
 **스냅샷** (Snapshots) and **비교** (Compare) and no **이력** (History), creating and restoring snapshots and
-`erdd/snapshots/`, that editing a file in the terminal changes the screen without a reload, that breaking a file
+`.erdd/model/snapshots/`, that editing a file in the terminal changes the screen without a reload, that breaking a file
 switches to the banner + **읽기 전용** (Read-only) and reverting it unlocks, and that coordinates and notes remain after
 `Ctrl+C` and restarting `serve`.
 
@@ -2656,7 +2662,7 @@ quoted in sections 3.2, 6.1, 6.2, 6.11, 6.12, and 10.1 is that real output.
 - Migration: `init --local` → add a word → `init --create` → `diff` shows everything as additions → `push`. Then
   skipping a duplicate name in `dict pull` → linking with `--adopt`, auto update, deferred conflicts, and
   `--conflicts theirs` after a library edit, and the `dict pull --json` envelope.
-- That `pull` in a directory connected without a baseline (with files in `erdd/`) asks interactively, stops with
+- That `pull` in a directory connected without a baseline (with files in `.erdd/model/`) asks interactively, stops with
   `CANCELLED` under `--json`, and receives with `--yes`.
 - That an editor's `dict push` to a global library is refused before calling the server.
 - **Excluding items where the library source is ahead** — With two words edited in the library after receiving them,

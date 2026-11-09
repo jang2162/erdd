@@ -1,59 +1,62 @@
 ---
 name: erdd
-description: Use when reading or changing this project's database schema — the ER model lives as YAML files under erdd/ and is handled with the erdd CLI, either standalone (local mode) or synced with an ERDD server.
+description: Use when reading or changing this project's database schema — the ER model lives as YAML files under .erdd/model/ and is handled with the erdd CLI, either standalone (local mode) or synced with an ERDD server.
 ---
 
 # ERDD 스키마 다루기
 
-이 프로젝트의 DB 스키마는 `erdd/` 아래 YAML로 있다.
+이 프로젝트의 DB 스키마는 `.erdd/model/` 아래 YAML로 있다.
 스키마를 알아야 하면 마이그레이션이나 ORM 코드를 뒤지지 말고 이 파일들을 읽는다.
 
 ## 먼저 모드를 판별한다
 
-**무엇을 하기 전이든 `erdd.config.yaml`의 `serverUrl`부터 본다.** 워크플로도 금지 사항도 여기서 갈린다.
+**무엇을 하기 전이든 `.erdd/config.yaml`의 `serverUrl`부터 본다.** 워크플로도 금지 사항도 여기서 갈린다.
 
 ```bash
-grep '^serverUrl:' erdd.config.yaml
+grep '^serverUrl:' .erdd/config.yaml
 ```
 
-| grep 결과                                            | 모드          | 진실 원천                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 값이 있다(`projectId`도 있다)                        | **서버 모드** | ERDD 서버. `erdd/`는 작업 사본이다                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| 값이 있는데 `projectId`가 없다                       | **설정 오류** | **config를 읽는 명령**(`status`·`validate`·`diff`·`pull`·`push`·`serve`·`dict`)이 종료 `1`로 거절한다 — `erdd.config.yaml에 serverUrl과 projectId는 함께 있어야 합니다(둘 다 없으면 로컬 전용입니다)`. 하나만 적은 것은 오타로 본다. **복구는 막히지 않는다** — `erdd init`은 config를 읽지 않아 이 오류에 걸리지 않으니, 빠진 키를 채우거나 `erdd.config.yaml`을 지우고 `erdd init`(서버 연결) 또는 `erdd init --local`로 다시 쓴다. `erdd skill install`과 `--help`도 그대로 된다 |
-| `serverUrl: null`                                    | **로컬 모드** | `erdd/` 파일 자체. 이력은 git 커밋이 남긴다. `erdd init --local`이 쓰는 형태라 `projectId`도 함께 `null`이다                                                                                                                                                                                                                                                                                                                                                                        |
-| 아무것도 안 나온다(키 자체가 없다 — grep이 종료 `1`) | **로컬 모드** | 위와 같다. `serverUrl`·`projectId`가 **함께** 없으면(둘 다 `null`이든, 키 자체가 없든) 로컬 전용이다                                                                                                                                                                                                                                                                                                                                                                                |
+| grep 결과                                            | 모드          | 진실 원천                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 값이 있다(`projectId`도 있다)                        | **서버 모드** | ERDD 서버. `.erdd/model/`은 작업 사본이다                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 값이 있는데 `projectId`가 없다                       | **설정 오류** | **config를 읽는 명령**(`status`·`validate`·`diff`·`pull`·`push`·`serve`·`dict`)이 종료 `1`로 거절한다 — `.erdd/config.yaml에 serverUrl과 projectId는 함께 있어야 합니다(둘 다 없으면 로컬 전용입니다)`. 하나만 적은 것은 오타로 본다. **복구는 막히지 않는다** — `erdd init`은 config를 읽지 않아 이 오류에 걸리지 않으니, 빠진 키를 채우거나 `.erdd/config.yaml`을 지우고 `erdd init`(서버 연결) 또는 `erdd init --local`로 다시 쓴다. `erdd skill install`과 `--help`도 그대로 된다 |
+| `serverUrl: null`                                    | **로컬 모드** | `.erdd/model/` 파일 자체. 이력은 git 커밋이 남긴다. `erdd init --local`이 쓰는 형태라 `projectId`도 함께 `null`이다                                                                                                                                                                                                                                                                                                                                                                   |
+| 아무것도 안 나온다(키 자체가 없다 — grep이 종료 `1`) | **로컬 모드** | 위와 같다. `serverUrl`·`projectId`가 **함께** 없으면(둘 다 `null`이든, 키 자체가 없든) 로컬 전용이다                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## 구조
 
 ```
-erdd.config.yaml       서버·프로젝트(로컬 모드는 둘 다 null — 키 자체가 없어도 같다)·방언·명명 규칙·공용 사전 구독(dictionaries)
-erdd/
-├─ tables/MBR.yaml     테이블 하나당 파일 하나(파일명 = 물리명)
-├─ groups.yaml         테이블 그룹
-├─ words.yaml          단어 사전(논리명 조각 → 약어)
-├─ terms.yaml          용어 사전(논리명 → 물리명)
-├─ domains.yaml        도메인(타입 표준)
-├─ custom-fields.yaml  커스텀 항목 정의
-├─ origins.yaml        공용 사전 출처(서버 모드) — `erdd dict`·`pull`이 쓴다. **손으로 고치지 않는다**
-├─ layout.yaml         배치 좌표·메모 본문 — **`erdd serve`로 편집하면 모드와 무관하게 생긴다**
-└─ snapshots/          스냅샷(`erdd serve`가 만든다). 커밋 대상이다
-.erdd/                 내부 상태(git-ignore). 열지도 고치지도 않는다.
-                       병합 기준선·자격 증명 / draft.json(`erdd serve`의 저장하지 않은 편집)
+.erdd/
+├─ config.yaml            서버·프로젝트(로컬 모드는 둘 다 null — 키 자체가 없어도 같다)·방언·명명 규칙·공용 사전 구독(dictionaries)
+├─ model/
+│  ├─ tables/MBR.yaml     테이블 하나당 파일 하나(파일명 = 물리명)
+│  ├─ groups.yaml         테이블 그룹
+│  ├─ words.yaml          단어 사전(논리명 조각 → 약어)
+│  ├─ terms.yaml          용어 사전(논리명 → 물리명)
+│  ├─ domains.yaml        도메인(타입 표준)
+│  ├─ custom-fields.yaml  커스텀 항목 정의
+│  ├─ origins.yaml        공용 사전 출처(서버 모드) — `erdd dict`·`pull`이 쓴다. **손으로 고치지 않는다**
+│  ├─ layout.yaml         배치 좌표·메모 본문 — **`erdd serve`로 편집하면 모드와 무관하게 생긴다**
+│  ├─ changes/            변경 기록(`erdd changes new`가 쓴다). 커밋 대상이다
+│  └─ snapshots/          스냅샷(`erdd serve`가 만든다). 커밋 대상이다
+├─ lib/                   공용 사전 배포 파일(*.erdd-lib.yaml)을 두는 권장 자리. 커밋 대상이다
+└─ local/                 내부 상태(git-ignore). 열지도 고치지도 않는다.
+                          병합 기준선·자격 증명 / draft.json(`erdd serve`의 저장하지 않은 편집)
 ```
 
 테이블 파일 안에 컬럼·인덱스·관계가 함께 있다. 관계는 **자식 테이블 파일에만** 적는다.
 
 ## 워크플로
 
-|      | 서버 모드                 | 로컬 모드              |
-| ---- | ------------------------- | ---------------------- |
-| 받기 | `erdd pull`               | 없다 — 파일이 원본이다 |
-| 편집 | `erdd/` 아래 파일         | `erdd/` 아래 파일      |
-| 검사 | `erdd validate`           | `erdd validate`        |
-| 반영 | `erdd diff` → `erdd push` | `git commit`           |
+|      | 서버 모드                 | 로컬 모드                |
+| ---- | ------------------------- | ------------------------ |
+| 받기 | `erdd pull`               | 없다 — 파일이 원본이다   |
+| 편집 | `.erdd/model/` 아래 파일  | `.erdd/model/` 아래 파일 |
+| 검사 | `erdd validate`           | `erdd validate`          |
+| 반영 | `erdd diff` → `erdd push` | `git commit`             |
 
 ⚠️ **로컬 모드에서 `pull`·`push`·`diff`는 종료 코드 `1`로 멈춘다** — 부를 서버가 없다.
-`erdd.config.yaml에 연결 설정이 없습니다. erdd init으로 서버에 연결하거나 erdd serve로 로컬에서 여세요`
+`.erdd/config.yaml에 연결 설정이 없습니다. erdd init으로 서버에 연결하거나 erdd serve로 로컬에서 여세요`
 
 **`erdd serve`는 모드를 가리지 않는다** — 서버에 연결된 프로젝트도 그대로 열려 파일만 본다.
 `Ctrl+C`까지 터미널을 붙잡는 장기 실행 프로세스이니 직접 띄우지 않는다.
@@ -68,7 +71,7 @@ erdd/
 
 ```bash
 erdd pull        # 최신 스키마를 받는다(로컬 변경을 덮어쓰므로 먼저 확인한다)
-# ... erdd/ 아래 파일을 편집 ...
+# ... .erdd/model/ 아래 파일을 편집 ...
 erdd validate    # 서버 없이 참조 무결성·명명 규칙을 검사
 erdd diff        # 올릴 변경 · 내려올 변경 · 충돌을 미리 본다
 erdd push        # 서버에 반영(3-way 병합, 충돌이면 중단)
@@ -80,12 +83,12 @@ erdd push        # 서버에 반영(3-way 병합, 충돌이면 중단)
 **로컬 모드**
 
 ```bash
-# ... erdd/ 아래 파일을 편집 ...
+# ... .erdd/model/ 아래 파일을 편집 ...
 erdd validate    # 참조 무결성·명명 규칙을 검사
-git add erdd erdd.config.yaml && git commit -m "스키마: 회원 등급 컬럼 추가"
+git add .erdd && git commit -m "스키마: 회원 등급 컬럼 추가"
 ```
 
-**git 커밋이 이력 전부다** — 되돌리기는 `git revert`, 비교는 `git diff`다. `.erdd/`는 커밋하지 않는다.
+**git 커밋이 이력 전부다** — 되돌리기는 `git revert`, 비교는 `git diff`다. `.erdd/local/`은 커밋하지 않는다.
 
 ⚠️ **로컬 모드에서 `erdd status`로 변경을 확인하지 마라.** 비교 기준선(마지막 pull 시점)이 없어
 **무엇을 고쳤든 언제나 「로컬 변경 없음」**을 종료 `0`으로 낸다 — 조용한 거짓 음성이다. 이것을
@@ -93,7 +96,7 @@ git add erdd erdd.config.yaml && git commit -m "스키마: 회원 등급 컬럼 
 
 ## DDL·DBML로 주고받기
 
-**두 모드가 같다.** 서버를 부르지 않고 `erdd/` 파일만 읽고 쓴다.
+**두 모드가 같다.** 서버를 부르지 않고 `.erdd/model/` 파일만 읽고 쓴다.
 
 **내보내기** — 스키마를 SQL로 보여 달라거나 다른 도구에 넘겨야 할 때. 마이그레이션을 손으로
 짜 맞추지 말고 이것을 쓴다.
@@ -131,7 +134,7 @@ erdd validate                        # 반영 뒤 항상 검사한다
 - `unknown-type`·`unknown-word` 같은 경고는 `warnings`에 실려 온다 — 무시하지 말고 사전
   (`words.yaml`·`terms.yaml`)이나 타입을 정리한다.
 - **테이블 옵션**(`ENGINE`·`DEFAULT CHARSET`·`COLLATE`)은 다수결로 하나를 골라
-  `erdd.config.yaml`의 `tableOptions`에 반영한다 — 그 방언 칸이 **비어 있을 때만** 쓴다. 채택값과
+  `.erdd/config.yaml`의 `tableOptions`에 반영한다 — 그 방언 칸이 **비어 있을 때만** 쓴다. 채택값과
   반영 여부는 `--json`의 `tableOptions`·`tableOptionsApplied`에 나온다. 연결된 프로젝트에서는
   서버에 올라가지 않고 다음 `pull`이 덮어쓴다.
 - **부호 없음**(`int unsigned`)은 논리 타입 `INT UNSIGNED`로 들어온다. 정수 3종
@@ -141,8 +144,8 @@ erdd validate                        # 반영 뒤 항상 검사한다
 
 물리명을 임의로 만들지 않는다. 이 프로젝트는 사전 기반 명명 규칙을 쓴다. **두 모드가 같다.**
 
-1. `erdd/terms.yaml`에서 논리명이 일치하는 용어를 찾는다 → 그 `physicalName`을 그대로 쓴다
-2. 없으면 `erdd/words.yaml`의 단어들을 조합해 만든다(예: 회원=MBR + 번호=NO → `MBR_NO`)
+1. `.erdd/model/terms.yaml`에서 논리명이 일치하는 용어를 찾는다 → 그 `physicalName`을 그대로 쓴다
+2. 없으면 `.erdd/model/words.yaml`의 단어들을 조합해 만든다(예: 회원=MBR + 번호=NO → `MBR_NO`)
 3. 조합에 필요한 단어가 사전에 없으면 `words.yaml`에 함께 추가한다
 
 `erdd validate`가 미등록 단어와 용어 불일치를 경고로 잡아 준다. 경고가 남으면 사전을 먼저 정리한다.
@@ -159,10 +162,10 @@ erdd validate                        # 반영 뒤 항상 검사한다
 
 ## 변경 기록 — 마이그레이션을 쓸 때 (로컬 모드)
 
-로컬 모드 프로젝트는 스키마 수정 내역을 `erdd/changes/*.erddc` 에 남긴다. ERDD 는 SQL 을 만들지 않는다 —
+로컬 모드 프로젝트는 스키마 수정 내역을 `.erdd/model/changes/*.erddc` 에 남긴다. ERDD 는 SQL 을 만들지 않는다 —
 **마이그레이션은 이 기록을 보고 이 프로젝트의 도구(Flyway·Liquibase·ORM 등)와 DB 문법으로 직접 쓴다.**
 
-- 스키마(`erdd/tables/*.yaml`·도메인·명명 규칙)를 고쳤으면 `erdd changes` 로 미기록 변경을 보고
+- 스키마(`.erdd/model/tables/*.yaml`·도메인·명명 규칙)를 고쳤으면 `erdd changes` 로 미기록 변경을 보고
   `erdd changes new <이름>` 으로 기록한다. 기록 하나가 마이그레이션 하나다.
 - 새 객체(`id` 없이 쓴 항목)를 추가했으면 `erdd changes new` 전에 `erdd serve --no-open` 을 한 번 띄워
   `id` 를 채운다(또는 사람이 화면에서 저장한다) — 그러지 않으면 「id 가 없는 항목이 있습니다」로 거절된다.
@@ -183,16 +186,16 @@ erdd validate                        # 반영 뒤 항상 검사한다
 - **기존 객체의 `id`를 고치거나 지우지 않는다.** identity다. **새 객체는 `id` 없이 쓴다** — 발급은 자동이고, **두 모드 모두 CLI가 uuidv7을 만들어 파일에 되쓴다**(서버 모드의 `push`도, `erdd serve`도). 서버가 발급하는 것이 아니다
 - **파일을 복사해 새 테이블을 만들 때는 `id`를 반드시 지운다.** 컬럼·인덱스·관계의 `id`도 함께 지운다. 남겨 두면 `erdd validate`가 종료 `1`로 막는다 — `id …가 …에도 있습니다`. 막는 이유는 그대로 두면 새 테이블이 생기는 대신 원본이 복사본 내용으로 덮어써지기 때문이다
 - **테이블 파일 이름을 직접 바꾸지 않는다.** 파일명은 물리명을 따라간다 — 이름을 바꾸려면 파일 안의 `name`을 고친다(서버 모드는 `pull`이 파일명을 맞춰 준다)
-- **배치 좌표를 손으로 고치지 않는다** — `erdd serve` 화면에서 옮긴다. 그리고 **스키마 파일(`erdd/tables/*.yaml`)에서 좌표를 찾지 마라, 거기에 없다.** 좌표와 메모 본문은 `erdd/layout.yaml`에 있다
-- **`erdd/layout.yaml`을 잔재로 보고 지우지 않는다.** `erdd serve`로 편집하면 **모드와 무관하게** 생기고 갱신되는 **커밋 대상** 파일이고, 안에 배치 좌표뿐 아니라 **메모 본문(`notes[].content`)** 이 들어 있다 — 사용자가 쓴 콘텐츠다
-- **`.erdd/` 아래를 편집하지 않는다.**
+- **배치 좌표를 손으로 고치지 않는다** — `erdd serve` 화면에서 옮긴다. 그리고 **스키마 파일(`.erdd/model/tables/*.yaml`)에서 좌표를 찾지 마라, 거기에 없다.** 좌표와 메모 본문은 `.erdd/model/layout.yaml`에 있다
+- **`.erdd/model/layout.yaml`을 잔재로 보고 지우지 않는다.** `erdd serve`로 편집하면 **모드와 무관하게** 생기고 갱신되는 **커밋 대상** 파일이고, 안에 배치 좌표뿐 아니라 **메모 본문(`notes[].content`)** 이 들어 있다 — 사용자가 쓴 콘텐츠다
+- **`.erdd/local/` 아래를 편집하지 않는다.**
 
 **모드에 따라 갈리는 것**
 
-|                            | 서버 모드                                                                                                                                                                                   | 로컬 모드                           |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `erdd/layout.yaml`         | **서버와 오가지 않는 로컬 산출물이다** — `push`가 보내지도 `pull`이 덮어쓰지도 않는다. 서버 DB의 배치·메모는 따로 있고 둘은 서로 모른다. 서버 쪽 배치를 손보려면 웹 에디터로 한다           | 배치 좌표·메모의 **유일한 자리**다  |
-| 공용 리소스 출처(`origin`) | `erdd/origins.yaml`에 있다 — **손으로 고치지 않는다.** 사전 항목을 지우면 다음 저장에서 그 줄이 정리된다. 이 파일에서 줄을 지우고 push하면 서버의 출처도 떨어진다(push가 경고 한 줄을 낸다) | 해당 없다 — 공용 리소스 자체가 없다 |
+|                            | 서버 모드                                                                                                                                                                                          | 로컬 모드                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `.erdd/model/layout.yaml`  | **서버와 오가지 않는 로컬 산출물이다** — `push`가 보내지도 `pull`이 덮어쓰지도 않는다. 서버 DB의 배치·메모는 따로 있고 둘은 서로 모른다. 서버 쪽 배치를 손보려면 웹 에디터로 한다                  | 배치 좌표·메모의 **유일한 자리**다  |
+| 공용 리소스 출처(`origin`) | `.erdd/model/origins.yaml`에 있다 — **손으로 고치지 않는다.** 사전 항목을 지우면 다음 저장에서 그 줄이 정리된다. 이 파일에서 줄을 지우고 push하면 서버의 출처도 떨어진다(push가 경고 한 줄을 낸다) | 해당 없다 — 공용 리소스 자체가 없다 |
 
 ## 공용 사전 — `erdd dict` (서버 모드만)
 

@@ -85,13 +85,13 @@ Compose 와 PostgreSQL 17 을 씁니다.
    중지하려면 Ctrl+C
    ```
 
-   브라우저에 에디터가 열립니다. 화면의 편집은 **저장**(Cmd+S)을 눌러야 `erdd/` 아래 파일이 됩니다.
+   브라우저에 에디터가 열립니다. 화면의 편집은 **저장**(Cmd+S)을 눌러야 `.erdd/model/` 아래 파일이 됩니다.
 
 3. 저장한 뒤 모델을 검사하고 커밋합니다.
 
    ```bash
    pnpm exec erdd validate
-   git add erdd erdd.config.yaml && git commit -m "Add schema"
+   git add .erdd && git commit -m "Add schema"
    ```
 
    ```text

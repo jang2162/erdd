@@ -95,14 +95,14 @@
 
 ---
 
-## 공용 사전 — `erdd/origins.yaml` 과 `erdd dict`
+## 공용 사전 — `.erdd/model/origins.yaml` 과 `erdd dict`
 
 사전 4종(도메인·단어·용어·커스텀 항목)을 조직·전역 라이브러리와 주고받는 CLI 층이다. 라이브러리 쪽
 규칙(`origin.base` 투영, 승격 엔진, 요청 큐)은 [shared-resources.md](shared-resources.md) 가 갖는다.
 
 ### `origin` 은 파일이 진실인 일반 병합 필드다
 
-- **사전 4종의 `origin` 은 `erdd/origins.yaml` 에 실린다.** `file-merge.ts` 의 `FILE_FIELDS` 에 `출처`
+- **사전 4종의 `origin` 은 `.erdd/model/origins.yaml` 에 실린다.** `file-merge.ts` 의 `FILE_FIELDS` 에 `출처`
   라벨로 들어 있고 `FILE_INVISIBLE_FIELDS` 에는 없다 — `push` 는 파일의 출처를 op 로 올리고 `pull` 은
   서버의 출처를 파일로 쓴다. 비교는 객체 전체를 한 값으로 본다.
 - **출처를 모르는 옛 기준선(`origins.yaml` 이 없던 base)에서도 서버의 출처를 지우지 않는다.** base·로컬
@@ -244,16 +244,46 @@
 ### `init --create` — config 가 커밋 지점이다
 
 - **config 를 마지막에 쓴다.** 먼저 쓰면 그 뒤에서 끊겼을 때 **기준선 없이 연결된 config** 가 남고,
-  사용자의 자연스러운 다음 수(`erdd pull`)가 `erdd/` 를 서버의 빈 상태로 덮는다. 이 순서면 중간 실패는
+  사용자의 자연스러운 다음 수(`erdd pull`)가 `.erdd/model/` 을 서버의 빈 상태로 덮는다. 이 순서면 중간 실패는
   「로컬 전용(또는 없는) config + 쓸모없는 base」로 남고 재실행이 전부 다시 쓴다.
 - **기준선은 빈 모델·seq 0 이다.** `pull` 없이 `push` 가 요구하는 base 를 세우므로, 이관이면 `erdd diff`
-  가 로컬 스키마 전부를 「추가」로 보인다. **`erdd/` 가 비어 있으면 빈 트리를 함께 쓴다** — 안 쓰면
-  base 만 파일을 갖고 `erdd/` 는 비어 `push`·`diff` 가 「erdd/ 아래에 파일이 없습니다」 가드에 막힌다.
+  가 로컬 스키마 전부를 「추가」로 보인다. **`.erdd/model/` 이 비어 있으면 빈 트리를 함께 쓴다** — 안 쓰면
+  base 만 파일을 갖고 `.erdd/model/` 은 비어 `push`·`diff` 가 「.erdd/model/ 아래에 파일이 없습니다」 가드에 막힌다.
   파일이 하나라도 있으면(이관) 한 바이트도 건드리지 않는다.
 - **로컬 트리와 config 규칙을 서버 호출 전에 읽고 검사한다.** YAML 오류나 서버 strict 스키마에 안 맞는
   명명 규칙으로 서버 호출 뒤에 멈추면 반쯤 만들어진 서버 프로젝트가 남는다.
 - **이관 중 생성 권한이 없으면 `--project` 연결을 권하지 않는다.** 그 연결에는 기준선이 없어 다음 `pull`
-  이 `erdd/` 를 덮는다 — 커밋해 두고 되얹는 수동 절차(로컬 모드 매뉴얼)를 가리킨다.
+  이 `.erdd/model/` 을 덮는다 — 커밋해 두고 되얹는 수동 절차(로컬 모드 매뉴얼)를 가리킨다.
+
+---
+
+## 프로젝트 파일은 `.erdd/` 하나에 있다
+
+경로는 상수 셋에서만 나온다 — core `file-format.ts` 의 `TREE_ROOT`(`.erdd/model`), CLI `config.ts` 의
+`CONFIG_FILE`(`.erdd/config.yaml`)·`STATE_DIR`(`.erdd/local`). `layout.yaml`·`changes/`·`snapshots/` 는
+`TREE_ROOT` 에서 조립한다 — 문자열 경로를 따로 두면 다음 이동 때 그 자리만 옛 경로에 남는다.
+
+| 자리 | 커밋 | 무엇 |
+|---|---|---|
+| `.erdd/config.yaml` | 한다 | 방언·명명 규칙·테이블 옵션·연결·구독 |
+| `.erdd/model/` | 한다 | 모델 파일 트리 — `tables/`·사전 파일·`origins.yaml`·`layout.yaml`·`changes/`·`snapshots/` |
+| `.erdd/lib/` | 한다 | 사전 배포 파일(`*.erdd-lib.yaml`)의 권장 자리. CLI 가 만들지 않는다 |
+| `.erdd/local/` | 하지 않는다 | `base.json`·`sync.json`·`credentials.json`·`draft.json` |
+
+- **`.gitignore` 에는 `.erdd/local/` 만 넣는다**(`ensureGitignore`). ⚠️ `.erdd` 전체를 가리는 줄
+  (`.erdd`·`.erdd/`·`/.erdd`·`/.erdd/`)이 있으면 `config.yaml`·`model/` 이 커밋에서 **조용히** 빠진다 —
+  `ensureGitignore` 는 그 줄을 보면 stderr 로 경고만 하고 고치지 않는다(사용자가 쓴 줄이다).
+  `config.test.ts` 「ensureGitignore 는 .erdd 디렉터리 전체를 가리는 줄(%j)을 보면 경고한다」 가 잠근다.
+- **`erdd serve` 의 감시는 `.erdd/model/`(재귀)과 `.erdd/config.yaml` 만 본다**(`watchProject`).
+  `.erdd/` 를 재귀로 보면 서버 자신이 쓰는 `local/draft.json` 이 저장마다 감시를 깨운다. `model/` 이 아직
+  없을 때의 `.erdd/` 비재귀 감시도 `local` 항목 이벤트를 거른다. `watch.test.ts` 「.erdd/local/draft.json
+  쓰기는 알리지 않는다」 와 「.erdd/model/ 이 아직 없을 때도 .erdd/local/ 쓰기는 알리지 않고 config 쓰기는
+  알린다」 가 잠근다.
+- **`dict pull --file` 의 경로는 프로젝트 안, `.erdd/model/` 밖, `.erdd/local/` 밖이어야 한다**
+  (`subscriptionPath`). config 가 커밋되므로 다른 체크아웃에도 같은 파일이 있어야 하는데, `local/` 은
+  gitignore 라 없다. 손으로 고친 `dictionaries[].file` 도 `readConfig` 가 같은 함수로 다시 검사한다.
+- **`writeConfig` 는 `.erdd/` 를 먼저 만든다.** 빈 디렉터리의 `init --local` 이 ENOENT 로 죽지 않게 하는
+  자리다.
 
 ---
 
@@ -289,14 +319,14 @@
 
 ### 파일·설정
 
-- **`erdd.config.yaml` 의 방언·명명 규칙·테이블 옵션은 pull 시점 사본이다.** 서버에서 바꾸면 다음 pull 전까지
+- **`.erdd/config.yaml` 의 방언·명명 규칙·테이블 옵션은 pull 시점 사본이다.** 서버에서 바꾸면 다음 pull 전까지
   로컬 `validate` 결과가 서버와 다를 수 있다.
 - **서버와 오가는 파일에 `notes`·배치 좌표를 담지 않는다.** `push` 는 「파일에 없는 것은 서버에서
   건드리지 않는다」를 계약으로 지킨다(`applyMerge` 가 서버 값을 그대로 통과시킨다) — 그래서
   **파일에서 서버의 메모를 관리할 수 없다.** 공용 사전 출처는 이 한계에 들지 않는다(`origins.yaml`,
   위 「공용 사전」).
 - **CLI 파일에는 최종 이름이 아니라 부분만 싣는다.** 파일 형식은 그대로 유지하기로 했고, 같은 마찰은
-  **출력 쪽에서** 없앴다 — `erdd validate` 의 경고가 좌표(`erdd/tables/MBR.yaml  MBR.MBR_NO`)를 함께
+  **출력 쪽에서** 없앴다 — `erdd validate` 의 경고가 좌표(`.erdd/model/tables/MBR.yaml  MBR.MBR_NO`)를 함께
   내므로 최종 이름을 말하는 경고에서도 한 줄에 부분 이름과 최종 이름이 같이 보인다.
   - ⚠️ **최종 이름을 문구에 쓰는 경고는 셋뿐이다** — `too-long` · `reserved` ·
     `duplicate-physical-table`. 나머지는 이미 부분 이름으로 말한다. **범위를 넓혀 잡지 마라.**
@@ -304,8 +334,14 @@
     관계는 **자식 테이블 파일**에 실리므로 부모로 풀면 틀린 파일을 가리킨다.
 - **인덱스 컬럼 방향을 `"MBR_NM DESC"` 한 문자열로 적는다.** 물리명이 정확히 `' ASC'`/`' DESC'` 로
   끝나면 되읽기가 모호하다. 사용자 판단으로 현행을 유지했고, DDL 파서도 리포 전역으로 같은 가정을 쓴다.
-- **`erdd/tables/` 아래에 `.yaml` 로 끝나는 디렉터리가 있으면** `writeTree` 가 `EISDIR` 로 실패하고
+- **`.erdd/model/tables/` 아래에 `.yaml` 로 끝나는 디렉터리가 있으면** `writeTree` 가 `EISDIR` 로 실패하고
   최상위 파일 정리까지 건너뛴다.
+- **루트에 `erdd.config.yaml`·`erdd/` 를 두는 배치는 읽지도 옮기지도 않는다.** 옛 구조를 쓰는
+  프로젝트가 하나뿐이라 사용자가 손으로 옮기기로 했다. 그 프로젝트에서 명령을 돌리면 `NO_CONFIG` 로 멈춘다.
+  옛 경로를 알아채는 자리는 위 `ensureGitignore` 의 경고 하나뿐이다.
+- **`.erdd/` 자체가 없을 때 `watchProject` 의 폴백은 없다.** `serve` 는 `.erdd/config.yaml` 이 있어야
+  뜨므로 닿지 않는 경로다. config 없이 감시를 거는 호출부가 생기면 감시가 조용히 없다 — 그때는 프로젝트
+  루트를 비재귀로 보고 `.erdd` 가 생기기를 기다리는 단계를 더한다.
 - **깨진 YAML·손상된 JSON 이 `CliError` 로 감싸이지 않고** 원본 예외가 새어 `run()` 이 `NETWORK` 로
   감싼다(파일 파싱 실패에 `NETWORK` 는 의미상 부정확하다).
 
@@ -345,7 +381,7 @@
   서버에 빈 프로젝트가 남고, config 는 연결되지 않은 채라 재실행은 **새 프로젝트를 또 만든다.** config 를
   마지막에 쓰는 순서(위 「init --create」)가 로컬 쪽 피해는 막지만 서버 쪽 잔재는 웹에서 지운다.
 - **이관 직후 `erdd status` 가 빈 최상위 파일을 `-`(삭제)로 보인다.** 기준선이 빈 모델의 트리(최상위
-  다섯 파일)라 `erdd/` 에 없는 파일이 삭제로 잡힌다. 내용이 빈 목록이라 `erdd diff` 는 추가만 보이고,
+  다섯 파일)라 `.erdd/model/` 에 없는 파일이 삭제로 잡힌다. 내용이 빈 목록이라 `erdd diff` 는 추가만 보이고,
   `push` 한 번으로 사라진다.
 
 ### 멱등성 잔여

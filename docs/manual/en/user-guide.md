@@ -574,7 +574,7 @@ Each area has a search box and paging, and **모두 선택** / **모두 해제**
 ## 14. Versions (history, snapshots, comparison)
 
 > [!NOTE]
-> **Different in local mode.** There is no **이력** (History) tab (git commits take its place), and snapshots are stored in `erdd/snapshots/` and committed. You cannot create a snapshot while there are unsaved edits, and **복원** (Restore) only reverts the screen, so you must **저장** (Save) to write it to the files (→ [local mode manual section 6](./local-guide.md#6-snapshots)). Local mode also has a **변경 기록** (Change records) tab (→ [local mode manual 5.6](./local-guide.md#56-change-records--the-edit-history-for-writing-migrations)).
+> **Different in local mode.** There is no **이력** (History) tab (git commits take its place), and snapshots are stored in `.erdd/model/snapshots/` and committed. You cannot create a snapshot while there are unsaved edits, and **복원** (Restore) only reverts the screen, so you must **저장** (Save) to write it to the files (→ [local mode manual section 6](./local-guide.md#6-snapshots)). Local mode also has a **변경 기록** (Change records) tab (→ [local mode manual 5.6](./local-guide.md#56-change-records--the-edit-history-for-writing-migrations)).
 
 **What** — One screen handles the edit history (revisions), named points in time (snapshots), and comparisons between two points in time.
 

@@ -4,7 +4,7 @@
 
 **서버도 계정도 데이터베이스도 없이** 저장소 안의 YAML 파일만으로 ERD 를 그리는 방법을 처음부터 끝까지
 다룹니다. `erdd serve` 명령 하나가 브라우저에 서버 모드와 같은 웹 에디터를 열고, 화면에서 바꾼 것이
-`erdd/` 파일이 됩니다. 이력은 서버가 아니라 git 커밋이 갖습니다. 혼자 설계하고 스키마를 자기 저장소에
+`.erdd/model/` 파일이 됩니다. 이력은 서버가 아니라 git 커밋이 갖습니다. 혼자 설계하고 스키마를 자기 저장소에
 두는 사람을 위한 문서입니다.
 
 **이 문서 하나면 됩니다.** 서버 설치·운영([install.md](install.md))은 읽지 않아도 됩니다. 화면마다의 세부는
@@ -25,15 +25,15 @@
 
 | | **로컬 모드** | 서버 모드 |
 |---|---|---|
-| 진실 원천 | `erdd/` 파일 | 서버 DB |
+| 진실 원천 | `.erdd/model/` 파일 | 서버 DB |
 | 여는 방법 | `erdd serve` | 서버를 설치하고 띄움 |
 | 필요한 것 | Node 22 + `@erdd/cli`(npm 에서 설치) | 거기에 더해 PostgreSQL, 배포, 계정 |
 | 계정·로그인 | **없음.** 에디터가 바로 열림 | 있음 |
 | 편집 이력 | **git 커밋** | 서버 리비전(+ git) |
 | 파일에 쓰기 | **저장(`Cmd+S`)을 눌러야 함** | 즉시(서버 DB) |
 | 동시 편집 | 없음. 한 사람을 가정 | 실시간 |
-| 배치 좌표·메모 | `erdd/layout.yaml`(커밋함) | 서버 DB. 다만 프로젝트를 `erdd serve` 로 옮겨 열면 그 좌표와 메모는 `erdd/layout.yaml` 에 쌓임(→ [7.1](#71-서버-프로젝트를-로컬-에디터로-열기)) |
-| 스냅샷 | `erdd/snapshots/`(**커밋하므로** git 이력에 남음) | 서버 DB |
+| 배치 좌표·메모 | `.erdd/model/layout.yaml`(커밋함) | 서버 DB. 다만 프로젝트를 `erdd serve` 로 옮겨 열면 그 좌표와 메모는 `.erdd/model/layout.yaml` 에 쌓임(→ [7.1](#71-서버-프로젝트를-로컬-에디터로-열기)) |
+| 스냅샷 | `.erdd/model/snapshots/`(**커밋하므로** git 이력에 남음) | 서버 DB |
 | 조직 공용 리소스(표준 단어·용어·도메인) | 화면 없음. `erdd dict pull --file` 로 받음(서버 연결 없이) | 웹의 **공용 리소스**. 서버에 연결된 프로젝트는 `erdd dict` 로 로컬 파일에 받고 올릴 수도 있음(→ [7.3](#73-공용-사전을-받아-쓰기--erdd-dict)) |
 
 **둘은 배타적이지 않습니다.** 서버에 연결된 프로젝트를 `erdd serve` 로 열어 시각적으로 다듬을 수 있고,
@@ -130,7 +130,7 @@ alias erdd='npx tsx /path/to/ERDD/packages/cli/src/main.ts'
 [CLI 매뉴얼 2.4](cli-guide.md#24-방법-c-프로젝트에-의존성으로-링크)에 있습니다.
 
 > [!WARNING]
-> **명령은 늘 「현재 디렉터리」를 프로젝트로 봅니다.** CLI 는 `erdd.config.yaml`, `erdd/`, `.erdd/` 를 모두
+> **명령은 늘 「현재 디렉터리」를 프로젝트로 봅니다.** CLI 는 `.erdd/` 를
 > `process.cwd()` 에서 찾습니다. ERDD 저장소 안에서 실행하면 엉뚱한 곳을 봅니다. 스키마를 둘 내 프로젝트
 > 디렉터리에서 실행하세요.
 
@@ -153,8 +153,8 @@ $ erdd init --local
 
 | 파일 | 내용 |
 |---|---|
-| `erdd.config.yaml` | 방언, 명명 규칙, 테이블 옵션. `serverUrl` 과 `projectId` 는 `null` |
-| `.gitignore` | `.erdd/` 한 줄이 더해짐(이미 있으면 그대로 둠) |
+| `.erdd/config.yaml` | 방언, 명명 규칙, 테이블 옵션. `serverUrl` 과 `projectId` 는 `null` |
+| `.gitignore` | `.erdd/local/` 한 줄이 더해짐(이미 있으면 그대로 둠) |
 
 ```yaml
 serverUrl: null
@@ -175,7 +175,7 @@ tableOptions:
   mssql: ""
 ```
 
-이 시점에는 토큰도, 서버 왕복도, `erdd/` 디렉터리도 없습니다(→ [3.3](#33-첫-저장이-erdd-를-만든다)).
+이 시점에는 토큰도, 서버 왕복도, `.erdd/model/` 디렉터리도 없습니다(→ [3.3](#33-첫-저장이-erddmodel-을-만든다)).
 
 **방언과 대소문자 규칙은 여기서 고르세요.** 기본값은 위의 `postgresql` · `UPPER_SNAKE` 입니다.
 
@@ -188,7 +188,7 @@ tableOptions:
 $ erdd init --local --dialect mysql --case lower_snake
 로컬 전용 프로젝트를 만들었습니다. erdd serve로 여세요
 
-$ cat erdd.config.yaml
+$ cat .erdd/config.yaml
 serverUrl: null
 projectId: null
 dialects:
@@ -203,7 +203,7 @@ namingRules:
 ```
 
 **나머지 명명 규칙에는 옵션이 없습니다.** `separator`, `logicalSeparator`, `maxLengthBytes`, 이름 템플릿은
-`erdd.config.yaml` 을 직접 고쳐 바꾸세요(형식은 [CLI 매뉴얼 5.2](cli-guide.md#52-erddconfigyaml)).
+`.erdd/config.yaml` 을 직접 고쳐 바꾸세요(형식은 [CLI 매뉴얼 5.2](cli-guide.md#52-erddconfigyaml)).
 잘못된 값은 사용법 오류(`2`)로 멈춥니다:
 `--case 값이 올바르지 않습니다: Camel — UPPER_SNAKE | lower_snake`.
 
@@ -212,8 +212,8 @@ namingRules:
 > 프로젝트의 설정이 진실 원천이라 첫 `pull` 이 곧바로 덮어쓰기 때문입니다.
 
 > [!WARNING]
-> **`--local` 은 `--yes` 를 줘도 덮어쓰지 않습니다.** `erdd.config.yaml` 이 이미 있으면
-> `erdd.config.yaml이 이미 있습니다. 지우고 다시 실행하세요` 로 멈춥니다(종료 코드 `1`). 되돌아갈 서버
+> **`--local` 은 `--yes` 를 줘도 덮어쓰지 않습니다.** `.erdd/config.yaml` 이 이미 있으면
+> `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` 로 멈춥니다(종료 코드 `1`). 되돌아갈 서버
 > 프로젝트가 없으므로, 덮어쓰면 공들여 정한 방언과 명명 규칙을 조용히 잃게 됩니다.
 
 ### 3.2 `erdd serve` — 에디터를 연다
@@ -252,14 +252,14 @@ cd ~/work/admin && erdd serve --port 4301
 > 리버스 프록시로는 닿지 않습니다. 이것은 바인드만으로는 막을 수 없는 DNS 리바인딩(악성 페이지가 내
 > 브라우저를 거쳐 이 서버를 읽고 쓰는 것)도 막습니다.
 
-### 3.3 첫 **저장**이 `erdd/` 를 만든다
+### 3.3 첫 **저장**이 `.erdd/model/` 을 만든다
 
-`init --local` 직후에는 `erdd/` 가 없습니다. 브라우저에서 테이블을 만들어도 아직 생기지 않습니다. **저장
+`init --local` 직후에는 `.erdd/model/` 이 없습니다. 브라우저에서 테이블을 만들어도 아직 생기지 않습니다. **저장
 (`Cmd+S`)을 누를 때** 만들어집니다(→ [4.4](#44-편집은-드래프트에-저장이-파일에)). 에디터를 여는 것만으로는
 저장소에 파일이 하나도 더해지지 않습니다.
 
 ```text
-erdd/
+.erdd/model/
 ├─ tables/MBR.yaml        # one table = one file, file name = physical name
 ├─ groups.yaml
 ├─ words.yaml
@@ -269,8 +269,8 @@ erdd/
 └─ layout.yaml            # layout coordinates and notes
 ```
 
-`erdd/` 가 이미 있는 저장소를 클론했다면(팀원의 작업을 받았다면) `erdd serve` 가 그 파일을 읽어 그대로
-엽니다. `erdd.config.yaml` 이 함께 커밋돼 있으므로 `init` 을 다시 할 필요가 없습니다.
+`.erdd/model/` 이 이미 있는 저장소를 클론했다면(팀원의 작업을 받았다면) `erdd serve` 가 그 파일을 읽어 그대로
+엽니다. `.erdd/config.yaml` 이 함께 커밋돼 있으므로 `init` 을 다시 할 필요가 없습니다.
 
 ### 3.4 끝내기
 
@@ -280,7 +280,7 @@ erdd/
 미저장 편집이 있습니다 — 다음 erdd serve 에서 이어집니다
 ```
 
-**잃어버리지 않습니다.** 미저장 편집은 `.erdd/draft.json` 에 있고, 다음 `serve` 가 그것을 반영한
+**잃어버리지 않습니다.** 미저장 편집은 `.erdd/local/draft.json` 에 있고, 다음 `serve` 가 그것을 반영한
 채로 열립니다(→ [4.4](#44-편집은-드래프트에-저장이-파일에)). 파일에 남기려면 멈추기 전에 저장하세요.
 
 ---
@@ -328,16 +328,16 @@ erdd/
 
 | 항목 | 로컬 모드에서 |
 |---|---|
-| 프로젝트 이름 | **로컬 프로젝트로 고정.** `erdd.config.yaml` 에 이름을 둘 자리가 없어 바꿀 수 없음 |
-| 명명 규칙 | **여기서 고침.** 저장하면 `erdd.config.yaml` 에 다시 씀 |
-| 테이블 옵션 | **여기서 고침.** 방언 네 칸이 그대로 보이고, 저장하면 `erdd.config.yaml` 의 `tableOptions` 에 다시 씀. 화면과 동작은 서버 모드와 같음 |
-| 방언(`dialects`) | 화면에 고칠 자리가 없음(서버 모드도 같음. 프로젝트를 만들 때 정함). `erdd.config.yaml` 의 `dialects` 를 직접 고치면 파일 감시가 반영함 |
+| 프로젝트 이름 | **로컬 프로젝트로 고정.** `.erdd/config.yaml` 에 이름을 둘 자리가 없어 바꿀 수 없음 |
+| 명명 규칙 | **여기서 고침.** 저장하면 `.erdd/config.yaml` 에 다시 씀 |
+| 테이블 옵션 | **여기서 고침.** 방언 네 칸이 그대로 보이고, 저장하면 `.erdd/config.yaml` 의 `tableOptions` 에 다시 씀. 화면과 동작은 서버 모드와 같음 |
+| 방언(`dialects`) | 화면에 고칠 자리가 없음(서버 모드도 같음. 프로젝트를 만들 때 정함). `.erdd/config.yaml` 의 `dialects` 를 직접 고치면 파일 감시가 반영함 |
 | 프로젝트 멤버 | 없음 |
 
 ### 4.4 편집은 드래프트에, 저장이 파일에
 
 **화면 → 파일은 저장을 거칩니다.** 텍스트 에디터처럼 동작합니다. 편집하는 동안 파일은 그대로이고,
-`Cmd+S`(또는 헤더의 **저장**)를 누를 때만 `erdd/` 에 써집니다. 커서가 입력란에 있으면 그 입력란에 친
+`Cmd+S`(또는 헤더의 **저장**)를 누를 때만 `.erdd/model/` 에 써집니다. 커서가 입력란에 있으면 그 입력란에 친
 값을 먼저 반영하고 저장합니다. 포커스를 옮길 필요가 없고, 저장한 뒤에도 커서가 입력란에 남습니다. 반영하던
 편집이 거절되면(오류 토스트가 먼저 나옵니다) **반영되지 않은 편집이 있어 저장하지 않았습니다** 가 나오고
 파일에는 아무것도 써지지 않습니다.
@@ -348,20 +348,20 @@ erdd/
 | **저장** | 파일에 씀. 쓸 것이 없으면 비활성. 저장한 뒤 **입력란에 첫 편집을 치는 동안에도 비활성**(그 값은 포커스가 떠날 때 반영되므로)이니 그때는 `Cmd+S` 를 쓰세요 |
 | **⌄ → 변경 버리기** | 내 편집을 버리고 파일 내용으로 돌아감(한 번 확인을 받음) |
 
-미저장 편집은 잃어버리지 않습니다. 저장하지 않은 것은 `.erdd/draft.json` 에 자동으로 기록되므로,
+미저장 편집은 잃어버리지 않습니다. 저장하지 않은 것은 `.erdd/local/draft.json` 에 자동으로 기록되므로,
 브라우저를 닫거나 `Ctrl+C` 로 멈춰도 다음 `erdd serve` 에서 이어집니다. 탭을 닫을 때 경고가 나오지 않는
 것도 그래서입니다. 잃을 것이 없습니다. **유일한 예외는 입력하던 칸 하나입니다.** 그 값은 포커스가 떠나거나
 저장할 때 비로소 편집이 되므로, 그대로 탭을 닫으면 그 칸만 사라집니다.
 
 **왜 이렇게 동작하나** — 버린 시도와 중간 상태가 모두 파일이 되면 `git diff` 가 지저분해집니다. 드래프트는
-`.erdd/`(gitignore)에 있으므로 커밋 후보에 나타나지 않습니다.
+`.erdd/local/`(gitignore)에 있으므로 커밋 후보에 나타나지 않습니다.
 
-**파일 → 화면** — 터미널, 텍스트 에디터, AI 에이전트, `git pull` 이 `erdd/` 나 `erdd.config.yaml` 을 바꾸면
+**파일 → 화면** — 터미널, 텍스트 에디터, AI 에이전트, `git pull` 이 `.erdd/model/` 나 `.erdd/config.yaml` 을 바꾸면
 화면이 새로 고침 없이 따라옵니다. 브랜치를 바꿀 때도 같습니다.
 
 ```bash
 # in another terminal
-$EDITOR erdd/tables/MBR.yaml     # the browser changes the moment you save
+$EDITOR .erdd/model/tables/MBR.yaml     # the browser changes the moment you save
 git checkout feature/orders      # the screen switches to the branch's schema
 ```
 
@@ -383,7 +383,7 @@ git checkout feature/orders      # the screen switches to the branch's schema
 
 ### 4.5 파일이 깨지면 편집이 잠긴다
 
-`erdd/` 의 YAML 이 파싱·스키마·정합성 검사에 실패하면 화면은 마지막으로 유효했던 모델을 유지하고 편집만
+`.erdd/model/` 의 YAML 이 파싱·스키마·정합성 검사에 실패하면 화면은 마지막으로 유효했던 모델을 유지하고 편집만
 잠깁니다.
 
 - 위쪽의 빨간 배너: `파일을 읽을 수 없어 편집이 잠겼습니다 — <경로>: <사유>`
@@ -416,21 +416,23 @@ git checkout feature/orders      # the screen switches to the branch's schema
 ### 5.1 무엇이 어디에 있나
 
 ```text
-erdd.config.yaml            # dialects, naming rules, table options (serverUrl, projectId are null)  ← commit
-erdd/                                                                        ← commit
-├─ tables/*.yaml            # one table = one file, file name = physical name
-├─ groups.yaml              # table groups
-├─ words.yaml               # word dictionary
-├─ terms.yaml               # term dictionary
-├─ domains.yaml             # domains (type standards)
-├─ custom-fields.yaml       # custom field definitions
-├─ layout.yaml              # layout coordinates and notes → 5.3
-├─ changes/               # change records → 5.6
-└─ snapshots/               # snapshots → section 6
-   ├─ index.yaml            #   list (name, description, time), readable with git diff
-   └─ <id>.json.gz          #   one snapshot = one file (gzip)
-.erdd/                                                                       ← do not commit
-└─ draft.json               # unsaved edits → 4.4
+.erdd/
+├─ config.yaml              # dialects, naming rules, table options (serverUrl, projectId are null)  ← commit
+├─ model/                                                                    ← commit
+│  ├─ tables/*.yaml         # one table = one file, file name = physical name
+│  ├─ groups.yaml           # table groups
+│  ├─ words.yaml            # word dictionary
+│  ├─ terms.yaml            # term dictionary
+│  ├─ domains.yaml          # domains (type standards)
+│  ├─ custom-fields.yaml    # custom field definitions
+│  ├─ layout.yaml           # layout coordinates and notes → 5.3
+│  ├─ changes/              # change records → 5.6
+│  └─ snapshots/            # snapshots → section 6
+│     ├─ index.yaml         #   list (name, description, time), readable with git diff
+│     └─ <id>.json.gz       #   one snapshot = one file (gzip)
+├─ lib/                     # recommended place for distribution files (*.erdd-lib.yaml) → 7.3  ← commit
+└─ local/                                                                    ← do not commit
+   └─ draft.json            # unsaved edits → 4.4
 ```
 
 파일 포맷의 세부(테이블 파일의 키 하나하나, 사전 파일의 모양, `id` 다루는 법)는
@@ -439,19 +441,19 @@ erdd/                                                                        ←
 ### 5.2 커밋
 
 ```bash
-git add erdd erdd.config.yaml
+git add .erdd
 git commit -m "스키마: 회원 등급 컬럼 추가"
 ```
 
-- ⚠️ **커밋하기 전에 저장했는지 확인하세요.** 미저장 편집은 `erdd/` 에 없으므로 커밋되지 않습니다.
+- ⚠️ **커밋하기 전에 저장했는지 확인하세요.** 미저장 편집은 `.erdd/model/` 에 없으므로 커밋되지 않습니다.
   터미널에서도 확인할 수 있습니다: `erdd status` 가 **저장하지 않은 편집이 있습니다** 를 알려 줍니다.
-- **`erdd/snapshots/` 도 커밋합니다.** 스냅샷은 팀과 공유되고 이력에 남습니다(→ [6절](#6-스냅샷)).
-- **`.erdd/` 는 커밋하지 마세요.** `init --local` 이 `.gitignore` 에 그 줄을 더해 둡니다.
-- **`erdd.config.yaml` 을 함께 커밋하세요.** 저장소를 클론해 `erdd serve` 를 실행한 팀원이 같은 방언·명명
+- **`.erdd/model/snapshots/` 도 커밋합니다.** 스냅샷은 팀과 공유되고 이력에 남습니다(→ [6절](#6-스냅샷)).
+- **`.erdd/local/` 은 커밋하지 마세요.** `init --local` 이 `.gitignore` 에 그 줄을 더해 둡니다.
+- **`.erdd/config.yaml` 을 함께 커밋하세요.** 저장소를 클론해 `erdd serve` 를 실행한 팀원이 같은 방언·명명
   규칙·테이블 옵션으로 같은 그림을 봅니다. `init` 을 다시 할 필요가 없습니다.
 - 이 커밋들이 로컬 모드의 **이력 전부**입니다. 되돌리기는 `git revert` 로, 비교는 `git diff` 로 하세요.
 
-### 5.3 `erdd/layout.yaml` — 배치 좌표와 메모
+### 5.3 `.erdd/model/layout.yaml` — 배치 좌표와 메모
 
 ```yaml
 tables:
@@ -470,7 +472,7 @@ notes:
     color: "#FDF6E3"
 ```
 
-- **테이블을 옮기면 이 파일만 바뀝니다.** `erdd/tables/*.yaml` 은 한 글자도 바뀌지 않습니다. 이리저리
+- **테이블을 옮기면 이 파일만 바뀝니다.** `.erdd/model/tables/*.yaml` 은 한 글자도 바뀌지 않습니다. 이리저리
   옮기는 것이 스키마 diff 를 만들지 않도록 파일을 나눴습니다.
 - **커밋합니다.** 배치는 팀이 함께 보는 그림의 일부입니다.
 - **테이블은 `id` 로 식별합니다.** 물리명을 바꿔도 배치가 따라갑니다. 지운 테이블의 흔적은 조용히
@@ -480,7 +482,7 @@ notes:
 
 ### 5.4 서버 없이 검사하기 — `erdd validate`
 
-`erdd/` 파일만으로 참조 정합성과 명명 규칙을 검사합니다. 로컬 모드에서 그대로 동작합니다.
+`.erdd/model/` 파일만으로 참조 정합성과 명명 규칙을 검사합니다. 로컬 모드에서 그대로 동작합니다.
 
 ```bash
 erdd validate            # consistency and naming warnings
@@ -491,11 +493,11 @@ erdd validate --strict   # treats warnings as failures too (exit code 1), for co
 
 > [!WARNING]
 > **로컬 전용 프로젝트에서는 `pull`, `push`, `diff` 가 멈춥니다**(종료 코드 `1`). 서버가 없으므로 예상된
-> 동작입니다. 메시지는 `erdd.config.yaml` 에 연결 설정이 없다고 알리고, `erdd init` 으로 연결하거나 `erdd serve`
+> 동작입니다. 메시지는 `.erdd/config.yaml` 에 연결 설정이 없다고 알리고, `erdd init` 으로 연결하거나 `erdd serve`
 > 로 로컬에서 열라고 제안합니다.
 
 ```text
-오류: erdd.config.yaml에 연결 설정이 없습니다. erdd init으로 서버에 연결하거나 erdd serve로 로컬에서 여세요
+오류: .erdd/config.yaml에 연결 설정이 없습니다. erdd init으로 서버에 연결하거나 erdd serve로 로컬에서 여세요
 ```
 
 ### 5.5 DDL·DBML 로 주고받기 — `erdd export` · `erdd import`
@@ -516,7 +518,7 @@ erdd import legacy.sql --yes         # apply; it merges (existing tables are ski
 
 ### 5.6 변경 기록 — 마이그레이션을 쓰기 위한 수정 내역
 
-**무엇** — 테이블·컬럼·관계·인덱스에 한 변경을 어느 DB 나 도구에도 묶이지 않은 글로 `erdd/changes/` 에
+**무엇** — 테이블·컬럼·관계·인덱스에 한 변경을 어느 DB 나 도구에도 묶이지 않은 글로 `.erdd/model/changes/` 에
 기록합니다. ERDD 는 SQL 을 만들지 않습니다. 프로젝트마다 이 기록을 읽고 자기 도구(Flyway, Liquibase,
 ORM 마이그레이션 등)로 자기 DB 문법의 마이그레이션을 씁니다. 기록 하나가 마이그레이션 하나입니다.
 
@@ -527,7 +529,7 @@ ORM 마이그레이션 등)로 자기 DB 문법의 마이그레이션을 씁니�
 1. 편집하고 **저장**하세요(미저장 편집이 있으면 기록을 만들 수 없습니다).
 2. **변경 기록** 탭 위쪽의 **미기록 변경**이 만들어질 기록을 미리 보여 줍니다.
 3. **이름**(예: 「회원 등급 추가」)을 입력하고 **변경 기록 만들기**를 누르세요.
-   `erdd/changes/<시각>_<이름>.erddc` 가 만들어집니다.
+   `.erdd/model/changes/<시각>_<이름>.erddc` 가 만들어집니다.
 4. 기록 파일을 커밋하고, 그것을 보고 마이그레이션을 쓰세요. 마이그레이션 파일 이름이나 주석에 기록 파일
    이름을 넣어 두면 어디까지 옮겼는지 보입니다.
 
@@ -593,24 +595,24 @@ alter table MBR {                                               @01a0…
 
 > [!WARNING]
 > **복원은 파일을 바로 바꾸지 않습니다.** 복원하면 화면이 그 시점으로 돌아가고 **미저장**으로 표시됩니다.
-> `erdd/` 는 **저장**을 누를 때만 그 내용으로 다시 써집니다(→ [4.4](#44-편집은-드래프트에-저장이-파일에)).
+> `.erdd/model/` 은 **저장**을 누를 때만 그 내용으로 다시 써집니다(→ [4.4](#44-편집은-드래프트에-저장이-파일에)).
 
-**저장되는 곳** — `erdd/snapshots/` 에 스냅샷 하나당 파일 하나(gzip)로 저장됩니다. 목록의 이름·설명·
+**저장되는 곳** — `.erdd/model/snapshots/` 에 스냅샷 하나당 파일 하나(gzip)로 저장됩니다. 목록의 이름·설명·
 시각은 같은 디렉터리의 평문 `index.yaml` 에 있습니다.
 
 ```text
-erdd/snapshots/
+.erdd/model/snapshots/
 ├─ index.yaml                              # name, description, time, revision
 ├─ 018f6b0e-1111-7000-8000-….json.gz       # full copy of the model (compressed)
 └─ 018f6b12-2222-7000-8000-….json.gz
 ```
 
-✅ **스냅샷은 git 에 저장됩니다.** `erdd/` 아래에 있으므로 커밋되어 팀원과 내 다른 컴퓨터로 옮겨 갑니다.
+✅ **스냅샷은 git 에 저장됩니다.** `.erdd/model/` 아래에 있으므로 커밋되어 팀원과 내 다른 컴퓨터로 옮겨 갑니다.
 스냅샷 하나가 파일 하나이므로, 새로 만들면 그 파일 하나만 커밋에 더해집니다. 무엇이 더해졌는지는
 `index.yaml` 의 diff 로 읽을 수 있습니다.
 
 ```bash
-git add erdd/snapshots
+git add .erdd/model/snapshots
 git commit -m "스냅샷: 회원 도메인 정리 전"
 ```
 
@@ -618,29 +620,19 @@ git commit -m "스냅샷: 회원 도메인 정리 전"
   다르게 정규화해, 플랫폼마다 다른 파일로 보이기 때문입니다. id 는 시각 순으로 정렬되므로 `ls` 가 이미 시간
   순입니다.
 - **복원은 실행 취소할 수 없습니다.** 복원 직후 실행 취소 이력이 비워집니다. 되돌아가려면 다른 스냅샷을
-  복원하거나(저장하지 않았다면 **변경 버리기**로 충분합니다) git 에서 `erdd/` 를 되살리세요.
-- `erdd/snapshots/` 를 손으로 고치지 마세요. 내용이 깨지면 그 스냅샷은 **스냅샷이 손상됐습니다** 로
+  복원하거나(저장하지 않았다면 **변경 버리기**로 충분합니다) git 에서 `.erdd/model/` 을 되살리세요.
+- `.erdd/model/snapshots/` 를 손으로 고치지 마세요. 내용이 깨지면 그 스냅샷은 **스냅샷이 손상됐습니다** 로
   거절됩니다. 없다고 하지 않고 깨졌다고 알리는 것은 의도입니다.
 - **`index.yaml` 이 깨져도 목록 보기와 복원은 됩니다.** 이름만 잠시 `(이름 없음) …` 으로 보입니다. 그 상태에서
   스냅샷을 만들거나 지우면 깨진 파일은 덮어쓰지 않고 `index.corrupt-<시각>.yaml` 로 옮깁니다. 옛 이름이
   거기 남아 있으므로 손으로 되살릴 수 있습니다. (병합 충돌 표시가 남은 `index.yaml` 이 이 상태의 가장 흔한
   원인입니다.)
 
-**옛 스냅샷은 자동으로 옮겨집니다.** 예전 `.erdd/snapshots.json` 이 있으면 `erdd serve` 가 처음 뜰 때 한 번
-새 위치로 옮기고 이렇게 알립니다.
-
-```text
-스냅샷 3개를 erdd/snapshots/ 로 옮겼습니다 — 이제 커밋 대상입니다. git add erdd/snapshots
-```
-
-옛 파일은 지우지 않고 `.erdd/snapshots.json.migrated` 로 이름만 바꿉니다. 내용이 깨진 항목은 손상이 커밋
-대상으로 승격되지 않도록 **옮기지 않고** 그 이름을 알립니다.
-
 ---
 
 ## 7. 서버와 오가기
 
-로컬 모드와 서버 연결은 **배타적이지 않습니다.** `erdd.config.yaml` 에 `serverUrl` 과 `projectId` 가 있으면
+로컬 모드와 서버 연결은 **배타적이지 않습니다.** `.erdd/config.yaml` 에 `serverUrl` 과 `projectId` 가 있으면
 연결된 프로젝트이고, 없으면 로컬 전용입니다. 어느 쪽이든 `erdd serve` 는 뜨고, 늘 파일만 봅니다.
 
 ### 7.1 서버 프로젝트를 로컬 에디터로 열기
@@ -661,18 +653,18 @@ erdd push -m "회원 등급 컬럼 추가"
   따라옵니다.
 - ⚠️ **`pull` 은 로컬 변경을 덮어씁니다.** 파일을 건드렸으면 그 목록을 보여 주고 `계속할까요?` 로 한 번
   묻습니다. 브라우저에서 편집하던 중이었다면 여기서 멈추고 먼저 `push` 하세요. 마지막 pull 기준 시점이 없으면
-  (클론 직후 등) `erdd/` 의 모든 파일을 덮어쓸 목록에 보여 주고 묻습니다.
-- ⚠️ **좌표와 메모는 서버로 가지 않습니다.** `push` 는 `erdd/layout.yaml` 을 보내지 않고, `pull` 은 그것을
+  (클론 직후 등) `.erdd/model/` 의 모든 파일을 덮어쓸 목록에 보여 주고 묻습니다.
+- ⚠️ **좌표와 메모는 서버로 가지 않습니다.** `push` 는 `.erdd/model/layout.yaml` 을 보내지 않고, `pull` 은 그것을
   덮어쓰지 않습니다. 서버 모드의 좌표와 메모는 서버 DB 에 따로 있고, 둘은 서로를 모릅니다.
 
 ### 7.2 로컬로 시작한 프로젝트를 서버로 옮기기
 
 **`erdd init --create` 명령 하나면 됩니다.** 서버에 빈 프로젝트를 만들고 이 디렉터리를 거기에 연결합니다.
-`erdd/` 는 한 바이트도 건드리지 않고, 「마지막 pull 시점」을 빈 서버로 정하므로 내 스키마 전체가 올릴
+`.erdd/model/` 은 한 바이트도 건드리지 않고, 「마지막 pull 시점」을 빈 서버로 정하므로 내 스키마 전체가 올릴
 변경(추가)으로 잡힙니다.
 
 ```bash
-$ git add erdd erdd.config.yaml && git commit -m "스키마: 서버 이관 전 상태"   # recommended: a point to return to
+$ git add .erdd && git commit -m "스키마: 서버 이관 전 상태"   # recommended: a point to return to
 
 $ erdd init --server https://erdd.example.com --token "$ERDD_TOKEN" --create --org 플랫폼팀 --name 이관
 이 로컬 프로젝트를 서버 프로젝트 "이관"로 연결합니다. 계속할까요? [y/N] y
@@ -695,18 +687,18 @@ $ erdd push -m 이관
   이렇게 멈춥니다. 그때는 아래 「생성 권한이 없을 때」로 가세요.
 
   ```text
-  오류: 프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, erdd/ 를 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요
+  오류: 프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, .erdd/model/ 을 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요
   ```
 
   메시지가 가리키는 「로컬로 시작한 프로젝트를 서버로 옮기기」 의 수동 절차가 바로 이 절의 아래
   「생성 권한이 없을 때 — 수동 절차」입니다.
 
-- **서버 프로젝트는 이 디렉터리의 설정으로 만들어집니다.** `erdd.config.yaml` 의 방언·명명 규칙·테이블 옵션이
+- **서버 프로젝트는 이 디렉터리의 설정으로 만들어집니다.** `.erdd/config.yaml` 의 방언·명명 규칙·테이블 옵션이
   그대로 올라가고, config 에 `serverUrl` 과 `projectId` 가 채워집니다. 그래서 `--dialect` 나 `--case` 를 줄 수
   없습니다.
 - `--yes` 는 확인을 건너뜁니다. **`erdd serve` 에 미저장 편집이 있으면** 프롬프트 전에
   `⚠️ 저장하지 않은 편집이 있습니다 …` 가 나옵니다. 옮기는 것은 저장된 파일뿐이므로 먼저 저장하세요.
-- 연결 직후 `erdd status` 가 `erdd/` 에 없던 빈 사전 파일을 `-` 로 보여 줄 수 있습니다. 기준은 `diff` 이고,
+- 연결 직후 `erdd status` 가 `.erdd/model/` 에 없던 빈 사전 파일을 `-` 로 보여 줄 수 있습니다. 기준은 `diff` 이고,
   `push` 한 번이면 사라집니다.
 - **`layout.yaml` 은 올라가지 않습니다.** 파일은 그대로 두세요. 그 뒤로는 `erdd serve` 로 프로젝트를 열 때만
   쓰입니다.
@@ -718,22 +710,22 @@ $ erdd push -m 이관
 
 > [!WARNING]
 > 이 연결에는 「마지막 pull 시점」이 없으므로 `push` 는 `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` 로
-> 멈추고(종료 코드 `1`), `pull` 은 `erdd/` 를 빈 서버 상태로 덮어씁니다. 그래서 **복구할 수 있게 먼저 커밋해 두는
+> 멈추고(종료 코드 `1`), `pull` 은 `.erdd/model/` 을 빈 서버 상태로 덮어씁니다. 그래서 **복구할 수 있게 먼저 커밋해 두는
 > 것이 핵심입니다.**
 
 ```bash
-git add erdd erdd.config.yaml && git commit -m "스키마: 서버 이관 전 상태"
+git add .erdd && git commit -m "스키마: 서버 이관 전 상태"
 
 erdd init --server https://erdd.example.com --token "$ERDD_TOKEN" --project <new-project-id> --yes
-erdd pull --yes                  # ⚠️ the empty server state overwrites erdd/ (the list it asks about is all your files)
+erdd pull --yes                  # ⚠️ the empty server state overwrites .erdd/model/ (the list it asks about is all your files)
 git checkout HEAD -- erdd        # put back the schema you committed a moment ago
 erdd diff                        # everything showing as additions is expected
 erdd push -m "로컬에서 설계한 스키마 이관"
 ```
 
-- `--yes` 는 「`erdd.config.yaml` 이 이미 있습니다. 덮어쓸까요?」 를 건너뜁니다. 로컬 전용 config 를 서버 연결
+- `--yes` 는 「`.erdd/config.yaml` 이 이미 있습니다. 덮어쓸까요?」 를 건너뜁니다. 로컬 전용 config 를 서버 연결
   config 로 바꾸는 것이 여기서 의도한 동작입니다(`--local` 과 달리 이쪽은 덮어씁니다).
-- `init` 은 `erdd.config.yaml` 을 서버의 값(방언, 명명 규칙)으로 덮어씁니다. 로컬에서 정한 규칙과 다르면 웹의
+- `init` 은 `.erdd/config.yaml` 을 서버의 값(방언, 명명 규칙)으로 덮어씁니다. 로컬에서 정한 규칙과 다르면 웹의
   프로젝트 설정에서 맞추세요.
 - `layout.yaml` 은 올라가지 않고, 서버 쪽 배치는 웹 에디터의 **자동 정렬**로 새로 잡습니다(위와 같습니다).
 
@@ -744,7 +736,7 @@ erdd push -m "로컬에서 설계한 스키마 이관"
 합니다.
 
 ```bash
-erdd dict pull --library "플랫폼팀 표준 사전"   # receive; erdd/words.yaml etc. and erdd/origins.yaml change
+erdd dict pull --library "플랫폼팀 표준 사전"   # receive; .erdd/model/words.yaml etc. and .erdd/model/origins.yaml change
 erdd serve                                      # edit as usual → save → git commit
 erdd push -m "…"                                # bring the storage (server project) up to date first
 erdd dict push --library "플랫폼팀 표준 사전"   # push to the shared library; a promotion request without permission
@@ -755,7 +747,7 @@ erdd dict push --library "플랫폼팀 표준 사전"   # push to the shared lib
   프로젝트도 됩니다. 아래 「로컬 전용 프로젝트도 배포 파일로 받는다」를 보세요.
   이미 자체 단어가 있는 프로젝트는 `erdd dict pull --adopt` 로 이름과 내용이 같은 단어의 출처만 연결합니다
   (내용이 다른 단어는 [CLI 매뉴얼 6.11](cli-guide.md#611-erdd-dict--공용-사전) 의 `--adopt` 부분대로 정리하세요).
-- **`erdd/origins.yaml` 은 받은 항목이 어디서 왔는지 기록합니다. 손으로 고치지 마세요.** 커밋합니다.
+- **`.erdd/model/origins.yaml` 은 받은 항목이 어디서 왔는지 기록합니다. 손으로 고치지 마세요.** 커밋합니다.
 - 명령·옵션·출력의 세부는 [CLI 매뉴얼 6.11](cli-guide.md#611-erdd-dict--공용-사전)에 있습니다.
 
 #### 로컬 전용 프로젝트도 배포 파일로 받는다
@@ -767,13 +759,15 @@ erdd dict push --library "플랫폼팀 표준 사전"   # push to the shared lib
 ```bash
 $ erdd init --local
 로컬 전용 프로젝트를 만들었습니다. erdd serve로 여세요
-$ erdd dict pull --file standard.erdd-lib.yaml
-데모 사전 (파일 standard.erdd-lib.yaml)
+$ erdd dict pull --file .erdd/lib/standard.erdd-lib.yaml
+데모 사전 (파일 .erdd/lib/standard.erdd-lib.yaml)
   추가 14 · 자동 갱신 0 · 연결 0 · 유지 0
-반영했습니다 — erdd/custom-fields.yaml, erdd/domains.yaml, erdd/origins.yaml, erdd/terms.yaml, erdd/words.yaml
+반영했습니다 — .erdd/model/custom-fields.yaml, .erdd/model/domains.yaml, .erdd/model/origins.yaml, .erdd/model/terms.yaml, .erdd/model/words.yaml
 ```
 
-- 처음 받으면 파일 경로가 `erdd.config.yaml` 의 `dictionaries[].file` 에 구독으로 기록됩니다. 그 뒤로는 인자
+- **배포 파일은 `.erdd/lib/` 에 두고 커밋하세요.** 저장소를 클론한 팀원도 같은 파일을 받습니다. `.erdd/model/`·
+  `.erdd/local/` 아래의 경로는 거절합니다.
+- 처음 받으면 파일 경로가 `.erdd/config.yaml` 의 `dictionaries[].file` 에 구독으로 기록됩니다. 그 뒤로는 인자
   없는 `erdd dict pull` 도 이 파일에서 다시 받습니다(바뀐 것을 받으려면 새 배포 파일로 덮어쓰세요).
 - **받기만 할 수 있습니다.** 로컬 전용 프로젝트에는 애초에 `erdd dict push` 가 없습니다(서버 연결이 필요합니다).
   로컬에서 만든 항목을 공용 라이브러리로 올리려면 [7.2](#72-로컬로-시작한-프로젝트를-서버로-옮기기)로 서버에
@@ -791,22 +785,22 @@ $ erdd dict pull --file standard.erdd-lib.yaml
 | `erdd serve` 는 떴는데 브라우저에 `{"message":"Route GET:/p/… not found"…}` 만 보임 | 웹 번들(`apps/web/dist`)이 없음. **저장소 체크아웃을 쓸 때만 생깁니다.** 레지스트리 설치본에는 번들이 들어 있습니다 | ERDD 체크아웃에서 `pnpm -C apps/web build` (→ [2.3](#23-경로-b-erdd-저장소-체크아웃--웹-번들을-한-번-빌드한다)) |
 | `sh: tsx: command not found`(종료 코드 127) | 프로젝트에 `tsx` 가 없음. **빠뜨렸을 때의 증상은 패키지 매니저마다 다릅니다.** pnpm 은 `npx` 가 그때그때 받아 와 대개 돌아가지만 네트워크가 없으면 실패합니다. 평평한 npm 배치는 캐시가 없으면 `ENOTCACHED` 로 실패합니다 | `pnpm add -D tsx` (→ [2.1](#21-필요한-것--준비-경로가-둘이다)) |
 | `pnpm exec erdd …` 가 `ERR_PNPM_IGNORED_BUILDS`(`esbuild`)로 실패 | **pnpm 11 의 동작입니다.** `pnpm exec` 가 먼저 `pnpm install` 을 돌려 의존성 상태를 확인하는데, 빌드 스크립트가 승인되지 않은 패키지(`tsx` 가 끌어오는 `esbuild`)가 있으면 그 설치가 실패합니다. `@erdd/cli` 와 무관하고 pnpm 10 에서는 생기지 않습니다 | pnpm 이 제안하는 대로 `pnpm approve-builds` 로 `esbuild` 를 승인하세요. 그 전에도 **`./node_modules/.bin/erdd` 를 직접 부르면 동작합니다**(실측 확인) |
-| `erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요` | 프로젝트 루트 밖에서 실행함 | 프로젝트 루트로 옮기거나 `erdd init --local` 을 실행하세요 |
-| `erdd.config.yaml이 이미 있습니다. 지우고 다시 실행하세요` | `init --local` 을 실행했는데 config 가 이미 있음 | 기존 파일을 지우고 다시 실행하세요. `--yes` 로도 덮어쓰지 않습니다 |
+| `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요` | 프로젝트 루트 밖에서 실행함 | 프로젝트 루트로 옮기거나 `erdd init --local` 을 실행하세요 |
+| `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` | `init --local` 을 실행했는데 config 가 이미 있음 | 기존 파일을 지우고 다시 실행하세요. `--yes` 로도 덮어쓰지 않습니다 |
 | `포트 4300이 이미 사용 중입니다 …` | 다른 `erdd serve` 나 다른 프로그램이 그 포트를 잡고 있음 | `--port` 로 다른 포트를 주세요. 다음 포트를 자동으로 고르지 않는 것은 의도입니다 |
 | `--port abc` 가 사용법 오류(`2`)로 실패 | 정수가 아님 | 포트 번호를 주세요 |
-| 브라우저에 **파일을 읽을 수 없어 편집이 잠겼습니다** 배너가 나오고 편집할 수 없음 | `erdd/` 의 YAML 이 깨짐 | 배너가 가리키는 파일을 고치세요. 고치면 자동으로 풀립니다(→ [4.5](#45-파일이-깨지면-편집이-잠긴다)) |
-| 테이블이 격자로 나란히 놓임 | `erdd/layout.yaml` 이 없거나 그 테이블의 항목이 없음 | 정상입니다. 테이블을 옮기거나 **자동 정렬**을 실행하면 좌표가 저장됩니다 |
+| 브라우저에 **파일을 읽을 수 없어 편집이 잠겼습니다** 배너가 나오고 편집할 수 없음 | `.erdd/model/` 의 YAML 이 깨짐 | 배너가 가리키는 파일을 고치세요. 고치면 자동으로 풀립니다(→ [4.5](#45-파일이-깨지면-편집이-잠긴다)) |
+| 테이블이 격자로 나란히 놓임 | `.erdd/model/layout.yaml` 이 없거나 그 테이블의 항목이 없음 | 정상입니다. 테이블을 옮기거나 **자동 정렬**을 실행하면 좌표가 저장됩니다 |
 | 내가 한 편집을 다른 탭이 따라오지 않음 | 편집은 그 편집을 한 탭에만 보임 | 새로 고치세요(→ [4.6](#46-탭을-여러-개-열면)) |
-| 화면에서 편집했는데 `git status` 에 아무것도 없음 | **저장하지 않았습니다.** 편집은 `.erdd/draft.json`(gitignore)에만 있습니다 | 헤더의 **저장** 또는 `Cmd+S`. 터미널에서는 `erdd status` 가 알려 줍니다(→ [4.4](#44-편집은-드래프트에-저장이-파일에)) |
-| **파일이 밖에서 바뀌었습니다** 배너가 나옴 | 미저장 편집이 있는데 `git pull`, 에이전트 등이 `erdd/` 를 바꿈 | **내 편집 유지**(저장하면 화면으로 파일을 덮어씀) 또는 **파일 다시 읽기**(내 편집을 버림) (→ [4.4](#44-편집은-드래프트에-저장이-파일에)) |
+| 화면에서 편집했는데 `git status` 에 아무것도 없음 | **저장하지 않았습니다.** 편집은 `.erdd/local/draft.json`(gitignore)에만 있습니다 | 헤더의 **저장** 또는 `Cmd+S`. 터미널에서는 `erdd status` 가 알려 줍니다(→ [4.4](#44-편집은-드래프트에-저장이-파일에)) |
+| **파일이 밖에서 바뀌었습니다** 배너가 나옴 | 미저장 편집이 있는데 `git pull`, 에이전트 등이 `.erdd/model/` 을 바꿈 | **내 편집 유지**(저장하면 화면으로 파일을 덮어씀) 또는 **파일 다시 읽기**(내 편집을 버림) (→ [4.4](#44-편집은-드래프트에-저장이-파일에)) |
 | **저장하지 않은 편집이 있습니다. 먼저 저장한 뒤 스냅샷을 만드세요** | 스냅샷은 저장된 상태만 담음 | 먼저 저장하세요(→ [6절](#6-스냅샷)) |
 | `erdd serve` 를 멈췄다 다시 띄웠는데 편집이 그대로 있음 | 정상입니다. 미저장 편집은 드래프트에 남습니다 | 계속 작업하거나 **변경 버리기**로 버리세요(→ [4.4](#44-편집은-드래프트에-저장이-파일에)) |
 | 터미널에서 파일을 고쳤는데 화면이 바뀌지 않음 | 파일 감시 등록이 실패함(플랫폼, 권한, `EMFILE`) | 새로 고치세요. `serve` 를 돌리는 터미널에 `[watchProject] …` 경고가 보입니다 |
-| `erdd.config.yaml에 연결 설정이 없습니다 …` | 로컬 전용 프로젝트에서 `pull`, `push`, `diff` 를 실행함 | 로컬에서 작업하려면 `erdd serve`. 서버에 연결하려면 `erdd init --server … --create` (→ [7.2](#72-로컬로-시작한-프로젝트를-서버로-옮기기)) |
+| `.erdd/config.yaml에 연결 설정이 없습니다 …` | 로컬 전용 프로젝트에서 `pull`, `push`, `diff` 를 실행함 | 로컬에서 작업하려면 `erdd serve`. 서버에 연결하려면 `erdd init --server … --create` (→ [7.2](#72-로컬로-시작한-프로젝트를-서버로-옮기기)) |
 | `서버에 연결되지 않은 프로젝트입니다. erdd init --server <url> --create 로 연결하세요 …` | 로컬 전용 프로젝트에서 `erdd dict pull --library`, `dict push`, `dict requests` 를 실행함 | 올리기와 요청 보기에는 서버 연결이 필요합니다(→ [7.2](#72-로컬로-시작한-프로젝트를-서버로-옮기기)). **받기만** 하고 배포 파일이 있다면 연결 없이 `erdd dict pull --file <경로>` 로 받을 수 있습니다(→ [7.3](#73-공용-사전을-받아-쓰기--erdd-dict)) |
-| `erdd.config.yaml에 serverUrl과 projectId는 함께 있어야 합니다 …` | 둘 중 하나만 적음 | 둘 다 적거나 둘 다 지우세요(둘 다 없으면 로컬 전용입니다) |
-| `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` | 연결 설정만 적었거나 `--project` 로 연결한 뒤 `push` 를 실행함 | **`pull` 하기 전에** [7.2](#72-로컬로-시작한-프로젝트를-서버로-옮기기)를 읽으세요. 그냥 `pull` 하면 `erdd/` 가 서버 상태로 덮어써집니다 |
+| `.erdd/config.yaml에 serverUrl과 projectId는 함께 있어야 합니다 …` | 둘 중 하나만 적음 | 둘 다 적거나 둘 다 지우세요(둘 다 없으면 로컬 전용입니다) |
+| `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` | 연결 설정만 적었거나 `--project` 로 연결한 뒤 `push` 를 실행함 | **`pull` 하기 전에** [7.2](#72-로컬로-시작한-프로젝트를-서버로-옮기기)를 읽으세요. 그냥 `pull` 하면 `.erdd/model/` 이 서버 상태로 덮어써집니다 |
 | 사설 도메인이나 리버스 프록시로 접속하면 **403** | `Host` 검사 | 루프백 주소로 여세요. LAN·프록시 노출은 일부러 막았습니다(→ [3.2](#32-erdd-serve--에디터를-연다)) |
 | **공용 리소스**, **이력**, 사용자 메뉴가 없음 | 로컬 모드에는 없는 기능 | 정상입니다(→ [4.2](#42-사용-매뉴얼의-어느-장이-해당하나)) |
 | `변경 기록은 로컬 모드 전용입니다 …` | 서버에 연결된 프로젝트에서 `erdd changes` 를 실행함 | 서버 모드에는 변경 기록이 없습니다 |
@@ -825,7 +819,7 @@ CLI 전반(서버 연결, 토큰, 충돌)의 문제 해결은 [CLI 매뉴얼 11�
 - **웹 번들이 없을 때의 증상** — `apps/web/dist` 를 치우고 `erdd serve` 를 실행했습니다. 터미널 출력은 평소와
   같았고 `/` 는 `/p/<id>` 로 302 를 돌려줬지만, 그 주소는 [2.3](#23-경로-b-erdd-저장소-체크아웃--웹-번들을-한-번-빌드한다)
   에 인용한 JSON 404 를 돌려줬습니다.
-- 로컬 전용 프로젝트에서 `init --local` 이 `erdd.config.yaml` 과 `.gitignore`(`.erdd/` 한 줄)만 만드는 것,
+- 로컬 전용 프로젝트에서 `init --local` 이 `.erdd/config.yaml` 과 `.gitignore`(`.erdd/local/` 한 줄)만 만드는 것,
   `status` 의 사람용·`--json` 출력, `validate` 가 그대로 동작하는 것.
 
 **패키지 설치로 확인한 것.**
