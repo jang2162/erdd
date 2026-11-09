@@ -48,9 +48,14 @@ export const NODESEP = 60
 export const CLUSTER_GAP = 80
 
 // ── 크기 추정 ───────────────────────────────────────────────────────────────
-// 웹 `table-node.tsx` 의 렌더를 글자 수로 흉내 낸다. 노드는 최소 폭(`min-w-48`)만 있고 최대 폭이
-// 없어 내용만큼 넓어지므로 고정 폭으로는 긴 이름에서 겹친다. **추정은 크게 기운다** — 작게 나오면
-// CLI 가 놓은 테이블이 웹에서 겹친다.
+// 웹 `table-node.tsx` 의 렌더를 흉내 낸다. 노드는 최소 폭(`min-w-48`)만 있고 최대 폭이 없어 내용만큼
+// 넓어지므로 고정 폭으로는 긴 이름에서 겹친다. 작게 나오면 CLI 가 놓은 테이블이 웹에서 겹친다.
+//
+// - 높이는 렌더 규칙 그대로다 — 테두리·헤더 38 + 행마다 29(28 + 구분선 1). 행은 컬럼 행(없으면 「컬럼
+//   없음」 한 행)과 복합 관계의 합성 행이다. 테스트가 실측 하한(41컬럼 1227, 합성 행 3개 415)을 잠근다.
+// - 폭은 글자 수 추정이고 크게 잡는다(라틴 0.62×글꼴 크기, 전각 1.0×). 글꼴이 다른 브라우저에서는
+//   실측과 어긋날 수 있다.
+// - 보지 않는 것: 다른 사용자가 선택했을 때 위에 붙는 표식 줄(일시적이다).
 
 /** `min-w-48`. */
 export const MIN_TABLE_WIDTH = 192
@@ -92,12 +97,52 @@ export function textWidth(text: string, fontSize: number): number {
   return full * fontSize + (text.length - full) * fontSize * LATIN_RATIO
 }
 
-export function estimateTableHeight(columnCount: number): number {
-  return 44 + Math.max(1, columnCount) * 28
+/** 헤더(테두리 포함) 높이. */
+const HEADER_H = 38
+/** 행 높이 — `py-1.5` + `text-xs` 줄 높이 28 에 `divide-y` 구분선 1. 첫 행의 구분선 몫은 HEADER_H 에 넣었다. */
+const ROW_H = 29
+
+/**
+ * 노드 높이. `rowCount` 는 컬럼 행 수 + 합성 행 수다. 컬럼이 없으면 「컬럼 없음」 한 행이 그려지므로
+ * 컬럼 행은 최소 1 이다 — 호출자가 컬럼 수와 합성 행 수를 따로 넘긴다.
+ */
+export function estimateTableHeight(columnCount: number, compositeCount = 0): number {
+  return HEADER_H + (Math.max(1, columnCount) + compositeCount) * ROW_H
 }
 
 /**
- * 테이블 노드 크기 추정. 폭은 헤더 줄과 컬럼 행 중 가장 긴 줄, 높이는 `44 + max(1, 컬럼 수) × 28`.
+ * 테이블별 합성 행의 컬럼 목록. 웹 `anchors.ts` 의 `buildAnchors` 와 같은 규칙이다 — 관계마다 자식·부모
+ * 양쪽에서 그 테이블 소속 컬럼만 남겨(중복 제거) 2개 이상이면 합성 행 하나, 같은 컬럼 조합은 한 번만.
+ */
+function compositeRows(model: ProjectModel, want: ReadonlySet<string>): Map<string, string[][]> {
+  const out = new Map<string, Map<string, string[]>>()
+  const add = (tableId: string, columnIds: string[]) => {
+    if (!want.has(tableId)) return
+    const cols = [...new Set(columnIds)]
+      .map((id) => model.columns[id])
+      .filter((c): c is ProjectModel['columns'][string] => c !== undefined && c.tableId === tableId)
+      .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    if (cols.length < 2) return
+    const ids = cols.map((c) => c.id)
+    const byKey = out.get(tableId) ?? new Map<string, string[]>()
+    byKey.set(ids.join('+'), ids)
+    out.set(tableId, byKey)
+  }
+  for (const r of Object.values(model.relationships)) {
+    add(
+      r.childTableId,
+      r.columnMappings.map((m) => m.childColumnId),
+    )
+    add(
+      r.parentTableId,
+      r.columnMappings.map((m) => m.parentColumnId),
+    )
+  }
+  return new Map([...out].map(([id, byKey]) => [id, [...byKey.values()]]))
+}
+
+/**
+ * 테이블 노드 크기 추정. 폭은 헤더 줄·컬럼 행·합성 행 중 가장 긴 줄, 높이는 `estimateTableHeight`.
  * 없는 테이블은 최소 크기를 낸다.
  *
  * 컬럼을 테이블마다 걸러 내므로 여러 테이블을 잴 때는 `estimateTableSizes` 를 쓴다.
@@ -124,6 +169,7 @@ export function estimateTableSizes(
     if (list === undefined) cols.set(c.tableId, [c])
     else list.push(c)
   }
+  const composites = compositeRows(model, want)
   const out = new Map<string, Size>()
   for (const id of want) {
     const t = model.tables[id]
@@ -135,6 +181,14 @@ export function estimateTableSizes(
           ? textWidth(t.physicalName, 14) + GAP + textWidth(t.logicalName, 12)
           : textWidth(mode === 'physical' ? t.physicalName : t.logicalName, 14)
       width = Math.max(width, ROW_PAD + header + GAP + HEADER_BADGE_W)
+      // 합성 행 라벨 `(A, B)` — 혼합 보기도 물리명만 쓴다(table-node.tsx).
+      for (const ids of composites.get(id) ?? []) {
+        const names = ids.map((cid) => {
+          const c = model.columns[cid]!
+          return mode === 'logical' ? c.logicalName : c.physicalName
+        })
+        width = Math.max(width, ROW_PAD + textWidth(`(${names.join(', ')})`, 12))
+      }
       for (const c of columns) {
         const label =
           mode === 'both'
@@ -152,7 +206,10 @@ export function estimateTableSizes(
         width = Math.max(width, row)
       }
     }
-    out.set(id, { width: Math.ceil(width), height: estimateTableHeight(columns.length) })
+    out.set(id, {
+      width: Math.ceil(width),
+      height: estimateTableHeight(columns.length, composites.get(id)?.length ?? 0),
+    })
   }
   return out
 }

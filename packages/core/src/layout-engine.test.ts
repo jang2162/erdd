@@ -3,6 +3,7 @@ import {
   CLUSTER_GAP,
   computeLayout,
   estimateTableSize,
+  estimateTableSizes,
   strategyRequest,
   type LayeredFn,
   type LayoutRequest,
@@ -196,6 +197,34 @@ describe('computeLayout', () => {
     expect(Object.fromEntries([...b].sort())).toEqual(Object.fromEntries([...a].sort()))
   })
 
+  it('묶음 없는 경로(tb·grid)도 입력 순서와 무관하게 같은 좌표', () => {
+    const base = fixture()
+    const names = new Map(
+      base.tableIds.map((id, i) => [id, `N${String((i * 7) % 30).padStart(2, '0')}`]),
+    )
+    // 섞는다 — 역순이 아니라 홀짝을 갈라 이름 순서와도 어긋나게 한다.
+    const shuffle = <T>(xs: T[]) => [
+      ...xs.filter((_, i) => i % 2 === 1),
+      ...xs.filter((_, i) => i % 2 === 0),
+    ]
+    for (const extra of [{}, { grid: true }] as const) {
+      const req: LayoutRequest = { ...base, names, clusters: null, ...extra }
+      const a = computeLayout(req, fakeLayered)
+      const b = computeLayout(
+        {
+          ...req,
+          tableIds: shuffle(req.tableIds),
+          edges: shuffle(req.edges),
+          sizes: new Map(shuffle([...req.sizes])),
+        },
+        fakeLayered,
+      )
+      expect(Object.fromEntries([...b].sort()), JSON.stringify(extra)).toEqual(
+        Object.fromEntries([...a].sort()),
+      )
+    }
+  })
+
   it('0개는 빈 Map, 1개는 원점, 자기참조 관계는 무시한다', () => {
     const empty: LayoutRequest = {
       tableIds: [],
@@ -310,6 +339,51 @@ function withTable(physicalName: string, logicalName: string, cols: Column[] = [
   return m
 }
 
+/**
+ * 리뷰가 실측한 모양. P 는 복합 PK(p1, p2), K 는 P 를 가리키는 복합 FK 3개(컬럼 쌍이 서로 다르다)와
+ * 다른 컬럼 4개로 컬럼 10개다. K 에는 합성 행 3개, P 에는 1개(세 관계가 같은 부모 컬럼 쌍)가 생긴다.
+ */
+function compositeModel(): ProjectModel {
+  const m = createEmptyModel()
+  for (const [id, name] of [
+    ['P', 'P'],
+    ['K', 'K'],
+  ] as const) {
+    m.tables[id] = {
+      id,
+      logicalName: name,
+      physicalName: name,
+      comment: null,
+      groupId: null,
+      position: { x: 0, y: 0 },
+      groupPosition: null,
+      custom: {},
+    }
+  }
+  ;['p1', 'p2', 'p3'].forEach((id, i) => (m.columns[id] = col(id, 'P', { order: i, isPk: i < 2 })))
+  ;['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9'].forEach(
+    (id, i) => (m.columns[id] = col(id, 'K', { order: i })),
+  )
+  const fk = (rid: string, a: string, b: string) => {
+    m.relationships[rid] = {
+      id: rid,
+      parentTableId: 'P',
+      childTableId: 'K',
+      columnMappings: [
+        { childColumnId: a, parentColumnId: 'p1' },
+        { childColumnId: b, parentColumnId: 'p2' },
+      ],
+      cardinality: '1:N',
+      identifying: false,
+      name: null,
+    }
+  }
+  fk('r1', 'k1', 'k2')
+  fk('r2', 'k3', 'k4')
+  fk('r3', 'k5', 'k6')
+  return m
+}
+
 describe('estimateTableSize', () => {
   it('estimateTableSize 는 긴 물리명·한글 논리명·긴 타입에서 폭이 커지고 최소 192 이다', () => {
     const base = estimateTableSize(withTable('A', 'a'), 't')
@@ -340,14 +414,52 @@ describe('estimateTableSize', () => {
     )
   })
 
-  it('높이는 44 + max(1, 컬럼 수) × 28', () => {
-    expect(estimateTableSize(withTable('A', 'a'), 't').height).toBe(72)
-    const cols = [col('c1', 't'), col('c2', 't'), col('c3', 't')]
-    expect(estimateTableSize(withTable('A', 'a', cols), 't').height).toBe(44 + 3 * 28)
+  // 아래 하한은 웹 렌더(erdd serve + 헤드리스 브라우저, 노드 offsetHeight)에서 잰 값이다.
+  // 행은 28px 에 구분선 1px 이 붙어 29px 이다(첫 행만 28). 테두리·헤더가 38.
+  it('높이는 행마다 29px — 컬럼 41개는 실측 1227 이상', () => {
+    expect(estimateTableSize(withTable('A', 'a'), 't').height).toBeGreaterThanOrEqual(67)
+    const cols = Array.from({ length: 41 }, (_, i) => col(`c${i}`, 't', { order: i }))
+    expect(estimateTableSize(withTable('BIG', 'b', cols), 't').height).toBeGreaterThanOrEqual(1227)
+    const three = [col('c1', 't'), col('c2', 't'), col('c3', 't')]
+    expect(estimateTableSize(withTable('A', 'a', three), 't').height).toBeGreaterThanOrEqual(125)
+  })
+
+  it('복합 관계의 합성 행을 자식·부모 양쪽 높이에 센다 — K 실측 415, P 실측 154 이상', () => {
+    const m = compositeModel()
+    const sizes = estimateTableSizes(m, ['K', 'P'])
+    expect(sizes.get('K')!.height).toBeGreaterThanOrEqual(415)
+    expect(sizes.get('P')!.height).toBeGreaterThanOrEqual(154)
+  })
+
+  it('합성 행의 라벨 폭을 폭 후보에 넣는다', () => {
+    const m = compositeModel()
+    // 이름이 아주 긴 FK 컬럼 둘의 합성 라벨 (A, B) 가 가장 긴 줄이 되게 한다.
+    for (const id of ['k1', 'k2']) {
+      m.columns[id] = { ...m.columns[id]!, physicalName: 'X'.repeat(40) + id, type: 'INT' }
+    }
+    const plain = estimateTableSize({ ...m, relationships: {} }, 'K', 'physical').width
+    expect(estimateTableSize(m, 'K', 'physical').width).toBeGreaterThan(plain)
+  })
+
+  it('헤더의 경고 배지 몫(36)과 NN 표식 몫(8+16)을 폭에 넣는다', () => {
+    // 헤더가 가장 긴 줄: 26 + 40×14×0.62 + 8 + 36 = 417.2 → 418
+    expect(estimateTableSize(withTable('A'.repeat(40), 'a'), 't', 'physical').width).toBe(418)
+    const long = 'C'.repeat(50)
+    const nullable = estimateTableSize(
+      withTable('A', 'a', [col('c1', 't', { physicalName: long, nullable: true })]),
+      't',
+      'physical',
+    ).width
+    const notNull = estimateTableSize(
+      withTable('A', 'a', [col('c1', 't', { physicalName: long, nullable: false })]),
+      't',
+      'physical',
+    ).width
+    expect(notNull - nullable).toBe(24)
   })
 
   it('없는 테이블은 최소 크기다', () => {
-    expect(estimateTableSize(createEmptyModel(), 'nope')).toEqual({ width: 192, height: 72 })
+    expect(estimateTableSize(createEmptyModel(), 'nope')).toEqual({ width: 192, height: 67 })
   })
 })
 

@@ -3,7 +3,7 @@ import { createEmptyModel, type Position, type ProjectModel, type Table } from '
 import { planGroupMove, tableBounds } from './group-move.js'
 
 /**
- * 컬럼 0개인 테이블. 높이 44 + 1*28 = 72. 폭은 core 추정(`estimateTableSize`)의 최소 192 다 — 이름이
+ * 컬럼 0개인 테이블. 높이 38 + 1*29 = 67. 폭은 core 추정(`estimateTableSize`)의 최소 192 다 — 이름이
  * 짧으면(물리+논리 7자 이하) 최소 폭에 걸린다. 그래서 아래 픽스처는 짧은 이름만 쓴다.
  */
 function tbl(id: string, groupId: string | null, x: number, y: number): Table {
@@ -31,7 +31,7 @@ function modelWith(tables: Table[], groupIds: string[]): ProjectModel {
  * 재배치 결과가 **이동 대상이 아닌** 테이블과 겹치는 쌍. 좌표를 고정 단언하는 것과 별개로 이것을
  * 함께 본다 — "겹치지 않는다"가 규칙이고 특정 좌표는 그 규칙의 한 결과일 뿐이다.
  *
- * `tbl`이 만드는 테이블은 컬럼이 0개이고 이름이 짧으므로 사각형은 언제나 위치 + (192, 72)다.
+ * `tbl`이 만드는 테이블은 컬럼이 0개이고 이름이 짧으므로 사각형은 언제나 위치 + (192, 67)다.
  */
 function overlappingPairs(
   model: ProjectModel,
@@ -45,14 +45,14 @@ function overlappingPairs(
       x1: mv.position.x,
       y1: mv.position.y,
       x2: mv.position.x + 192,
-      y2: mv.position.y + 72,
+      y2: mv.position.y + 67,
     }
     for (const o of others) {
       const b = {
         x1: o.position.x,
         y1: o.position.y,
         x2: o.position.x + 192,
-        y2: o.position.y + 72,
+        y2: o.position.y + 67,
       }
       if (a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2) pairs.push(`${mv.id}↔${o.id}`)
     }
@@ -65,13 +65,13 @@ describe('tableBounds', () => {
     expect(tableBounds(createEmptyModel(), [])).toBeNull()
   })
 
-  it('컬럼 0개 테이블 하나의 bbox는 위치 + (192, 72)다', () => {
+  it('컬럼 0개 테이블 하나의 bbox는 위치 + (192, 67)다', () => {
     const t = tbl('a', null, 100, 50)
     expect(tableBounds(modelWith([t], []), [t])).toEqual({
       minX: 100,
       minY: 50,
       maxX: 292,
-      maxY: 122,
+      maxY: 117,
     })
   })
 })
@@ -137,8 +137,8 @@ describe('planGroupMove', () => {
     // 완전히 가려져 사용자에게는 테이블이 사라진 것처럼 보인다.
     //
     // 주문 그룹 bbox maxX = 680 + 192 = 872 → 붙일 자리 x = 872 + GAP(60) = 932.
-    // 그 자리에 미분류 `audit`가 이미 있다 → (932,0)-(1124,72).
-    // 아래로 밀어 y = 72 + GAP(60) = 132.
+    // 그 자리에 미분류 `audit`가 이미 있다 → (932,0)-(1124,67).
+    // 아래로 밀어 y = 67 + GAP(60) = 127.
     const model = modelWith(
       [
         tbl('ord', 'gOrder', 0, 0),
@@ -150,7 +150,7 @@ describe('planGroupMove', () => {
       ['gOrder'],
     )
     const moves = planGroupMove(model, ['conf'], 'gOrder')
-    expect(moves).toEqual([{ id: 'conf', position: { x: 932, y: 132 } }])
+    expect(moves).toEqual([{ id: 'conf', position: { x: 932, y: 127 } }])
     expect(overlappingPairs(model, moves)).toEqual([])
   })
 
@@ -168,8 +168,8 @@ describe('planGroupMove', () => {
     )
     const moves = planGroupMove(model, ['a1', 'a2'], 'gB')
     expect(moves).toEqual([
-      { id: 'a1', position: { x: 252, y: 132 } },
-      { id: 'a2', position: { x: 352, y: 232 } },
+      { id: 'a1', position: { x: 252, y: 127 } },
+      { id: 'a2', position: { x: 352, y: 227 } },
     ])
     const [m1, m2] = moves
     expect(m2!.position.x - m1!.position.x).toBe(100)
@@ -183,13 +183,13 @@ describe('planGroupMove', () => {
       [
         tbl('b1', 'gB', 0, 0),
         tbl('막는놈1', null, 320, 0),
-        tbl('막는놈2', null, 320, 132),
+        tbl('막는놈2', null, 320, 127),
         tbl('a1', 'gA', 1000, 1000),
       ],
       ['gA', 'gB'],
     )
     const moves = planGroupMove(model, ['a1'], 'gB')
-    expect(moves).toEqual([{ id: 'a1', position: { x: 252, y: 264 } }])
+    expect(moves).toEqual([{ id: 'a1', position: { x: 252, y: 254 } }])
     expect(overlappingPairs(model, moves)).toEqual([])
   })
 

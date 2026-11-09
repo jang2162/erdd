@@ -144,7 +144,7 @@ describe('erdd layout — file 대상', () => {
     expect(await layout(ctx({ hints: 'hints.yaml' }))).toBe(0)
     const p = positions(await readLayoutFile())
     // 코드 묶음이 먼저(왼쪽), 회원 묶음이 그다음, 나머지(ORD·ORD_ITEM)가 마지막 — 줄이 바뀌면 아래로.
-    expect(p['CD']!.x).toBeLessThan(p['MBR']!.x)
+    expect(p['MBR']!.x > p['CD']!.x || p['MBR']!.y > p['CD']!.y).toBe(true)
     expect(p['ORD']!.x > p['MBR']!.x || p['ORD']!.y > p['MBR']!.y).toBe(true)
     expect(p['ORD']!.x > p['CD']!.x || p['ORD']!.y > p['CD']!.y).toBe(true)
     expect(err.join('')).toContain(
