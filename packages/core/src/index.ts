@@ -266,6 +266,8 @@ export type {
   Size as LayoutSize,
   SizeMode,
 } from './layout-engine.js'
+export { LayoutHintsSchema, resolveLayoutHints } from './layout-hints.js'
+export type { LayoutHintIssue, ResolvedHints } from './layout-hints.js'
 export type { LayoutData, TableLayout } from './layout.js'
 export { LOCAL_PROJECT_ID, type RunMode } from './local.js'
 export {
