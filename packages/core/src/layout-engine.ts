@@ -68,13 +68,28 @@ const NN_W = 16
 const HEADER_BADGE_W = 36
 const ROW_WARNING_W = 12 + GAP
 
-const FULL_WIDTH = /[ᄀ-ᇿ⺀-꓏가-힯豈-﫿︰-﹏＀-￯]/u
+/** 전각(한글·CJK·전각 기호)인가. UTF-16 코드 단위로 본다 — 서로게이트 쌍은 두 단위가 라틴으로 세여 크게 잡힌다. */
+function isFullWidth(c: number): boolean {
+  return (
+    (c >= 0x1100 && c <= 0x11ff) ||
+    (c >= 0x2e80 && c <= 0xa4cf) ||
+    (c >= 0xac00 && c <= 0xd7af) ||
+    (c >= 0xf900 && c <= 0xfaff) ||
+    (c >= 0xfe30 && c <= 0xfe4f) ||
+    (c >= 0xff00 && c <= 0xffef)
+  )
+}
 
-/** 글자 폭의 합. 전각(한글·CJK)은 글꼴 크기 그대로, 나머지는 `LATIN_RATIO` 배. */
+/**
+ * 글자 폭의 합. 전각(한글·CJK)은 글꼴 크기 그대로, 나머지는 `LATIN_RATIO` 배.
+ *
+ * ⚠️ 그룹 영역(웹 `buildGroupNodes`)이 편집마다 모든 그룹 멤버를 다시 재므로 뜨거운 경로다. 글자마다
+ * 정규식을 돌리면 2,000테이블/3만컬럼에서 한 번에 100ms 안팎이 들었다 — 코드 범위 비교로 둔다.
+ */
 export function textWidth(text: string, fontSize: number): number {
-  let w = 0
-  for (const ch of text) w += FULL_WIDTH.test(ch) ? fontSize : fontSize * LATIN_RATIO
-  return w
+  let full = 0
+  for (let i = 0; i < text.length; i++) if (isFullWidth(text.charCodeAt(i))) full++
+  return full * fontSize + (text.length - full) * fontSize * LATIN_RATIO
 }
 
 export function estimateTableHeight(columnCount: number): number {
