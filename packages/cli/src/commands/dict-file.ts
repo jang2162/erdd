@@ -23,13 +23,17 @@ export function subscriptionPath(cwd: string, raw: string): string {
     )
   }
   const posix = rel.split(sep).join('/')
-  if (posix === TREE_ROOT || posix.startsWith(`${TREE_ROOT}/`)) {
+  // 대소문자 무시 파일시스템(macOS·Windows)에서는 `.erdd/LOCAL/` 이 곧 `.erdd/local/` 이다 — 판정만
+  // 소문자로 하고 돌려주는 경로는 사용자가 적은 그대로 둔다.
+  const lower = posix.toLowerCase()
+  const inside = (dir: string) => lower === dir || lower.startsWith(`${dir}/`)
+  if (inside(TREE_ROOT)) {
     throw new CliError(
       'USAGE',
       `사전 파일을 ${TREE_ROOT}/ 안에 둘 수 없습니다: ${posix} — 그 디렉터리는 모델 파일 트리입니다`,
     )
   }
-  if (posix === STATE_DIR || posix.startsWith(`${STATE_DIR}/`)) {
+  if (inside(STATE_DIR)) {
     throw new CliError(
       'USAGE',
       `사전 파일을 ${STATE_DIR}/ 안에 둘 수 없습니다: ${posix} — gitignore 되는 디렉터리라 다른 체크아웃에는 없습니다`,

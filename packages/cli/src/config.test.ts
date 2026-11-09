@@ -12,6 +12,7 @@ import {
   resolveToken,
   writeToken,
   ensureGitignore,
+  wholeErddIgnoreLine,
   requireConnection,
   LOCAL_PROJECT_ID,
   CONFIG_FILE,
@@ -324,35 +325,89 @@ describe('config', () => {
   })
 
   // 옛 init 이 넣던 `.erdd/` 줄이 남으면 .erdd/config.yaml·.erdd/model/ 이 조용히 커밋에서 빠진다.
-  describe.each(['.erdd/', '.erdd', '/.erdd', '/.erdd/', '  .erdd/  '])(
-    'ensureGitignore 는 .erdd 디렉터리 전체를 가리는 줄(%j)을 보면 경고한다',
-    (line) => {
-      it('경고 한 줄을 stderr 로 내고, 그 줄은 두고 .erdd/local/ 만 덧붙인다', async () => {
-        const original = `node_modules/\n${line}\n`
-        await writeFile(join(dir, '.gitignore'), original, 'utf8')
-        const err: string[] = []
-        const spy = vi.spyOn(process.stderr, 'write').mockImplementation((c) => {
-          err.push(String(c))
-          return true
-        })
-        try {
-          await ensureGitignore(dir)
-        } finally {
-          spy.mockRestore()
-        }
-        expect(err).toHaveLength(1)
-        expect(err[0]).toContain('.erdd/')
-        expect(err[0]).toContain('.erdd/local/')
-        expect(await readFile(join(dir, '.gitignore'), 'utf8')).toBe(`${original}.erdd/local/\n`)
+  describe.each([
+    '.erdd/',
+    '.erdd',
+    '/.erdd',
+    '/.erdd/',
+    '.erdd/*',
+    '.erdd/**',
+    '**/.erdd',
+    '**/.erdd/',
+    '.erdd/  ',
+  ])('ensureGitignore 는 .erdd 디렉터리 전체를 가리는 줄(%j)을 보면 경고한다', (line) => {
+    it('경고 한 줄을 stderr 로 내고, 그 줄은 두고 .erdd/local/ 만 덧붙인다', async () => {
+      const original = `node_modules/\n${line}\n`
+      await writeFile(join(dir, '.gitignore'), original, 'utf8')
+      const err: string[] = []
+      const spy = vi.spyOn(process.stderr, 'write').mockImplementation((c) => {
+        err.push(String(c))
+        return true
       })
-    },
-  )
+      try {
+        await ensureGitignore(dir)
+      } finally {
+        spy.mockRestore()
+      }
+      expect(err).toHaveLength(1)
+      expect(err[0]).toContain('.erdd/')
+      expect(err[0]).toContain('.erdd/local/')
+      expect(await readFile(join(dir, '.gitignore'), 'utf8')).toBe(`${original}.erdd/local/\n`)
+    })
+  })
 
   it('ensureGitignore 는 .erdd 하위 경로만 가리는 줄에는 경고하지 않는다', async () => {
-    await writeFile(join(dir, '.gitignore'), '.erdd/local/\n.erdd-cache/\n', 'utf8')
+    // git 은 앞 공백을 벗기지 않는다 — `  .erdd/` 는 아무것도 가리지 않는다.
+    await writeFile(
+      join(dir, '.gitignore'),
+      '.erdd/local/\n.erdd-cache/\n  .erdd/\n#.erdd/\n',
+      'utf8',
+    )
     const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     try {
       await ensureGitignore(dir)
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('wholeErddIgnoreLine 은 .erdd 전체를 가리는 첫 줄을 돌려주고 CRLF 도 읽는다', () => {
+    expect(wholeErddIgnoreLine('node_modules\r\n.erdd/\r\n')).toBe('.erdd/')
+    expect(wholeErddIgnoreLine('.erdd/local/\n.erdd/lib/\n')).toBeNull()
+    expect(wholeErddIgnoreLine('')).toBeNull()
+  })
+
+  // 손으로 옮긴 프로젝트는 init 을 다시 돌리지 않는다 — config 를 읽는 모든 명령이 알려야 한다.
+  it('readConfig 는 .erdd 전체를 가리는 .gitignore 줄을 경고하되 같은 프로세스에서 두 번 읽어도 한 번만 낸다', async () => {
+    await writeConfig(dir, CONFIG)
+    await writeFile(join(dir, '.gitignore'), 'node_modules\n.erdd/\n', 'utf8')
+    const err: string[] = []
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((c) => {
+      err.push(String(c))
+      return true
+    })
+    try {
+      await readConfig(dir)
+      await readConfig(dir)
+      expect(err).toHaveLength(1)
+      // init 이 config 를 읽은 뒤 ensureGitignore 를 불러도 다시 내지 않는다.
+      await ensureGitignore(dir)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(err).toHaveLength(1)
+    expect(err[0]).toContain("'.erdd/'")
+    expect(err[0]).toContain('.erdd/local/')
+  })
+
+  it('readConfig 는 .gitignore 가 없거나 .erdd/local/ 만 가리면 경고하지 않는다', async () => {
+    await writeConfig(dir, CONFIG)
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    try {
+      await readConfig(dir)
+      await writeFile(join(dir, '.gitignore'), '.erdd/local/\n', 'utf8')
+      await readConfig(dir)
       expect(spy).not.toHaveBeenCalled()
     } finally {
       spy.mockRestore()
@@ -538,7 +593,7 @@ describe('구독(dictionaries)', () => {
     await expect(readConfig(dir)).rejects.toThrow(/dictionaries/)
   })
 
-  it('dictionaries[].file 을 손으로 고쳐 규칙을 어기면(.erdd/model/ 안·프로젝트 밖) 거절한다', async () => {
+  it('dictionaries[].file 을 손으로 고쳐 규칙을 어기면(.erdd/model/·.erdd/local/ 안·프로젝트 밖) 거절한다', async () => {
     // --file 입구(subscriptionPath)만 규칙을 거치면 손으로 고친 config 는 검사를 피해 간다 — 인자
     // 없는 dict pull·dict list 는 이 값을 그대로 읽는다. readConfig 에서 다시 검증한다(M-6).
     await mkdir(join(dir, '.erdd'), { recursive: true })
@@ -552,6 +607,17 @@ describe('구독(dictionaries)', () => {
     await expect(readConfig(dir)).rejects.toMatchObject({
       code: 'VALIDATION',
       message: expect.stringContaining('.erdd/model/'),
+    })
+    await writeFile(
+      join(dir, '.erdd/config.yaml'),
+      stringifyYaml({
+        ...TEST_CONFIG,
+        dictionaries: [{ id: 'L1', name: 'x', file: '.erdd/local/x.erdd-lib.yaml' }],
+      }),
+    )
+    await expect(readConfig(dir)).rejects.toMatchObject({
+      code: 'VALIDATION',
+      message: expect.stringContaining('.erdd/local/'),
     })
     await mkdir(join(dir, '.erdd'), { recursive: true })
     await writeFile(

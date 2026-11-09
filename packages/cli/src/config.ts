@@ -70,6 +70,8 @@ export async function readConfig(cwd: string): Promise<ErddConfig> {
     }
     throw err
   }
+  // 경고는 편의 기능이다 — `.gitignore` 를 못 읽어도(디렉터리·권한) config 를 읽는 명령을 막지 않는다.
+  warnWholeErddIgnore(cwd, await readGitignore(cwd).catch(() => ''))
   const parsed: unknown = parseYaml(raw)
   if (!isRec(parsed)) throw new CliError('VALIDATION', `${CONFIG_FILE}의 최상위가 객체가 아닙니다`)
   const {
@@ -236,32 +238,67 @@ export async function writeToken(cwd: string, token: string): Promise<void> {
   await chmod(path, 0o600)
 }
 
-/** `.erdd/` 디렉터리 전체를 가리는 `.gitignore` 줄. */
-const WHOLE_ERDD_LINES = new Set(['.erdd', '.erdd/', '/.erdd', '/.erdd/'])
+/** `.erdd/config.yaml`·`.erdd/model/` 까지 가리는 `.gitignore` 줄. */
+const WHOLE_ERDD_LINES = new Set([
+  '.erdd',
+  '.erdd/',
+  '/.erdd',
+  '/.erdd/',
+  '.erdd/*',
+  '.erdd/**',
+  '/.erdd/*',
+  '/.erdd/**',
+  '**/.erdd',
+  '**/.erdd/',
+])
 
 /**
- * `.erdd/local/` 을 `.gitignore` 에 한 번만 추가한다. 기존 내용은 건드리지 않는다.
+ * `.gitignore` 내용에서 `.erdd` 전체를 가리는 첫 줄을 찾는다. 없으면 null.
  *
- * ⚠️ `.erdd/` 전체를 가리는 줄이 있으면 경고만 한다 — 그 줄이 남으면 커밋해야 할
- * `.erdd/config.yaml`·`.erdd/model/` 이 git 에서 조용히 빠진다. 사용자가 쓴 줄이라 고치거나 지우지 않는다.
+ * 끝 공백만 벗긴다 — git 은 앞 공백을 패턴의 일부로 보므로 `  .erdd/` 는 아무것도 가리지 않는다.
  */
-export async function ensureGitignore(cwd: string): Promise<void> {
-  const path = join(cwd, '.gitignore')
-  let raw = ''
+export function wholeErddIgnoreLine(raw: string): string | null {
+  for (const line of raw.split('\n')) {
+    const pattern = line.trimEnd()
+    if (WHOLE_ERDD_LINES.has(pattern)) return pattern
+  }
+  return null
+}
+
+/** 이 프로세스에서 이미 경고한 프로젝트 디렉터리 — serve 의 config 재읽기·init 의 두 경로가 되풀이하지 않게. */
+const warnedIgnore = new Set<string>()
+
+/**
+ * ⚠️ `.erdd` 전체를 가리는 줄이 남으면 커밋해야 할 `.erdd/config.yaml`·`.erdd/model/` 이 git 에서 조용히
+ * 빠진다. 손으로 옮긴 프로젝트는 `init` 을 다시 돌리지 않으므로 config 를 읽는 모든 명령이 알린다.
+ * 사용자가 쓴 줄이라 고치거나 지우지 않는다. stderr 라 `--json` 출력을 깨지 않는다.
+ */
+function warnWholeErddIgnore(cwd: string, raw: string): void {
+  if (warnedIgnore.has(cwd)) return
+  const whole = wholeErddIgnoreLine(raw)
+  if (whole === null) return
+  warnedIgnore.add(cwd)
+  note(
+    `경고: .gitignore 의 '${whole}' 줄이 .erdd/ 를 통째로 가려 ${CONFIG_FILE} 과 ${TREE_ROOT}/ 이 커밋에서 빠집니다. ` +
+      `그 줄을 지우세요 — 가려야 할 것은 ${STATE_DIR}/ 뿐입니다`,
+  )
+}
+
+async function readGitignore(cwd: string): Promise<string> {
   try {
-    raw = await readFile(path, 'utf8')
+    return await readFile(join(cwd, '.gitignore'), 'utf8')
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+    return ''
   }
-  const lines = raw.split('\n').map((line) => line.trim())
-  const whole = lines.find((line) => WHOLE_ERDD_LINES.has(line))
-  if (whole !== undefined) {
-    note(
-      `경고: .gitignore 의 '${whole}' 줄이 .erdd/ 를 통째로 가려 ${CONFIG_FILE} 과 ${TREE_ROOT}/ 이 커밋에서 빠집니다. ` +
-        `그 줄을 지우세요 — 가려야 할 것은 ${STATE_DIR}/ 뿐입니다`,
-    )
-  }
-  if (lines.includes(`${STATE_DIR}/`)) return
+}
+
+/** `.erdd/local/` 을 `.gitignore` 에 한 번만 추가한다. 기존 내용은 건드리지 않는다. */
+export async function ensureGitignore(cwd: string): Promise<void> {
+  const path = join(cwd, '.gitignore')
+  const raw = await readGitignore(cwd)
+  warnWholeErddIgnore(cwd, raw)
+  if (raw.split('\n').some((line) => line.trim() === `${STATE_DIR}/`)) return
   const prefix = raw === '' || raw.endsWith('\n') ? raw : `${raw}\n`
   await writeFile(path, `${prefix}${STATE_DIR}/\n`, 'utf8')
 }

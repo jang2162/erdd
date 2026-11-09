@@ -38,6 +38,17 @@ describe('subscriptionPath', () => {
       )
     }
   })
+  // 대소문자 무시 파일시스템(macOS·Windows)에서는 `.erdd/LOCAL/` 이 곧 `.erdd/local/` 이다.
+  it('.erdd/model·.erdd/local 판정은 대소문자를 가리지 않고, 돌려주는 경로는 그대로다', () => {
+    for (const raw of [
+      '.erdd/LOCAL/x.erdd-lib.yaml',
+      '.ERDD/MODEL/x.erdd-lib.yaml',
+      '.Erdd/Local',
+    ]) {
+      expect(() => subscriptionPath(cwd, raw)).toThrow(expect.objectContaining({ code: 'USAGE' }))
+    }
+    expect(subscriptionPath(cwd, '.erdd/Lib/X.erdd-lib.yaml')).toBe('.erdd/Lib/X.erdd-lib.yaml')
+  })
   it('..로 시작하는 이름의 디렉터리는 루트 밖이 아니다', () => {
     expect(subscriptionPath(cwd, '..vendor/a.yaml')).toBe('..vendor/a.yaml')
   })

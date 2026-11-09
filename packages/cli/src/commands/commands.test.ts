@@ -321,6 +321,26 @@ describe('status', () => {
   })
 })
 
+describe('.erdd 전체를 가리는 .gitignore', () => {
+  const warnings = () => err.filter((l) => l.includes('.gitignore'))
+  beforeEach(async () => {
+    await writeFile(join(dir, '.gitignore'), 'node_modules\n.erdd/\n', 'utf8')
+  })
+
+  it('status 는 경고 한 줄을 stderr 로 내고 --json 출력은 그대로다', async () => {
+    expect(await status({ cwd: dir, json: true, yes: false, strict: false })).toBe(0)
+    expect(warnings()).toHaveLength(1)
+    expect(warnings()[0]).toContain('.erdd/local/')
+    expect(() => JSON.parse(out.join(''))).not.toThrow()
+  })
+
+  it('validate 도 경고 한 줄을 낸다', async () => {
+    await validate({ cwd: dir, json: true, yes: false, strict: false })
+    expect(warnings()).toHaveLength(1)
+    expect(() => JSON.parse(out.join(''))).not.toThrow()
+  })
+})
+
 describe('validate', () => {
   it('정상 트리는 0으로 끝난다', async () => {
     await pull({ cwd: dir, json: true, yes: false, strict: false, client: stubClient() })
