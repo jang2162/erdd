@@ -36,14 +36,14 @@ pnpm dev            # web :5173(127.0.0.1), server :3000
 
 ### 워크트리에서는 포트·DB 를 트랙별로 가른다
 
-| 트랙 | server | web | dev DB | test DB |
-|---|---|---|---|---|
-| 최상위 | 3000 | 5173 | `erdd` | `erdd_test` |
-| 워크트리 A | 3001 | 5174 | `erdd_dev_a` | `erdd_test_a` |
-| 워크트리 B | 3002 | 5175 | `erdd_dev_b` | `erdd_test_b` |
+| 트랙 | server | web | `erdd serve` | dev DB | test DB |
+|---|---|---|---|---|---|
+| 최상위 | 3000 | 5173 | 4300 | `erdd` | `erdd_test` |
+| 워크트리 A | 3001 | 5174 | 4301 | `erdd_dev_a` | `erdd_test_a` |
+| 워크트리 B | 3002 | 5175 | 4302 | `erdd_dev_b` | `erdd_test_b` |
 
 서버 포트는 `PORT`, vite 프록시 타깃은 `ERDD_SERVER_PORT`(**같은 값을 준다**), vite 포트는
-`ERDD_WEB_PORT` 다. 셋을 함께 주면 루트 `pnpm dev` 하나로 그 트랙이 통째로 뜬다.
+`ERDD_WEB_PORT` 다. CLI 로컬 서버(`erdd serve`) 포트는 `--port` 로 준다(기본 4300). 셋을 함께 주면 루트 `pnpm dev` 하나로 그 트랙이 통째로 뜬다.
 
 ```bash
 PORT=3001 ERDD_SERVER_PORT=3001 ERDD_WEB_PORT=5174 pnpm dev
@@ -210,6 +210,18 @@ pnpm -s -C apps/server typecheck        # 또는 패키지별 — 오류가 그�
   가려진 버튼은 `click({ force: true })` 로 누르거나 토스트가 사라지기를 기다린다.
 - **`psql` 이 PATH 에 없다.** DB 를 직접 봐야 하면 `apps/server` 에서 `node` 스크립트로 `pg` 를
   import 한다(pnpm 엄격 모드라 리포 루트에서는 `pg`·`ws` 가 해석되지 않는다).
+
+### CLI 스모크(`erdd` 를 저장소 소스로 돌릴 때)
+
+```bash
+apps/server/node_modules/.bin/tsx <저장소>/packages/cli/src/main.ts init --local
+pnpm -C apps/web build      # erdd serve 전에 한 번 — 웹 번들(apps/web/dist)이 없으면 화면이 404 다
+apps/server/node_modules/.bin/tsx <저장소>/packages/cli/src/main.ts serve --port 4301 --no-open
+```
+
+- ⚠️ **`packages/cli` 에는 `tsx` 가 설치돼 있지 않다** — `packages/cli/node_modules/.bin/tsx` 는 없다. 위
+  「매번 물리는 것들」 의 `./node_modules/.bin/tsx` 는 `apps/server` 기준이다.
+- 임시 프로젝트는 저장소 밖(`/tmp` 아래 새 디렉터리)에 만든다. 끝나면 서버를 내리고 디렉터리를 지운다.
 
 ### 다중 사용자 스모크(실시간 등)
 

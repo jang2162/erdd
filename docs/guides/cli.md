@@ -271,9 +271,16 @@
 | `.erdd/local/` | 하지 않는다 | `base.json`·`sync.json`·`credentials.json`·`draft.json` |
 
 - **`.gitignore` 에는 `.erdd/local/` 만 넣는다**(`ensureGitignore`). ⚠️ `.erdd` 전체를 가리는 줄
-  (`.erdd`·`.erdd/`·`/.erdd`·`/.erdd/`)이 있으면 `config.yaml`·`model/` 이 커밋에서 **조용히** 빠진다 —
-  `ensureGitignore` 는 그 줄을 보면 stderr 로 경고만 하고 고치지 않는다(사용자가 쓴 줄이다).
-  `config.test.ts` 「ensureGitignore 는 .erdd 디렉터리 전체를 가리는 줄(%j)을 보면 경고한다」 가 잠근다.
+  (`wholeErddIgnoreLine` 의 집합 — `.erdd/`·`.erdd/*`·`**/.erdd` 등)이 있으면 `config.yaml`·`model/` 이 커밋에서
+  **조용히** 빠진다. 그 줄을 보면 **`readConfig` 와 `ensureGitignore` 가 프로세스·디렉터리당 한 번** stderr 로
+  경고만 하고 줄은 고치지 않는다(사용자가 쓴 줄이다).
+  - **경고를 `init` 에만 두지 마라.** 손으로 옮긴 프로젝트는 `init` 을 다시 돌리지 않는다 — `readConfig` 에서
+    빠지면 그 사용자는 경고를 볼 길이 없다. `commands.test.ts` 「status 는 경고 한 줄을 stderr 로 내고 --json
+    출력은 그대로다」 가 잠근다.
+  - **줄은 끝 공백만 벗겨 비교한다.** git 은 앞 공백을 패턴의 일부로 보므로 `  .erdd/` 는 아무것도 가리지
+    않는다 — `trim` 으로 바꾸면 그 줄에 헛경고를 낸다.
+  - **`.gitignore` 를 못 읽어도 `readConfig` 는 멈추지 않는다.** 경고는 편의 기능이다. `init.test.ts`
+    「.gitignore 쓰기 실패 — 이관」 이 그 자리를 디렉터리로 막아 확인한다.
 - **`erdd serve` 의 감시는 `.erdd/model/`(재귀)과 `.erdd/config.yaml` 만 본다**(`watchProject`).
   `.erdd/` 를 재귀로 보면 서버 자신이 쓰는 `local/draft.json` 이 저장마다 감시를 깨운다. `model/` 이 아직
   없을 때의 `.erdd/` 비재귀 감시도 `local` 항목 이벤트를 거른다. `watch.test.ts` 「.erdd/local/draft.json
@@ -281,7 +288,9 @@
   알린다」 가 잠근다.
 - **`dict pull --file` 의 경로는 프로젝트 안, `.erdd/model/` 밖, `.erdd/local/` 밖이어야 한다**
   (`subscriptionPath`). config 가 커밋되므로 다른 체크아웃에도 같은 파일이 있어야 하는데, `local/` 은
-  gitignore 라 없다. 손으로 고친 `dictionaries[].file` 도 `readConfig` 가 같은 함수로 다시 검사한다.
+  gitignore 라 없다. 판정은 대소문자를 가리지 않는다 — 대소문자 무시 파일시스템에서는 `.erdd/LOCAL/` 이 곧
+  `.erdd/local/` 이다(돌려주는 경로는 적은 그대로다). 손으로 고친 `dictionaries[].file` 도 `readConfig` 가 같은
+  함수로 다시 검사한다.
 - **`writeConfig` 는 `.erdd/` 를 먼저 만든다.** 빈 디렉터리의 `init --local` 이 ENOENT 로 죽지 않게 하는
   자리다.
 
@@ -336,12 +345,18 @@
   끝나면 되읽기가 모호하다. 사용자 판단으로 현행을 유지했고, DDL 파서도 리포 전역으로 같은 가정을 쓴다.
 - **`.erdd/model/tables/` 아래에 `.yaml` 로 끝나는 디렉터리가 있으면** `writeTree` 가 `EISDIR` 로 실패하고
   최상위 파일 정리까지 건너뛴다.
-- **루트에 `erdd.config.yaml`·`erdd/` 를 두는 배치는 읽지도 옮기지도 않는다.** 옛 구조를 쓰는
-  프로젝트가 하나뿐이라 사용자가 손으로 옮기기로 했다. 그 프로젝트에서 명령을 돌리면 `NO_CONFIG` 로 멈춘다.
-  옛 경로를 알아채는 자리는 위 `ensureGitignore` 의 경고 하나뿐이다.
+- **루트에 `erdd.config.yaml`·`erdd/` 를 두는 배치는 읽지도 옮기지도 않는다.** 그 배치에서 명령을 돌리면
+  `NO_CONFIG` 로 멈춘다. 옛 배치를 알아채는 자리는 위 「프로젝트 파일은 `.erdd/` 하나에 있다」 의 `.gitignore`
+  경고 하나뿐이다.
 - **`.erdd/` 자체가 없을 때 `watchProject` 의 폴백은 없다.** `serve` 는 `.erdd/config.yaml` 이 있어야
   뜨므로 닿지 않는 경로다. config 없이 감시를 거는 호출부가 생기면 감시가 조용히 없다 — 그때는 프로젝트
   루트를 비재귀로 보고 `.erdd` 가 생기기를 기다리는 단계를 더한다.
+- **재귀 감시가 막힌 플랫폼에서 `model/tables/` 가 나중에 생기면 그 안을 보지 않는다.** 비재귀 폴백은
+  `model/` 과 `model/tables/` 를 등록 시점에 한 번씩 걸고, `tables/` 가 없어 ENOENT 로 실패하면 다시 걸지 않는다.
+  새로고침으로 보인다. 고친다면 `addModel` 의 폴백에서 `model/` 감시 콜백이 `tables` 항목을 보면 재등록한다.
+- **`.erdd/` 비재귀 감시는 `filename` 이 없는 이벤트를 거르지 않는다.** 일부 플랫폼은 파일 이름 없이 이벤트를
+  낸다 — 그때는 `local/` 쓰기도 감시를 깨워 헛된 재읽기를 한 번 한다. 모델 서명이 그대로라 브라우저에
+  보내는 것은 없다.
 - **깨진 YAML·손상된 JSON 이 `CliError` 로 감싸이지 않고** 원본 예외가 새어 `run()` 이 `NETWORK` 로
   감싼다(파일 파싱 실패에 `NETWORK` 는 의미상 부정확하다).
 

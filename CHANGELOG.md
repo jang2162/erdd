@@ -15,20 +15,27 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
   `.erdd/config.yaml`, the model files in `erdd/` moved to `.erdd/model/`, and the state files that were
   in `.erdd/` (`base.json`, `sync.json`, `credentials.json`, `draft.json`) moved to `.erdd/local/`.
   `.erdd/lib/` is the recommended place for distribution files (`*.erdd-lib.yaml`).
-- **Breaking:** `erdd init` adds `.erdd/local/` to `.gitignore` instead of `.erdd/`. If `.gitignore`
-  still has a line that ignores the whole `.erdd` directory, `erdd init` prints a warning and leaves
-  the line alone.
+- **Breaking:** `erdd init` adds `.erdd/local/` to `.gitignore` instead of `.erdd/`.
+- If `.gitignore` has a line that ignores the whole `.erdd` directory (such as `.erdd/` or `.erdd/*`),
+  every command that reads `.erdd/config.yaml`, and `erdd init`, prints a warning to stderr once. The
+  CLI leaves the line alone.
 - **Breaking:** `TREE_ROOT` in `@erdd/core` is now `.erdd/model`, so the file trees that `modelToFiles`
   returns use the new paths.
 - `erdd dict pull --file` refuses paths under `.erdd/local/`, because other checkouts do not have
-  gitignored files.
+  gitignored files. The `.erdd/model/` and `.erdd/local/` checks ignore case.
 
 ### Removed
 
-- **Breaking:** The CLI no longer reads the old layout and does not migrate it. To move a project,
-  move `erdd.config.yaml` to `.erdd/config.yaml`, `erdd/` to `.erdd/model/`, and the files in the
-  old `.erdd/` to `.erdd/local/`. Then replace the `.erdd/` line in `.gitignore` with `.erdd/local/`.
-  Without that last step, git ignores `.erdd/config.yaml` and `.erdd/model/`.
+- **Breaking:** The CLI no longer reads the old layout and does not migrate it. To move a project, do
+  these steps in order:
+  1. Move the files in the old `.erdd/` (`base.json`, `sync.json`, `credentials.json`, `draft.json`)
+     to `.erdd/local/`.
+  2. Move `erdd/` to `.erdd/model/`, and `erdd.config.yaml` to `.erdd/config.yaml`.
+  3. If you kept distribution files in `erdd-lib/`, move them to `.erdd/lib/`, and change each
+     `dictionaries[].file` path in `.erdd/config.yaml` to match.
+  4. Replace the `.erdd/` line in `.gitignore` with `.erdd/local/`. Without this step, git ignores
+     `.erdd/config.yaml` and `.erdd/model/`.
+  5. Check that `git check-ignore -v .erdd/config.yaml` prints nothing.
 - `erdd serve` no longer moves an old `.erdd/snapshots.json` into `erdd/snapshots/`.
 
 ## [0.7.0] - 2026-10-20
