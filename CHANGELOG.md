@@ -9,7 +9,22 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Added
+
+- `erdd layout` recalculates table coordinates. `--strategy tb|lr|groups|grid` uses the same four methods
+  as the editor's auto layout menu. `--hints <file>` takes clusters, their order, and directions from a
+  YAML file, so an agent can arrange tables by business grouping without computing coordinates. In a
+  local-only project it writes `.erdd/model/layout.yaml`; in a server-connected project it changes the
+  server coordinates after confirmation (`--yes` skips it). `--dry-run` previews, and `--revert` undoes
+  the last run, skipping tables that someone moved in the meantime.
+- `@erdd/core` exports the layout engine (`computeLayout`, `strategyRequest`, `estimateTableSize`,
+  `estimateTableSizes`) and hint parsing (`resolveLayoutHints`). The hierarchical layout step is
+  injected by the caller (`LayeredFn`), so `@erdd/core` gains no dependency.
+- The bundled agent skill explains how to write layout hints.
+
 ### Changed
+
+- `@erdd/cli` depends on `@dagrejs/dagre`.
 
 - **Breaking:** All project files now live in one `.erdd/` directory. `erdd.config.yaml` moved to
   `.erdd/config.yaml`, the model files in `erdd/` moved to `.erdd/model/`, and the state files that were

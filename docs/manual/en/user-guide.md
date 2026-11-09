@@ -142,7 +142,7 @@ There is a minimap at the bottom right, and you can drag and zoom the minimap it
 |---|---|---|
 | **테이블 추가** (Add table) | Creates a new table at the center of the screen and selects it | — |
 | **메모** (Note) | Creates a note at the center of the screen | You are in a group view |
-| **자동 정렬** (Auto layout) | Rearranges visible tables into a hierarchy based on relationships | Fewer than 2 tables are visible |
+| **자동 정렬** (Auto layout) | Opens a menu of four ways to rearrange the visible tables (below) | Fewer than 2 tables are visible |
 | **삭제** (Delete) | Deletes the selected tables (all of them, if several) together with their columns, indexes, and relationships | No table is selected |
 | **실행 취소** (Undo) / **다시 실행** (Redo) | Reverts the last edit, or reapplies an undone edit | There is nothing to undo or redo |
 
@@ -158,7 +158,18 @@ Shortcuts are `Cmd/Ctrl + Z` (undo) and `Cmd/Ctrl + Shift + Z` (redo). The short
 
 **Limits** — The undo history keeps **the last 100 steps**, and only edits you made in this browser session. Reopening the screen, or resyncing the model because of someone else's edit, clears the history. Undo and redo are also edits sent to the server, so they appear in the history as **실행 취소** (Undo) and **다시 실행** (Redo).
 
-Auto layout arranges **only the visible range**, so in a group view only that group's layout changes. When the server rejects an edit, a toast shows the reason and the screen resyncs to the server state.
+**How — auto layout methods** — **자동 정렬** (Auto layout) opens a menu with four items. The tables never overlap.
+
+| Item | Layout |
+|---|---|
+| **위에서 아래로** (Top to bottom) | Parents above children, following relationships. This is the method used right after a DDL import. |
+| **왼쪽에서 오른쪽으로** (Left to right) | Parents to the left of children. |
+| **그룹별로 묶기** (By group) | One block per table group, each laid out from top to bottom. Ungrouped tables form the last block. Disabled in a group view, which shows only one group. |
+| **격자로 촘촘하게** (Compact grid) | Ignores relationships and packs tables into rows in physical name order. |
+
+Auto layout arranges **only the visible range**, so in a group view only that group's layout changes. One click is one edit, so one **실행 취소** (Undo) restores the previous layout. When the server rejects an edit, a toast shows the reason and the screen resyncs to the server state.
+
+To arrange tables by business grouping (for example, an agent's suggestion), use `erdd layout` in the CLI (→ [CLI manual 6.14](cli-guide.md#614-erdd-layout)).
 
 ---
 

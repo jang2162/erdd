@@ -731,7 +731,7 @@ reports that it applied the changes as revision 1.
   reference, and one `push` makes them disappear.
 - **`layout.yaml` does not go up.** Leave the file as it is. From then on, it is used only when you open the project
   with `erdd serve`.
-- **Lay out the server side anew with 자동 정렬 (Auto layout) in the web editor.**
+- **Lay out the server side anew with 자동 정렬 (Auto layout) in the web editor, or with `erdd layout`** (→ [CLI manual 6.14](cli-guide.md#614-erdd-layout)).
 
 #### Without create permission — the manual procedure
 
@@ -758,7 +758,7 @@ erdd push -m "로컬에서 설계한 스키마 이관"
 - `init` overwrites `.erdd/config.yaml` with the server's values (dialects, naming rules). If they differ from the rules
   you set locally, align them in the project settings on the web.
 - `layout.yaml` does not go up, and you lay out the server side anew with **자동 정렬** (Auto layout) in the web editor
-  (the same as above).
+  or with `erdd layout` (the same as above).
 
 ### 7.3 Use shared dictionaries — `erdd dict`
 
@@ -828,7 +828,7 @@ lists the files it applied.
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port`. Not picking the next port automatically is intentional |
 | `--port abc` fails with a usage error (`2`) | It is not an integer | Pass a port number |
 | The browser shows the **파일을 읽을 수 없어 편집이 잠겼습니다** (Editing is locked because a file cannot be read) banner, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically (→ [4.5](#45-a-broken-file-locks-editing)) |
-| Tables sit side by side in a grid | `.erdd/model/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables or running **자동 정렬** (Auto layout) saves coordinates |
+| Tables sit side by side in a grid | `.erdd/model/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables, running **자동 정렬** (Auto layout), or running `erdd layout` (→ [CLI manual 6.14](cli-guide.md#614-erdd-layout)) saves coordinates |
 | Another tab does not follow the edit you made | An edit shows only in the tab that made it | Reload (→ [4.6](#46-opening-several-tabs)) |
 | You edited on screen, but `git status` shows nothing | **You did not save.** The edits are only in `.erdd/local/draft.json` (gitignored) | **저장** (Save) in the header, or `Cmd+S`. From the terminal, `erdd status` tells you (→ [4.4](#44-edits-stay-in-a-draft-until-you-save)) |
 | The **파일이 밖에서 바뀌었습니다** (The files changed from outside) banner appears | You have unsaved edits, and `git pull`, an agent, or something else changed `.erdd/model/` | **내 편집 유지** (Keep my edits; saving overwrites the files with the screen) or **파일 다시 읽기** (Reload files; discards your edits) (→ [4.4](#44-edits-stay-in-a-draft-until-you-save)) |

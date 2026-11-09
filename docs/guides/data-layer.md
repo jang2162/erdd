@@ -147,8 +147,9 @@ SQL 을 실행하고 **FK 는 NOT DEFERRABLE 이다.** → **참조 대상(부�
 
 ## core 규칙
 
-- **`packages/core` 는 IO·런타임 의존성 free 다**(순수 도메인 로직). 레이아웃 계산용 dagre 같은 것은
-  `apps/web` 에만 둔다. Excel 의 `exceljs` 도 `apps/web` 에만 두고 **동적 `import()` 로만** 쓴다
+- **`packages/core` 는 IO·런타임 의존성 free 다**(순수 도메인 로직). 배치 엔진(`layout-engine.ts`)도
+  core 에 있지만 **계층 배치 한 번(`LayeredFn`)은 호출자가 주입한다** — dagre 는 `apps/web` 과
+  `packages/cli` 의 의존성이고 core 에 들이지 않는다. 주입 관례는 `ddl-apply.ts` 의 `LayoutFn` 과 같다. Excel 의 `exceljs` 도 `apps/web` 에만 두고 **동적 `import()` 로만** 쓴다
   (초기 번들 영향 없음) — 양식 정의·파싱 규칙 자체는 core 의 순수 함수(`excel-sheets.ts` /
   `excel-import.ts`)다.
 - DDL 은 `generateDdl(model, dialect, scope)` 시그니처가 불변이고, 경고는

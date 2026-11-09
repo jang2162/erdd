@@ -178,6 +178,8 @@ $ erdd --help
   export       로컬 파일을 DDL·DBML로 내보낸다(stdout 또는 -o 파일)
   import <파일> DDL·DBML 파일을 로컬 파일에 가져온다(머지 — 서버 반영은 push)
   serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)
+  layout       배치를 다시 계산한다 — 로컬은 layout.yaml, 서버 연결이면 서버 좌표(확인 후)
+  layout --revert 직전 erdd layout 의 좌표 변경을 되돌린다
   skill install 에이전트 스킬 문서를 프로젝트에 설치한다
   changes      변경 기록 상태 — 미기록 변경 미리보기(로컬 모드 전용)
   changes new <이름> 미기록 변경을 .erdd/model/changes/ 에 기록한다
@@ -203,7 +205,7 @@ $ erdd --help
   --dialect <방언>       export·import·init --local·--create 전용
                         export·import는 기본이 .erdd/config.yaml의 dialects[0], init --local·--create는 postgresql
   -o <경로>             export·library export 전용 — 산출물을 쓸 파일(없으면 stdout)
-  --dry-run             import·dict pull·library import 전용 — 계획만 보고 파일을 쓰지 않는다
+  --dry-run             import·dict pull·library import·layout 전용 — 계획만 보고 파일을 쓰지 않는다
   --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)
                         push·library import 는 올릴/가져올 라이브러리
   --file <경로>          dict pull 전용 — 서버에서 내보낸 라이브러리 파일에서 받는다(서버 연결 불필요)
@@ -221,6 +223,10 @@ $ erdd --help
   --status <상태>        dict requests 전용 — pending·resolved·rejected·cancelled
   --port <번호>          serve 전용 — 기본 4300
   --no-open             serve 전용 — 브라우저를 자동으로 열지 않는다
+  --hints <파일>         layout 전용 — 묶음·순서·방향 힌트(YAML)
+  --strategy <방식>      layout 전용 — tb(기본)·lr·groups·grid
+  --target <server|file> layout 전용 — 기본은 서버 연결이면 server, 아니면 file
+  --revert              layout 전용 — 직전 erdd layout 을 되돌린다
   --check               changes 전용 — 미기록 변경이 있으면 종료 코드 1
   --baseline            changes new 전용 — 첫 기록을 「이미 DB 에 있음」으로 표시
   -v, --version         버전을 출력한다
@@ -469,7 +475,8 @@ git add .erdd && git commit -m "스키마: 회원 등급 컬럼"
    ├─ base.json             # the model at the last pull, the baseline for the 3-way merge
    ├─ sync.json             # { "revisionSeq": 42, "pulledAt": "…" }
    ├─ credentials.json      # { "token": "erdd_pat_…" }, mode 0600
-   └─ draft.json            # local mode's **unsaved edits** (the whole model). Removed on save
+   ├─ draft.json            # local mode's **unsaved edits** (the whole model). Removed on save
+   └─ layout-undo.json      # coordinates before the last erdd layout, for erdd layout --revert (→ 6.14)
 ```
 
 > [!WARNING]
@@ -715,7 +722,8 @@ notes:
 - **항목은 `id` 로 식별합니다.** `name` 은 사람이 읽으라고 있는 것이라 대조에 쓰지 않으므로, 물리명을 바꿔도
   배치가 따라갑니다. 모델에 없는 `id`(지운 테이블의 흔적)는 조용히 버립니다.
 - **항목이나 파일 전체가 없으면 테이블이 물리명 순으로 격자에 놓입니다.** `erdd pull` 로 받은 프로젝트도 좌표
-  파일 없이 열립니다. 나중에 에디터의 **자동 정렬**로 다듬으세요.
+  파일 없이 열립니다. 나중에 에디터의 **자동 정렬**이나, 이 파일의 `position` 값만 쓰는 `erdd layout`
+  (→ [6.14](#614-erdd-layout))으로 다듬으세요.
 - ⚠️ **파일 전체가 파싱되지 않으면 다른 `.erdd/model/` 파일과 똑같이 편집이 잠깁니다.** 이 파일은 좌표뿐 아니라
   메모의 글도 들고 있으므로, 깨진 채로 열어 두면 다음 저장이 `notes: []` 로 메모를 지웁니다. 빨간 배너
   (`파일을 읽을 수 없어 편집이 잠겼습니다 — .erdd/model/layout.yaml: …`)가 나오고, 파일을 고치면 풀립니다
@@ -875,8 +883,8 @@ $ erdd push -m 이관
   `⚠️ 저장하지 않은 편집이 있습니다 — erdd serve 화면에서 저장해야 파일에 반영됩니다` 가 나옵니다.
 - 이관 직후 `erdd status` 가 `.erdd/model/` 에 없던 빈 사전 파일을 `-` 로 보여 줄 수 있습니다. 내용이 빈 목록이라
   `diff` 와 `push` 에 영향이 없고, `push` 한 번이면 사라집니다.
-- `.erdd/model/layout.yaml`(배치 좌표와 메모)은 서버로 올라가지 않습니다. 서버 쪽 배치는 웹 에디터의 **자동 정렬**로
-  새로 잡으세요.
+- `.erdd/model/layout.yaml`(배치 좌표와 메모)은 서버로 올라가지 않습니다. 서버 쪽 배치는 웹 에디터의 **자동 정렬**이나
+  `erdd layout`(→ [6.14](#614-erdd-layout))으로 새로 잡으세요.
 - `--org` 는 조직 이름이나 id 입니다. 없으면 대화형으로 고릅니다. 비대화형이면 사용법 오류(`2`)입니다:
   `--org를 주거나 대화형으로 실행하세요`. `--name` 이 없으면 `서버에 만들 프로젝트 이름을 입력하세요` 로 묻습니다.
   공백뿐인 이름은 `프로젝트 이름이 비었습니다` 입니다(`2`).
@@ -1954,6 +1962,108 @@ $ erdd changes
   거절은 오류 봉투에 `reason`(`name`, `empty`, `baseline`, `invalid`, `unsaved`, `local-only`)을 싣습니다.
 - 서버에 연결된 프로젝트에서는 `변경 기록은 로컬 모드 전용입니다 …` 로 멈춥니다(`1`).
 
+### 6.14 `erdd layout`
+
+배치를 다시 계산해 **테이블 좌표만** 바꿉니다. 에디터의 **자동 정렬**로도 깔끔해지지 않을 때나, 에이전트가 업무 묶음에
+맞춰 테이블을 정리할 때 씁니다. 에이전트는 힌트 파일에 묶음과 순서만 정하고 좌표는 배치 엔진이 계산하므로, 테이블이
+겹치지 않습니다.
+
+```text
+erdd layout [--hints <file> | --strategy tb|lr|groups|grid] [--target server|file] [--dry-run] [--yes] [--json]
+erdd layout --revert [--target server|file] [--yes] [--json]
+```
+
+| 옵션 | 뜻 |
+|---|---|
+| `--hints <파일>` | 묶음·순서·방향을 적은 YAML 파일(아래). |
+| `--strategy <방식>` | 에디터 메뉴와 같은 네 방식: `tb`(위에서 아래로, 기본), `lr`(왼쪽에서 오른쪽으로), `groups`(테이블 그룹별), `grid`(촘촘한 격자). `--hints` 와 함께 쓸 수 없습니다(`2`). |
+| `--target <server\|file>` | 쓸 곳. 기본은 서버에 연결된 프로젝트면 `server`, 로컬 전용 프로젝트면 `file` 입니다. |
+| `--dry-run` | 아무것도 쓰지 않습니다. 옮겨질 테이블 수와 결과 영역 크기를 보여 줍니다. `--json` 이면 테이블별 새 좌표를 냅니다. |
+| `--revert` | 직전 `erdd layout` 전의 좌표로 되돌립니다(한 단계만). |
+
+**쓰는 곳.**
+
+- `file` — `.erdd/model/layout.yaml`. 메모와 그룹 뷰 좌표는 그대로 둡니다. `erdd serve` 에 저장하지 않은 편집이 있으면
+  그것을 덮지 않도록 거절합니다. 미저장 편집이 없으면 떠 있는 `erdd serve` 가 파일을 다시 읽습니다.
+- `server` — 서버 모델의 좌표. 테이블 `position` 변경만 `push` 한 번으로 보내므로, 열린 웹 에디터에 실시간으로
+  반영됩니다. 로컬 파일은 건드리지 않습니다. 적용 전에 확인을 받습니다(`--yes` 로 건너뜁니다). 그 사이 서버가 앞서
+  나가면 한 번 다시 계산합니다. 변경이 5,000건을 넘으면 거절합니다.
+- 로컬 전용 프로젝트에서 `--target server` 는 다른 서버 명령과 같은 문구로 실패합니다(`1`).
+
+```bash
+$ erdd layout --hints layout-hints.yaml --dry-run
+그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
+테이블 7개를 옮깁니다 (영역 732×792) — 적용하지 않았습니다
+$ erdd layout --hints layout-hints.yaml
+그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
+테이블 7개를 옮겼습니다 — .erdd/model/layout.yaml
+$ erdd layout --hints layout-hints.yaml
+그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
+옮길 테이블이 없습니다
+$ erdd layout --revert
+테이블 7개를 되돌렸습니다
+$ erdd layout --revert
+되돌릴 배치가 없습니다
+```
+
+같은 입력으로 다시 돌리면 아무것도 바뀌지 않으므로 `layout.yaml` 에 diff 가 생기지 않습니다.
+
+서버에 연결된 프로젝트에서는 결과에 리비전이 나옵니다.
+
+```bash
+$ erdd layout --hints hints.yaml --yes
+테이블 7개를 옮겼습니다 — 서버 (seq 2)
+$ erdd layout --revert --yes
+테이블 6개를 되돌렸습니다 (건너뜀 1개 — 그 사이 옮겨졌거나 지워졌습니다)
+```
+
+`--yes` 가 없으면 먼저 `테이블 N개의 서버 좌표를 바꿉니다.` 를 찍고 `계속할까요?` 를 묻습니다. `--json` 에서 `--yes` 가
+없으면 `확인이 필요한 변경입니다 — 비대화형(--json)에서는 --yes를 함께 주세요` 로 멈춥니다(`1`).
+
+**힌트 파일.** 테이블은 물리명으로 가리킵니다(`id` 도 받습니다).
+
+```yaml
+direction: TB          # direction inside each cluster. Default TB
+flow: LR               # direction the clusters are placed in. Default LR
+clusters:              # order = placement order
+  - name: 회원          # for display. Optional
+    tables: [MBR]
+  - name: 주문
+    tables: [ORD, ORD_ITEM, PAY]
+  - name: 코드
+    tables: [CD, CD_GRP]
+    direction: LR      # only this cluster differs. Optional
+```
+
+- **`clusters` 의 순서는 적힌 그대로 지킵니다.** 한 줄이 너무 길어지면 다음 묶음은 새 줄(`flow: TB` 면 새 열)에서 시작합니다.
+- 힌트에 없는 테이블은 마지막 묶음 하나로 모입니다.
+- **한 테이블 그룹은 한 묶음에 듭니다.** 그룹 멤버 일부만 적으면 나머지를 그 묶음으로 끌어오고 무엇을 끌어왔는지
+  출력에 알립니다. 한 그룹의 멤버를 여러 묶음에 나누어 적으면 오류입니다.
+- 없는 테이블, 두 묶음에 든 테이블, 알 수 없는 키는 오류입니다(`1`). 걸린 것을 전부 나열하므로 한 번에 고칠 수 있습니다.
+
+```bash
+$ erdd layout --hints bad-hints.yaml
+오류: 힌트 오류 3건
+  clusters[1].colour: 알 수 없는 키입니다
+  clusters[0].tables[1]: 테이블 ORDER_ITEM 이(가) 없습니다
+  clusters: 그룹 회원 의 멤버가 여러 묶음에 나뉘어 있습니다: 회원, 주문 — 한 그룹은 한 묶음에 둡니다
+```
+
+`--json` 이면 오류 봉투에 목록이 `issues`(`[{ path, message }]`)로 실립니다.
+
+**되돌리기.** 적용할 때마다 바꾸기 전과 후의 좌표를 `.erdd/local/layout-undo.json` 에 덮어씁니다. `--revert` 는
+**지금 좌표가 아직 `erdd layout` 이 넣은 좌표인 테이블만** 되돌립니다. 그 사이 누가 옮긴 테이블과 지워진 테이블은
+건너뛰고 셉니다. 되돌린 뒤 파일을 지우므로 한 단계뿐입니다. `file` 대상에서 더 거슬러 가려면 git 을 쓰세요.
+
+**크기는 추정합니다.** CLI 는 화면을 잴 수 없으므로 이름과 타입의 길이로 테이블 크기를 추정합니다(한글 등 전각 문자는
+두 칸으로 셉니다). 추정은 크게 잡는 쪽으로 기울어, 결과를 에디터로 열어도 겹치지 않습니다. 대신 간격은 에디터의
+**자동 정렬**보다 넓을 수 있습니다.
+
+- `--json`(적용): `{ ok, target, moved, area, pulled, revisionSeq? }`. 미리 보기는 `dryRun: true` 와 `tables`
+  (`[{ id, name, position }]`)가 더해집니다. 되돌리기: `{ ok, target, restored, skipped }`.
+- `position` 말고는 아무것도 바꾸지 않습니다. 스키마·그룹·이름·메모·그룹 뷰 좌표는 그대로입니다.
+- 힌트는 어디에도 저장하지 않습니다. 다시 쓰려면 힌트 파일을 커밋하세요.
+
 ---
 
 ## 7. 동기화와 충돌
@@ -2066,7 +2176,7 @@ erdd pull로 서버 변경을 받은 뒤 다시 정리해 push하세요.
 
 | 스키마 파일에 없는 것 | 다루는 곳 |
 |---|---|
-| 테이블 배치 좌표(캔버스 위치, 그룹 뷰 좌표) | 서버 DB 쪽은 웹 에디터. `erdd serve` 로 옮긴 것은 **모드와 무관하게 `.erdd/model/layout.yaml`** 에 갑니다(→ [5.7](#57-erddmodellayoutyaml--배치-좌표와-메모)) |
+| 테이블 배치 좌표(캔버스 위치, 그룹 뷰 좌표) | 서버 DB 쪽은 웹 에디터나 `erdd layout`(→ [6.14](#614-erdd-layout)). `erdd serve` 로 옮긴 것은 **모드와 무관하게 `.erdd/model/layout.yaml`** 에 갑니다(→ [5.7](#57-erddmodellayoutyaml--배치-좌표와-메모)) |
 | 메모 | 위와 같음 |
 
 **공용 사전 출처는 여기 속하지 않습니다.** 사전 파일 옆의 `.erdd/model/origins.yaml` 에 있고, `pull` 과 `push` 가 서버와
@@ -2113,6 +2223,9 @@ erdd skill install --dir .agent/skills/erdd --force
 - **하지 말 것(두 모드 공통)** — 기존 `id` 를 바꾸거나 지우기, 복사한 파일에 `id` 남기기(`validate` 가 종료 코드
   `1` 로 막습니다), 테이블 파일 이름을 직접 바꾸기, `.erdd/local/` 고치기, 좌표를 손으로 고치기(`erdd serve` 화면에서
   옮기세요. 좌표는 스키마 파일에 없습니다).
+- **배치 정리를 부탁받으면** 테이블·관계·그룹을 읽고 힌트 파일을 써서 `erdd layout --hints <파일> --dry-run` 으로 확인한
+  뒤, 사용자가 동의하면 적용합니다(→ [6.14](#614-erdd-layout)). 결과가 마음에 들지 않으면 `erdd layout --revert` 로
+  되돌립니다.
 - **`.erdd/model/layout.yaml` 은 모드와 무관하게 `erdd serve` 로 편집하면 생기는 커밋 대상 파일이고**, 메모의 글도 들어
   있습니다. 찌꺼기로 지우지 마세요. 다만 서버와 오가지 않습니다.
 - **두 모드 모두 `id` 는 CLI 가 발급합니다.** 서버가 아닙니다.

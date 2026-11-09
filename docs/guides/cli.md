@@ -324,6 +324,37 @@
 
 ---
 
+## 배치 정리 — `erdd layout`
+
+`packages/cli/src/commands/layout.ts` 다. 좌표 계산은 core 의 `computeLayout` 이고 CLI 는 dagre 를
+`LayeredFn` 으로 감싸 넣는다(`layout-dagre.ts`, 웹 `auto-layout.ts` 와 같은 호출).
+
+- **바꾸는 것은 테이블 `position` 하나다.** 스키마·`groupId`·이름·메모·`groupPosition` 은 건드리지 않는다.
+  서버 대상은 `diffModels(서버, 서버 + 새 좌표)` 로 op 을 만들므로 좌표만 바꾼 모델의
+  diff 라는 사실이 이 범위를 지킨다 — 다른 필드를 함께 얹으면 그대로 op 이 된다.
+- **서버 대상 쓰기는 `model.push` 한 번이다**(`expectedSeq` 필수, summary `자동 정렬 (CLI)`). 그래서
+  `mutateAndPublish` 를 지나 열린 웹 화면에 실시간으로 반영된다. 로컬 파일과 `base.json` 은 건드리지 않는다.
+  - `CONFLICT` 면 **한 번만** 다시 받아 다시 계산한다(push 와 같은 횟수). 이 횟수 가드를 지우면 서버가
+    계속 앞서는 동안 마이크로태스크 루프가 되어 테스트가 실패 대신 끝나지 않는다.
+  - op 이 `MAX_OPS_PER_MUTATION` 을 넘으면 보내지 않는다 — 쪼개 보내면 중간 상태가 실시간으로 퍼진다.
+  - 확인 갈래는 `push` 의 `confirmDeletes` 와 같다(`--yes` 면 건너뜀, `ctx.confirm` 이 없으면
+    `확인이 필요한 변경입니다 — …`, 거절은 `CANCELLED`). 재시도 때는 다시 묻지 않는다.
+- **`file` 대상은 미저장 편집(`draft.json`)이 있으면 거절한다.** serve 의 미저장 편집을 덮지 않기 위해서다.
+  모델은 `applyLayout(filesToModel(readTree), readLayout)` 이고, 쓰는 모양은 serve 의 저장과 같은
+  `stringifyYaml(layoutFromModel(…))` 다.
+- **좌표는 정수로 반올림한다.** `--revert` 가 「지금 좌표 = 넣은 좌표」 를 정확히 비교하므로 YAML·jsonb 를
+  오가며 흔들릴 소수를 남기지 않는다.
+- **되돌리기는 한 단계다.** 적용이 성공한 뒤에만 `.erdd/local/layout-undo.json` 을 덮어쓰고, `--revert` 는
+  `revertPlan` 이 **지금 좌표가 `after` 와 같은 테이블만** 돌려 보낸다 — 그 사이 누가 옮긴 테이블과 지워진
+  테이블은 건너뛰고 센다. 서버 기록의 `projectId` 가 지금 연결과 다르면 VALIDATION 이다.
+- **크기는 글자 수 추정(`estimateTableSizes`, 물리+논리)이다.** 겹치지 않는다는 보장은 엔진에 넣은 크기
+  기준이므로 추정이 실측보다 작으면 웹에서 겹친다 — 상수는 크게 기울어 있고, 바꾸면 실제 렌더에서
+  `estimate ≥ measured` 를 다시 재야 한다.
+- 힌트 해석은 core 의 `resolveLayoutHints` 다. 오류를 **전부 모아** 돌려주고(형식 오류가 있어도 테이블 검사를
+  이어 간다), 한 테이블 그룹이 한 묶음에 들도록 끌어오기·갈림 거절을 한다.
+
+---
+
 ## 알려진 한계
 
 ### 파일·설정

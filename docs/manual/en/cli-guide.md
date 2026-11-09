@@ -182,6 +182,8 @@ $ erdd --help
   export       로컬 파일을 DDL·DBML로 내보낸다(stdout 또는 -o 파일)
   import <파일> DDL·DBML 파일을 로컬 파일에 가져온다(머지 — 서버 반영은 push)
   serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)
+  layout       배치를 다시 계산한다 — 로컬은 layout.yaml, 서버 연결이면 서버 좌표(확인 후)
+  layout --revert 직전 erdd layout 의 좌표 변경을 되돌린다
   skill install 에이전트 스킬 문서를 프로젝트에 설치한다
   changes      변경 기록 상태 — 미기록 변경 미리보기(로컬 모드 전용)
   changes new <이름> 미기록 변경을 .erdd/model/changes/ 에 기록한다
@@ -207,7 +209,7 @@ $ erdd --help
   --dialect <방언>       export·import·init --local·--create 전용
                         export·import는 기본이 .erdd/config.yaml의 dialects[0], init --local·--create는 postgresql
   -o <경로>             export·library export 전용 — 산출물을 쓸 파일(없으면 stdout)
-  --dry-run             import·dict pull·library import 전용 — 계획만 보고 파일을 쓰지 않는다
+  --dry-run             import·dict pull·library import·layout 전용 — 계획만 보고 파일을 쓰지 않는다
   --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)
                         push·library import 는 올릴/가져올 라이브러리
   --file <경로>          dict pull 전용 — 서버에서 내보낸 라이브러리 파일에서 받는다(서버 연결 불필요)
@@ -225,6 +227,10 @@ $ erdd --help
   --status <상태>        dict requests 전용 — pending·resolved·rejected·cancelled
   --port <번호>          serve 전용 — 기본 4300
   --no-open             serve 전용 — 브라우저를 자동으로 열지 않는다
+  --hints <파일>         layout 전용 — 묶음·순서·방향 힌트(YAML)
+  --strategy <방식>      layout 전용 — tb(기본)·lr·groups·grid
+  --target <server|file> layout 전용 — 기본은 서버 연결이면 server, 아니면 file
+  --revert              layout 전용 — 직전 erdd layout 을 되돌린다
   --check               changes 전용 — 미기록 변경이 있으면 종료 코드 1
   --baseline            changes new 전용 — 첫 기록을 「이미 DB 에 있음」으로 표시
   -v, --version         버전을 출력한다
@@ -489,7 +495,8 @@ git add .erdd && git commit -m "스키마: 회원 등급 컬럼"
    ├─ base.json             # the model at the last pull, the baseline for the 3-way merge
    ├─ sync.json             # { "revisionSeq": 42, "pulledAt": "…" }
    ├─ credentials.json      # { "token": "erdd_pat_…" }, mode 0600
-   └─ draft.json            # local mode's **unsaved edits** (the whole model). Removed on save
+   ├─ draft.json            # local mode's **unsaved edits** (the whole model). Removed on save
+   └─ layout-undo.json      # coordinates before the last erdd layout, for erdd layout --revert (→ 6.14)
 ```
 
 > [!WARNING]
@@ -750,7 +757,7 @@ notes:
   silently.
 - **If an entry or the whole file is missing, tables fall into a grid sorted by physical name.** A project received
   with `erdd pull` also opens without a coordinates file. Refine it afterward with **자동 정렬** (Auto layout) in the
-  editor.
+  editor, or with `erdd layout` (→ [6.14](#614-erdd-layout)), which writes only the `position` values in this file.
 - ⚠️ **If the whole file does not parse, editing is locked, the same as for any other `.erdd/model/` file.** The file holds not
   only coordinates but also the text of notes, so leaving it open while broken would make the next save erase the
   notes with `notes: []`. A red banner (`파일을 읽을 수 없어 편집이 잠겼습니다 — .erdd/model/layout.yaml: …`, "Editing is
@@ -924,7 +931,7 @@ with `erdd diff` and then uploading with `erdd push`.
 - Right after a migration, `erdd status` may show empty dictionary files that were not in `.erdd/model/` as `-`. Their content
   is an empty list, so they do not affect `diff` or `push`, and one `push` makes them disappear.
 - `.erdd/model/layout.yaml` (layout coordinates and notes) does not go up to the server. Lay out the server side anew with
-  **자동 정렬** (Auto layout) in the web editor.
+  **자동 정렬** (Auto layout) in the web editor or with `erdd layout` (→ [6.14](#614-erdd-layout)).
 - `--org` is an organization name or id. Without it, you choose interactively. Non-interactively, it is a usage error
   (`2`): `--org를 주거나 대화형으로 실행하세요` ("Pass --org or run interactively"). Without `--name`, it asks
   `서버에 만들 프로젝트 이름을 입력하세요` ("Enter the name of the project to create on the server"). A name with only
@@ -2115,6 +2122,117 @@ with `erdd changes new <name>`. `new` reports the file it recorded and its state
 - In a server-connected project, it stops with `변경 기록은 로컬 모드 전용입니다 …` ("Change records are only for local
   mode …") (`1`).
 
+### 6.14 `erdd layout`
+
+Recalculates the layout and changes **only table coordinates**. Use it when **자동 정렬** (Auto layout) in the editor
+does not give a tidy result, or when an agent arranges tables by business grouping. The agent decides groups and their
+order in a hints file, and the layout engine computes the coordinates, so tables do not overlap.
+
+```text
+erdd layout [--hints <file> | --strategy tb|lr|groups|grid] [--target server|file] [--dry-run] [--yes] [--json]
+erdd layout --revert [--target server|file] [--yes] [--json]
+```
+
+| Option | Meaning |
+|---|---|
+| `--hints <file>` | A YAML file of clusters, their order, and directions (below). |
+| `--strategy <name>` | The same four methods as the editor menu: `tb` (top to bottom, default), `lr` (left to right), `groups` (by table group), `grid` (compact grid). Cannot be combined with `--hints` (`2`). |
+| `--target <server\|file>` | Where to write. Default: `server` in a server-connected project, `file` in a local-only project. |
+| `--dry-run` | Writes nothing. Shows how many tables would move and the size of the resulting area. With `--json`, it gives each table's new coordinates. |
+| `--revert` | Restores the coordinates from before the last `erdd layout` (one step only). |
+
+**Where it writes.**
+
+- `file` — `.erdd/model/layout.yaml`. Notes and group view coordinates stay as they are. It refuses if `erdd serve` has
+  unsaved edits, so it does not overwrite them. A running `erdd serve` without unsaved edits reloads the file.
+- `server` — the coordinates in the server model. It sends only table `position` changes with one `push`, so an open web
+  editor updates in real time. Local files are not touched. It asks for confirmation first (`--yes` skips it). If the
+  server moves ahead in the meantime, it recalculates once. More than 5,000 changes are refused.
+- `--target server` in a local-only project fails with the same message as other server commands (`1`).
+
+```bash
+$ erdd layout --hints layout-hints.yaml --dry-run
+그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
+테이블 7개를 옮깁니다 (영역 732×792) — 적용하지 않았습니다
+$ erdd layout --hints layout-hints.yaml
+그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
+테이블 7개를 옮겼습니다 — .erdd/model/layout.yaml
+$ erdd layout --hints layout-hints.yaml
+그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
+옮길 테이블이 없습니다
+$ erdd layout --revert
+테이블 7개를 되돌렸습니다
+$ erdd layout --revert
+되돌릴 배치가 없습니다
+```
+
+The lines say: the remaining members of group 회원 were put into cluster 회원; 7 tables would move (area 732×792) and
+nothing was applied; 7 tables were moved; there is nothing to move; 7 tables were restored; there is no layout to
+restore. Running the same input again changes nothing, so `layout.yaml` does not show a diff.
+
+On a server-connected project, the result names the revision.
+
+```bash
+$ erdd layout --hints hints.yaml --yes
+테이블 7개를 옮겼습니다 — 서버 (seq 2)
+$ erdd layout --revert --yes
+테이블 6개를 되돌렸습니다 (건너뜀 1개 — 그 사이 옮겨졌거나 지워졌습니다)
+```
+
+Without `--yes`, it first prints `테이블 N개의 서버 좌표를 바꿉니다.` ("This changes the server coordinates of N
+tables.") and asks `계속할까요?` ("Continue?"). With `--json` and without `--yes`, it stops with `확인이 필요한 변경입니다
+— 비대화형(--json)에서는 --yes를 함께 주세요` ("Confirmation is required. In non-interactive mode (--json), pass --yes as
+well") (`1`).
+
+**Hints file.** Refer to tables by physical name (an `id` also works).
+
+```yaml
+direction: TB          # direction inside each cluster. Default TB
+flow: LR               # direction the clusters are placed in. Default LR
+clusters:              # order = placement order
+  - name: 회원          # for display. Optional
+    tables: [MBR]
+  - name: 주문
+    tables: [ORD, ORD_ITEM, PAY]
+  - name: 코드
+    tables: [CD, CD_GRP]
+    direction: LR      # only this cluster differs. Optional
+```
+
+- **The order of `clusters` is kept as written.** When a row gets too long, the next cluster starts a new row (or a new
+  column with `flow: TB`).
+- Tables not in the hints go into one last cluster.
+- **A table group stays in one cluster.** If you list only some members of a group, the rest are pulled into that
+  cluster, and the output says which. If you split a group's members across clusters, it is an error.
+- A missing table, a table in two clusters, and an unknown key are errors (`1`). All of them are listed, so you can fix
+  them in one go.
+
+```bash
+$ erdd layout --hints bad-hints.yaml
+오류: 힌트 오류 3건
+  clusters[1].colour: 알 수 없는 키입니다
+  clusters[0].tables[1]: 테이블 ORDER_ITEM 이(가) 없습니다
+  clusters: 그룹 회원 의 멤버가 여러 묶음에 나뉘어 있습니다: 회원, 주문 — 한 그룹은 한 묶음에 둡니다
+```
+
+The three lines say: unknown key; table ORDER_ITEM does not exist; the members of group 회원 are split across clusters 회원
+and 주문, and a group stays in one cluster. With `--json`, the error envelope carries the list as `issues`
+(`[{ path, message }]`).
+
+**Undo.** Each apply overwrites `.erdd/local/layout-undo.json` with the coordinates before and after. `--revert` restores
+**only tables whose current coordinates are still the ones `erdd layout` set**. Tables someone moved in the meantime, and
+deleted tables, are skipped and counted. The file is removed afterward, so there is only one step. Use git to go back
+further in `file` mode.
+
+**Sizes are estimated.** The CLI cannot measure the screen, so it estimates each table's size from the length of its
+names and types (Korean and other full-width characters count double). The estimate leans large, so tables do not
+overlap when you open the result in the editor, but the spacing can be wider than in the editor's own **자동 정렬**.
+
+- `--json` (apply): `{ ok, target, moved, area, pulled, revisionSeq? }`. Dry run: adds `dryRun: true` and `tables`
+  (`[{ id, name, position }]`). Revert: `{ ok, target, restored, skipped }`.
+- It does not change anything but `position`: not the schema, groups, names, notes, or group view coordinates.
+- The hints are not saved anywhere. To reuse them, commit the hints file.
+
 ---
 
 ## 7. Synchronization and conflicts
@@ -2241,7 +2359,7 @@ semantic information of the schema, to keep the diff clean. The following are no
 
 | Not in the schema files | Where it is handled |
 |---|---|
-| Table layout coordinates (canvas positions, group view coordinates) | On the server DB side, the web editor. Moves made with `erdd serve` go to **`.erdd/model/layout.yaml`, regardless of the mode** (→ [5.7](#57-erddmodellayoutyaml--layout-coordinates-and-notes)) |
+| Table layout coordinates (canvas positions, group view coordinates) | On the server DB side, the web editor or `erdd layout` (→ [6.14](#614-erdd-layout)). Moves made with `erdd serve` go to **`.erdd/model/layout.yaml`, regardless of the mode** (→ [5.7](#57-erddmodellayoutyaml--layout-coordinates-and-notes)) |
 | Notes | Same as above |
 
 **Shared dictionary sources do not belong here.** They are in `.erdd/model/origins.yaml` next to the dictionary files, and
@@ -2291,6 +2409,9 @@ The installed document instructs the agent as follows.
 - **Do not (both modes)** — change or delete existing `id`s, leave `id`s in a copied file (`validate` blocks it with exit
   code `1`), rename table files directly, edit `.erdd/local/`, or edit coordinates by hand (move them on the `erdd serve`
   screen; coordinates are not in the schema files).
+- **When asked to tidy up the layout**, read the tables, relationships, and groups, write a hints file, check it with
+  `erdd layout --hints <file> --dry-run`, and apply it after the user agrees (→ [6.14](#614-erdd-layout)). If the result
+  is not what the user wanted, `erdd layout --revert` restores it.
 - **`.erdd/model/layout.yaml` is a committed file that appears, regardless of the mode, when you edit with `erdd serve`**, and
   it contains the text of notes. Do not delete it as a leftover. However, it does not travel to or from the server.
 - **In both modes, the CLI issues `id`s.** The server does not.

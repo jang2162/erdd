@@ -88,21 +88,22 @@ erdd push -m "회원 등급 컬럼 추가"
 
 ## 명령
 
-| 명령                                | 하는 일                                                                                                                                         | 모드          |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `erdd init`                         | 서버에 연결합니다 (URL·토큰·프로젝트). 비대화형이면 `--server` · `--token` · `--project`, 기존 config 덮어쓰기는 `--yes`                        | 서버          |
-| `erdd init --create`                | 서버에 프로젝트를 만들어 연결합니다 (`--org` · `--name`). 로컬 전용 프로젝트면 `.erdd/model/` 을 그대로 두고 이관합니다. 이어서 `diff` → `push` | 서버          |
-| `erdd init --local`                 | 서버 없는 로컬 전용 프로젝트를 만듭니다 (`--dialect` · `--case`)                                                                                | 로컬          |
-| `erdd serve`                        | 로컬 서버를 띄워 브라우저에서 편집합니다 (`--port` · `--no-open`)                                                                               | 둘 다         |
-| `erdd validate`                     | 서버 없이 참조 무결성·명명 규칙을 검사합니다 (`--strict`)                                                                                       | 둘 다         |
-| `erdd export`                       | 로컬 파일을 DDL·DBML 로 내보냅니다 (`--format` · `--dialect` · `-o`). 본문만 stdout, 경고는 stderr 로 나갑니다                                  | 둘 다         |
-| `erdd import <파일>`                | DDL·DBML 파일을 로컬 파일에 **머지**합니다 (`--format` · `--dialect` · `--dry-run`). 서버 반영은 `push` 로 합니다                               | 둘 다         |
-| `erdd status`                       | 서버를 부르지 않고 연결 정보와 로컬 변경만 봅니다                                                                                               | 둘 다         |
-| `erdd pull`                         | 서버 스키마를 파일로 받습니다                                                                                                                   | **서버 전용** |
-| `erdd diff`                         | 올릴 변경·내려올 변경·충돌을 미리 봅니다 (`--strict`)                                                                                           | **서버 전용** |
-| `erdd push`                         | 서버에 반영합니다 (3-way 병합, 충돌이면 중단)                                                                                                   | **서버 전용** |
-| `erdd dict list·pull·push·requests` | 조직·전역 공용 사전을 받고(`pull` 은 `.erdd/model/origins.yaml` 에 출처를 남깁니다) 올립니다(`push` 는 권한이 없으면 승격 요청을 보냅니다)      | **서버 전용** |
-| `erdd skill install`                | 에이전트 스킬 문서를 프로젝트에 설치합니다 (`--dir` · `--force`)                                                                                | 둘 다         |
+| 명령                                | 하는 일                                                                                                                                                           | 모드          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `erdd init`                         | 서버에 연결합니다 (URL·토큰·프로젝트). 비대화형이면 `--server` · `--token` · `--project`, 기존 config 덮어쓰기는 `--yes`                                          | 서버          |
+| `erdd init --create`                | 서버에 프로젝트를 만들어 연결합니다 (`--org` · `--name`). 로컬 전용 프로젝트면 `.erdd/model/` 을 그대로 두고 이관합니다. 이어서 `diff` → `push`                   | 서버          |
+| `erdd init --local`                 | 서버 없는 로컬 전용 프로젝트를 만듭니다 (`--dialect` · `--case`)                                                                                                  | 로컬          |
+| `erdd serve`                        | 로컬 서버를 띄워 브라우저에서 편집합니다 (`--port` · `--no-open`)                                                                                                 | 둘 다         |
+| `erdd validate`                     | 서버 없이 참조 무결성·명명 규칙을 검사합니다 (`--strict`)                                                                                                         | 둘 다         |
+| `erdd export`                       | 로컬 파일을 DDL·DBML 로 내보냅니다 (`--format` · `--dialect` · `-o`). 본문만 stdout, 경고는 stderr 로 나갑니다                                                    | 둘 다         |
+| `erdd import <파일>`                | DDL·DBML 파일을 로컬 파일에 **머지**합니다 (`--format` · `--dialect` · `--dry-run`). 서버 반영은 `push` 로 합니다                                                 | 둘 다         |
+| `erdd layout`                       | 테이블 좌표를 다시 계산합니다. 로컬 모드는 `.erdd/model/layout.yaml`, 서버 모드는 확인 후 서버 좌표에 씁니다(`--hints` · `--strategy` · `--dry-run` · `--revert`) | 둘 다         |
+| `erdd status`                       | 서버를 부르지 않고 연결 정보와 로컬 변경만 봅니다                                                                                                                 | 둘 다         |
+| `erdd pull`                         | 서버 스키마를 파일로 받습니다                                                                                                                                     | **서버 전용** |
+| `erdd diff`                         | 올릴 변경·내려올 변경·충돌을 미리 봅니다 (`--strict`)                                                                                                             | **서버 전용** |
+| `erdd push`                         | 서버에 반영합니다 (3-way 병합, 충돌이면 중단)                                                                                                                     | **서버 전용** |
+| `erdd dict list·pull·push·requests` | 조직·전역 공용 사전을 받고(`pull` 은 `.erdd/model/origins.yaml` 에 출처를 남깁니다) 올립니다(`push` 는 권한이 없으면 승격 요청을 보냅니다)                        | **서버 전용** |
+| `erdd skill install`                | 에이전트 스킬 문서를 프로젝트에 설치합니다 (`--dir` · `--force`)                                                                                                  | 둘 다         |
 
 > [!WARNING]
 > **로컬 전용 프로젝트에서 `pull`·`push`·`diff` 는 종료 코드 `1` 로 멈춥니다.** 부를 서버가 없기
