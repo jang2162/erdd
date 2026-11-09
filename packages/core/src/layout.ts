@@ -50,8 +50,9 @@ export function layoutFromModel(model: ProjectModel): LayoutData {
  * 직후 모든 테이블이 한 점에 겹쳐 아무것도 읽을 수 없다.
  *
  * 격자는 `gridPositions`(file-merge.ts) 를 그대로 쓴다 — CLI push 가 좌표 없는 신규 테이블을
- * 놓는 데 쓰는 같은 함수다. 더 나은 배치는 에디터의 「자동 정렬」(dagre)이 하고 **dagre 는
- * apps/web 전용이다** — core 에 들이지 않는다.
+ * 놓는 데 쓰는 같은 함수다. 더 나은 배치는 에디터의 「자동 정렬」과 `erdd layout` 이 하고,
+ * **계층 배치(dagre)는 호출자가 주입한다** — `layout-engine.ts` 의 `LayeredFn`. core 에 dagre 를
+ * 들이지 않는다.
  */
 export function applyLayout(model: ProjectModel, layout: LayoutData): ProjectModel {
   const byId = new Map(layout.tables.map((t) => [t.id, t]))

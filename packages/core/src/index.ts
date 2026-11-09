@@ -244,6 +244,28 @@ export type {
   PrunedRef,
 } from './file-merge.js'
 export { applyLayout, layoutFromModel } from './layout.js'
+export {
+  CLUSTER_GAP,
+  LAYOUT_STRATEGIES,
+  MIN_TABLE_WIDTH,
+  NODESEP,
+  RANKSEP,
+  computeLayout,
+  estimateTableHeight,
+  estimateTableSize,
+  estimateTableSizes,
+  strategyRequest,
+  textWidth,
+} from './layout-engine.js'
+export type {
+  Direction as LayoutDirection,
+  LayeredFn,
+  LayoutCluster,
+  LayoutRequest,
+  LayoutStrategy,
+  Size as LayoutSize,
+  SizeMode,
+} from './layout-engine.js'
 export type { LayoutData, TableLayout } from './layout.js'
 export { LOCAL_PROJECT_ID, type RunMode } from './local.js'
 export {
