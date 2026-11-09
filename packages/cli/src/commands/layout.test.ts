@@ -361,8 +361,13 @@ describe('erdd layout — server 대상', () => {
     expect(pushCalls.map((c) => (c as PushInput).expectedSeq)).toEqual([118, 119])
     expect(out.join('')).toContain('(seq 200)')
 
+    // 세 번째 호출은 상한을 넘은 것이다 — 가드가 사라지면 무한 루프 대신 이 오류로 실패한다.
+    let calls = 0
     const always = stubClient(server, {
       pushImpl: async () => {
+        calls++
+        if (calls > 2)
+          throw new Error(`model.push 를 ${calls}번째 불렀다 — 재시도 상한(2회)을 넘었다`)
         throw new CliError('CONFLICT', '동시 수정이 감지됐습니다')
       },
     })
@@ -422,6 +427,19 @@ describe('erdd layout — server 대상', () => {
     expect(lastJson().error.code).toBe('CANCELLED')
     expect(pushCalls).toHaveLength(1)
     expect(await exists(LAYOUT_UNDO_FILE)).toBe(true)
+  })
+
+  it('--revert 의 --target 이 기록된 대상과 다르면 USAGE 로 거절하고 아무것도 되돌리지 않는다', async () => {
+    const { client, pushCalls } = liveServer()
+    expect(await layout(ctx({ client, yes: true, strategy: 'grid' }))).toBe(0)
+    const before = await readFile(join(dir, LAYOUT_UNDO_FILE), 'utf8')
+    expect(await layout(ctx({ client, yes: true, revert: true, target: 'file', json: true }))).toBe(
+      2,
+    )
+    expect(lastJson().error.code).toBe('USAGE')
+    expect(lastJson().error.message).toContain('--target server')
+    expect(pushCalls).toHaveLength(1)
+    expect(await readFile(join(dir, LAYOUT_UNDO_FILE), 'utf8')).toBe(before)
   })
 
   it('--target file 은 서버를 부르지 않고 layout.yaml 에 쓴다', async () => {

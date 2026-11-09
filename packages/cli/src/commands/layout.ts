@@ -233,6 +233,9 @@ const SERVER_REVERT_SUMMARY = '자동 정렬 되돌리기 (CLI)'
 
 type ServerModel = { model: ProjectModel; seq: number }
 
+/** 처음 한 번 + CONFLICT 재시도 한 번. push 와 같은 횟수다. */
+const MAX_PUSH_ATTEMPTS = 2
+
 /**
  * 확인 갈래는 `push` 의 삭제 확인(`confirmDeletes`)과 같다. 서버 좌표는 웹의 되돌리기가 닿지 않는
  * 곳이라(그 화면 세션 밖의 변경이다) 적용 전에 묻는다.
@@ -265,7 +268,10 @@ async function pushPositions(
 ): Promise<{ seq: number | null }> {
   const client = await clientFor(ctx)
   let confirmed = false
-  for (let attempt = 0; ; attempt++) {
+  let conflict: unknown = null
+  // 상한은 루프 조건이 갖는다 — 갈래 안의 조건 하나에 맡기면 그 조건이 빠지는 순간 서버가 앞서는 동안
+  // 끝없이 왕복한다.
+  for (let attempt = 0; attempt < MAX_PUSH_ATTEMPTS; attempt++) {
     const server = await client.query<ServerModel>('model.get', { projectId: connection.projectId })
     const ops = diffModels(server.model, withPositions(server.model, positionsFor(server)))
     if (ops.length === 0) return { seq: null }
@@ -288,13 +294,12 @@ async function pushPositions(
       })
       return { seq: r.seq }
     } catch (err) {
-      if (err instanceof CliError && err.code === 'CONFLICT' && attempt === 0) {
-        note('서버가 앞서 있어 다시 계산합니다')
-        continue
-      }
-      throw err
+      if (!(err instanceof CliError && err.code === 'CONFLICT')) throw err
+      conflict = err
+      if (attempt + 1 < MAX_PUSH_ATTEMPTS) note('서버가 앞서 있어 다시 계산합니다')
     }
   }
+  throw conflict
 }
 
 async function applyServer(ctx: LayoutCtx, connection: Connection): Promise<number> {
