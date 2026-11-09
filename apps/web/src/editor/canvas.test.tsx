@@ -6,7 +6,7 @@ import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { ReactFlowProvider, type Edge, type Node } from '@xyflow/react'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
-import { DEFAULT_TABLE_OPTIONS } from '@erdd/core'
+import { DEFAULT_TABLE_OPTIONS, estimateTableSize } from '@erdd/core'
 import type { ProjectModel } from '@erdd/core'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
 import { grantEditPermission } from '@/testing/editor-store'
@@ -503,9 +503,10 @@ describe('Canvas — 사이드바 그룹으로 드롭', () => {
 
     await waitFor(() => expect(useEditorStore.getState().model.tables['t2']?.groupId).toBe('g2'))
     // 드롭 지점의 캔버스 좌표(999,999)는 버린다 — 최종 자리는 planGroupMove가 정한다.
-    // g2의 기준 bbox = t3(1000,500) + (EST_W 260, estHeight(0) 72) → maxX 1260 · minY 500.
-    // dx = 1260 + GAP 60 - 300 = 1020 · dy = 500 - 0 = 500.
-    expect(useEditorStore.getState().model.tables['t2']?.position).toEqual({ x: 1320, y: 500 })
+    // g2의 기준 bbox = t3(1000,500) + (core 추정 폭 W, 높이 72) → maxX 1000+W · minY 500.
+    // 새 x = 1000 + W + GAP 60 · dy = 500 - 0 = 500.
+    const x = 1000 + estimateTableSize(withGroupB(), 't3').width + 60
+    expect(useEditorStore.getState().model.tables['t2']?.position).toEqual({ x, y: 500 })
     // 그룹 뷰 전용 좌표는 새 그룹에서 의미가 없다(설계 6.1).
     expect(useEditorStore.getState().model.tables['t2']?.groupPosition).toBeNull()
 

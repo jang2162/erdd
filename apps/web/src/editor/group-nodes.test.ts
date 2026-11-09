@@ -53,3 +53,16 @@ describe('buildGroupNodes', () => {
     expect((n.data as { selected: boolean }).selected).toBe(true)
   })
 })
+
+describe('buildGroupNodes 크기 추정', () => {
+  it('영역 폭은 보기 방식에 맞춰 멤버의 추정 폭으로 잰다', () => {
+    const m = model()
+    m.tables['T1'] = { ...m.tables['T1']!, physicalName: 'TB_MEMBER_ADDRESS_HISTORY_DETAIL_X' }
+    // T2 를 T1 아래로 옮겨 영역의 오른쪽 끝을 T1 이 정하게 한다.
+    m.tables['T2'] = { ...m.tables['T2']!, position: { x: 0, y: 200 } }
+    const phys = buildGroupNodes(m, null, true, 'physical')[0]!
+    const logi = buildGroupNodes(m, null, true, 'logical')[0]!
+    // T1 의 긴 물리명은 물리 보기에서만 보인다.
+    expect(phys.width!).toBeGreaterThan(logi.width!)
+  })
+})

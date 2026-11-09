@@ -1,7 +1,13 @@
-import type { Position, ProjectModel, Table } from '@erdd/core'
+import {
+  estimateTableHeight,
+  estimateTableSizes,
+  MIN_TABLE_WIDTH,
+  type LayoutSize,
+  type Position,
+  type ProjectModel,
+  type Table,
+} from '@erdd/core'
 
-/** 테이블 노드 폭 추정치. 실측 bbox가 없어 렌더 상수를 쓴다(`tableBounds`가 쓴다). */
-const EST_W = 260
 /** 그룹 영역이 멤버 bbox 바깥으로 두는 여백. */
 export const GROUP_PAD = 28
 /**
@@ -11,55 +17,56 @@ export const GROUP_PAD = 28
  */
 const GAP = 60
 
-function estHeight(colCount: number): number {
-  return 44 + Math.max(1, colCount) * 28
-}
-
 export type Bounds = { minX: number; minY: number; maxX: number; maxY: number }
 
+export type Sizes = ReadonlyMap<string, LayoutSize>
+
 /**
- * 테이블별 컬럼 수. **컬럼 전체를 한 번만** 훑는다.
+ * 테이블 노드 크기. 실측 bbox 가 없어 core 의 추정(`estimateTableSizes`)을 쓴다 — `erdd layout` 과
+ * 같은 함수다.
  *
- * ⚠️ 테이블마다 `model.columns`를 filter하면 O(테이블 × 컬럼)이 된다 — 2,000테이블/3만컬럼에서
- * 드롭 1회가 수백 ms다(최종 리뷰 실측). 겹침 회피는 **이동 대상이 아닌 테이블 전부**의 높이를
- * 알아야 하므로 그 비용이 그대로 곱해진다. 그래서 계수를 한 번 만들어 돌려 쓴다.
+ * ⚠️ 테이블마다 따로 재면 컬럼 전체를 매번 훑어 O(테이블 × 컬럼)이 된다 — 2,000테이블/3만컬럼에서
+ * 드롭 1회가 수백 ms다. 겹침 회피는 **이동 대상이 아닌 테이블 전부**의 크기를 알아야 하므로 그 비용이
+ * 그대로 곱해진다. 그래서 한 번에 재 돌려 쓴다.
  */
-function columnCounts(model: ProjectModel): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const c of Object.values(model.columns)) {
-    counts.set(c.tableId, (counts.get(c.tableId) ?? 0) + 1)
-  }
-  return counts
+function allSizes(model: ProjectModel): Sizes {
+  return estimateTableSizes(model, Object.keys(model.tables))
 }
 
-function tableRect(t: Table, counts: ReadonlyMap<string, number>): Bounds {
+function tableRect(t: Table, sizes: Sizes): Bounds {
+  const s = sizes.get(t.id) ?? { width: MIN_TABLE_WIDTH, height: estimateTableHeight(0) }
   return {
     minX: t.position.x,
     minY: t.position.y,
-    maxX: t.position.x + EST_W,
-    maxY: t.position.y + estHeight(counts.get(t.id) ?? 0),
+    maxX: t.position.x + s.width,
+    maxY: t.position.y + s.height,
   }
 }
 
 /**
  * 테이블 목록이 차지하는 사각형. 빈 목록이면 null.
  *
- * `counts`를 넘기면 컬럼 스캔을 건너뛴다. 여러 번 부를 곳(그룹마다 부르는 `buildGroupNodes`,
- * 겹침 회피)은 `columnCounts`를 한 번 만들어 넘겨야 O(테이블 × 컬럼)을 피한다.
+ * `sizes`를 넘기면 크기 추정을 건너뛴다. 여러 번 부를 곳(그룹마다 부르는 `buildGroupNodes`,
+ * 겹침 회피)은 크기를 한 번 재 넘겨야 O(테이블 × 컬럼)을 피한다.
  */
 export function tableBounds(
   model: ProjectModel,
   tables: readonly Table[],
-  counts?: ReadonlyMap<string, number>,
+  sizes?: Sizes,
 ): Bounds | null {
   if (tables.length === 0) return null
-  const cnt = counts ?? columnCounts(model)
+  const sz =
+    sizes ??
+    estimateTableSizes(
+      model,
+      tables.map((t) => t.id),
+    )
   let minX = Infinity,
     minY = Infinity,
     maxX = -Infinity,
     maxY = -Infinity
   for (const t of tables) {
-    const r = tableRect(t, cnt)
+    const r = tableRect(t, sz)
     minX = Math.min(minX, r.minX)
     minY = Math.min(minY, r.minY)
     maxX = Math.max(maxX, r.maxX)
@@ -128,14 +135,14 @@ export function planGroupMove(
   if (moving.length === 0) return []
 
   const movingIds = new Set(moving.map((t) => t.id))
-  const counts = columnCounts(model)
+  const sizes = allSizes(model)
   const anchors = Object.values(model.tables).filter(
     (t) => t.groupId === targetGroupId && !movingIds.has(t.id),
   )
-  const target = tableBounds(model, anchors, counts)
+  const target = tableBounds(model, anchors, sizes)
   if (target === null) return []
 
-  const src = tableBounds(model, moving, counts)!
+  const src = tableBounds(model, moving, sizes)!
   const dx = target.maxX + GAP - src.minX
   const left = src.minX + dx
   const right = src.maxX + dx
@@ -146,7 +153,7 @@ export function planGroupMove(
   const band: Bounds[] = []
   for (const t of Object.values(model.tables)) {
     if (movingIds.has(t.id)) continue
-    const r = tableRect(t, counts)
+    const r = tableRect(t, sizes)
     if (r.minX < right + GAP && left < r.maxX + GAP) band.push(r)
   }
   band.sort((a, b) => a.minY - b.minY)

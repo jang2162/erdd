@@ -11,6 +11,8 @@ import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
 import { grantEditPermission } from '@/testing/editor-store'
 import { modelOverOpCap } from '@/testing/fixtures'
+import { computeLayout, estimateTableSizes, strategyRequest } from '@erdd/core'
+import { dagreLayered } from './auto-layout.js'
 import { useEditorStore } from './store.js'
 import { Toolbar } from './toolbar.js'
 
@@ -197,5 +199,102 @@ describe('Toolbar', () => {
     renderToolbar()
 
     expect(screen.getByRole('button', { name: '삭제' })).toBeDisabled()
+  })
+})
+
+describe('Toolbar 자동 정렬 메뉴', () => {
+  const ITEMS = ['위에서 아래로', '왼쪽에서 오른쪽으로', '그룹별로 묶기', '격자로 촘촘하게']
+
+  /** 샘플 모델에 미분류 테이블 하나를 더한다 — 「그룹별」이 전체 뷰에서 의미가 있게. */
+  function sampleWithLoose() {
+    const m = buildSampleModel()
+    m.tables['t3'] = { ...m.tables['t1']!, id: 't3', physicalName: 'LOOSE', groupId: null }
+    return m
+  }
+
+  it('자동 정렬 메뉴는 네 항목을 보이고, 그룹 뷰에서는 「그룹별로 묶기」를 비활성으로 둔다', async () => {
+    useEditorStore.getState().setLoaded(sampleWithLoose(), 1, PROJECT_ID)
+    grantEditPermission()
+    renderToolbar()
+    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    for (const name of ITEMS) {
+      expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('data-disabled')
+    }
+    await userEvent.keyboard('{Escape}')
+    cleanup()
+
+    useEditorStore.getState().enterGroupView('g1')
+    renderToolbar()
+    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    expect(screen.getByRole('menuitem', { name: '그룹별로 묶기' })).toHaveAttribute('data-disabled')
+    expect(screen.getByRole('menuitem', { name: '위에서 아래로' })).not.toHaveAttribute(
+      'data-disabled',
+    )
+  })
+
+  it('항목을 고르면 mutate 를 summary 「자동 정렬」로 한 번 부른다', async () => {
+    const inputs: Array<{ summary?: string }> = []
+    let seq = 1
+    const fetchMock = mockTrpcFetch({
+      'model.mutate': (input) => {
+        inputs.push(input as { summary?: string })
+        return { data: { seq: ++seq } }
+      },
+    })
+    const model = sampleWithLoose()
+    useEditorStore.getState().setLoaded(model, 1, PROJECT_ID)
+    grantEditPermission()
+    renderToolbar()
+
+    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '왼쪽에서 오른쪽으로' }))
+
+    // jsdom 에는 React Flow 실측이 없으므로 보기 방식(기본 physical)의 추정 크기가 들어간다.
+    const ids = Object.keys(model.tables)
+    const expected = computeLayout(
+      strategyRequest(model, 'lr', ids, estimateTableSizes(model, ids, 'physical')),
+      dagreLayered,
+    )
+    await waitFor(() => expect(countModelMutate(fetchMock)).toBe(1))
+    expect(inputs[0]!.summary).toBe('자동 정렬')
+    const tables = useEditorStore.getState().model.tables
+    for (const [id, p] of expected) expect(tables[id]!.position).toEqual(p)
+    // tb 와 결과가 달라야 방식이 실제로 전달된 것이다.
+    const tb = computeLayout(
+      strategyRequest(model, 'tb', ids, estimateTableSizes(model, ids, 'physical')),
+      dagreLayered,
+    )
+    expect([...expected]).not.toEqual([...tb])
+  })
+
+  it('그룹 뷰에서는 groupPosition 만 바꾼다', async () => {
+    mockModelMutate()
+    const model = sampleWithLoose()
+    useEditorStore.getState().setLoaded(model, 1, PROJECT_ID)
+    grantEditPermission()
+    useEditorStore.getState().enterGroupView('g1')
+    renderToolbar()
+
+    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '위에서 아래로' }))
+
+    await waitFor(() =>
+      expect(useEditorStore.getState().model.tables['t1']!.groupPosition).not.toEqual(
+        model.tables['t1']!.groupPosition,
+      ),
+    )
+    const after = useEditorStore.getState().model.tables
+    for (const id of ['t1', 't2']) expect(after[id]!.position).toEqual(model.tables[id]!.position)
+    // 그룹 밖 테이블은 손대지 않는다.
+    expect(after['t3']).toEqual(model.tables['t3'])
+  })
+
+  it('보이는 테이블이 2개 미만이면 자동 정렬 버튼이 비활성이다', () => {
+    const m = buildSampleModel()
+    delete m.tables['t2']
+    useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
+    grantEditPermission()
+    renderToolbar()
+    expect(screen.getByRole('button', { name: /자동 정렬/ })).toBeDisabled()
   })
 })

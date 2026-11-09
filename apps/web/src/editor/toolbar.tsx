@@ -1,16 +1,37 @@
-import { FileText, LayoutGrid, Plus, Redo2, Trash2, Undo2 } from 'lucide-react'
+import { ChevronDown, FileText, LayoutGrid, Plus, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
-import { setTableGroup } from '@erdd/core'
+import {
+  computeLayout,
+  estimateTableSizes,
+  setTableGroup,
+  strategyRequest,
+  type LayoutStrategy,
+} from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useModelMutation, useUndoRedo } from './use-model.js'
 import { newId } from './uid.js'
 import { addTable, moveTable, moveTableGroupPosition, removeTable } from './model-edits.js'
 import { addNote } from './note-edits.js'
-import { computeAutoLayout } from './auto-layout.js'
+import { dagreLayered } from './auto-layout.js'
+import { sizeModeOf } from './group-nodes.js'
 import { BulkDeleteDialog } from './bulk-panel.js'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+
+/** 「자동 정렬」 메뉴 항목. 순서가 화면 순서다. */
+const LAYOUT_ITEMS: ReadonlyArray<{ strategy: LayoutStrategy; label: string }> = [
+  { strategy: 'tb', label: '위에서 아래로' },
+  { strategy: 'lr', label: '왼쪽에서 오른쪽으로' },
+  { strategy: 'groups', label: '그룹별로 묶기' },
+  { strategy: 'grid', label: '격자로 촘촘하게' },
+]
 
 export function Toolbar({ projectId }: { projectId: string }) {
   const canEdit = useEditorStore((s) => s.canEdit)
@@ -20,6 +41,7 @@ export function Toolbar({ projectId }: { projectId: string }) {
   const selectedTableIds = useEditorStore((s) => s.selectedTableIds)
   const [confirmingBulk, setConfirmingBulk] = useState(false)
   const activeGroupView = useEditorStore((s) => s.activeGroupView)
+  const viewMode = useEditorStore((s) => s.viewMode)
   const select = useEditorStore((s) => s.select)
   const selectNote = useEditorStore((s) => s.selectNote)
   const rf = useReactFlow()
@@ -79,18 +101,21 @@ export function Toolbar({ projectId }: { projectId: string }) {
     void mutate((m) => addNote(m, { id, position: center }), { summary: '메모 추가' })
     selectNote(id)
   }
-  const onAutoLayout = () => {
+  // 크기는 React Flow 실측을 넘긴다. 실측이 없는 노드(아직 그려지지 않음)만 보기 방식으로 추정한다.
+  // 그룹 뷰에서는 groupPosition 에, 전체 뷰에서는 position 에 쓴다 — 되돌리기는 mutate 한 번이다.
+  const onAutoLayout = (strategy: LayoutStrategy) => {
     const agv = activeGroupView
     if (visibleTables.length < 2) return
-    const ids = new Set(visibleTables.map((t) => t.id))
-    const nodes = visibleTables.map((t) => {
-      const n = rf.getNode(t.id)
-      return { id: t.id, width: n?.measured?.width ?? 260, height: n?.measured?.height ?? 120 }
-    })
-    const edges = Object.values(model.relationships)
-      .filter((r) => ids.has(r.parentTableId) && ids.has(r.childTableId))
-      .map((r) => ({ source: r.parentTableId, target: r.childTableId }))
-    const pos = computeAutoLayout(nodes, edges)
+    const ids = visibleTables.map((t) => t.id)
+    const estimated = estimateTableSizes(model, ids, sizeModeOf(viewMode))
+    const sizes = new Map(
+      ids.map((id) => {
+        const m = rf.getNode(id)?.measured
+        const est = estimated.get(id)!
+        return [id, { width: m?.width ?? est.width, height: m?.height ?? est.height }]
+      }),
+    )
+    const pos = computeLayout(strategyRequest(model, strategy, ids, sizes), dagreLayered)
     void mutate(
       (m) => {
         let n = m
@@ -117,14 +142,25 @@ export function Toolbar({ projectId }: { projectId: string }) {
       <Button size="sm" variant="outline" disabled={!!activeGroupView} onClick={onAddNote}>
         <FileText /> 메모
       </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={visibleTables.length < 2}
-        onClick={onAutoLayout}
-      >
-        <LayoutGrid /> 자동 정렬
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline" disabled={visibleTables.length < 2}>
+            <LayoutGrid /> 자동 정렬 <ChevronDown className="size-3" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {LAYOUT_ITEMS.map((item) => (
+            <DropdownMenuItem
+              key={item.strategy}
+              // 그룹 뷰는 한 그룹만 보이므로 「그룹별」 묶음이 하나뿐이라 의미가 없다.
+              disabled={item.strategy === 'groups' && !!activeGroupView}
+              onSelect={() => onAutoLayout(item.strategy)}
+            >
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button
         size="sm"
         variant="outline"

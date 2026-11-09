@@ -171,7 +171,7 @@ export function Canvas({ projectId, selfUserId }: { projectId: string; selfUserI
       const ghostNodes = buildGhostNodes(model, view.groupId, anchors)
       return [...ghostNodes, ...tableNodes]
     }
-    const groupNodes = buildGroupNodes(model, selectedGroupId, canEdit)
+    const groupNodes = buildGroupNodes(model, selectedGroupId, canEdit, viewMode)
     const noteNodes: Node[] = Object.values(model.notes).map((note) => ({
       id: note.id,
       type: 'note',

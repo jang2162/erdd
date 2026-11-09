@@ -1,4 +1,5 @@
 import dagre from '@dagrejs/dagre'
+import type { LayeredFn } from '@erdd/core'
 
 export type LayoutNode = { id: string; width: number; height: number }
 export type LayoutEdge = { source: string; target: string } // parent -> child (FK 참조 방향)
@@ -26,3 +27,9 @@ export function computeAutoLayout(
   }
   return out
 }
+
+/**
+ * core 배치 엔진(`computeLayout`)에 넣는 계층 배치. 엔진이 노드·엣지 순서를 정렬하고 자기참조를 뺀 뒤
+ * 부른다.
+ */
+export const dagreLayered: LayeredFn = (nodes, edges, opts) => computeAutoLayout(nodes, edges, opts)

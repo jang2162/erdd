@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { toast } from 'sonner'
-import type { ProjectModel } from '@erdd/core'
+import { estimateTableSize, type ProjectModel } from '@erdd/core'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -144,20 +144,21 @@ describe('BulkPanel', () => {
   it('그룹을 옮기면 대상 그룹 오른쪽으로 상대 배치를 유지한 채 좌표를 옮긴다', async () => {
     // 기준은 **그룹 변경 전** 모델이다. 변경 후 모델을 넘기면 이동 대상 t1·t2가 이미 g2 멤버라
     // 자기 자신이 기준 bbox에 섞여 dy가 0이 된다(앵커 t3의 y=500이 반영되지 않는다).
-    //   앵커 t3(1000,500, 컬럼 0개) bbox: maxX = 1000+260 = 1260 · minY = 500
+    //   앵커 t3(1000,500) bbox: maxX = 1000 + W(core 추정 폭) · minY = 500
     //   이동 집합 t1(0,0)·t2(300,0) bbox: minX = 0 · minY = 0
-    //   dx = 1260 + GAP(60) - 0 = 1320 · dy = 500 - 0 = 500
+    //   dx = 1000 + W + GAP(60) - 0 · dy = 500 - 0 = 500
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     useEditorStore.getState().setLoaded(modelWithAnchoredG2(), 1, PROJECT_ID)
     grantEditPermission()
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
+    const x = 1000 + estimateTableSize(modelWithAnchoredG2(), 't3').width + 60
 
     await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
     await waitFor(() => {
       const tables = useEditorStore.getState().model.tables
-      expect(tables['t1']?.position).toEqual({ x: 1320, y: 500 })
-      expect(tables['t2']?.position).toEqual({ x: 1620, y: 500 })
+      expect(tables['t1']?.position).toEqual({ x, y: 500 })
+      expect(tables['t2']?.position).toEqual({ x: x + 300, y: 500 })
     })
     // 앵커는 그대로다 — 옮긴 것만 움직인다.
     expect(useEditorStore.getState().model.tables['t3']?.position).toEqual({ x: 1000, y: 500 })
