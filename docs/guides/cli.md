@@ -396,6 +396,11 @@
   보내는 것은 없다.
 - **깨진 YAML·손상된 JSON 이 `CliError` 로 감싸이지 않고** 원본 예외가 새어 `run()` 이 `NETWORK` 로
   감싼다(파일 파싱 실패에 `NETWORK` 는 의미상 부정확하다).
+- **확인 프롬프트가 stdin 의 EOF 를 받으면 `CANCELLED`(종료 1)가 아니라 종료 코드 13 으로 끝난다.**
+  대화형 `confirm`(`main.ts` 의 `interactive`)의 `readline` 질문이 EOF 에서 끝나지 않은 채 남고, 진입점의
+  top-level `await` 가 풀리지 않아 Node 가 unsettled top-level await 로 13 을 낸다. 반영은 일어나지 않는다.
+  `--json` 은 `confirm` 자체가 없어 이 경로를 타지 않는다. 고치지 않은 기존 동작이다 — 비대화형은 `--yes`
+  를 준다.
 
 ### push·병합
 

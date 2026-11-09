@@ -227,8 +227,9 @@ apps/server/node_modules/.bin/tsx <저장소>/packages/cli/src/main.ts serve --p
 - ⚠️ **`packages/cli` 에는 `tsx` 가 설치돼 있지 않다** — `packages/cli/node_modules/.bin/tsx` 는 없다. 위
   「매번 물리는 것들」 의 `./node_modules/.bin/tsx` 는 `apps/server` 기준이다.
 - 임시 프로젝트는 저장소 밖(`/tmp` 아래 새 디렉터리)에 만든다. 끝나면 서버를 내리고 디렉터리를 지운다.
-- 에이전트가 돌릴 때는 `</dev/null` 로 stdin 을 닫고 덮어쓰기 확인이 있는 명령(`import` 등)에 `--yes` 를 준다 —
-  안 그러면 프롬프트를 기다리며 셸 타임아웃까지 멈춘다.
+- 확인이 있는 명령(`import` 의 덮어쓰기, `layout` 의 서버 대상 등)은 에이전트가 돌릴 때 `--yes` 를 준다.
+  stdin 을 열어 두면 확인 프롬프트를 기다리며 멈추고, `</dev/null` 로 닫으면 `--yes` 가 없는 확인은
+  반영 없이 종료 코드 13 으로 끝난다 — 둘 다 `--yes` 로 피한다(13 의 원인은 [cli.md](cli.md) 「알려진 한계」).
 
 ### 다중 사용자 스모크(실시간 등)
 

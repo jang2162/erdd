@@ -431,6 +431,17 @@ describe('estimateTableSize', () => {
     expect(sizes.get('P')!.height).toBeGreaterThanOrEqual(154)
   })
 
+  it('같은 부모 컬럼 조합을 가리키는 복합 FK 둘은 부모에 합성 행 1개다 — 웹 buildAnchors 와 같은 규칙', () => {
+    const m = compositeModel()
+    // r1·r2 는 둘 다 (p1, p2) 를 가리킨다. 부모 P 는 r3 까지 셋을 받아도 합성 행이 하나다.
+    delete m.relationships['r3']
+    const one = estimateTableSizes(m, ['P']).get('P')!.height
+    delete m.relationships['r2']
+    expect(estimateTableSizes(m, ['P']).get('P')!.height).toBe(one)
+    // 컬럼 3개 + 합성 행 1개 = 154 (실측과 같다).
+    expect(one).toBe(154)
+  })
+
   it('합성 행의 라벨 폭을 폭 후보에 넣는다', () => {
     const m = compositeModel()
     // 이름이 아주 긴 FK 컬럼 둘의 합성 라벨 (A, B) 가 가장 긴 줄이 되게 한다.

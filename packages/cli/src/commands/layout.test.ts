@@ -378,6 +378,18 @@ describe('erdd layout — server 대상', () => {
     expect(lastJson().error.code).toBe('CONFLICT')
   })
 
+  it('push 가 CONFLICT 가 아닌 오류를 내면 다시 보내지 않고 그 오류 코드로 끝난다', async () => {
+    const { client, pushCalls } = stubClient(server, {
+      pushImpl: async () => {
+        throw new CliError('NETWORK', '연결이 끊겼습니다')
+      },
+    })
+    expect(await layout(ctx({ client, yes: true, strategy: 'lr', json: true }))).toBe(1)
+    expect(pushCalls).toHaveLength(1)
+    expect(lastJson().error.code).toBe('NETWORK')
+    expect(await exists(LAYOUT_UNDO_FILE)).toBe(false)
+  })
+
   it('op 이 5000 을 넘으면 push 를 부르지 않고 실패한다', async () => {
     for (let i = 0; i <= MAX_OPS_PER_MUTATION; i++) {
       const id = `x${String(i).padStart(5, '0')}`
