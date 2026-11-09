@@ -1,5 +1,6 @@
 import { chmod, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
-import { watch } from 'node:fs'
+import { watch, type FSWatcher, type WatchListener } from 'node:fs'
+import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -88,6 +89,38 @@ describe('watchProject', () => {
 
   // `.erdd/model/` 이 없으면 `.erdd/` 를 비재귀로 보며 model/ 이 생기기를 기다린다 — 그 감시에
   // `local/` 이 생기는 이벤트가 걸리므로 걸러야 한다.
+  // 플랫폼에 따라 비재귀 감시도 하위 경로(`local/draft.json`)로 보고할 수 있다 — 항목 이름만 보고
+  // 거르면 그 이벤트가 샌다. 리스너에 직접 넣어 플랫폼과 무관하게 잠근다.
+  it('.erdd/ 비재귀 감시는 local/ 아래 경로로 보고된 이벤트도 거른다', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
+    await mkdir(join(dir, '.erdd'), { recursive: true })
+    await writeFile(join(dir, '.erdd/config.yaml'), 'dialects: [postgresql]\n', 'utf8')
+    const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
+    let listener: WatchListener<string> | undefined
+    mockWatch.mockImplementation(((path: string, opts: object, l: WatchListener<string>) => {
+      if (path === join(dir, '.erdd')) {
+        listener = l
+        return Object.assign(new EventEmitter(), { close: () => {} }) as unknown as FSWatcher
+      }
+      return actual.watch(path, opts, l)
+    }) as typeof watch)
+    const { w, hits } = startWatch(dir)
+    try {
+      expect(listener).toBeDefined()
+      listener!('rename', 'local')
+      listener!('rename', 'local/draft.json')
+      listener!('change', join('local', 'draft.json'))
+      await sleep(100)
+      expect(hits()).toBe(0)
+      listener!('change', 'config.yaml')
+      await sleep(100)
+      expect(hits()).toBeGreaterThanOrEqual(1)
+    } finally {
+      w.close()
+      mockWatch.mockImplementation(actual.watch)
+    }
+  })
+
   it('.erdd/model/ 이 아직 없을 때도 .erdd/local/ 쓰기는 알리지 않고 config 쓰기는 알린다', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'erdd-watch-'))
     await mkdir(join(dir, '.erdd'), { recursive: true })

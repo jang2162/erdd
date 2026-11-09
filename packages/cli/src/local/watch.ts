@@ -88,6 +88,8 @@ export function watchProject(
   // config 와 model/ 이 함께 들어 있는 디렉터리(`.erdd/`)와, 그 안에서 걸러야 할 항목 이름(`local`).
   const configDir = dirname(CONFIG_FILE)
   const stateEntry = basename(STATE_DIR)
+  // 비재귀 감시도 플랫폼에 따라 하위 경로(`local/draft.json`)로 보고할 수 있어 첫 조각으로 판정한다.
+  const isStateEntry = (filename: string) => filename.split(/[\\/]/)[0] === stateEntry
   let parentWatcher: FSWatcher | undefined
 
   if (addModel()) {
@@ -102,7 +104,7 @@ export function watchProject(
     // 계속 깨어나지 않도록.
     const result = add(join(cwd, configDir), false, (_event, filename) => {
       if (closed) return
-      if (filename !== null && filename !== undefined && String(filename) === stateEntry) return
+      if (filename !== null && filename !== undefined && isStateEntry(String(filename))) return
       if (addModel()) {
         if (parentWatcher !== undefined) {
           parentWatcher.close()
