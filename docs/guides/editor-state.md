@@ -120,8 +120,8 @@
 
 **`document` 에 걸되 넷 중 하나면 아무것도 하지 않는다** — 입력란(`input`/`textarea`/`select`/
 `contenteditable`) · **다이얼로그 열림** · **메뉴 열림** · `canEdit` false(복사만 허용).
-그리고 **포커스가 편집 패널 안이면 `Delete`/`Backspace` 는 아무것도 지우지 않는다**(복사·잘라내기·
-붙여넣기는 그대로다).
+그리고 **편집 패널을 누른 뒤에는 `Delete`/`Backspace` 가 아무것도 지우지 않는다** — 다시 지우려면 캔버스를
+누른다(복사·잘라내기·붙여넣기는 그대로다).
 
 ⚠️ **다이얼로그 조건을 빼면 실제 버그다**: `project.tsx` 가 다이얼로그를 상시 마운트하고 Radix 는
 임의 keydown 을 막지 않아, 다이얼로그를 열고 Cmd+C 하면 ERDD JSON 이 클립보드를 덮어쓰고
@@ -135,11 +135,19 @@ Delete 가 **모달 뒤 테이블을 지웠다.**
 Content 는 언마운트된다). `shortcut-guards.test.tsx` 가 잠근다.
 
 ⚠️ **편집 패널 조건을 빼면 패널에서 컬럼이 관계째 지워진다.** 패널에서 컬럼을 편집하려면 그 컬럼을
-선택(=펼침)해야 하므로, 패널의 토글·행 버튼(입력란 가드에 안 걸리는 `button`)을 누른 뒤 친
-`Backspace` 가 선택 컬럼을 `deleteColumnCascade` 로 지운다. 판정은 DOM 위치 하나다 —
-`edit-panel.tsx` 가 어떤 패널을 그리든 `data-editor-panel` 안에 두고, `e.target.closest` 로 본다.
-컴포넌트별 예외 목록을 만들지 마라(새 버튼을 더할 때마다 빠진다). 포커스가 패널 밖(캔버스·body)이면
-캔버스에서 고른 컬럼을 `Delete` 로 지우는 동작은 그대로다.
+선택(=펼침)해야 하므로, 패널을 누른 뒤 친 `Backspace` 가 선택 컬럼을 `deleteColumnCascade` 로 지운다.
+판정은 DOM 위치 하나다 — `edit-panel.tsx` 가 어떤 패널을 그리든 `data-editor-panel` 안에 두고, keydown 의
+`e.target.closest` 로 본다. 컴포넌트별 예외 목록을 만들지 마라(새 버튼을 더할 때마다 빠진다).
+막을 때는 `preventDefault` 도 한다 — WebKit 은 입력란 밖의 `Backspace` 를 「뒤로 가기」로 처리하는 설정이
+있어, 막지 않으면 패널을 누른 뒤의 `Backspace` 가 에디터를 떠난다.
+
+⚠️ **패널 경계 자체가 포커스를 받아야 한다(`tabIndex={-1}`, 포커스 링은 숨김).** 판정 대상은 포커스된
+요소인데, 「패널을 누르면 포커스가 패널 안의 버튼으로 간다」는 전제는 **WebKit 에서 거짓이다**(버튼 클릭에
+포커스를 주지 않는다). 제목·라벨·여백을 누를 때는 어느 엔진에서도 거짓이다. 경계가 포커스를 받지 못하면
+그때 포커스가 body 에 남아 위 사고가 그대로 열린다. 그래서 경계를 `display: contents` 로 두면 안 된다
+(포커스를 받지 못한다) — `aside` 를 담는 flex 박스로 두고 폭·스크롤은 `aside` 가 정한다. 캔버스를 누르면
+React Flow 가 포커스를 가져가 단축키가 다시 동작한다(Chromium·WebKit 에서 확인한 동작이다).
+WebKit 의 버튼 포커스 정책은 jsdom 이 재현하지 못한다 — 이 규칙을 바꾸면 WebKit 으로 앱을 열어 확인한다.
 
 **React Flow 의 `deleteKeyCode` 는 `null` 로 끈다.** 두 삭제 경로가 공존하면 컬럼 선택 상태에서
 어느 쪽이 이기는지가 렌더 순서에 달린다 — 삭제는 `useEditorShortcuts` 가 전담한다.

@@ -118,8 +118,8 @@ pnpm -r typecheck; echo "EXIT=$?"
 ```
 
 ⚠️ **타이밍 테스트는 머신 부하에서 실패한다.** `packages/core` 의 `changeset/plan.test.ts` 「…2초 안에
-상태를 낸다」 와 `apps/web` 의 5초 타임아웃에 걸리는 테스트(`library-view-dialog.test.tsx` 등)는 부하 평균이
-수십일 때 시간 초과로 떨어진다. 변경 범위 밖 파일이 시간 초과로만 실패하면 `uptime` 을 함께 적고 그 파일을
+상태를 낸다」 와, `packages/core`·`apps/web` 의 5초 기본 타임아웃에 걸리는 무거운 테스트
+(`library-file.test.ts`·`library-view-dialog.test.tsx` 등)는 부하 평균이 수십일 때 시간 초과로 떨어진다. 변경 범위 밖 파일이 시간 초과로만 실패하면 `uptime` 을 함께 적고 그 파일을
 단독으로 다시 돌린다.
 
 ### 🔥 `. ./.env` 로 verify 를 돌리지 마라 — 개발 DB 가 통째로 날아간다
