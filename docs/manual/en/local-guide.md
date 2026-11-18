@@ -297,7 +297,7 @@ in the next erdd serve").
 | Path | Screen | |
 |---|---|---|
 | `/p/<id>` | ERD editor | Canvas, tree, edit panel. The same as server mode |
-| `/p/<id>/settings` | Project settings | **설정** (Settings) in the editor header → [4.3](#43-project-settings) |
+| `/p/<id>/settings` | Project settings | The gear icon (**설정**, Settings) in the editor header → [4.3](#43-project-settings) |
 
 The login, home, organization, and admin screens do not exist at all. Clicking the logo at the left of the header
 does not go home; it **returns to the editor**, because local mode has no home to go to.
@@ -329,7 +329,7 @@ and `git log`, `git diff`, and PR review are better than a history screen.
 
 ### 4.3 Project settings
 
-Click **설정** (Settings) in the editor header.
+Click the gear icon (**설정**, Settings) in the editor header.
 
 | Item | In local mode |
 |---|---|
