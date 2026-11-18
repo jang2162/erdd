@@ -55,9 +55,11 @@ export function ProjectPage() {
                 렌더 자체를 하지 않으므로 Cmd+S 리스너도 붙지 않는다. */}
             {loaded && isLocal && <LocalSaveControls />}
             {loaded && <HeaderTools projectId={projectId} />}
-            <Button variant="ghost" size="sm" asChild>
-              <Link to={`/p/${projectId}/settings`}>
-                <Settings /> 설정
+            {/* 관리 도구와 계정 사이를 가른다. 설정은 아이콘만 — 이름은 aria-label·title 이 갖는다. */}
+            <div aria-hidden className="h-5 w-px bg-border" />
+            <Button variant="ghost" size="icon" asChild>
+              <Link to={`/p/${projectId}/settings`} aria-label="설정" title="설정">
+                <Settings />
               </Link>
             </Button>
             {!isLocal && <UserMenu />}

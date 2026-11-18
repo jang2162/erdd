@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -192,7 +192,12 @@ describe('HeaderTools — 모델 검사 배지와 파일 메뉴의 권한', () =
     grantEditPermission()
     renderTools()
 
-    expect(await screen.findByRole('button', { name: /모델 검사 \(\d+\)/ })).toBeInTheDocument()
+    const button = await screen.findByRole('button', { name: /모델 검사 \(\d+\)/ })
+    // 건수는 글자에 이어 붙이지 않고 warning 숫자 배지로 보인다.
+    const badge = within(button).getByTestId('model-check-count')
+    expect(badge).toHaveClass('bg-warning', 'text-white', 'rounded-full', 'tabular-nums')
+    expect(button.getAttribute('aria-label')).toBe(`모델 검사 (${badge.textContent})`)
+    expect(button).not.toHaveTextContent('(')
   })
 
   it('경고가 없으면 「모델 검사」에 건수가 붙지 않는다', async () => {
@@ -200,7 +205,8 @@ describe('HeaderTools — 모델 검사 배지와 파일 메뉴의 권한', () =
     grantEditPermission()
     renderTools()
 
-    expect(await screen.findByRole('button', { name: '모델 검사' })).toBeInTheDocument()
+    const button = await screen.findByRole('button', { name: '모델 검사' })
+    expect(within(button).queryByTestId('model-check-count')).toBeNull()
   })
 
   // ddl-import-dialog.test.tsx 의 「편집 권한이 없으면 진입점이 없다」가 여기로 왔다 —
