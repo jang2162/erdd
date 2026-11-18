@@ -181,15 +181,16 @@ export function Toolbar({ projectId }: { projectId: string }) {
       >
         <Redo2 className="size-4" />
       </Button>
-      {/* 선택이 있을 때만 나타난다 — 늘 비활성으로 자리를 차지하던 「삭제」를 대신한다. 버튼의 접근
-          이름은 「삭제」 그대로다(단축키 Delete 와 같은 동작). */}
+      {/* 테이블이 1개 이상 선택됐을 때만 나타난다. 「삭제」는 선택한 테이블을 지운다(2개 이상이면 확인
+          다이얼로그) — 컬럼이 펼쳐져 있어도 지우는 것은 테이블이다. 삭제 버튼은 흰 바탕 위에 둔다:
+          destructive 글자가 primary/10 위에서는 4.31:1 이라 4.5:1 에 못 미친다(흰 바탕 4.93, 호버 4.64). */}
       {selectedTableIds.length >= 1 && (
         <div className="flex h-8 items-center gap-1 rounded-md bg-primary/10 pr-0.5 pl-2.5 text-xs font-semibold text-primary">
           <span>{formatCount(selectedTableIds.length)}개 선택됨</span>
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="h-7 bg-card px-2 text-xs text-destructive hover:bg-background hover:text-destructive"
             onClick={onDelete}
           >
             <Trash2 /> 삭제

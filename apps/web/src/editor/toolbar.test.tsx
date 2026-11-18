@@ -228,6 +228,8 @@ describe('Toolbar', () => {
     const redo = screen.getByRole('button', { name: '다시 실행' })
     const del = screen.getByRole('button', { name: '삭제' })
     expect(redo.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // destructive 글자는 primary/10 위에서 4.5:1 에 못 미쳐 흰 바탕을 깐다.
+    expect(del).toHaveClass('bg-card', 'text-destructive')
   })
 })
 

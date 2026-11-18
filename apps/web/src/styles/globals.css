@@ -25,7 +25,7 @@
   --border: #e2e5ea;
   --input: #e2e5ea;
   --ring: #0e7a6c;
-  --key: #c89b3c; /* 키 골드 — PK·강조 전용. 경고에 쓰지 않는다(경고는 --warning) */
+  --key: #c89b3c; /* 키 골드 — PK·강조 전용, 경고는 --warning. 쓰는 자리는 styles/key-token.test.ts 가 잠근다 */
   --key-strong: #946c1a; /* PK 아이콘 획 — 흰 배경 4.75:1 */
   --warning: #b45309; /* 경고 글자·아이콘 — 흰 배경 5.02:1 */
   --warning-bg: #fef3e2;
