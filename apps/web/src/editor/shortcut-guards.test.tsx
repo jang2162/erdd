@@ -105,6 +105,41 @@ describe('단축키 가드 — 편집 패널 포커스', () => {
     expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
   })
 
+  it('패널 제목(포커스 불가 영역)을 누른 뒤 Backspace 는 펼친 컬럼을 지우지 않는다', async () => {
+    load()
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
+    renderEditor()
+
+    await userEvent.click(screen.getByRole('heading', { name: /^컬럼/ }))
+    // 포커스가 body 에 남지 않고 패널 경계로 간다 — 판정이 이 경로를 실제로 탄다.
+    expect(document.activeElement).toBe(document.querySelector('[data-editor-panel]'))
+    await userEvent.keyboard('{Backspace}')
+    await settle()
+    expect(useEditorStore.getState().model.columns['c3']).toBeDefined()
+  })
+
+  it('패널 안의 Delete/Backspace 는 기본 동작도 막는다 — WebKit 의 Backspace 뒤로 가기', () => {
+    load()
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
+    renderEditor()
+    const panel = document.querySelector<HTMLElement>('[data-editor-panel]')!
+    for (const key of ['Backspace', 'Delete']) {
+      const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      panel.dispatchEvent(ev)
+      expect(ev.defaultPrevented).toBe(true)
+    }
+    expect(useEditorStore.getState().model.columns['c3']).toBeDefined()
+  })
+
+  it('패널 경계는 포커스를 받는 박스다 — display: contents 가 아니다', () => {
+    load()
+    renderEditor()
+    const panel = document.querySelector<HTMLElement>('[data-editor-panel]')!
+    expect(panel.tabIndex).toBe(-1)
+    expect(panel).not.toHaveClass('contents')
+    expect(panel).toHaveClass('outline-none')
+  })
+
   it('포커스가 패널 밖(body)이면 캔버스에서 고른 컬럼을 Delete 로 지운다 — 기존 동작', async () => {
     load()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')

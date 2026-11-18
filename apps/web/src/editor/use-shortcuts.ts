@@ -59,9 +59,10 @@ function isMenuOpen(): boolean {
 /**
  * 포커스가 우측 편집 패널 안인가 — 그렇다면 Delete/Backspace 는 아무것도 지우지 않는다.
  *
- * 패널은 폼이다. 컬럼을 편집하려면 그 컬럼을 선택(=펼침)해야 하므로, 패널의 토글·행 버튼을 누른 뒤
- * 친 Backspace 가 선택 컬럼을 `deleteColumnCascade` 로 지우는(관계까지) 사고가 패널을 쓸 때마다 열린다.
+ * 패널은 폼이다. 컬럼을 편집하려면 그 컬럼을 선택(=펼침)해야 하므로, 패널을 누른 뒤 친 Backspace 가
+ * 선택 컬럼을 `deleteColumnCascade` 로 지우는(관계까지) 사고가 패널을 쓸 때마다 열린다.
  * 판정은 DOM 위치 하나다(`edit-panel.tsx` 의 `data-editor-panel`) — 컴포넌트별 예외 목록을 두지 않는다.
+ * 패널 경계가 포커스를 받으므로(`tabIndex={-1}`) 패널 어디를 눌러도, 어느 브라우저든 이 판정에 걸린다.
  */
 function isInEditPanel(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('[data-editor-panel]') !== null
@@ -158,7 +159,12 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
       }
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (isInEditPanel(e.target)) return
+        if (isInEditPanel(e.target)) {
+          // 지우지 않을 뿐 아니라 기본 동작도 막는다 — WebKit 은 입력란 밖의 Backspace 를 「뒤로 가기」로
+          // 처리하는 설정이 있어, 막지 않으면 패널을 누른 뒤의 Backspace 가 에디터를 떠난다.
+          e.preventDefault()
+          return
+        }
         // 메모·관계는 우측 패널 버튼과 **같은 함수·같은 summary·같은 순서**(선택을 먼저 비우고
         // mutate)를 쓴다 — 진입점이 둘이면 규칙은 하나여야 한다(설계 D2).
         // 확인 다이얼로그는 없다: 그 정책은 「테이블 2개 이상」에만 걸리고 메모·관계는 단일 선택이다.

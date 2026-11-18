@@ -77,12 +77,18 @@ function CommitInput(props: {
 
 /**
  * 우측 편집 패널. 어떤 패널(테이블·관계·메모·그룹·일괄·빈 상태)이 뜨든 `data-editor-panel` 안에 둔다 —
- * 단축키(`use-shortcuts.ts`)가 포커스가 이 안에 있으면 Delete/Backspace 를 무시하는 판정 표식이다.
- * `contents` 라 레이아웃에는 끼지 않는다.
+ * 단축키(`use-shortcuts.ts`)가 keydown 대상이 이 안이면 Delete/Backspace 를 무시하는 판정 표식이다.
+ *
+ * ⚠️ 경계 자체가 포커스를 받는다(`tabIndex={-1}`). 「패널을 누르면 포커스가 패널 안의 버튼으로 간다」는
+ * 전제는 WebKit(버튼 클릭에 포커스를 주지 않는다)과 제목·라벨·여백 클릭에서 거짓이라, 그때 포커스가
+ * body 로 남아 이어 친 Backspace 가 펼친 컬럼을 지운다. 경계가 포커스를 받으면 패널 어디를 눌러도
+ * keydown 대상이 패널 안이다. 그래서 `display: contents` 로 두면 안 된다(포커스를 못 받는다) —
+ * 패널 `aside` 를 담는 flex 박스로 두어 폭·스크롤은 `aside` 가 그대로 정한다. 경계의 포커스 링은 숨긴다
+ * (안쪽 컨트롤의 `focus-visible` 링은 그대로다).
  */
 export function EditPanel({ projectId }: { projectId: string }) {
   return (
-    <div data-editor-panel className="contents">
+    <div data-editor-panel tabIndex={-1} className="flex min-h-0 shrink-0 outline-none">
       <EditPanelBody projectId={projectId} />
     </div>
   )
