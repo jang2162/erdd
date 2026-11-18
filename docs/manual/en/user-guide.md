@@ -134,7 +134,7 @@ The **bottom bar** at the very bottom of the screen holds, from left to right: t
 
 There is a minimap at the bottom right, and you can drag and zoom the minimap itself.
 
-**To delete the selected tables, use 삭제 (Delete) on the bottom bar or press `Delete`/`Backspace`.** With one table selected it is deleted right away; with two or more, a confirmation appears first (→ [section 20](#20-selection-and-copy)). If a column is selected, the keys delete that column instead, while **삭제** on the bottom bar always deletes the tables. **After you click anywhere in the edit panel on the right** (for example, **PK**, **NN**, or a column row), the keys delete nothing until you click the canvas again.
+**To delete the selected tables, use 삭제 (Delete) on the bottom bar or press `Delete`/`Backspace`.** With one table selected it is deleted right away; with two or more, a confirmation appears first (→ [section 20](#20-selection-and-copy)). If a column is selected, the keys delete that column instead, while **삭제** on the bottom bar always deletes the tables. **After you click anywhere in the edit panel on the right** (for example, **PK**, **NN**, or a column row), the keys delete nothing until you click outside the edit panel, such as on the canvas or the table list.
 
 **How — editing tools on the bottom bar** (visible only with edit permission)
 
@@ -926,7 +926,7 @@ There are five conditions in which they do not work.
 - **When the cursor is in an input field** (`input`, `textarea`, `select`, or a focused editable area), they all yield to the browser's default behavior.
 - **When any dialog is open**, none of them work, to prevent accidentally deleting the canvas selection behind the dialog.
 - **When a menu is open** (for example, a column's **더보기** (More) menu), none of them work, for the same reason.
-- **After you click the edit panel on the right**, `Delete`/`Backspace` delete nothing until you click the canvas again. Copy, cut, and paste work as usual.
+- **After you click the edit panel on the right**, `Delete`/`Backspace` delete nothing until you click outside it, such as on the canvas or the table list. Copy, cut, and paste work as usual.
 - **With read-only permission**, only `Cmd`/`Ctrl`+`C` works, and `X`, `V`, and `Delete`/`Backspace` are ignored.
 
 **Cutting and deleting take one undo even when they remove many items at once.** All the selected tables and columns go out in a single edit, so one `Cmd`/`Ctrl`+`Z` (→ [section 4](#4-editor-basics)) brings back everything you removed. The **삭제** (Delete) button on the bottom bar is the same: all the selected tables are deleted in a single edit.

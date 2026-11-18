@@ -34,8 +34,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
   header shows the **모델 검사** (Model check) count as a badge and **설정** (Settings) as a gear icon. The
   edit panel lists columns as compact rows that expand when selected, with move and delete in a **더보기**
   (More) menu, and shows **테이블 추가** (Add table) and shortcuts when nothing is selected. After a click in
-  the edit panel, `Delete` and `Backspace` delete nothing until you click the canvas again, and they do
-  nothing while a menu is open.
+  the edit panel, `Delete` and `Backspace` delete nothing until you click outside the panel (such as the
+  canvas or the table list), and they do nothing while a menu is open.
 - `@erdd/cli` depends on `@dagrejs/dagre`.
 - **Breaking:** All project files now live in one `.erdd/` directory. `erdd.config.yaml` moved to
   `.erdd/config.yaml`, the model files in `erdd/` moved to `.erdd/model/`, and the state files that were
