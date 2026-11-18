@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
@@ -55,5 +56,26 @@ describe('BottomBar', () => {
     expect(screen.getByRole('combobox', { name: '뷰 전환' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '물리명' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '화면에 맞춤' })).toBeInTheDocument()
+  })
+
+  it('표시 모드는 세그먼트 그룹이고 현재 값만 aria-pressed 다', async () => {
+    useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
+    renderBar()
+
+    const group = screen.getByRole('group', { name: '표시 모드' })
+    expect(group).toHaveClass('bg-secondary')
+    const pressed = () =>
+      ['논리명', '물리명', '혼합'].filter(
+        (n) => screen.getByRole('button', { name: n }).getAttribute('aria-pressed') === 'true',
+      )
+    const initial = useEditorStore.getState().viewMode
+    expect(pressed()).toEqual([{ logical: '논리명', physical: '물리명', mixed: '혼합' }[initial]])
+
+    await userEvent.click(screen.getByRole('button', { name: '물리명' }))
+    expect(useEditorStore.getState().viewMode).toBe('physical')
+    expect(pressed()).toEqual(['물리명'])
+    expect(screen.getByRole('button', { name: '물리명' })).toHaveClass('bg-card', 'text-primary')
+    expect(screen.getByRole('button', { name: '논리명' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: '논리명' })).not.toHaveClass('bg-card')
   })
 })

@@ -18,6 +18,7 @@ import { sizeModeOf } from './group-nodes.js'
 import { BulkDeleteDialog } from './bulk-panel.js'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { formatCount } from '@/lib/format'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -172,14 +173,6 @@ export function Toolbar({ projectId }: { projectId: string }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={selectedTableIds.length === 0}
-        onClick={onDelete}
-      >
-        <Trash2 /> 삭제
-      </Button>
       <BulkDeleteDialog
         projectId={projectId}
         ids={selectedTableIds}
@@ -207,6 +200,21 @@ export function Toolbar({ projectId }: { projectId: string }) {
       >
         <Redo2 className="size-4" />
       </Button>
+      {/* 선택이 있을 때만 나타난다 — 늘 비활성으로 자리를 차지하던 「삭제」를 대신한다. 버튼의 접근
+          이름은 「삭제」 그대로다(단축키 Delete 와 같은 동작). */}
+      {selectedTableIds.length >= 1 && (
+        <div className="flex h-8 items-center gap-1 rounded-md bg-primary/10 pr-0.5 pl-2.5 text-xs font-semibold text-primary">
+          <span>{formatCount(selectedTableIds.length)}개 선택됨</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={onDelete}
+          >
+            <Trash2 /> 삭제
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
