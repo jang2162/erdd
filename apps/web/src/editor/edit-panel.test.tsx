@@ -1086,6 +1086,9 @@ describe('EditPanel — 컬럼 압축 행', () => {
       .getAllByRole('button', { name: /더보기$/ })
       .map((b) => b.getAttribute('aria-label'))
     expect(names).toEqual(['MBR_NO 더보기', 'MBR_NM 더보기', 'GRD_CD 더보기'])
+    // 화면에는 아이콘뿐이라 툴팁이 매뉴얼이 인용하는 「더보기」 다.
+    for (const b of screen.getAllByRole('button', { name: /더보기$/ }))
+      expect(b).toHaveAttribute('title', '더보기')
     cleanup()
     useEditorStore.getState().setViewMode('logical')
     renderPanel()

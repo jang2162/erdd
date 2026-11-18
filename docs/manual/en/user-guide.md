@@ -120,7 +120,7 @@ A Viewer can enter the editor, but the bottom bar shows only a **읽기 전용**
 
 **Where** — `/p/:projectId`. The left of the header shows the logo and the ERDD version. The right shows, in order: the avatars of connected users → **버전** (Versions) → **사전·리소스** (Dictionaries & resources) → **모델 검사** (Model check) → **파일** (File) → a divider → the gear icon (**설정**, Settings) → the user menu. **사전·리소스** opens a menu with **도메인** (Domains), **단어·용어 사전** (Word and term dictionary), **커스텀 항목** (Custom fields), and **공용 리소스** (Shared resources). **파일** opens a menu with **DDL·DBML 가져오기** (Import DDL/DBML) and **내보내기** (Export).
 
-The **bottom bar** at the very bottom of the screen holds, from left to right: the editing tools (**테이블 추가** Add table, **메모** Note, **자동 정렬** Auto layout) → undo/redo → **N개 선택됨 · 삭제** (N selected · Delete), only while tables are selected → **뷰 전환** (Switch view) → the view mode (**논리명** Logical, **물리명** Physical, **혼합** Mixed) → and at the far right, zoom (zoom out, zoom level, zoom in, **화면에 맞춤** Fit to screen).
+The **bottom bar** at the very bottom of the screen holds, from left to right: the editing tools (**테이블 추가** Add table, **메모** Note, **자동 정렬** Auto layout) → undo/redo → **N개 선택됨** (N selected) followed by **삭제** (Delete), only while tables are selected → **뷰 전환** (Switch view) → the view mode (**논리명** Logical, **물리명** Physical, **혼합** Mixed) → and at the far right, zoom (zoom out, zoom level, zoom in, **화면에 맞춤** Fit to screen).
 
 **How — canvas**
 
@@ -134,7 +134,7 @@ The **bottom bar** at the very bottom of the screen holds, from left to right: t
 
 There is a minimap at the bottom right, and you can drag and zoom the minimap itself.
 
-**The only way to delete a table is the 삭제 (Delete) button on the bottom bar.** If you select a node on the canvas and press `Backspace`, the node disappears from the screen, but this is not saved. When you reopen the screen or another edit arrives, it comes back. Always use **삭제** on the bottom bar to delete.
+**To delete the selected tables, use 삭제 (Delete) on the bottom bar or press `Delete`/`Backspace`.** With one table selected it is deleted right away; with two or more, a confirmation appears first (→ [section 20](#20-selection-and-copy)). If a column is selected, the keys delete that column instead, while **삭제** on the bottom bar always deletes the tables. **While the focus is in the edit panel on the right** (for example, right after you click **PK**, **NN**, or a column row), the keys delete nothing.
 
 **How — editing tools on the bottom bar** (visible only with edit permission)
 
@@ -143,7 +143,7 @@ There is a minimap at the bottom right, and you can drag and zoom the minimap it
 | **테이블 추가** (Add table) | Creates a new table at the center of the screen and selects it | — |
 | **메모** (Note) | Creates a note at the center of the screen | You are in a group view |
 | **자동 정렬** (Auto layout) | Opens a menu of four ways to rearrange the visible tables (below) | Fewer than 2 tables are visible |
-| **삭제** (Delete) | Appears after undo/redo as **N개 선택됨 · 삭제** (N selected · Delete) only while tables are selected. Deletes the selected tables (all of them, if several) together with their columns, indexes, and relationships | — (hidden when no table is selected) |
+| **삭제** (Delete) | Appears after undo/redo, next to **N개 선택됨** (N selected), only while tables are selected. Deletes the selected tables (all of them, if several) together with their columns, indexes, and relationships | — (hidden when no table is selected) |
 | **실행 취소** (Undo) / **다시 실행** (Redo) | Reverts the last edit, or reapplies an undone edit | There is nothing to undo or redo |
 
 Shortcuts are `Cmd/Ctrl + Z` (undo) and `Cmd/Ctrl + Shift + Z` (redo). The shortcuts for selecting, copying, pasting, and deleting are in [section 20](#20-selection-and-copy). None of them work **while the cursor is in an input field or text area, or while a dialog is open**. In those cases they yield to the browser's default behavior.
@@ -181,7 +181,7 @@ To arrange tables by business grouping (for example, an agent's suggestion), use
 
 **How — table** — Type directly into **테이블 물리명** (Table physical name), or use ↑ (**물리명 채우기**, Fill physical name) in the logical name field to build the physical name from the logical name. Enter the business name in **논리명** (Logical name). If the physical name was empty, it is generated at that point. Conversely, ↓ (**논리명 채우기**, Fill logical name) in the physical name field builds the logical name from the physical name. **The arrow fills the field opposite the one you click** (clicking the arrow in the physical name field changes the logical name). It works from the value you are typing right now. You do not need to finish and click elsewhere. Clicking the arrow right away uses what you typed. Use the **소속 그룹** (Group) drop-down to put the table in a group (the default is **미분류**, Ungrouped). If custom fields are defined, a **커스텀 항목** (Custom fields) box follows (→ [section 11](#11-custom-fields)). A new table gets only a placeholder logical name such as 「테이블1」 (Table1), and its physical name is empty. When you change the logical name to a business name, the dictionary generates the physical name.
 
-**How — column list** — **컬럼** (Columns) shows the column count, and each column is a compact row: a mark, the name in the current view mode, the type, and a **더보기** (More) button. The mark is a key icon for a PK, a warning triangle for a column with warnings, and a link icon for an FK (the child side of a relationship). A PK keeps its key icon even with warnings. Click a row to expand its edit form below it. **The expanded rows are the selected columns**: selecting a column on the canvas expands it here, and clicking a row here selects that column on the canvas. `Cmd`/`Ctrl`+click and `Shift`+click work as on the canvas (→ [section 20](#20-selection-and-copy)).
+**How — column list** — **컬럼** (Columns) shows the column count, and each column is a compact row: a mark, the name in the current view mode, the type, and a ⋯ button (tooltip **더보기**, More). The mark is a key icon for a PK, a warning triangle for a column with warnings, and a link icon for an FK (the child side of a relationship). A PK keeps its key icon even with warnings. Click a row to expand its edit form below it. **The expanded rows are the selected columns**: selecting a column on the canvas expands it here, and clicking a row here selects that column on the canvas. `Cmd`/`Ctrl`+click and `Shift`+click work as on the canvas (→ [section 20](#20-selection-and-copy)).
 
 **How — columns**
 
@@ -921,10 +921,12 @@ When two or more tables are selected, the column selection is emptied, because c
 | `Cmd`/`Ctrl` + `V` | Paste |
 | `Delete` / `Backspace` | Delete |
 
-There are three conditions in which they do not work.
+There are five conditions in which they do not work.
 
 - **When the cursor is in an input field** (`input`, `textarea`, `select`, or a focused editable area), they all yield to the browser's default behavior.
 - **When any dialog is open**, none of them work, to prevent accidentally deleting the canvas selection behind the dialog.
+- **When a menu is open** (for example, a column's **더보기** (More) menu), none of them work, for the same reason.
+- **While the focus is in the edit panel on the right**, `Delete`/`Backspace` delete nothing. Copy, cut, and paste work as usual.
 - **With read-only permission**, only `Cmd`/`Ctrl`+`C` works, and `X`, `V`, and `Delete`/`Backspace` are ignored.
 
 **Cutting and deleting take one undo even when they remove many items at once.** All the selected tables and columns go out in a single edit, so one `Cmd`/`Ctrl`+`Z` (→ [section 4](#4-editor-basics)) brings back everything you removed. The **삭제** (Delete) button on the bottom bar is the same: all the selected tables are deleted in a single edit.

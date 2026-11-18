@@ -373,6 +373,7 @@ function ColumnRow(props: {
                 variant="ghost"
                 className="size-7 shrink-0 text-muted-foreground"
                 aria-label={`${columnDisplayName(c, props.viewMode) || '이름 없는 컬럼'} 더보기`}
+                title="더보기"
               >
                 <MoreHorizontal className="size-4" />
               </Button>
