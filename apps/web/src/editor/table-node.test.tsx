@@ -114,6 +114,26 @@ describe('TableNode — 키·경고·NN·그룹 표시', () => {
     expect(screen.getByText('MBR_NO').closest('li')).not.toHaveClass('bg-warning-bg')
   })
 
+  it('PK 행에 경고가 있으면 키 아이콘을 지키고 경고는 행 배경과 칸 이름으로 전한다', () => {
+    renderNode({ ...DATA, viewMode: 'physical', columnWarnings: { c1: [warn('c1')] } })
+    const row = screen.getByText('MBR_NO').closest('li')!
+    expect(row).toHaveClass('bg-warning-bg')
+    expect(screen.getByLabelText('기본 키')).toHaveClass('text-key-strong')
+    const mark = screen.getByLabelText(/^컬럼 경고 1건/)
+    expect(mark.contains(screen.getByLabelText('기본 키'))).toBe(true)
+  })
+
+  it('FK 행에 경고가 있으면 경고 아이콘이 앞선다', () => {
+    renderNode({
+      ...DATA,
+      viewMode: 'physical',
+      fkColumnIds: ['c2'],
+      columnWarnings: { c2: [warn('c2')] },
+    })
+    expect(screen.queryByLabelText('외래 키')).toBeNull()
+    expect(screen.getByLabelText(/^컬럼 경고 1건/).querySelector('svg')).toHaveClass('text-warning')
+  })
+
   it('테이블 경고 배지는 warning 알약이고 11px 이상이다', () => {
     renderNode({ ...DATA, viewMode: 'physical', tableWarnings: [warn('c2')] })
     const badge = screen.getByLabelText(/^경고 1건/)

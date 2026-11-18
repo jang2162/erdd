@@ -21,8 +21,13 @@ export function foreignKeyColumnIds(model: ProjectModel): Set<string> {
 }
 
 /**
- * 컬럼 행 맨 앞 칸(16px)의 표시. 한 칸에 하나만 그린다 — 경고 > PK > FK 순이다.
- * 경고가 앞서는 것은 고칠 일이 있다는 신호가 가장 급해서다. PK 는 이름 굵기로도 드러난다(호출자).
+ * 컬럼 행 맨 앞 칸(16px)의 표시. 한 칸에 아이콘 하나만 그린다 — PK > 경고 > FK 순이다.
+ *
+ * - PK 가 경고보다 앞선다. 사전에 없는 단어 경고(`unknown-word`)는 PK 에도 흔해서, 경고가 앞서면
+ *   실제 프로젝트에서 키 아이콘이 거의 다 사라진다. PK 행의 경고는 행 배경(호출자)과 이 칸의
+ *   `title`·「컬럼 경고 N건」 이름으로 전한다.
+ * - 경고가 FK 보다 앞선다 — 고칠 일이 있다는 신호가 더 급하다. FK 는 관계선이 붙는 자리로도 보인다.
+ *
  * 노드(`table-node.tsx`)와 편집 패널의 압축 행이 같은 규칙을 쓴다.
  */
 export function ColumnMark({
@@ -34,20 +39,23 @@ export function ColumnMark({
   isFk: boolean
   warnings: readonly Warning[]
 }) {
-  let mark = null
+  let icon = null
+  if (column.isPk) {
+    icon = <KeyRound className="size-[13px] text-key-strong" aria-label="기본 키" />
+  } else if (warnings.length > 0) {
+    icon = <AlertTriangle className="size-[13px] text-warning" />
+  } else if (isFk) {
+    icon = <Link className="size-[13px] text-primary" aria-label="외래 키" />
+  }
   if (warnings.length > 0) {
     const text = warnings.map((w) => w.message).join('\n')
-    mark = (
+    icon = (
       <span title={text} aria-label={`컬럼 경고 ${formatCount(warnings.length)}건: ${text}`}>
-        <AlertTriangle className="size-[13px] text-warning" />
+        {icon}
       </span>
     )
-  } else if (column.isPk) {
-    mark = <KeyRound className="size-[13px] text-key-strong" aria-label="기본 키" />
-  } else if (isFk) {
-    mark = <Link className="size-[13px] text-primary" aria-label="외래 키" />
   }
-  return <span className="flex w-4 shrink-0 items-center justify-center">{mark}</span>
+  return <span className="flex w-4 shrink-0 items-center justify-center">{icon}</span>
 }
 
 /** 컬럼 이름 칸. 보기 방식에 따라 논리명·물리명(mono)·혼합(물리명 mono + 논리명 muted)이다. */

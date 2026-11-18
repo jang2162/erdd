@@ -98,7 +98,7 @@ describe('EditPanel', () => {
     })
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1') // t1은 컬럼 c1 하나뿐
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace') // t1은 컬럼 c1 하나뿐
     renderPanel()
     expect(screen.getByLabelText('타입') as HTMLInputElement).toBeEnabled()
 
@@ -129,7 +129,7 @@ describe('EditPanel', () => {
     }
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1') // t1은 컬럼 c1 하나뿐
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace') // t1은 컬럼 c1 하나뿐
     renderPanel()
     // selector: 'input' — 「논리명 채우기」 버튼의 aria-label도 /논리명/에 매치해 인덱스가 밀리므로 input만 취한다.
     const logicalInputs = screen.getAllByLabelText(/논리명/, { selector: 'input' }) // [0] 테이블, [1] 컬럼
@@ -162,7 +162,7 @@ describe('EditPanel', () => {
     }
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1')
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
     renderPanel()
     // selector: 'input' — 「논리명 채우기」 버튼의 aria-label도 /논리명/에 매치해 인덱스가 밀리므로 input만 취한다.
     const logicalInputs = screen.getAllByLabelText(/논리명/, { selector: 'input' })
@@ -191,7 +191,7 @@ describe('EditPanel', () => {
     m = { ...m, columns: { ...m.columns, c1: { ...m.columns['c1']!, domainId: 'd2' } } }
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1')
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
     renderPanel()
     expect(screen.getByLabelText('타입')).toBeDisabled()
 
@@ -219,7 +219,7 @@ describe('EditPanel', () => {
     })
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1') // t1은 컬럼 c1 하나뿐
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace') // t1은 컬럼 c1 하나뿐
     renderPanel()
     await userEvent.click(screen.getByLabelText('개인정보여부'))
     await waitFor(() => {
@@ -412,7 +412,7 @@ describe('EditPanel', () => {
     useEditorStore
       .getState()
       .setLoaded(buildSampleModel(), 1, '018f6b0e-0000-7000-8000-0000000000aa')
-    useEditorStore.getState().select('t1')
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
     // grantEditPermission을 부르지 않는다 — Viewer 상태.
     renderPanel()
 
@@ -432,8 +432,10 @@ describe('EditPanel', () => {
 
     expect(screen.getByLabelText('소속 그룹')).toBeDisabled()
     expect(screen.getByLabelText('도메인')).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: 'PK' })).toBeDisabled()
-    expect(screen.getByRole('checkbox', { name: 'NN' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'PK' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'NN' })).toBeDisabled()
+    // 읽기 전용에는 더보기(위로·아래로·컬럼 삭제) 버튼 자체가 없다.
+    expect(screen.queryByRole('button', { name: '더보기' })).toBeNull()
   })
 
   it('컬럼 행은 물리명 입력이 논리명 입력보다 앞에 온다', () => {
@@ -441,7 +443,7 @@ describe('EditPanel', () => {
       .getState()
       .setLoaded(buildSampleModel(), 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1') // t1은 컬럼 c1 하나뿐
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace') // t1은 컬럼 c1 하나뿐
     renderPanel()
     // selector: 'input' — 「논리명 채우기」 버튼의 aria-label도 정규식에 매치해
     // 인덱스가 밀리므로 input만 취한다(기존 두 테스트와 같은 이유).
@@ -474,7 +476,7 @@ describe('EditPanel', () => {
     }
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1')
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
     renderPanel()
     const colPhysical = screen.getAllByLabelText(/물리명/, { selector: 'input' })[1]!
     await userEvent.type(colPhysical, 'MBR')
@@ -503,7 +505,7 @@ describe('EditPanel', () => {
     }
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1')
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
     renderPanel()
     await userEvent.type(screen.getAllByLabelText(/물리명/, { selector: 'input' })[1]!, 'MBR')
     await userEvent.tab()
@@ -535,7 +537,7 @@ describe('EditPanel', () => {
     }
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t1')
+    useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
     renderPanel()
     const card = screen.getByLabelText('논리명', { selector: '#col-c1-logical' }).closest('li')!
     await userEvent.click(within(card).getByRole('button', { name: '논리명 채우기' }))
@@ -612,7 +614,7 @@ describe('EditPanel', () => {
     })
     useEditorStore.getState().setLoaded(m, 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t2')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     const card = screen.getByLabelText('논리명', { selector: '#col-c3-logical' }).closest('li')!
     expect(within(card).getByRole('button', { name: '용어 등록' })).toBeDisabled()
@@ -626,7 +628,7 @@ describe('EditPanel', () => {
       .getState()
       .setLoaded(buildSampleModel(), 1, '018f6b0e-0000-7000-8000-0000000000aa')
     grantEditPermission()
-    useEditorStore.getState().select('t2')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     const card = screen.getByLabelText('논리명', { selector: '#col-c3-logical' }).closest('li')!
     await userEvent.click(within(card).getByRole('button', { name: '용어 등록' }))
@@ -688,7 +690,8 @@ function loadForDomainRule(over: {
   }
   useEditorStore.getState().setLoaded(m, 1, PROJECT)
   grantEditPermission()
-  useEditorStore.getState().select('t1')
+  // 상세 폼은 펼친(=선택된) 컬럼에만 있다.
+  useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
 }
 
 describe('EditPanel 용어 등록', () => {
@@ -703,7 +706,7 @@ describe('EditPanel 용어 등록', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
     grantEditPermission()
-    useEditorStore.getState().select('t2')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
     const card = input.closest('li')!
@@ -726,7 +729,7 @@ describe('EditPanel 용어 등록', () => {
     })
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
     grantEditPermission()
-    useEditorStore.getState().select('t2')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
     const card = input.closest('li')!
@@ -753,7 +756,7 @@ describe('EditPanel 용어 등록', () => {
     })
     useEditorStore.getState().setLoaded(m, 1, PROJECT)
     grantEditPermission()
-    useEditorStore.getState().select('t2')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
     expect(within(c3Card()).getByRole('button', { name: '용어 등록' })).toBeEnabled()
@@ -767,7 +770,7 @@ describe('EditPanel 용어 등록', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
     grantEditPermission()
-    useEditorStore.getState().select('t2')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
     await userEvent.click(input)
@@ -785,7 +788,7 @@ describe('EditPanel 용어 등록', () => {
     })
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
     grantEditPermission()
-    useEditorStore.getState().select('t2')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     // vi.spyOn 은 이미 spy 된 함수를 다시 감싸면 같은 spy 를 돌려주므로 앞선 케이스의 호출이 남는다.
     success.mockClear()
@@ -915,5 +918,197 @@ describe('EditPanel — 테이블 물리명 미리보기', () => {
     renderPanel()
     await screen.findByText('물리 → TB_MBR_MBR')
     expect(screen.queryByText(/^논리 → /)).not.toBeInTheDocument()
+  })
+})
+
+describe('EditPanel — 컬럼 압축 행', () => {
+  const PROJECT = '018f6b0e-0000-7000-8000-0000000000aa'
+  // t2 의 컬럼: c2 회원번호/MBR_NO(PK, order 0), c3 회원명/MBR_NM(order 1), c4 등급코드/GRD_CD(FK, order 2).
+  function load(opts: { edit?: boolean } = {}) {
+    useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
+    if (opts.edit !== false) grantEditPermission()
+    useEditorStore.getState().setViewMode('physical')
+  }
+  /** 컬럼 행의 펼침 버튼. 접근 이름에 이름이 들어 있다. */
+  const rowButton = (name: string) => screen.getByRole('button', { name: new RegExp(name) })
+  const rowOf = (name: string) => rowButton(name).closest('li')!
+
+  it('펼침은 store 의 컬럼 선택이다 — 캔버스에서 고른 컬럼만 상세 폼을 연다', () => {
+    load()
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
+    renderPanel()
+
+    expect(rowButton('MBR_NM')).toHaveAttribute('aria-expanded', 'true')
+    expect(rowButton('MBR_NO')).toHaveAttribute('aria-expanded', 'false')
+    expect(document.querySelector('#col-c3-logical')).not.toBeNull()
+    expect(document.querySelector('#col-c2-logical')).toBeNull()
+    expect(document.querySelector('#col-c4-logical')).toBeNull()
+  })
+
+  it('테이블만 고르면 컬럼이 전부 접힌 압축 행이다', () => {
+    load()
+    useEditorStore.getState().select('t2')
+    renderPanel()
+
+    for (const n of ['MBR_NO', 'MBR_NM', 'GRD_CD'])
+      expect(rowButton(n)).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('타입')).toBeNull()
+  })
+
+  it('행 클릭은 캔버스 컬럼 클릭과 같은 선택 규약이다(replace · Cmd 토글 · Shift 범위)', async () => {
+    load()
+    useEditorStore.getState().select('t2')
+    renderPanel()
+    const user = userEvent.setup()
+
+    await user.click(rowButton('MBR_NO'))
+    expect(useEditorStore.getState().selectedColumnIds).toEqual(['c2'])
+    expect(rowButton('MBR_NO')).toHaveAttribute('aria-expanded', 'true')
+
+    await user.keyboard('{Meta>}')
+    await user.click(rowButton('GRD_CD'))
+    await user.keyboard('{/Meta}')
+    expect(useEditorStore.getState().selectedColumnIds).toEqual(['c2', 'c4'])
+
+    await user.click(rowButton('MBR_NO'))
+    expect(useEditorStore.getState().selectedColumnIds).toEqual(['c2'])
+    await user.keyboard('{Shift>}')
+    await user.click(rowButton('GRD_CD'))
+    await user.keyboard('{/Shift}')
+    expect(useEditorStore.getState().selectedColumnIds).toEqual(['c2', 'c3', 'c4'])
+    // 테이블 선택은 그대로다.
+    expect(useEditorStore.getState().selectedTableIds).toEqual(['t2'])
+  })
+
+  it('「컬럼 추가」로 만든 컬럼은 바로 선택되어 펼쳐진다', async () => {
+    mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
+    load()
+    useEditorStore.getState().select('t2')
+    renderPanel()
+
+    await userEvent.click(screen.getByRole('button', { name: '컬럼 추가' }))
+    const [id] = useEditorStore.getState().selectedColumnIds
+    expect(id).toBeDefined()
+    expect(useEditorStore.getState().model.columns[id!]?.tableId).toBe('t2')
+    expect(document.querySelector(`#col-${id}-logical`)).not.toBeNull()
+  })
+
+  it('행 표시 칸 — PK 는 기본 키, 관계의 자식 쪽은 외래 키 아이콘이다', () => {
+    load()
+    // c4(등급코드)에는 사전·구분자 경고가 붙어 경고 아이콘이 FK 보다 앞선다 — 경고가 없는 모양으로 바꾼다.
+    const m = useEditorStore.getState().model
+    const word = (id: string, logicalName: string, abbreviation: string) => ({
+      id,
+      logicalName,
+      abbreviation,
+      englishName: null,
+      description: null,
+      origin: null,
+    })
+    useEditorStore.getState().setLoaded(
+      {
+        ...m,
+        words: { ...m.words, wg: word('wg', '등급', 'GRD'), wc: word('wc', '코드', 'CD') },
+        // 논리명 구분자 규칙도 맞춘다(「단어 구분자가 없습니다」 경고).
+        columns: { ...m.columns, c4: { ...m.columns['c4']!, logicalName: '등급_코드' } },
+      },
+      1,
+      PROJECT,
+    )
+    useEditorStore.getState().select('t2')
+    renderPanel()
+
+    expect(within(rowOf('MBR_NO')).getByLabelText('기본 키')).toHaveClass('text-key-strong')
+    expect(within(rowOf('GRD_CD')).getByLabelText('외래 키')).toHaveClass('text-primary')
+    expect(within(rowOf('MBR_NM')).queryByLabelText(/기본 키|외래 키/)).toBeNull()
+  })
+
+  it('부모 쪽 PK 컬럼에는 외래 키 아이콘이 없다', () => {
+    load()
+    useEditorStore.getState().select('t1')
+    renderPanel()
+
+    expect(within(rowOf('GRD_CD')).getByLabelText('기본 키')).toBeInTheDocument()
+    expect(screen.queryByLabelText('외래 키')).toBeNull()
+  })
+
+  it('이름은 표시 모드를 따른다', () => {
+    load()
+    useEditorStore.getState().setViewMode('logical')
+    useEditorStore.getState().select('t2')
+    renderPanel()
+
+    expect(rowButton('회원명')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /MBR_NM/ })).toBeNull()
+  })
+
+  it('더보기 메뉴의 위로·아래로가 순서를 바꾸고, 끝에서는 비활성이다', async () => {
+    mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
+    load()
+    useEditorStore.getState().select('t2')
+    renderPanel()
+    const order = () =>
+      Object.values(useEditorStore.getState().model.columns)
+        .filter((c) => c.tableId === 't2')
+        .sort((a, b) => a.order - b.order)
+        .map((c) => c.id)
+
+    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: '더보기' }))
+    expect(screen.getByRole('menuitem', { name: '위로' })).toHaveAttribute('data-disabled')
+    expect(screen.getByRole('menuitem', { name: '아래로' })).not.toHaveAttribute('data-disabled')
+    await userEvent.keyboard('{Escape}')
+
+    await userEvent.click(within(rowOf('GRD_CD')).getByRole('button', { name: '더보기' }))
+    expect(screen.getByRole('menuitem', { name: '아래로' })).toHaveAttribute('data-disabled')
+    await userEvent.click(screen.getByRole('menuitem', { name: '위로' }))
+    await waitFor(() => expect(order()).toEqual(['c2', 'c4', 'c3']))
+
+    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: '더보기' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '아래로' }))
+    await waitFor(() => expect(order()).toEqual(['c4', 'c2', 'c3']))
+  })
+
+  it('더보기 메뉴의 「컬럼 삭제」가 그 컬럼을 지운다', async () => {
+    mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
+    load()
+    useEditorStore.getState().select('t2')
+    renderPanel()
+
+    await userEvent.click(within(rowOf('MBR_NM')).getByRole('button', { name: '더보기' }))
+    const del = screen.getByRole('menuitem', { name: '컬럼 삭제' })
+    expect(del).toHaveAttribute('data-variant', 'destructive')
+    await userEvent.click(del)
+    await waitFor(() => expect(useEditorStore.getState().model.columns['c3']).toBeUndefined())
+    expect(useEditorStore.getState().model.columns['c2']).toBeDefined()
+  })
+
+  it('읽기 전용이면 더보기 버튼이 없고, 행은 펼칠 수 있다', async () => {
+    load({ edit: false })
+    useEditorStore.getState().select('t2')
+    renderPanel()
+
+    expect(screen.queryByRole('button', { name: '더보기' })).toBeNull()
+    await userEvent.click(rowButton('MBR_NM'))
+    expect(useEditorStore.getState().selectedColumnIds).toEqual(['c3'])
+    expect(screen.getByDisplayValue('회원명')).toHaveAttribute('readonly')
+  })
+
+  it('PK·NN 은 aria-pressed 토글 버튼이고 누르면 컬럼이 바뀐다', async () => {
+    mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
+    load()
+    useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
+    renderPanel()
+
+    const pk = screen.getByRole('button', { name: 'PK' })
+    const nn = screen.getByRole('button', { name: 'NN' })
+    expect(pk).toHaveAttribute('aria-pressed', 'false')
+    expect(nn).toHaveAttribute('aria-pressed', 'true')
+    expect(nn).toHaveClass('bg-primary', 'text-primary-foreground')
+    expect(pk).not.toHaveClass('bg-primary')
+
+    await userEvent.click(pk)
+    await waitFor(() => expect(useEditorStore.getState().model.columns['c3']!.isPk).toBe(true))
+    await userEvent.click(nn)
+    await waitFor(() => expect(useEditorStore.getState().model.columns['c3']!.nullable).toBe(true))
   })
 })

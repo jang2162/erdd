@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type Ref } from 'react'
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   composeTableLogicalName,
@@ -14,7 +14,7 @@ import {
   type ProjectModel,
   type Warning,
 } from '@erdd/core'
-import { primaryTableId, useEditorStore } from './store.js'
+import { primaryTableId, useEditorStore, type ViewMode } from './store.js'
 import { useModelMutation } from './use-model.js'
 import { newId } from './uid.js'
 import { updateTable } from './model-edits.js'
@@ -36,10 +36,19 @@ import { GroupPanel } from './group-panel.js'
 import { IndexSection } from './index-section.js'
 import { WarningBadge } from './warning-badge.js'
 import { CustomFieldsSection } from './custom-fields-section.js'
+import { ColumnLabel, ColumnMark, foreignKeyColumnIds } from './column-marks.js'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { FieldLabel } from '@/components/field-label'
 import { cn } from '@/lib/utils'
+import { formatCount } from '@/lib/format'
 
 /** blur 시 값이 바뀌었으면 producer로 커밋하는 제어 인풋. */
 function CommitInput(props: {
@@ -74,6 +83,8 @@ export function EditPanel({ projectId }: { projectId: string }) {
   const selectedRelationshipId = useEditorStore((s) => s.selectedRelationshipId)
   const selectedNoteId = useEditorStore((s) => s.selectedNoteId)
   const selectedGroupId = useEditorStore((s) => s.selectedGroupId)
+  const selectColumn = useEditorStore((s) => s.selectColumn)
+  const viewMode = useEditorStore((s) => s.viewMode)
   const mutate = useModelMutation(projectId)
   const namingRules = useEditorStore((s) => s.namingRules)
   const dialects = useEditorStore((s) => s.dialects)
@@ -84,6 +95,8 @@ export function EditPanel({ projectId }: { projectId: string }) {
   )
   const tableFields = useMemo(() => customFieldsFor(model, 'table'), [model])
   const columnFields = useMemo(() => customFieldsFor(model, 'column'), [model])
+  // 노드와 같은 규칙(관계의 자식 쪽 컬럼)이다 — column-marks.tsx 한 곳이 정한다.
+  const fkIds = useMemo(() => foreignKeyColumnIds(model), [model])
   const selectedRowRef = useRef<HTMLLIElement | null>(null)
   const firstSelectedColumnId = selectedColumnIds[0]
   useEffect(() => {
@@ -179,21 +192,30 @@ export function EditPanel({ projectId }: { projectId: string }) {
       </div>
 
       <div className="mt-6 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">컬럼</h3>
+        <h3 className="text-sm font-semibold">
+          컬럼{' '}
+          <span className="ml-1 text-xs font-normal text-muted-foreground">
+            {formatCount(columns.length)}
+          </span>
+        </h3>
         {canEdit && (
           <Button
             size="sm"
             variant="outline"
-            onClick={() =>
-              void mutate((m) => addColumn(m, tid, { id: newId() }), { summary: '컬럼 추가' })
-            }
+            onClick={() => {
+              const id = newId()
+              void mutate((m) => addColumn(m, tid, { id }), { summary: '컬럼 추가' })
+              // 만든 컬럼은 바로 선택(=펼침)한다 — 이름을 곧바로 칠 수 있게. 테이블 추가가 select 하는 것과
+              // 같은 순서(낙관적 반영 직후)다.
+              selectColumn(tid, id, 'replace')
+            }}
           >
             <Plus /> 컬럼 추가
           </Button>
         )}
       </div>
 
-      <ul className="mt-2 grid gap-3">
+      <ul className="mt-2 grid gap-1">
         {columns.map((c, i) => {
           /**
            * 컬럼 이름 갱신 규칙. 대상별 규칙을 담는 자리이므로 「논리명이 용어와 완전일치하면
@@ -220,6 +242,9 @@ export function EditPanel({ projectId }: { projectId: string }) {
               canEdit={canEdit}
               domains={Object.values(model.domains)}
               selected={selectedColumnIds.includes(c.id)}
+              isFk={fkIds.has(c.id)}
+              viewMode={viewMode}
+              onSelect={(mode) => selectColumn(tid, c.id, mode)}
               rowRef={c.id === firstSelectedColumnId ? selectedRowRef : undefined}
               warnings={warnings.filter((w) => w.scope === 'column' && w.entityId === c.id)}
               onPatch={(patch) => void mutate((m) => updateColumn(m, c.id, patch))}
@@ -288,7 +313,12 @@ function ColumnRow(props: {
   warnings: Warning[]
   domains: Domain[]
   canEdit: boolean
+  /** 펼침 여부. store 의 `selectedColumnIds` 에 있으면 펼친다 — 선택의 진실 원본은 하나다. */
   selected: boolean
+  isFk: boolean
+  viewMode: ViewMode
+  /** 캔버스 컬럼 클릭과 같은 store 액션(`selectColumn`)으로 고른다. */
+  onSelect: (mode: 'replace' | 'toggle' | 'range') => void
   rowRef?: Ref<HTMLLIElement>
   projectId: string
   onPatch: (patch: Partial<Omit<Column, 'id' | 'tableId'>>) => void
@@ -301,26 +331,75 @@ function ColumnRow(props: {
   onCustomChange: (fieldId: string, value: string) => void
 }) {
   const { column: c, canEdit } = props
+  return (
+    <li aria-selected={props.selected} ref={props.rowRef}>
+      {/* 압축 행: [표시 칸] [이름] [타입] [더보기]. 펼침은 store 선택을 그대로 비춘다. */}
+      <div
+        className={cn(
+          'flex min-h-9 items-center gap-1.5 rounded-md px-1.5 hover:bg-secondary',
+          props.selected && 'rounded-b-none bg-primary/10 hover:bg-primary/10',
+        )}
+      >
+        <button
+          type="button"
+          aria-expanded={props.selected}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          onClick={(e) => {
+            const mode = e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'replace'
+            props.onSelect(mode)
+          }}
+        >
+          <ColumnMark column={c} isFk={props.isFk} warnings={props.warnings} />
+          <ColumnLabel
+            column={c}
+            viewMode={props.viewMode}
+            className={cn((c.isPk || props.selected) && 'font-semibold')}
+          />
+          <span className="shrink-0 font-mono text-[11.5px] text-muted-foreground">{c.type}</span>
+        </button>
+        {canEdit && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-7 shrink-0 text-muted-foreground"
+                aria-label="더보기"
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={props.isFirst} onSelect={() => props.onMove(-1)}>
+                <ChevronUp /> 위로
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={props.isLast} onSelect={() => props.onMove(1)}>
+                <ChevronDown /> 아래로
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={props.onRemove}>
+                <Trash2 /> 컬럼 삭제
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      {props.selected && <ColumnDetail {...props} />}
+    </li>
+  )
+}
+
+/** 펼친 행의 상세 폼. 펼친(=선택된) 컬럼에만 마운트된다. */
+function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
+  const { column: c, canEdit } = props
   const model = useEditorStore((s) => s.model)
   // 용어 중복 판정은 프로젝트 규칙으로 구분자를 벗겨 비교한다(설계 D4).
   const namingRules = useEditorStore((s) => s.namingRules)
   const locked = c.domainId !== null
   const domain = locked ? props.domains.find((d) => d.id === c.domainId) : undefined
   return (
-    <li
-      className={cn(
-        'relative grid gap-2 rounded-md border p-2',
-        props.selected && 'ring-2 ring-primary',
-      )}
-      aria-selected={props.selected}
-      ref={props.rowRef}
-    >
-      {/*
-        ⚠️ 배지를 NamePair 와 같은 flex row 에 두면 shrink-0 인 배지가 폭을 뺏어
-        **경고가 있는 컬럼만 입력란이 좁아진다**(320px 사이드바에서 컬럼마다 폭이 들쭉날쭉해진다).
-        직전 사이클 설계 3.7 의 「카드 우상단」 의도대로 띄운다. 물리명 라벨이 짧아 겹치지 않는다.
-      */}
-      <WarningBadge warnings={props.warnings} className="absolute top-2 right-2" />
+    <div className="mb-1 grid gap-2 rounded-b-md border border-t-0 p-2.5">
+      <WarningBadge warnings={props.warnings} className="w-fit" />
       <NamePair
         projectId={props.projectId}
         logicalName={c.logicalName}
@@ -397,60 +476,19 @@ function ColumnRow(props: {
           onCommit={(v) => props.onPatch({ type: v })}
         />
       )}
-      <div className="flex items-center gap-3 text-xs">
-        <label className="flex items-center gap-1">
-          <input
-            type="checkbox"
-            checked={c.isPk}
-            disabled={!canEdit}
-            onChange={(e) => props.onPatch({ isPk: e.target.checked })}
-          />{' '}
-          PK
-        </label>
-        <label className="flex items-center gap-1">
-          <input
-            type="checkbox"
-            checked={!c.nullable}
-            disabled={!canEdit}
-            onChange={(e) => props.onPatch({ nullable: !e.target.checked })}
-          />{' '}
-          NN
-        </label>
-        <span className="ml-auto flex gap-1">
-          {canEdit && (
-            <>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-6"
-                disabled={props.isFirst}
-                aria-label="위로"
-                onClick={() => props.onMove(-1)}
-              >
-                <ChevronUp className="size-3" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-6"
-                disabled={props.isLast}
-                aria-label="아래로"
-                onClick={() => props.onMove(1)}
-              >
-                <ChevronDown className="size-3" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-6 text-destructive"
-                aria-label="컬럼 삭제"
-                onClick={props.onRemove}
-              >
-                <Trash2 className="size-3" />
-              </Button>
-            </>
-          )}
-        </span>
+      <div className="flex gap-1.5">
+        <KeyToggle
+          label="PK"
+          pressed={c.isPk}
+          disabled={!canEdit}
+          onToggle={(on) => props.onPatch({ isPk: on })}
+        />
+        <KeyToggle
+          label="NN"
+          pressed={!c.nullable}
+          disabled={!canEdit}
+          onToggle={(on) => props.onPatch({ nullable: !on })}
+        />
       </div>
       <CustomFieldsSection
         fields={props.customFields}
@@ -460,6 +498,29 @@ function ColumnRow(props: {
         canEdit={canEdit}
         onChange={props.onCustomChange}
       />
-    </li>
+    </div>
+  )
+}
+
+/** PK·NN 토글(28px). 켜지면 primary 로 채운다. */
+function KeyToggle(props: {
+  label: string
+  pressed: boolean
+  disabled: boolean
+  onToggle: (on: boolean) => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={props.pressed}
+      disabled={props.disabled}
+      className={cn(
+        'inline-flex h-7 items-center rounded-md border px-2.5 font-mono text-xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60',
+        props.pressed && 'border-primary bg-primary text-primary-foreground',
+      )}
+      onClick={() => props.onToggle(!props.pressed)}
+    >
+      {props.label}
+    </button>
   )
 }
