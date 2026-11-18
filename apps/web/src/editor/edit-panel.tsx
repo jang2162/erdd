@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type Ref } from 'react'
-import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Table2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   composeTableLogicalName,
@@ -36,6 +36,7 @@ import { GroupPanel } from './group-panel.js'
 import { IndexSection } from './index-section.js'
 import { WarningBadge } from './warning-badge.js'
 import { CustomFieldsSection } from './custom-fields-section.js'
+import { useAddTable } from './use-add-table.js'
 import { ColumnLabel, ColumnMark, foreignKeyColumnIds } from './column-marks.js'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -114,13 +115,7 @@ export function EditPanel({ projectId }: { projectId: string }) {
   // BulkPanel이 main의 「N개 선택됨」 안내를 흡수한다(개수 + 목록 + 그룹 이동 + 삭제).
   if (selectedTableIds.length >= 2) return <BulkPanel projectId={projectId} />
 
-  if (!table) {
-    return (
-      <aside className="w-80 shrink-0 border-l bg-card p-4">
-        <p className="text-sm text-muted-foreground">테이블을 선택하면 여기서 편집합니다.</p>
-      </aside>
-    )
-  }
+  if (!table) return <EmptyPanel projectId={projectId} canEdit={canEdit} />
 
   const columns = Object.values(model.columns)
     .filter((c) => c.tableId === table.id)
@@ -522,5 +517,70 @@ function KeyToggle(props: {
     >
       {props.label}
     </button>
+  )
+}
+
+/**
+ * 편집 패널 빈 상태의 단축키. **`use-shortcuts.ts` 와 `toolbar.tsx` 에 실제로 걸린 키만** 적는다 —
+ * 바인딩을 바꾸면 여기도 고친다. `edit` 는 편집 권한이 있어야 동작하는 키다(읽기 전용에서는 숨긴다).
+ */
+const SHORTCUTS: ReadonlyArray<{ label: string; keys: string[]; edit: boolean }> = [
+  { label: '복사', keys: ['Cmd/Ctrl', 'C'], edit: false },
+  { label: '잘라내기', keys: ['Cmd/Ctrl', 'X'], edit: true },
+  { label: '붙여넣기', keys: ['Cmd/Ctrl', 'V'], edit: true },
+  { label: '선택 삭제', keys: ['Delete'], edit: true },
+  { label: '실행 취소', keys: ['Cmd/Ctrl', 'Z'], edit: true },
+  { label: '다시 실행', keys: ['Cmd/Ctrl', 'Shift', 'Z'], edit: true },
+]
+
+/** 아무것도 고르지 않았을 때. 첫 동작(테이블 추가)과 단축키를 보인다. */
+function EmptyPanel({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  return (
+    <aside className="w-80 shrink-0 overflow-y-auto border-l bg-card p-4">
+      <div className="grid gap-3.5">
+        {!canEdit && (
+          <p className="rounded-md bg-secondary px-2.5 py-1.5 text-xs font-semibold">
+            읽기 전용으로 열려 있습니다
+          </p>
+        )}
+        <span className="flex size-10 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
+          <Table2 className="size-5" />
+        </span>
+        <div className="grid gap-1">
+          <h3 className="text-sm font-semibold">선택한 테이블이 없습니다</h3>
+          <p className="text-[13px] text-muted-foreground">
+            캔버스나 왼쪽 목록에서 테이블을 고르면 이름·컬럼·그룹을 여기서 편집합니다.
+          </p>
+        </div>
+        {canEdit && <AddTableButton projectId={projectId} />}
+        <dl aria-label="단축키" className="grid gap-1.5 text-[13px]">
+          {SHORTCUTS.filter((k) => canEdit || !k.edit).map((k) => (
+            <div key={k.label} className="flex items-center justify-between gap-2">
+              <dt className="text-muted-foreground">{k.label}</dt>
+              <dd className="flex items-center gap-1">
+                {k.keys.map((key, i) => (
+                  <span key={key} className="flex items-center gap-1">
+                    {i > 0 && <span className="text-muted-foreground">+</span>}
+                    <kbd className="rounded border bg-secondary px-1.5 font-mono text-[11px]">
+                      {key}
+                    </kbd>
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </aside>
+  )
+}
+
+/** 하단 바 「테이블 추가」와 같은 함수(`useAddTable`)다. 편집 권한이 있을 때만 렌더한다. */
+function AddTableButton({ projectId }: { projectId: string }) {
+  const onAdd = useAddTable(projectId)
+  return (
+    <Button size="sm" className="w-fit" onClick={onAdd}>
+      <Plus /> 테이블 추가
+    </Button>
   )
 }

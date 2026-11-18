@@ -1,20 +1,15 @@
 import { ChevronDown, FileText, LayoutGrid, Plus, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
-import {
-  computeLayout,
-  estimateTableSizes,
-  setTableGroup,
-  strategyRequest,
-  type LayoutStrategy,
-} from '@erdd/core'
+import { computeLayout, estimateTableSizes, strategyRequest, type LayoutStrategy } from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useModelMutation, useUndoRedo } from './use-model.js'
 import { newId } from './uid.js'
-import { addTable, moveTable, moveTableGroupPosition, removeTable } from './model-edits.js'
+import { moveTable, moveTableGroupPosition, removeTable } from './model-edits.js'
 import { addNote } from './note-edits.js'
 import { dagreLayered } from './auto-layout.js'
 import { sizeModeOf } from './group-nodes.js'
+import { useAddTable } from './use-add-table.js'
 import { BulkDeleteDialog } from './bulk-panel.js'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -43,7 +38,6 @@ export function Toolbar({ projectId }: { projectId: string }) {
   const [confirmingBulk, setConfirmingBulk] = useState(false)
   const activeGroupView = useEditorStore((s) => s.activeGroupView)
   const viewMode = useEditorStore((s) => s.viewMode)
-  const select = useEditorStore((s) => s.select)
   const selectNote = useEditorStore((s) => s.selectNote)
   const rf = useReactFlow()
   const visibleTables = Object.values(model.tables).filter((t) =>
@@ -69,20 +63,7 @@ export function Toolbar({ projectId }: { projectId: string }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [undo, redo, canEdit])
 
-  const onAdd = () => {
-    const id = newId()
-    const center = rf.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
-    const agv = activeGroupView
-    void mutate(
-      (m) => {
-        let n = addTable(m, { id, position: center })
-        if (agv) n = setTableGroup(n, id, agv)
-        return n
-      },
-      { summary: '테이블 추가' },
-    )
-    select(id)
-  }
+  const onAdd = useAddTable(projectId)
   // 다중 선택이면 일괄 패널과 **같은 확인 다이얼로그**를 띄운다. 여기서 주 선택 하나만 지우면
   // 화면에 3개가 하이라이트된 채 1개만 사라져 무엇이 지워질지 예측할 수 없다(설계 7절).
   // 선택 정리는 여기서 하지 않는다 — useSubmit의 낙관적 setModel 직후 pruneSelection이

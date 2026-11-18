@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ReactFlowProvider } from '@xyflow/react'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
@@ -23,7 +24,8 @@ function renderPanel() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        {/* 빈 상태의 「테이블 추가」가 화면 중앙 좌표를 React Flow 로 구한다. */}
+        <ReactFlowProvider>{children}</ReactFlowProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -42,7 +44,8 @@ describe('EditPanel', () => {
       .getState()
       .setLoaded(buildSampleModel(), 1, '018f6b0e-0000-7000-8000-0000000000aa')
     renderPanel()
-    expect(screen.getByText(/테이블을 선택/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '선택한 테이블이 없습니다' })).toBeInTheDocument()
+    expect(screen.getByText(/캔버스나 왼쪽 목록에서 테이블을 고르면/)).toBeInTheDocument()
   })
 
   it('edits the table physical name and sends a mutation', async () => {
@@ -1110,5 +1113,57 @@ describe('EditPanel — 컬럼 압축 행', () => {
     await waitFor(() => expect(useEditorStore.getState().model.columns['c3']!.isPk).toBe(true))
     await userEvent.click(nn)
     await waitFor(() => expect(useEditorStore.getState().model.columns['c3']!.nullable).toBe(true))
+  })
+})
+
+describe('EditPanel — 빈 상태', () => {
+  const PROJECT = '018f6b0e-0000-7000-8000-0000000000aa'
+  const shortcutLabels = () =>
+    within(screen.getByLabelText('단축키'))
+      .getAllByRole('term')
+      .map((t) => t.textContent)
+
+  it('편집 가능하면 「테이블 추가」와 편집 단축키를 보인다', () => {
+    useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
+    grantEditPermission()
+    renderPanel()
+
+    expect(screen.getByRole('button', { name: '테이블 추가' })).toBeInTheDocument()
+    expect(shortcutLabels()).toEqual([
+      '복사',
+      '잘라내기',
+      '붙여넣기',
+      '선택 삭제',
+      '실행 취소',
+      '다시 실행',
+    ])
+    expect(screen.queryByText('읽기 전용으로 열려 있습니다')).toBeNull()
+  })
+
+  it('「테이블 추가」는 하단 바와 같이 테이블을 만들고 고른다', async () => {
+    mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
+    useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
+    grantEditPermission()
+    useEditorStore.getState().enterGroupView('g1')
+    renderPanel()
+
+    await userEvent.click(screen.getByRole('button', { name: '테이블 추가' }))
+    const [id] = useEditorStore.getState().selectedTableIds
+    expect(id).toBeDefined()
+    expect(useEditorStore.getState().model.tables[id!]).toBeDefined()
+    // 그룹 뷰에서는 활성 그룹에 배정된다 — 하단 바와 같은 함수(useAddTable)라서다.
+    expect(useEditorStore.getState().model.tables[id!]!.groupId).toBe('g1')
+  })
+
+  it('읽기 전용이면 안내를 앞세우고 버튼·편집 단축키를 뺀다', () => {
+    useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
+    // grantEditPermission 을 부르지 않는다 — Viewer 상태.
+    renderPanel()
+
+    const notice = screen.getByText('읽기 전용으로 열려 있습니다')
+    const heading = screen.getByRole('heading', { name: '선택한 테이블이 없습니다' })
+    expect(notice.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '테이블 추가' })).toBeNull()
+    expect(shortcutLabels()).toEqual(['복사'])
   })
 })
