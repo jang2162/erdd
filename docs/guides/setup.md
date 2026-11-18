@@ -117,6 +117,11 @@ DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm --filter @
 pnpm -r typecheck; echo "EXIT=$?"
 ```
 
+⚠️ **타이밍 테스트는 머신 부하에서 실패한다.** `packages/core` 의 `changeset/plan.test.ts` 「…2초 안에
+상태를 낸다」 와, `packages/core`·`apps/web` 의 5초 기본 타임아웃에 걸리는 무거운 테스트
+(`library-file.test.ts`·`library-view-dialog.test.tsx` 등)는 부하 평균이 수십일 때 시간 초과로 떨어진다. 변경 범위 밖 파일이 시간 초과로만 실패하면 `uptime` 을 함께 적고 그 파일을
+단독으로 다시 돌린다.
+
 ### 🔥 `. ./.env` 로 verify 를 돌리지 마라 — 개발 DB 가 통째로 날아간다
 
 `set -a && . ./.env && set +a && pnpm verify` 는 **개발 데이터를 파괴하는 명령이다.**
@@ -250,6 +255,8 @@ import 하면 된다.
 로그인이 필요 없는 렌더 측정(노드 폭·겹침)은 `erdd serve` 를 독립 헤드리스 브라우저로 연다. playwright-core 의
 기본 브라우저 빌드가 설치본과 다르면 `chromium.launch({ executablePath })` 로
 `~/Library/Caches/ms-playwright/chromium_headless_shell-*/…/chrome-headless-shell` 을 지정한다.
+**playwright-core 는 저장소 의존성이 아니다** — 저장소에 추가하지 말고, 저장소 밖에 설치된 것(예:
+`~/.npm/_npx/*/node_modules/playwright-core`)을 절대 경로로 `require` 해 쓴다. 스크립트도 저장소 밖에 둔다.
 
 ---
 

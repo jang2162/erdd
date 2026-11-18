@@ -101,7 +101,7 @@ export function NamingCheck({
                       {w.severity === 'error' ? (
                         <AlertCircle className="mt-0.5 size-3 shrink-0 text-destructive" />
                       ) : (
-                        <AlertTriangle className="mt-0.5 size-3 shrink-0 text-key" />
+                        <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warning" />
                       )}
                       <span className="grid">
                         <span className="font-mono font-medium">{entityLabel(model, w)}</span>

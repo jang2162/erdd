@@ -390,9 +390,14 @@ describe('estimateTableSize', () => {
     expect(base.width).toBe(192)
     const longPhys = estimateTableSize(withTable('TB_MEMBER_ADDRESS_HISTORY_DETAIL', 'a'), 't')
     expect(longPhys.width).toBeGreaterThan(192)
-    // 한글은 두 칸이다 — 같은 글자 수의 라틴보다 넓다.
-    const hangul = estimateTableSize(withTable('A', '회원주소변경이력상세정보테이블'), 't')
-    const latin = estimateTableSize(withTable('A', 'abcdefghijklmno'), 't')
+    // 한글은 두 칸이다 — 같은 글자 수의 라틴보다 넓다. 논리명이 헤더 첫 줄(14px)에 서는 논리명 보기로 잰다
+    // (혼합 보기는 논리명이 11px 둘째 줄이라 15자로는 최소 폭을 넘지 않는다).
+    const hangul = estimateTableSize(
+      withTable('A', '회원주소변경이력상세정보테이블'),
+      't',
+      'logical',
+    )
+    const latin = estimateTableSize(withTable('A', 'abcdefghijklmno'), 't', 'logical')
     expect(hangul.width).toBeGreaterThan(latin.width)
     expect(hangul.width).toBeGreaterThan(192)
     const longType = estimateTableSize(
@@ -414,21 +419,38 @@ describe('estimateTableSize', () => {
     )
   })
 
-  // 아래 하한은 웹 렌더(erdd serve + 헤드리스 브라우저, 노드 offsetHeight)에서 잰 값이다.
-  // 행은 28px 에 구분선 1px 이 붙어 29px 이다(첫 행만 28). 테두리·헤더가 38.
-  it('높이는 행마다 29px — 컬럼 41개는 실측 1227 이상', () => {
-    expect(estimateTableSize(withTable('A', 'a'), 't').height).toBeGreaterThanOrEqual(67)
+  // 아래 값은 웹 렌더(erdd serve + 헤드리스 브라우저, 노드 offsetHeight)와 맞춘 값이다.
+  // 테두리 2 + 헤더 36(혼합 보기 52) + 헤더 아래 선 1 + 행마다 28. 그룹 색 띠 4, PK 묶음 아래 선 1.
+  it('높이는 행마다 28px — 혼합 보기 컬럼 41개는 1203', () => {
+    expect(estimateTableSize(withTable('A', 'a'), 't').height).toBe(83)
     const cols = Array.from({ length: 41 }, (_, i) => col(`c${i}`, 't', { order: i }))
-    expect(estimateTableSize(withTable('BIG', 'b', cols), 't').height).toBeGreaterThanOrEqual(1227)
+    expect(estimateTableSize(withTable('BIG', 'b', cols), 't').height).toBe(1203)
     const three = [col('c1', 't'), col('c2', 't'), col('c3', 't')]
-    expect(estimateTableSize(withTable('A', 'a', three), 't').height).toBeGreaterThanOrEqual(125)
+    expect(estimateTableSize(withTable('A', 'a', three), 't').height).toBe(139)
   })
 
-  it('복합 관계의 합성 행을 자식·부모 양쪽 높이에 센다 — K 실측 415, P 실측 154 이상', () => {
+  it('혼합 보기만 헤더가 두 줄이다 — 논리명·물리명 보기는 16px 낮다', () => {
+    const m = withTable('A', 'a', [col('c1', 't')])
+    expect(estimateTableSize(m, 't', 'both').height).toBe(83)
+    expect(estimateTableSize(m, 't', 'physical').height).toBe(67)
+    expect(estimateTableSize(m, 't', 'logical').height).toBe(67)
+  })
+
+  it('소속 그룹이 있으면 색 띠 4px, PK 가 있으면 구분선 1px 을 더한다', () => {
+    const plain = withTable('A', 'a', [col('c1', 't')])
+    const base = estimateTableSize(plain, 't', 'physical').height
+    const grouped = withTable('A', 'a', [col('c1', 't')])
+    grouped.tables['t'] = { ...grouped.tables['t']!, groupId: 'g' }
+    expect(estimateTableSize(grouped, 't', 'physical').height).toBe(base + 4)
+    const pk = withTable('A', 'a', [col('c1', 't', { isPk: true })])
+    expect(estimateTableSize(pk, 't', 'physical').height).toBe(base + 1)
+  })
+
+  it('복합 관계의 합성 행을 자식·부모 양쪽 높이에 센다 — K 419, P 168', () => {
     const m = compositeModel()
     const sizes = estimateTableSizes(m, ['K', 'P'])
-    expect(sizes.get('K')!.height).toBeGreaterThanOrEqual(415)
-    expect(sizes.get('P')!.height).toBeGreaterThanOrEqual(154)
+    expect(sizes.get('K')!.height).toBe(419)
+    expect(sizes.get('P')!.height).toBe(168)
   })
 
   it('같은 부모 컬럼 조합을 가리키는 복합 FK 둘은 부모에 합성 행 1개다 — 웹 buildAnchors 와 같은 규칙', () => {
@@ -438,8 +460,8 @@ describe('estimateTableSize', () => {
     const one = estimateTableSizes(m, ['P']).get('P')!.height
     delete m.relationships['r2']
     expect(estimateTableSizes(m, ['P']).get('P')!.height).toBe(one)
-    // 컬럼 3개 + 합성 행 1개 = 154 (실측과 같다).
-    expect(one).toBe(154)
+    // 컬럼 3개 + 합성 행 1개, PK 구분선 1.
+    expect(one).toBe(168)
   })
 
   it('합성 행의 라벨 폭을 폭 후보에 넣는다', () => {
@@ -452,25 +474,37 @@ describe('estimateTableSize', () => {
     expect(estimateTableSize(m, 'K', 'physical').width).toBeGreaterThan(plain)
   })
 
-  it('헤더의 경고 배지 몫(36)과 NN 표식 몫(8+16)을 폭에 넣는다', () => {
-    // 헤더가 가장 긴 줄: 26 + 40×14×0.62 + 8 + 36 = 417.2 → 418
-    expect(estimateTableSize(withTable('A'.repeat(40), 'a'), 't', 'physical').width).toBe(418)
+  it('헤더의 경고 알약 몫(44)과 NN 칩 자리(8+24)를 폭에 넣는다', () => {
+    // 헤더가 가장 긴 줄: 26 + 40×14×0.62 + 8 + 44 = 425.2 → 426
+    expect(estimateTableSize(withTable('A'.repeat(40), 'a'), 't', 'physical').width).toBe(426)
     const long = 'C'.repeat(50)
-    const nullable = estimateTableSize(
-      withTable('A', 'a', [col('c1', 't', { physicalName: long, nullable: true })]),
+    const width = (nullable: boolean) =>
+      estimateTableSize(
+        withTable('A', 'a', [col('c1', 't', { physicalName: long, nullable })]),
+        't',
+        'physical',
+      ).width
+    // 26 + 16 + 8 + 50×12×0.62 + 8 + 3×12×0.6… — NN 이 아니어도 칩 자리를 비워 두므로 폭이 같다.
+    expect(width(true)).toBe(width(false))
+    const noLabel = estimateTableSize(
+      withTable('A', 'a', [col('c1', 't', { physicalName: '', type: '' })]),
       't',
       'physical',
     ).width
-    const notNull = estimateTableSize(
-      withTable('A', 'a', [col('c1', 't', { physicalName: long, nullable: false })]),
-      't',
-      'physical',
-    ).width
-    expect(notNull - nullable).toBe(24)
+    expect(noLabel).toBe(192)
+    expect(width(true)).toBe(Math.ceil(26 + 16 + 8 + 50 * 12 * 0.62 + 8 + 3 * 12 * 0.62 + 8 + 24))
   })
 
-  it('없는 테이블은 최소 크기다', () => {
-    expect(estimateTableSize(createEmptyModel(), 'nope')).toEqual({ width: 192, height: 67 })
+  it('혼합 보기 헤더는 두 줄이라 긴 쪽 하나만 폭이 된다', () => {
+    // 첫 줄 26 + 40×14×0.62 + 8 + 44 = 425.2, 둘째 줄 26 + 40×11 = 466(전각)
+    expect(estimateTableSize(withTable('A'.repeat(40), '가'.repeat(40)), 't', 'both').width).toBe(
+      466,
+    )
+    expect(estimateTableSize(withTable('A'.repeat(40), 'a'), 't', 'both').width).toBe(426)
+  })
+
+  it('없는 테이블은 최소 폭에 가장 큰 모양의 높이다', () => {
+    expect(estimateTableSize(createEmptyModel(), 'nope')).toEqual({ width: 192, height: 88 })
   })
 })
 

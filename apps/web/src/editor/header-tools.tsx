@@ -75,9 +75,24 @@ export function HeaderTools({ projectId }: { projectId: string }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Button variant="ghost" size="sm" onClick={() => setTool('namingCheck')}>
+      {/* 건수는 앰버 숫자 배지로 보인다(0건이면 없음). 접근 이름은 「모델 검사 (N)」 — 배지 글자를
+          이어 읽으면 「모델 검사12」 가 되므로 aria-label 로 고정한다. */}
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={warnings.length > 0 ? `모델 검사 (${formatCount(warnings.length)})` : undefined}
+        onClick={() => setTool('namingCheck')}
+      >
         <ListChecks />
-        {`모델 검사${warnings.length > 0 ? ` (${formatCount(warnings.length)})` : ''}`}
+        모델 검사
+        {warnings.length > 0 && (
+          <span
+            data-testid="model-check-count"
+            className="inline-flex h-[18px] min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-[11px] font-bold text-white tabular-nums"
+          >
+            {formatCount(warnings.length)}
+          </span>
+        )}
       </Button>
 
       <DropdownMenu>

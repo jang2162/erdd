@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -193,12 +193,43 @@ describe('Toolbar', () => {
     expect(useEditorStore.getState().selectedTableIds).toEqual([])
   })
 
-  it('선택이 없으면 삭제 버튼이 비활성이다', () => {
+  it('선택이 없으면 삭제 알약이 없다', () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderToolbar()
 
-    expect(screen.getByRole('button', { name: '삭제' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull()
+    expect(screen.queryByText(/개 선택됨/)).toBeNull()
+  })
+
+  it('테이블을 고르면 「N개 선택됨 · 삭제」 알약이 나타나고, 선택을 비우면 사라진다', async () => {
+    useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
+    grantEditPermission()
+    renderToolbar()
+
+    act(() => useEditorStore.getState().selectTables(['t1']))
+    expect(screen.getByText('1개 선택됨')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '삭제' })).toBeEnabled()
+
+    act(() => useEditorStore.getState().selectTables(['t1', 't2']))
+    expect(screen.getByText('2개 선택됨')).toBeInTheDocument()
+
+    act(() => useEditorStore.getState().select(null))
+    expect(screen.queryByText(/개 선택됨/)).toBeNull()
+    expect(screen.queryByRole('button', { name: '삭제' })).toBeNull()
+  })
+
+  it('삭제 알약은 실행 취소·다시 실행 뒤에 선다', () => {
+    useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
+    grantEditPermission()
+    useEditorStore.getState().selectTables(['t1'])
+    renderToolbar()
+
+    const redo = screen.getByRole('button', { name: '다시 실행' })
+    const del = screen.getByRole('button', { name: '삭제' })
+    expect(redo.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // destructive 글자는 primary/10 위에서 4.5:1 에 못 미쳐 흰 바탕을 깐다.
+    expect(del).toHaveClass('bg-card', 'text-destructive')
   })
 })
 

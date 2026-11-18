@@ -26,6 +26,16 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 - The editor's **자동 정렬** (Auto layout) button, including in `erdd serve`, opens a menu of four methods:
   top to bottom, left to right, by table group, and compact grid.
+- The editor screen, including in `erdd serve`, is reworked for readability. Warnings use their own
+  amber color instead of the primary key gold. Table nodes show a link icon on foreign key columns (the
+  child side of a relationship), an `NN` chip, a band in the group color above the header, and, in mixed
+  view, the logical name on a second header line. The bottom bar's **삭제** (Delete) appears only while
+  tables are selected, next to **N개 선택됨** (N selected), and the view mode is a segmented control. The
+  header shows the **모델 검사** (Model check) count as a badge and **설정** (Settings) as a gear icon. The
+  edit panel lists columns as compact rows that expand when selected, with move and delete in a **더보기**
+  (More) menu, and shows **테이블 추가** (Add table) and shortcuts when nothing is selected. After a click in
+  the edit panel, `Delete` and `Backspace` delete nothing until you click outside the panel (such as the
+  canvas or the table list), and they do nothing while a menu is open.
 - `@erdd/cli` depends on `@dagrejs/dagre`.
 - **Breaking:** All project files now live in one `.erdd/` directory. `erdd.config.yaml` moved to
   `.erdd/config.yaml`, the model files in `erdd/` moved to `.erdd/model/`, and the state files that were

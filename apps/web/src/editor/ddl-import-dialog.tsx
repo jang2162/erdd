@@ -211,7 +211,7 @@ export function DdlImportDialog({
             {shown.warnings.length > 0 && (
               <ul
                 aria-label="가져오기 경고"
-                className="grid max-h-48 gap-0.5 overflow-y-auto text-xs text-key"
+                className="grid max-h-48 gap-0.5 overflow-y-auto text-xs text-warning"
               >
                 {shown.warnings.map((w, i) => (
                   <li key={i}>

@@ -1,13 +1,12 @@
-import { AlertTriangle, KeyRound } from 'lucide-react'
 import { Handle, Position } from '@xyflow/react'
 import type { Column, Table, Warning } from '@erdd/core'
 import { cn } from '@/lib/utils'
-import { formatCount } from '@/lib/format'
 import type { ViewMode } from './store.js'
 import { WarningBadge } from './warning-badge.js'
 import type { PeerMark } from './peer-marks.js'
 import { AnchorHandles } from './anchor-handles.js'
 import type { Anchor } from './anchors.js'
+import { ColumnLabel, ColumnMark } from './column-marks.js'
 
 export type TableNodeData = {
   table: Table
@@ -21,6 +20,10 @@ export type TableNodeData = {
   onColumnClick?: (columnId: string, mode: 'replace' | 'toggle' | 'range') => void
   /** 이 테이블에서 관계선이 붙는 지점들. 단일은 컬럼 행에, 복합은 합성 행에 렌더된다. */
   anchors?: Anchor[]
+  /** 이 테이블 컬럼 중 관계의 자식 쪽(외래 키)인 것. `buildNodes` 가 `foreignKeyColumnIds` 로 채운다. */
+  fkColumnIds?: readonly string[]
+  /** 소속 그룹의 색. 미분류면 null — 헤더 위 띠를 그리지 않는다. */
+  groupColor?: string | null
 }
 
 function name(logical: string, physical: string, mode: ViewMode) {
@@ -53,10 +56,15 @@ export function TableNode({
     selectedColumnIds = [],
     onColumnClick,
     anchors = [],
+    fkColumnIds = [],
+    groupColor = null,
   } = data
   const peerColorHex = peers[0]?.color
   const sorted = [...columns].sort((a, b) => a.order - b.order)
   const mixed = viewMode === 'mixed'
+  const fk = new Set(fkColumnIds)
+  // 구분선은 PK 묶음 아래 한 줄만 — 마지막 PK 행에 붙인다.
+  const lastPkId = sorted.filter((c) => c.isPk).at(-1)?.id
   // 단일 앵커는 그 컬럼 행에, 복합 앵커는 맨 아래 합성 행에 붙는다.
   const anchorByColumn = new Map(
     anchors.filter((a) => a.columnIds.length === 1).map((a) => [a.columnIds[0]!, a]),
@@ -101,26 +109,38 @@ export function TableNode({
       {peers.length > 0 && (
         <div className="flex flex-wrap gap-1 px-2 py-0.5" style={{ background: peerColorHex }}>
           {peers.map((p) => (
-            <span key={p.userId} className="text-[9px] font-semibold text-white">
+            <span key={p.userId} className="text-[11px] font-semibold text-white">
               {p.name}
             </span>
           ))}
         </div>
       )}
-      <div className="flex items-center justify-between gap-2 border-b bg-secondary/60 px-3 py-2">
-        {mixed ? (
-          <div className="flex flex-1 items-baseline justify-between gap-2">
-            <span className="font-mono text-sm font-bold">{table.physicalName}</span>
-            <span className="text-xs text-muted-foreground">{table.logicalName}</span>
+      {/* ⚠️ 높이(4px)는 core estimateTableSizes 의 GROUP_BAND_H 와 맞물린다. */}
+      {groupColor !== null && (
+        <div
+          data-testid="group-band"
+          aria-hidden
+          className="h-1"
+          style={{ background: groupColor }}
+        />
+      )}
+      {mixed ? (
+        <div className="grid border-b bg-secondary/60 px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex-1 font-mono text-sm font-bold">{table.physicalName}</span>
+            <WarningBadge warnings={tableWarnings} className="shrink-0" />
           </div>
-        ) : (
+          <span className="text-[11px] leading-4 text-muted-foreground">{table.logicalName}</span>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-b bg-secondary/60 px-3 py-2">
           <span className={cn('flex-1 text-sm font-bold', viewMode === 'physical' && 'font-mono')}>
             {name(table.logicalName, table.physicalName, viewMode)}
           </span>
-        )}
-        <WarningBadge warnings={tableWarnings} className="shrink-0" />
-      </div>
-      <ul className="divide-y">
+          <WarningBadge warnings={tableWarnings} className="shrink-0" />
+        </div>
+      )}
+      <ul>
         {sorted.map((c) => {
           const cWarnings = columnWarnings[c.id] ?? []
           return (
@@ -131,6 +151,8 @@ export function TableNode({
               aria-selected={selectedColumnIds.includes(c.id)}
               className={cn(
                 'relative flex items-center gap-2 px-3 py-1.5 text-xs',
+                c.id === lastPkId && 'border-b',
+                cWarnings.length > 0 && 'bg-warning-bg',
                 selectedColumnIds.includes(c.id) && 'bg-primary/10',
                 onColumnClick && 'cursor-pointer',
               )}
@@ -144,32 +166,23 @@ export function TableNode({
               {anchorByColumn.has(c.id) && (
                 <AnchorHandles anchorKey={anchorByColumn.get(c.id)!.key} />
               )}
-              <span className="flex w-4 shrink-0 justify-center">
-                {c.isPk && <KeyRound className="size-3 text-key" aria-label="기본 키" />}
-              </span>
-              {mixed ? (
-                <span className="flex-1 truncate">
-                  <span className="font-mono">{c.physicalName}</span>{' '}
-                  <span className="text-muted-foreground">{c.logicalName}</span>
-                </span>
-              ) : (
-                <span className={cn('flex-1 truncate', viewMode === 'physical' && 'font-mono')}>
-                  {name(c.logicalName, c.physicalName, viewMode)}
-                </span>
-              )}
+              <ColumnMark column={c} isFk={fk.has(c.id)} warnings={cWarnings} />
+              <ColumnLabel
+                column={c}
+                viewMode={viewMode}
+                className={cn(c.isPk && 'font-semibold')}
+              />
               <span className="shrink-0 font-mono text-muted-foreground">{c.type}</span>
-              {!c.nullable && (
-                <span className="shrink-0 text-[10px] text-muted-foreground">NN</span>
-              )}
-              {cWarnings.length > 0 && (
-                <span
-                  className="shrink-0"
-                  title={cWarnings.map((w) => w.message).join('\n')}
-                  aria-label={`컬럼 경고 ${formatCount(cWarnings.length)}건: ${cWarnings.map((w) => w.message).join('\n')}`}
-                >
-                  <AlertTriangle className="size-3 text-key" />
-                </span>
-              )}
+              {/* NN 이 아닌 행도 같은 폭을 비워 둔다 — 타입 열이 줄 맞춤된다. 칩 높이는 줄(16px)을 넘지 않는다. */}
+              <span
+                aria-hidden={c.nullable || undefined}
+                className={cn(
+                  'shrink-0 rounded border px-1 font-mono text-[11px] leading-[14px] text-muted-foreground',
+                  c.nullable && 'invisible',
+                )}
+              >
+                NN
+              </span>
             </li>
           )
         })}

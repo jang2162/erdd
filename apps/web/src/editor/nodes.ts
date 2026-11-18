@@ -4,6 +4,7 @@ import type { TableNodeData } from './table-node.js'
 import type { ViewMode } from './store.js'
 import type { PeerMarks } from './peer-marks.js'
 import { buildAnchors, type AnchorIndex } from './anchors.js'
+import { foreignKeyColumnIds } from './column-marks.js'
 
 export type NodeView = { kind: 'full' } | { kind: 'group'; groupId: string }
 
@@ -25,6 +26,8 @@ export function buildNodes(
   const tables = Object.values(model.tables).filter(
     (t) => view.kind === 'full' || t.groupId === view.groupId,
   )
+  // 관계 전체를 한 번만 훑는다 — 테이블마다 다시 돌면 O(테이블 × 관계)가 하나 더 붙는다.
+  const fkIds = foreignKeyColumnIds(model)
   return tables.map((table) => {
     const tableCols = Object.values(model.columns).filter((c) => c.tableId === table.id)
     const colIds = new Set(tableCols.map((c) => c.id))
@@ -72,6 +75,9 @@ export function buildNodes(
           selectedIds.size === 1 && isSelected ? columnSelection.selectedColumnIds : [],
         onColumnClick: columnSelection.onColumnClick,
         anchors: anchors.byTable.get(table.id) ?? [],
+        fkColumnIds: tableCols.filter((c) => fkIds.has(c.id)).map((c) => c.id),
+        groupColor:
+          table.groupId === null ? null : (model.tableGroups[table.groupId]?.color ?? null),
       },
     }
   })

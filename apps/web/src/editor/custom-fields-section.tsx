@@ -25,7 +25,9 @@ export function CustomFieldsSection(props: {
       <div className="flex items-center gap-1.5">
         <span className="text-xs font-semibold text-muted-foreground">커스텀 항목</span>
         {hasRequiredWarning && (
-          <span className="rounded bg-key/15 px-1 text-[10px] font-medium text-key">필수</span>
+          <span className="rounded border border-warning-border bg-warning-bg px-1 text-[11px] font-medium text-warning">
+            필수
+          </span>
         )}
       </div>
       {props.fields.map((f) => {

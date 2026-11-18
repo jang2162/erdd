@@ -102,7 +102,8 @@ function setup(opts: { rejectMutate?: boolean } = {}) {
   grantEditPermission()
   // 앞선 편집이 있어 「저장」 버튼이 켜져 있는 상태 — 증상이 드러나는 조건이다.
   useEditorStore.getState().setLocalSaveStatus({ dirty: true, external: false })
-  useEditorStore.getState().select('t1')
+  // 타입 입력란은 펼친(=선택된) 컬럼에만 있다 — t1 의 컬럼은 c1 하나다.
+  useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
   renderEditor()
   return saved
 }
@@ -165,8 +166,9 @@ describe('저장은 편집 중인 입력을 먼저 반영한다', () => {
 
 /**
  * 저장이 blur 로 커밋을 일으키면 포커스가 body 로 떨어진다(`CommitInput` 은 커밋 뒤 `key` 가 바뀌어
- * 리마운트된다). 그러면 단축키 가드(`isTypingTarget`)가 풀려 **이어 친 Backspace 가 선택 테이블을
- * 확인 없이 지운다.** 저장은 원래 칸으로 포커스를 되돌려야 한다.
+ * 리마운트된다). 그러면 단축키 가드(`isTypingTarget`)가 풀려 **이어 친 Backspace 가 선택(여기서는
+ * 펼친 컬럼 c1, 테이블만 골랐으면 그 테이블)을 확인 없이 지운다.** 저장은 원래 칸으로 포커스를
+ * 되돌려야 한다.
  */
 describe('Cmd+S 뒤 포커스는 원래 칸에 남는다', () => {
   it('타입 입력란(커밋으로 리마운트된다) — Backspace 가 테이블을 지우지 않는다', async () => {
@@ -183,6 +185,8 @@ describe('Cmd+S 뒤 포커스는 원래 칸에 남는다', () => {
     expect(now.value).toBe('VARCHAR(77)')
     await userEvent.keyboard('{Backspace}')
     expect(useEditorStore.getState().model.tables['t1']).toBeDefined()
+    // 컬럼 c1 이 선택돼 있으므로 body 로 떨어진 Backspace 는 테이블이 아니라 그 컬럼을 지운다.
+    expect(useEditorStore.getState().model.columns['c1']).toBeDefined()
     expect(now.value).toBe('VARCHAR(77')
   })
 
@@ -205,6 +209,8 @@ describe('Cmd+S 뒤 포커스는 원래 칸에 남는다', () => {
     expect(document.activeElement).toBe(screen.getAllByLabelText('타입')[0])
     await userEvent.keyboard('{Backspace}')
     expect(useEditorStore.getState().model.tables['t1']).toBeDefined()
+    // 컬럼 c1 이 선택돼 있으므로 body 로 떨어진 Backspace 는 테이블이 아니라 그 컬럼을 지운다.
+    expect(useEditorStore.getState().model.columns['c1']).toBeDefined()
   })
 
   it('테이블 물리명(NamePair) — 같은 요소로 돌아온다', async () => {
@@ -219,6 +225,8 @@ describe('Cmd+S 뒤 포커스는 원래 칸에 남는다', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('테이블 물리명'))
     await userEvent.keyboard('{Backspace}')
     expect(useEditorStore.getState().model.tables['t1']).toBeDefined()
+    // 컬럼 c1 이 선택돼 있으므로 body 로 떨어진 Backspace 는 테이블이 아니라 그 컬럼을 지운다.
+    expect(useEditorStore.getState().model.columns['c1']).toBeDefined()
   })
 })
 

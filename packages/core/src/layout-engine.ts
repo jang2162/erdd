@@ -51,8 +51,9 @@ export const CLUSTER_GAP = 80
 // 웹 `table-node.tsx` 의 렌더를 흉내 낸다. 노드는 최소 폭(`min-w-48`)만 있고 최대 폭이 없어 내용만큼
 // 넓어지므로 고정 폭으로는 긴 이름에서 겹친다. 작게 나오면 CLI 가 놓은 테이블이 웹에서 겹친다.
 //
-// - 높이는 렌더 규칙 그대로다 — 테두리·헤더 38 + 행마다 29(28 + 구분선 1). 행은 컬럼 행(없으면 「컬럼
-//   없음」 한 행)과 복합 관계의 합성 행이다. 테스트가 실측 하한(41컬럼 1227, 합성 행 3개 415)을 잠근다.
+// - 높이는 렌더 규칙 그대로다 — 노드 테두리 2 + 헤더(한 줄 36, 혼합 보기는 논리명 둘째 줄 16 을 더해 52)
+//   + 헤더 아래 선 1 + 행마다 28. 소속 그룹이 있으면 헤더 위 색 띠 4, PK 가 있으면 PK 묶음 아래 선 1 을
+//   더한다. 행은 컬럼 행(없으면 「컬럼 없음」 한 행)과 복합 관계의 합성 행이다. 테스트가 실측 값을 잠근다.
 // - 폭은 글자 수 추정이고 크게 잡는다(라틴 0.62×글꼴 크기, 전각 1.0×). 글꼴이 다른 브라우저에서는
 //   실측과 어긋날 수 있다.
 // - 보지 않는 것: 다른 사용자가 선택했을 때 위에 붙는 표식 줄(일시적이다).
@@ -65,13 +66,15 @@ const LATIN_RATIO = 0.62
 const ROW_PAD = 24 + 2
 /** `gap-2`. */
 const GAP = 8
-/** 키 아이콘 칸(`w-4`). */
+/** 행 맨 앞 표시 칸(`w-4`) — 경고·PK·FK 아이콘이 한 칸을 나눠 쓴다. */
 const ICON_W = 16
-/** `NN` 표식(10px). */
-const NN_W = 16
-/** 헤더의 경고 배지와 컬럼 행의 경고 아이콘 몫. 있을지 모르므로 항상 잡는다. */
-const HEADER_BADGE_W = 36
-const ROW_WARNING_W = 12 + GAP
+/** `NN` 칩(테두리 + `px-1` + mono 11px 두 글자). NN 이 아닌 행도 같은 폭을 비워 두므로 항상 잡는다. */
+const NN_W = 24
+/**
+ * 헤더의 경고 알약(테두리 + `px-1.5` + 아이콘 12 + 11px 숫자). 있을지 모르므로 항상 잡는다.
+ * 테이블 경고 두 자리(99건)까지 덮는다 — 세 자리 이상이면 실측이 추정보다 넓다.
+ */
+const HEADER_BADGE_W = 44
 
 /** 전각(한글·CJK·전각 기호)인가. UTF-16 코드 단위로 본다 — 서로게이트 쌍은 두 단위가 라틴으로 세여 크게 잡힌다. */
 function isFullWidth(c: number): boolean {
@@ -97,17 +100,43 @@ export function textWidth(text: string, fontSize: number): number {
   return full * fontSize + (text.length - full) * fontSize * LATIN_RATIO
 }
 
-/** 헤더(테두리 포함) 높이. */
-const HEADER_H = 38
-/** 행 높이 — `py-1.5` + `text-xs` 줄 높이 28 에 `divide-y` 구분선 1. 첫 행의 구분선 몫은 HEADER_H 에 넣었다. */
-const ROW_H = 29
+/** 노드 테두리 위아래 2 + 헤더 아래 선 1. */
+const CHROME_H = 3
+/** 헤더 한 줄 — `py-2` + `text-sm` 줄 높이 20. 경고 알약(20)도 이 줄 안에 든다. */
+const HEADER_LINE_H = 36
+/** 혼합 보기에서 헤더 둘째 줄(논리명, `text-[11px] leading-4`). */
+const HEADER_SUB_H = 16
+/** 소속 그룹 색 띠(`h-1`). */
+const GROUP_BAND_H = 4
+/** 행 높이 — `py-1.5` + `text-xs` 줄 높이 16. 행 사이 구분선은 없다. */
+const ROW_H = 28
+/** PK 묶음 아래 구분선. */
+const PK_RULE_H = 1
 
 /**
- * 노드 높이. `rowCount` 는 컬럼 행 수 + 합성 행 수다. 컬럼이 없으면 「컬럼 없음」 한 행이 그려지므로
- * 컬럼 행은 최소 1 이다 — 호출자가 컬럼 수와 합성 행 수를 따로 넘긴다.
+ * 노드 높이에 걸리는 행 밖의 모양. 모르면 기본값이 **가장 큰 모양**이다 — 추정이 실측보다 작으면
+ * 놓은 테이블이 겹치므로, 정보 없이 부르는 자리(크기가 빠진 테이블의 대체값)는 크게 잡는 쪽이 안전하다.
  */
-export function estimateTableHeight(columnCount: number, compositeCount = 0): number {
-  return HEADER_H + (Math.max(1, columnCount) + compositeCount) * ROW_H
+export type TableShape = { mode?: SizeMode; grouped?: boolean; hasPk?: boolean }
+
+/**
+ * 노드 높이. `columnCount` 는 컬럼 행 수, `compositeCount` 는 합성 행 수다. 컬럼이 없으면 「컬럼 없음」
+ * 한 행이 그려지므로 컬럼 행은 최소 1 이다.
+ */
+export function estimateTableHeight(
+  columnCount: number,
+  compositeCount = 0,
+  shape: TableShape = {},
+): number {
+  const { mode = 'both', grouped = true, hasPk = true } = shape
+  return (
+    CHROME_H +
+    HEADER_LINE_H +
+    (mode === 'both' ? HEADER_SUB_H : 0) +
+    (grouped ? GROUP_BAND_H : 0) +
+    (hasPk ? PK_RULE_H : 0) +
+    (Math.max(1, columnCount) + compositeCount) * ROW_H
+  )
 }
 
 /**
@@ -176,11 +205,17 @@ export function estimateTableSizes(
     const columns = cols.get(id) ?? []
     let width = MIN_TABLE_WIDTH
     if (t !== undefined) {
+      // 혼합 보기는 두 줄이다 — 첫 줄 물리명(14) + 경고 알약, 둘째 줄 논리명(11).
       const header =
         mode === 'both'
-          ? textWidth(t.physicalName, 14) + GAP + textWidth(t.logicalName, 12)
-          : textWidth(mode === 'physical' ? t.physicalName : t.logicalName, 14)
-      width = Math.max(width, ROW_PAD + header + GAP + HEADER_BADGE_W)
+          ? Math.max(
+              textWidth(t.physicalName, 14) + GAP + HEADER_BADGE_W,
+              textWidth(t.logicalName, 11),
+            )
+          : textWidth(mode === 'physical' ? t.physicalName : t.logicalName, 14) +
+            GAP +
+            HEADER_BADGE_W
+      width = Math.max(width, ROW_PAD + header)
       // 합성 행 라벨 `(A, B)` — 혼합 보기도 물리명만 쓴다(table-node.tsx).
       for (const ids of composites.get(id) ?? []) {
         const names = ids.map((cid) => {
@@ -194,21 +229,18 @@ export function estimateTableSizes(
           mode === 'both'
             ? textWidth(c.physicalName, 12) + textWidth(' ', 12) + textWidth(c.logicalName, 12)
             : textWidth(mode === 'physical' ? c.physicalName : c.logicalName, 12)
-        const row =
-          ROW_PAD +
-          ICON_W +
-          GAP +
-          label +
-          GAP +
-          textWidth(c.type, 12) +
-          (c.nullable ? 0 : GAP + NN_W) +
-          ROW_WARNING_W
+        const row = ROW_PAD + ICON_W + GAP + label + GAP + textWidth(c.type, 12) + GAP + NN_W
         width = Math.max(width, row)
       }
     }
     out.set(id, {
       width: Math.ceil(width),
-      height: estimateTableHeight(columns.length, composites.get(id)?.length ?? 0),
+      height: estimateTableHeight(columns.length, composites.get(id)?.length ?? 0, {
+        mode,
+        // 없는 테이블은 모양을 모르므로 기본값(가장 큰 모양)을 쓴다.
+        grouped: t === undefined ? true : t.groupId !== null,
+        hasPk: t === undefined ? true : columns.some((c) => c.isPk),
+      }),
     })
   }
   return out
