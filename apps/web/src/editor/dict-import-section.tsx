@@ -185,7 +185,10 @@ export function DictImportSection({ projectId }: { projectId: string }) {
                   className="grid max-h-48 gap-0.5 overflow-y-auto text-xs"
                 >
                   {plan.issues.slice(0, MAX_ISSUES_SHOWN).map((i, idx) => (
-                    <li key={idx} className={i.level === 'error' ? 'text-destructive' : 'text-key'}>
+                    <li
+                      key={idx}
+                      className={i.level === 'error' ? 'text-destructive' : 'text-warning'}
+                    >
                       {EXCEL_SHEET_NAME[i.sheet]} · {i.row === null ? '' : `${i.row}행 · `}
                       {i.message}
                     </li>

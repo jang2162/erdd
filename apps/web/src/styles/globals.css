@@ -25,7 +25,11 @@
   --border: #e2e5ea;
   --input: #e2e5ea;
   --ring: #0e7a6c;
-  --key: #c89b3c; /* 키 골드 — PK·강조 전용 */
+  --key: #c89b3c; /* 키 골드 — PK·강조 전용. 경고에 쓰지 않는다(경고는 --warning) */
+  --key-strong: #946c1a; /* PK 아이콘 획 — 흰 배경 4.75:1 */
+  --warning: #b45309; /* 경고 글자·아이콘 — 흰 배경 5.02:1 */
+  --warning-bg: #fef3e2;
+  --warning-border: #f5d2a5;
   --radius: 0.5rem;
 }
 
@@ -50,6 +54,10 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-key: var(--key);
+  --color-key-strong: var(--key-strong);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-border: var(--warning-border);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);

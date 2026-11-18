@@ -134,3 +134,42 @@ describe('buildNodes — 앵커 전달', () => {
     expect(without.map((n) => n.data.anchors)).toEqual(withArg.map((n) => n.data.anchors))
   })
 })
+
+describe('buildNodes — FK 표시와 그룹 색', () => {
+  function fkModel(): ProjectModel {
+    const m = model()
+    m.relationships['R'] = {
+      id: 'R',
+      parentTableId: 'T1',
+      childTableId: 'T2',
+      columnMappings: [{ childColumnId: 'C2', parentColumnId: 'C1' }],
+      cardinality: '1:N',
+      identifying: false,
+      name: null,
+    }
+    return m
+  }
+
+  it('관계의 자식 쪽 컬럼만 FK 로 싣는다 — 부모 쪽 컬럼은 아니다', () => {
+    const nodes = buildNodes(fkModel(), 'physical', new Set<string>(), [])
+    expect(nodes.find((n) => n.id === 'T2')!.data.fkColumnIds).toEqual(['C2'])
+    expect(nodes.find((n) => n.id === 'T1')!.data.fkColumnIds).toEqual([])
+  })
+
+  it('매핑이 자식 테이블 밖의 컬럼을 가리키면 FK 로 세지 않는다', () => {
+    const m = fkModel()
+    // 깨진 모델: 자식 쪽 매핑이 부모 테이블의 컬럼을 가리킨다.
+    m.relationships['R']!.columnMappings = [{ childColumnId: 'C1', parentColumnId: 'C1' }]
+    const nodes = buildNodes(m, 'physical', new Set<string>(), [])
+    for (const n of nodes) expect(n.data.fkColumnIds).toEqual([])
+  })
+
+  it('소속 그룹이 있으면 그 색을, 없으면 null 을 싣는다', () => {
+    const m = model()
+    m.tableGroups['G'] = { id: 'G', name: '주문', color: '#3f7fd8', comment: null, alias: '' }
+    m.tables['T1'] = { ...m.tables['T1']!, groupId: 'G' }
+    const nodes = buildNodes(m, 'physical', new Set<string>(), [])
+    expect(nodes.find((n) => n.id === 'T1')!.data.groupColor).toBe('#3f7fd8')
+    expect(nodes.find((n) => n.id === 'T2')!.data.groupColor).toBeNull()
+  })
+})

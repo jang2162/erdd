@@ -198,7 +198,7 @@ export function ExportDialog({
               {ddl}
             </pre>
             {warnings.length > 0 && (
-              <ul aria-label="DDL 경고" className="grid gap-0.5 text-xs text-key">
+              <ul aria-label="DDL 경고" className="grid gap-0.5 text-xs text-warning">
                 {warnings.map((w, i) => (
                   <li key={i}>⚠ {w}</li>
                 ))}
@@ -240,7 +240,7 @@ export function ExportDialog({
               {dbml}
             </pre>
             {warnings.length > 0 && (
-              <ul aria-label="DBML 경고" className="grid gap-0.5 text-xs text-key">
+              <ul aria-label="DBML 경고" className="grid gap-0.5 text-xs text-warning">
                 {warnings.map((w, i) => (
                   <li key={i}>⚠ {w}</li>
                 ))}
