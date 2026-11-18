@@ -37,7 +37,7 @@ import { IndexSection } from './index-section.js'
 import { WarningBadge } from './warning-badge.js'
 import { CustomFieldsSection } from './custom-fields-section.js'
 import { useAddTable } from './use-add-table.js'
-import { ColumnLabel, ColumnMark, foreignKeyColumnIds } from './column-marks.js'
+import { ColumnLabel, ColumnMark, columnDisplayName, foreignKeyColumnIds } from './column-marks.js'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -75,7 +75,20 @@ function CommitInput(props: {
   )
 }
 
+/**
+ * 우측 편집 패널. 어떤 패널(테이블·관계·메모·그룹·일괄·빈 상태)이 뜨든 `data-editor-panel` 안에 둔다 —
+ * 단축키(`use-shortcuts.ts`)가 포커스가 이 안에 있으면 Delete/Backspace 를 무시하는 판정 표식이다.
+ * `contents` 라 레이아웃에는 끼지 않는다.
+ */
 export function EditPanel({ projectId }: { projectId: string }) {
+  return (
+    <div data-editor-panel className="contents">
+      <EditPanelBody projectId={projectId} />
+    </div>
+  )
+}
+
+function EditPanelBody({ projectId }: { projectId: string }) {
   const model = useEditorStore((s) => s.model)
   const canEdit = useEditorStore((s) => s.canEdit)
   const selectedTableId = useEditorStore(primaryTableId)
@@ -359,7 +372,7 @@ function ColumnRow(props: {
                 size="icon"
                 variant="ghost"
                 className="size-7 shrink-0 text-muted-foreground"
-                aria-label="더보기"
+                aria-label={`${columnDisplayName(c, props.viewMode) || '이름 없는 컬럼'} 더보기`}
               >
                 <MoreHorizontal className="size-4" />
               </Button>

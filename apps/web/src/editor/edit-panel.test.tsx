@@ -438,7 +438,7 @@ describe('EditPanel', () => {
     expect(screen.getByRole('button', { name: 'PK' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'NN' })).toBeDisabled()
     // 읽기 전용에는 더보기(위로·아래로·컬럼 삭제) 버튼 자체가 없다.
-    expect(screen.queryByRole('button', { name: '더보기' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /더보기$/ })).toBeNull()
   })
 
   it('컬럼 행은 물리명 입력이 논리명 입력보다 앞에 온다', () => {
@@ -932,8 +932,14 @@ describe('EditPanel — 컬럼 압축 행', () => {
     if (opts.edit !== false) grantEditPermission()
     useEditorStore.getState().setViewMode('physical')
   }
-  /** 컬럼 행의 펼침 버튼. 접근 이름에 이름이 들어 있다. */
-  const rowButton = (name: string) => screen.getByRole('button', { name: new RegExp(name) })
+  /** 컬럼 행의 펼침 버튼. 접근 이름에 이름이 들어 있다(같은 이름이 든 더보기 트리거는 메뉴 버튼이라 뺀다). */
+  const rowButton = (name: string) => {
+    const found = screen
+      .getAllByRole('button', { name: new RegExp(name) })
+      .filter((b) => !b.hasAttribute('aria-haspopup'))
+    expect(found).toHaveLength(1)
+    return found[0]!
+  }
   const rowOf = (name: string) => rowButton(name).closest('li')!
 
   it('펼침은 store 의 컬럼 선택이다 — 캔버스에서 고른 컬럼만 상세 폼을 연다', () => {
@@ -1056,19 +1062,34 @@ describe('EditPanel — 컬럼 압축 행', () => {
         .sort((a, b) => a.order - b.order)
         .map((c) => c.id)
 
-    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: '더보기' }))
+    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
     expect(screen.getByRole('menuitem', { name: '위로' })).toHaveAttribute('data-disabled')
     expect(screen.getByRole('menuitem', { name: '아래로' })).not.toHaveAttribute('data-disabled')
     await userEvent.keyboard('{Escape}')
 
-    await userEvent.click(within(rowOf('GRD_CD')).getByRole('button', { name: '더보기' }))
+    await userEvent.click(within(rowOf('GRD_CD')).getByRole('button', { name: /더보기$/ }))
     expect(screen.getByRole('menuitem', { name: '아래로' })).toHaveAttribute('data-disabled')
     await userEvent.click(screen.getByRole('menuitem', { name: '위로' }))
     await waitFor(() => expect(order()).toEqual(['c2', 'c4', 'c3']))
 
-    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: '더보기' }))
+    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: '아래로' }))
     await waitFor(() => expect(order()).toEqual(['c4', 'c2', 'c3']))
+  })
+
+  it('더보기 트리거의 접근 이름은 행이 보이는 이름으로 컬럼마다 다르다', () => {
+    load()
+    useEditorStore.getState().select('t2')
+    renderPanel()
+
+    const names = screen
+      .getAllByRole('button', { name: /더보기$/ })
+      .map((b) => b.getAttribute('aria-label'))
+    expect(names).toEqual(['MBR_NO 더보기', 'MBR_NM 더보기', 'GRD_CD 더보기'])
+    cleanup()
+    useEditorStore.getState().setViewMode('logical')
+    renderPanel()
+    expect(screen.getByRole('button', { name: '회원명 더보기' })).toBeInTheDocument()
   })
 
   it('더보기 메뉴의 「컬럼 삭제」가 그 컬럼을 지운다', async () => {
@@ -1077,7 +1098,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     useEditorStore.getState().select('t2')
     renderPanel()
 
-    await userEvent.click(within(rowOf('MBR_NM')).getByRole('button', { name: '더보기' }))
+    await userEvent.click(within(rowOf('MBR_NM')).getByRole('button', { name: /더보기$/ }))
     const del = screen.getByRole('menuitem', { name: '컬럼 삭제' })
     expect(del).toHaveAttribute('data-variant', 'destructive')
     await userEvent.click(del)
@@ -1090,7 +1111,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     useEditorStore.getState().select('t2')
     renderPanel()
 
-    expect(screen.queryByRole('button', { name: '더보기' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /더보기$/ })).toBeNull()
     await userEvent.click(rowButton('MBR_NM'))
     expect(useEditorStore.getState().selectedColumnIds).toEqual(['c3'])
     expect(screen.getByDisplayValue('회원명')).toHaveAttribute('readonly')

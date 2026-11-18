@@ -58,6 +58,15 @@ export function ColumnMark({
   return <span className="flex w-4 shrink-0 items-center justify-center">{icon}</span>
 }
 
+/**
+ * 압축 행·노드가 보이는 이름을 글자로. 혼합 보기는 「물리명 논리명」 이다(`ColumnLabel` 과 같은 규칙).
+ * 행마다 구분되는 접근 이름(예: 더보기 버튼)에 쓴다.
+ */
+export function columnDisplayName(c: Column, viewMode: ViewMode): string {
+  if (viewMode === 'mixed') return `${c.physicalName} ${c.logicalName}`.trim()
+  return viewMode === 'logical' ? c.logicalName : c.physicalName
+}
+
 /** 컬럼 이름 칸. 보기 방식에 따라 논리명·물리명(mono)·혼합(물리명 mono + 논리명 muted)이다. */
 export function ColumnLabel({
   column: c,

@@ -46,6 +46,28 @@ function isDialogOpen(): boolean {
 }
 
 /**
+ * 메뉴가 열려 있는가 — 그렇다면 단축키를 전부 브라우저 기본 동작에 넘긴다.
+ *
+ * Radix 메뉴(`DropdownMenu`)는 `role="menu"` 라 `isDialogOpen` 에 걸리지 않는다. 이 가드가 없으면
+ * 컬럼 더보기 메뉴를 연 채 Delete 를 누를 때 메뉴 뒤의 선택 테이블이 확인 없이 지워진다.
+ * 다이얼로그 가드와 같이 문서 전체를 본다 — 닫힌 메뉴의 Content 는 언마운트되므로 잔류 오탐이 없다.
+ */
+function isMenuOpen(): boolean {
+  return document.querySelector('[role="menu"]') !== null
+}
+
+/**
+ * 포커스가 우측 편집 패널 안인가 — 그렇다면 Delete/Backspace 는 아무것도 지우지 않는다.
+ *
+ * 패널은 폼이다. 컬럼을 편집하려면 그 컬럼을 선택(=펼침)해야 하므로, 패널의 토글·행 버튼을 누른 뒤
+ * 친 Backspace 가 선택 컬럼을 `deleteColumnCascade` 로 지우는(관계까지) 사고가 패널을 쓸 때마다 열린다.
+ * 판정은 DOM 위치 하나다(`edit-panel.tsx` 의 `data-editor-panel`) — 컴포넌트별 예외 목록을 두지 않는다.
+ */
+function isInEditPanel(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-editor-panel]') !== null
+}
+
+/**
  * 캔버스 단축키. document에 걸되 입력 중에는 아무것도 하지 않는다.
  * 붙여넣기는 paste 이벤트로 받는다 — navigator.clipboard.readText()는 권한 프롬프트를 띄우는
  * 브라우저가 있어 Cmd+V 경로에 쓸 수 없다(설계 §3.8).
@@ -79,7 +101,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
       columnIds.length > 0 ? serializeColumns(model, columnIds) : serializeTables(model, tableIds)
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || isDialogOpen()) return
+      if (isTypingTarget(e.target) || isDialogOpen() || isMenuOpen()) return
       const s = useEditorStore.getState()
       const { model, canEdit, selectedTableIds, selectedColumnIds } = s
       const mod = e.metaKey || e.ctrlKey
@@ -136,6 +158,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
       }
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (isInEditPanel(e.target)) return
         // 메모·관계는 우측 패널 버튼과 **같은 함수·같은 summary·같은 순서**(선택을 먼저 비우고
         // mutate)를 쓴다 — 진입점이 둘이면 규칙은 하나여야 한다(설계 D2).
         // 확인 다이얼로그는 없다: 그 정책은 「테이블 2개 이상」에만 걸리고 메모·관계는 단일 선택이다.
@@ -190,7 +213,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
     }
 
     const onPaste = (e: ClipboardEvent) => {
-      if (isTypingTarget(e.target) || isDialogOpen()) return
+      if (isTypingTarget(e.target) || isDialogOpen() || isMenuOpen()) return
       const s = useEditorStore.getState()
       if (!s.canEdit) return
       const text = e.clipboardData?.getData('text/plain') ?? ''
