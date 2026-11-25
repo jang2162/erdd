@@ -213,10 +213,41 @@
 | 문서·주석에서 다른 파일이나 문서를 가리키거나, 지침·문서를 쓰거나 고칠 때 | `docs/guideline/base/04-citation.md` |
 | 워크트리를 만들 때 | `docs/guideline/base/06-worktree-setup.md` |
 | 워크트리를 지우거나 회수할 때 | `docs/guideline/base/07-worktree-cleanup.md` |
-| 워크트리에서 개발 서버·컨테이너처럼 포트를 잡는 것을 띄울 때 | `docs/guideline/base/08-shared-resources.md` |
+| 워크트리에서 개발 서버·컨테이너·시험 앱처럼 포트나 화면을 잡는 것을 띄우거나 조작하거나 끌 때 | `docs/guideline/base/08-shared-resources.md` |
 | 워커에게 브리프를 쓰거나 보내거나, 워커의 결과를 병합할 때 | `docs/guideline/base/09-worker-brief.md` |
 | 문서를 새로 만들거나 옮길 때, README 나 지침에서 문서를 가리킬 때 | `docs/guideline/base/11-docs-layout.md` |
 | 워커나 다른 에이전트에게 문서를 경로로 넘기거나, 넘겨받은 문서를 읽을 때 | `docs/guideline/base/12-handoff-docs.md` |
+
+
+
+<!-- Source: .ruler/base/orca/05-switch.md -->
+
+# Orca 가 살아 있을 때
+
+## Orca 가 살아 있으면 워크트리도 Orca 로 만든다
+
+`base` 스택 「워크트리는 저장소 안에 만들고, 하나의 작업이 하나를 갖는다」 의 **생성 명령(`git worktree add`)과 위치(`.worktrees/`)만** 바꾼다. 위치는 Orca 앱 설정이 정하는 자리(기본 `~/orca/workspaces/<저장소>/`)를 그대로 쓴다. 브랜치·「하나의 작업 = 하나의 워크트리」·정리 규칙은 그 절을 따른다. 만드는 절차와 그 함정은 `orca-worker` 스킬.
+
+일을 시작하기 전에 `orca status --json` 으로 환경을 먼저 확인하고, running runtime 이면 `orca worktree create` 를 쓴다.
+
+- **Why:** 셋 다 `git worktree add` 에는 없다 — ① 반환 JSON 에 워크트리 **id** 가 들어 있어 워커를 붙일 때 그대로 쓴다(따로 찾을 필요가 없다) ② 프로젝트에 설정된 셋업 훅이 돈다(`orca.yaml` 의 `scripts.setup`. 구성은 `06-orca-yaml.md`) ③ 워크트리 생성과 워커 기동을 한 번에 할 수 있다.
+- **How to apply:**
+  - **Orca 가 만든 워크트리는 저장소 밖에 있어도 된다.** 찾을 때는 경로를 짐작하지 말고 `orca worktree list --json`(또는 `git worktree list`)으로 본다. 저장소 밖이라 `.gitignore` 의 `/.worktrees/` 와 무관하다.
+  - **환경 확인은 워크트리를 만들기 전에 한다.** 만든 뒤에 확인하면 「이미 만들었으니 그냥 여기서 하자」로 새어 나간다.
+  - `git worktree add` 로 만든 것도 Orca 는 인식한다(`orca worktree list --json` 에 id 로 나온다). 그러니 **이미 손으로 만들었더라도 워커는 Orca 로 붙인다.**
+  - Orca 환경이 아니면 워크트리는 그대로 만들고, 그 안에서 서브에이전트로 진행하거나 사용자에게 워크트리 경로를 알려 직접 세션을 띄우게 한다.
+
+
+
+<!-- Source: .ruler/base/orca/99-reference.md -->
+
+# base/orca 참조 지침
+
+아래 작업을 할 때는 **시작하기 전에** 그 파일을 읽는다. 이 규칙들은 상시 지침에 없다.
+
+| 언제 | 읽을 파일 |
+| --- | --- |
+| 프로젝트에 orca.yaml 을 만들거나 고칠 때, 워크트리 셋업·아카이브 스크립트를 정할 때 | `docs/guideline/base/orca/06-orca-yaml.md` |
 
 
 
@@ -233,43 +264,7 @@
 | 브라우저 콘솔이나 네트워크 요청을 읽어 판단할 때 | `docs/guideline/browser/02-console-network.md` |
 | Playwright 같은 페이지 자동화 도구를 이미 떠 있는 브라우저에 붙일 때 | `docs/guideline/browser/03-cdp.md` |
 | 여러 세션이나 워커가 한 브라우저를 함께 쓸 때 | `docs/guideline/browser/04-shared-profile.md` |
-
-
-
-<!-- Source: .ruler/browseros-neo/00-switch.md -->
-
-# BrowserOS neo 가 있을 때
-
-## BrowserOS neo 가 깔려 있으면 neo 로 본다
-
-`browser` 스택 「무엇이 붙어 있는지 먼저 확인하고 고른다」 의 **고르는 순서만** 바꾼다 — `/Applications/BrowserOS neo.app` 이 있으면 화면 확인은 neo(`mcp__browseros-neo__*`)로 하고, neo 가 없을 때만 그 절의 순서로 고른다. 도구가 없을 때 검증을 건너뛰지 않는 것, 한계에 걸리면 버리지 말고 얹는 것은 그 스택을 따른다.
-
-- **Why:** neo 는 에이전트 전용으로 띄워 둔 **로그인이 살아 있는 실제 브라우저**다. 다른 도구로 새 브라우저를 띄우면 그 로그인과 프로필을 잃고, 사람의 브라우저에 붙는 도구는 사람의 탭과 섞인다.
-- **How to apply:**
-  - **꺼져 있으면 에이전트가 켠다** — 화면을 뺏지 않게 `-g` 를 준다. MCP 가 열릴 때까지 기다린다(406 이 정상 응답이다). 포트는 neo 설정(`~/Library/Application Support/BrowserClaw/.browseros/config.json`)의 `ports.proxy` 다.
-    ```bash
-    open -g -a "BrowserOS neo"
-    curl -s -o /dev/null -w '%{http_code}\n' --max-time 40 --retry 40 --retry-delay 1 \
-      --retry-connrefused http://127.0.0.1:9010/mcp
-    ```
-  - **MCP 가 406 으로 답해도 창이 없으면 탭을 못 연다.** 겪은 동작이다: neo 에 창이 하나도 없으면 `tabs action="new"` 가 `No browser window available` 로 실패한다. 그때 `windows action="create"` 도 `No profile available` 이면 에이전트가 풀 수 없다 — 사람에게 neo 를 다시 띄우게 하거나, 독립 브라우저로 확인하고 그 사실을 보고서에 적는다.
-  - **세션을 열기 전에 켜 둔다.** 세션이 시작될 때 꺼져 있었으면 켜도 이 세션에는 붙지 않는다 — 고장을 가르는 법은 `browser` 스택 「브라우저 서버가 안 붙을 때」. 앱을 로그인 항목에 넣어 두면 이 조건을 매번 기억하지 않아도 된다.
-  - **새 탭은 백그라운드로 연다.** `tabs action="new"` 에는 `background: true` 를 준다. `run` 의 `browser.pages.newPage(url)` 은 기본이 백그라운드다. `windows action="create"` 에는 백그라운드 옵션이 없으니 창 대신 탭으로 연다.
-  - neo 가 못 하는 확인(콘솔 `log`, 첫 로드 콘솔, 네트워크, 뷰포트)이면 **neo 에 Playwright 를 얹는다** — 이 스택 「neo 가 못 하는 다섯 가지」·「Playwright 를 neo 에 붙일 때」. 렌더(애니메이션·캔버스)를 재거나 다른 계정의 둘째 클라이언트가 필요한 검증은 neo 가 아니라 독립 브라우저로 한다 — `browser` 스택 「페이지 자동화 도구를 얹을 때」 의 예외.
-
-
-
-<!-- Source: .ruler/browseros-neo/99-reference.md -->
-
-# browseros-neo 참조 지침
-
-아래 작업을 할 때는 **시작하기 전에** 그 파일을 읽는다. 이 규칙들은 상시 지침에 없다.
-
-| 언제 | 읽을 파일 |
-| --- | --- |
-| neo 로 콘솔 로그·네트워크·모바일 레이아웃·렌더(애니메이션·캔버스)를 확인해야 할 때 | `docs/guideline/browseros-neo/01-limits.md` |
-| neo 에 Playwright 를 붙이거나, playwright-neo MCP 를 설정할 때 | `docs/guideline/browseros-neo/02-playwright.md` |
-| 여러 세션·워커가 neo 를 함께 쓰거나, neo 를 재시작한 뒤 탭을 다시 찾을 때 | `docs/guideline/browseros-neo/03-tabs.md` |
+| Playwright 같은 페이지 자동화 스크립트로 비동기로 정해지는 값을 기다릴 때 | `docs/guideline/browser/05-page-scripts.md` |
 
 
 
@@ -292,18 +287,20 @@
 
 이 프로젝트의 지침 일부는 지침 서버에서 받은 사본이다.
 
-- 사본은 직접 고치지 않는다: `.ruler/<스택>/NN-*.md`, `.ruler/<스택>/99-reference.md`, `docs/guideline/`, `guideline.json`·`guideline-lock.json`, 이 파일. 사본을 고쳐 원본에 올릴 것은 `guideline propose` 로, 새 지침은 `guideline-export` 스킬로 제안한다.
-- 이 프로젝트에만 다르게 할 것은 바꿈에 쓴다. 자리는 `.ruler/<스택>/override.md`, 파일이 여럿이면 `.ruler/<스택>/override.d/*.md` 다. 바꿈 절마다 제목 바로 아래 첫 줄에 ``바꾸는 절: `<스택>/<파일>` 「<## 절 제목>」`` 을 쓰고(파일 전체를 바꾸면 「」 를 뺀다), 그 아래에 이 프로젝트의 규칙을 쓴다. 바꿈이 사본보다 우선한다.
+- 받은 사본은 `.guideline/` 에 있다(`.guideline/rules/<스택>/NN-*.md` 등). 사본과 `guideline.json`·`guideline-lock.json`, 이 파일은 직접 고치지 않는다. 사본을 고쳐 원본에 올릴 것은 `guideline propose` 로, 새 지침은 `guideline-export` 스킬로 제안한다.
+- `.ruler/` 의 지침 파일(`.ruler/<스택>/`, `.ruler/guideline.md`, `.ruler/skills/`)과 `docs/guideline/`, `.ruler/ruler.toml` 은 `guideline apply` 가 `.guideline/` 에서 만든 생성물이라 `.gitignore` 에 들어 있다. 거기서 고친 것은 다음 `guideline apply` 때 덮이므로 그 폴더에 프로젝트 파일을 두지 않는다. 프로젝트에만 쓰는 규칙은 `.ruler/*.md`(예: `.ruler/50-project.md`)나 바꿈에 둔다.
+- 이 프로젝트에만 다르게 할 것은 바꿈에 쓴다. 자리는 `.guideline/overrides/<스택 경로>/override.md`(하위 스택은 `.guideline/overrides/<부모>/<자식>/override.md`), 파일이 여럿이면 `.guideline/overrides/<스택 경로>/override.d/*.md` 다. 바꿈 절마다 제목 바로 아래 첫 줄에 ``바꾸는 절: `<스택>/<파일>` 「<## 절 제목>」`` 을 쓰고(파일 전체를 바꾸면 「」 를 뺀다), 그 아래에 이 프로젝트의 규칙을 쓴다. 바꿈이 사본보다 우선한다.
+- 이 프로젝트의 ruler 설정(에이전트, 출력 경로, 프로젝트가 직접 쓴 MCP 서버)은 `.ruler/ruler.project.toml` 에 둔다. `guideline apply` 가 그 파일과 받은 MCP 서버로 `.ruler/ruler.toml` 을 만든다.
+- 새로 클론했거나 새 워크트리를 만든 직후에는 `guideline apply` 를 돌려(서버가 필요 없다) 생성물을 만든다.
 - 지침을 최신으로 맞출 때는 `guideline status` 로 보고 `guideline update` 를 쓴다(에이전트는 `guideline-sync` 스킬).
 - 프로젝트를 세팅할 때(그 스택을 처음 받았을 때, 새로 클론했을 때, 세팅이 맞는지 의심될 때)는 아래 문서를 읽고 따른다. 스택을 고른 것은 그 기술을 이 프로젝트에 들이기로 한 결정이다. 프로젝트가 아직 그 기술을 쓰지 않는다는 이유로 세팅을 건너뛰지 않는다 — 세팅이 바로 그 기술을 들이는 단계다. 세팅할 수 없으면(권한, 사람이 앱에서 해야 하는 설정 등) 건너뛰지 말고 사용자에게 알린다.
 
 | 스택 | 세팅 문서 |
 | --- | --- |
 | base | `docs/guideline/base/SETUP.md` |
-| browseros-neo | `docs/guideline/browseros-neo/SETUP.md` |
+| base/orca | `docs/guideline/base/orca/SETUP.md` |
 | codegraph | `docs/guideline/codegraph/SETUP.md` |
 | mise | `docs/guideline/mise/SETUP.md` |
-| orca | `docs/guideline/orca/SETUP.md` |
 | ruler | `docs/guideline/ruler/SETUP.md` |
 
 
@@ -355,7 +352,7 @@ LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
 | --- | --- |
 | lefthook 훅이 부르는 명령을 쓰거나 고칠 때 | `docs/guideline/lefthook/00-toolchain.md` |
 | lefthook 의 pre-commit·pre-push 검사 범위를 정하거나 고칠 때 | `docs/guideline/lefthook/01-pre-push.md` |
-| lefthook 의 post-checkout 훅을 쓰거나 고칠 때 | `docs/guideline/lefthook/02-post-checkout.md` |
+| lefthook 의 post-checkout·post-merge·post-rewrite 훅을 쓰거나 고칠 때 | `docs/guideline/lefthook/02-post-checkout.md` |
 
 
 
@@ -370,36 +367,6 @@ LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
 | 클론이나 워크트리를 새로 만들었을 때, 또는 런타임 버전을 바꿀 때 | `docs/guideline/mise/00-source.md` |
 | 실제로 쓰이는 런타임 버전이 mise.toml 과 다를 때 | `docs/guideline/mise/01-path.md` |
 | mise 로 pnpm 을 설치하거나, pnpm 버전이 어긋날 때 | `docs/guideline/mise/02-pnpm.md` |
-
-
-
-<!-- Source: .ruler/orca/05-switch.md -->
-
-# Orca 가 살아 있을 때
-
-## Orca 가 살아 있으면 워크트리도 Orca 로 만든다
-
-`base` 스택 「워크트리는 저장소 안에 만들고, 하나의 작업이 하나를 갖는다」 의 **생성 명령(`git worktree add`)과 위치(`.worktrees/`)만** 바꾼다. 브랜치·「하나의 작업 = 하나의 워크트리」·정리 규칙은 그 절을 따른다. 만드는 절차와 그 함정은 `orca-worker` 스킬.
-
-일을 시작하기 전에 `orca status --json` 으로 환경을 먼저 확인하고, running runtime 이면 `orca worktree create` 를 쓴다.
-
-- **Why:** 셋 다 `git worktree add` 에는 없다 — ① 반환 JSON 에 워크트리 **id** 가 들어 있어 워커를 붙일 때 그대로 쓴다(따로 찾을 필요가 없다) ② 프로젝트에 설정된 셋업 훅이 돈다(`orca.yaml` 의 `scripts.setup`. 구성은 `06-orca-yaml.md`) ③ 워크트리 생성과 워커 기동을 한 번에 할 수 있다.
-- **How to apply:**
-  - **환경 확인은 워크트리를 만들기 전에 한다.** 만든 뒤에 확인하면 「이미 만들었으니 그냥 여기서 하자」로 새어 나간다.
-  - `git worktree add` 로 만든 것도 Orca 는 인식한다(`orca worktree list --json` 에 id 로 나온다). 그러니 **이미 손으로 만들었더라도 워커는 Orca 로 붙인다.**
-  - Orca 환경이 아니면 워크트리는 그대로 만들고, 그 안에서 서브에이전트로 진행하거나 사용자에게 워크트리 경로를 알려 직접 세션을 띄우게 한다.
-
-
-
-<!-- Source: .ruler/orca/99-reference.md -->
-
-# orca 참조 지침
-
-아래 작업을 할 때는 **시작하기 전에** 그 파일을 읽는다. 이 규칙들은 상시 지침에 없다.
-
-| 언제 | 읽을 파일 |
-| --- | --- |
-| 프로젝트에 orca.yaml 을 만들거나 고칠 때, 워크트리 셋업·아카이브 스크립트를 정할 때 | `docs/guideline/orca/06-orca-yaml.md` |
 
 
 
@@ -508,7 +475,7 @@ LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
 **코드 변경 작업은 항상 워크트리에서 한다. 병렬 작업이든 단일 작업이든 예외 없다.**
 
 - **Orca 가 running 이면 `orca worktree create --name <작업명> --base-branch main --json` 으로 만든다** —
-  `.ruler/orca/05-switch.md` 「Orca 가 살아 있으면 워크트리도 Orca 로 만든다」. 아래 `git worktree add` 는
+  `.ruler/base/orca/05-switch.md` 「Orca 가 살아 있으면 워크트리도 Orca 로 만든다」. 아래 `git worktree add` 는
   Orca 가 없을 때의 경로다.
 - **위치는 `.worktrees/<브랜치-슬러그>/`, 기준 브랜치는 로컬 `main` 을 명시한다.**
   ```bash
@@ -609,52 +576,54 @@ LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
 
 # ruler 소스와 생성물
 
-## 지침 소스는 `.ruler/` 이고 에이전트가 읽는 파일은 생성물이다
+## 지침 소스는 `.guideline/`·프로젝트 `.ruler/*.md`·`ruler.project.toml` 이고, 에이전트가 읽는 파일은 생성물이다
 
 | 구분 | 파일 |
 | --- | --- |
-| 소스(수정 대상) | `.ruler/*.md`, `.ruler/skills/` |
-| 설정 | `.ruler/ruler.toml` |
-| 생성물(직접 수정 금지) | `AGENTS.md`(Claude Code 도 이것을 읽는다), 에이전트별 설정·스킬 경로(`.codex/config.toml`, `.claude/`, `.agents/` 등), 이들의 `.bak` |
+| 받은 사본(커밋, 직접 고치지 않음) | `.guideline/`(`rules/<스택 경로>/`, `skills/`, `agents/`, `mcp/`) |
+| 프로젝트 소스(수정 대상) | `.ruler/*.md`(예: `.ruler/50-project.md`), 바꿈 `.guideline/overrides/<스택 경로>/` |
+| 설정(수정 대상) | `.ruler/ruler.project.toml` |
+| `guideline apply` 의 생성물(gitignore) | `.ruler/<스택 경로>/`, `.ruler/guideline.md`, `.ruler/skills/`, `.ruler/agents/`, `.ruler/ruler.toml`, `docs/guideline/` |
+| ruler 의 생성물(gitignore) | `AGENTS.md`(Claude Code 도 이것을 읽는다), 에이전트별 설정·스킬 경로(`.codex/config.toml`, `.claude/`, `.agents/`, `.mcp.json` 등), 이들의 `.bak` |
 
-생성물에 지침을 써 넣지 않는다. 지침을 고치려면 소스를 고치고 `ruler apply` 를 돌린다.
+생성물에 지침을 써 넣지 않는다. 지침을 고치려면 소스를 고치고 `guideline apply` 를 돌린다(ruler 까지 돈다).
 
-`.ruler/<스택>/` 과 `docs/guideline/` 은 `guideline` CLI 가 지침 서버에서 받은 **사본**이다. 직접 고치지 않는다 — 고칠 것은 `guideline propose` 로 올린다(에이전트는 `guideline-export` 스킬). 직접 고친 사본은 다음 `guideline update` 에서 건너뛰어지거나 원본과 조용히 갈라진다.
+`.guideline/` 의 사본은 지침 서버에서 받은 것이다. 직접 고치지 않는다 — 고칠 것은 `guideline propose` 로 올리고(에이전트는 `guideline-export` 스킬), 이 프로젝트에만 다르게 할 것은 바꿈에 쓴다. 직접 고친 사본은 다음 `guideline update` 에서 건너뛰어지거나 원본과 조용히 갈라진다.
 
-- **Why:** 생성물은 다음 apply 에서 통째로 덮어써진다. 생성물이 소스로 다시 읽히는 설정이면 apply 마다 자기 자신을 덧붙여 중복 헤더로 오염된다.
-- **How to apply:** 어떤 파일이 생성물인지 헷갈리면 `.ruler/ruler.toml` 의 에이전트 목록과 `.gitignore` 의 Ruler 블록을 본다. 블록 안에 있으면 생성물이다.
+- **Why:** 생성물은 다음 apply 에서 통째로 덮어써진다. `.ruler/<스택>/` 이나 `ruler.toml` 을 고치면 apply 한 번에 사라지고, 생성물이 소스로 다시 읽히는 설정이면 apply 마다 자기 자신을 덧붙여 중복 헤더로 오염된다.
+- **How to apply:** 어떤 파일이 생성물인지 헷갈리면 `.gitignore` 의 두 블록을 본다. 블록 안에 있으면 생성물이다. ruler 설정(에이전트, `output_path`, `nested`, 프로젝트가 직접 쓰는 MCP 서버)은 `.ruler/ruler.project.toml` 에 쓴다.
 
 ## Claude Code 도 `AGENTS.md` 를 읽게 하고 저장소에 `CLAUDE.md` 를 두지 않는다
 
-`ruler.toml` 의 `[agents.claude]` 에 `output_path = "AGENTS.md"` 를 두어 생성물을 `AGENTS.md` 한 벌로 만든다(세팅은 `docs/guideline/ruler/SETUP.md`). 저장소 안에 `CLAUDE.md`·`.claude/CLAUDE.md`·`CLAUDE.local.md` 를 만들지 않는다. `/init` 등이 만들었으면 지운다.
+`.ruler/ruler.project.toml` 의 `[agents.claude]` 에 `output_path = "AGENTS.md"` 를 두어 생성물을 `AGENTS.md` 한 벌로 만든다(세팅은 `docs/guideline/ruler/SETUP.md`). 저장소 안에 `CLAUDE.md`·`.claude/CLAUDE.md`·`CLAUDE.local.md` 를 만들지 않는다. `/init` 등이 만들었으면 지운다.
 
 - **Why:** Claude Code 는 작업 디렉터리나 그 위에 이 세 파일 중 하나라도 있으면 `AGENTS.md` 를 읽지 않고 그 파일만 읽는다. 하나만 남아도 ruler 지침 전체가 경고 없이 빠진다. `~/.claude/CLAUDE.md` 는 이 판정에 들지 않아 함께 읽힌다.
 - **How to apply:** 개인 지침은 `CLAUDE.local.md` 대신 `~/.claude/CLAUDE.md` 에 쓴다. 지침이 안 먹는 것 같으면 `/memory` 목록에 `AGENTS.md` 경로가 있는지, `claude --version` 이 v2.1.281 이상인지 본다.
 
-## ruler 는 devDependency 로 고정하고 설치본으로 부른다
+## `guideline-manage` 와 ruler 는 devDependency 로 고정하고 설치본으로 부른다
 
-`pnpx @intellectronica/ruler apply` 가 아니라 `pnpm exec ruler apply` 로 부른다(또는 그것을 감싼 패키지 스크립트).
+`pnpx @intellectronica/ruler apply` 가 아니라 `pnpm exec guideline apply` 로 부른다(또는 그것을 감싼 패키지 스크립트). `prepare` 는 `guideline apply` 를 부른다.
 
-- **Why:** `pnpx` 는 `pnpm dlx` 의 별칭이라 `node_modules` 를 무시하고 부를 때마다 레지스트리의 **최신본**을 받는다. 사람과 시점마다 다른 ruler 가 생성물을 만들게 된다. 설치본으로 부르면 lockfile 이 버전의 단일 원천이 되고, 설치가 안 됐으면 조용히 다른 버전을 쓰는 대신 실패한다.
-- **How to apply:** `package.json` 의 `devDependencies` 에 `@intellectronica/ruler` 를 넣는다. `prepare` 스크립트에 걸 때도 `pnpm exec ruler apply` 로 쓴다.
+- **Why:** `pnpx` 는 `pnpm dlx` 의 별칭이라 `node_modules` 를 무시하고 부를 때마다 레지스트리의 **최신본**을 받는다. 사람과 시점마다 다른 ruler 가 생성물을 만들게 된다. 설치본으로 부르면 lockfile 이 버전의 단일 원천이 되고, 설치가 안 됐으면 조용히 다른 버전을 쓰는 대신 실패한다. `prepare` 가 `ruler apply` 만 부르면 클론과 새 워크트리에서 `.ruler/<스택>/`·`ruler.toml` 이 없는 채로 ruler 가 돌아, 공용 지침이 빠진 `AGENTS.md` 와 모든 에이전트 몫의 파일이 생긴다.
+- **How to apply:** `package.json` 의 `devDependencies` 에 `guideline-manage` 와 `@intellectronica/ruler` 를 넣고 `"prepare": "guideline apply"` 로 둔다. `package.json` 이 없는 저장소는 셋업 단계(Orca 면 `orca.yaml` 의 `scripts.setup`)에서 `guideline apply` 를 부른다.
 
-## `ruler apply` 는 저절로 돌지 않는다 — 소스를 고친 턴에 직접 돌린다
+## `guideline apply` 는 저절로 돌지 않는다 — 소스를 고친 턴과 새 체크아웃 직후에 직접 돌린다
 
-`prepare` 스크립트에 걸어 둔 apply 는 **install 할 때만** 돈다. 소스를 고쳤다고 돌지 않는다.
+`prepare` 스크립트에 걸어 둔 apply 는 **install 할 때만** 돈다. 소스를 고쳤다고 돌지 않는다. 새로 클론했거나 새 워크트리를 만든 직후에는 생성물이 하나도 없다.
 
 - **Why:** 생성물은 gitignore 되어 `git status` 에 뜨지 않는다. 안 돌려도 경고가 없고 리뷰에도 안 걸리므로, 다른 에이전트와 다음 세션이 낡은 지침을 최신인 줄 알고 주입받는다. 원칙과 나머지 근거는 `base` 스택 「생성물을 직접 편집하지 않는다」 절.
-- **How to apply:** 저장소 루트에서 apply 를 돌린 뒤 `git status` 를 본다. 생성물은 ignore 되므로 **추적 파일 변경이 없어야 정상**이다(생성물 경로가 새로 생겼으면 `.gitignore` 블록만 바뀐다). 소스 변경만 커밋한다.
+- **How to apply:** git 루트에서 apply 를 돌린 뒤 `git status` 를 본다. 생성물은 ignore 되므로 **추적 파일 변경이 없어야 정상**이다(생성물 경로가 새로 생겼으면 `.gitignore` 블록만 바뀐다). 소스 변경만 커밋한다. `ruler apply` 만 따로 돌리지 않는다 — 조합 없이 돌면 위 Why 의 고장이 난다.
   ```bash
-  pnpm exec ruler apply
+  pnpm exec guideline apply
   git status
   ```
 
-## `.gitignore` 의 Ruler 블록은 손으로 고치지 않는다
+## `.gitignore` 의 도구 블록은 손으로 고치지 않는다
 
-생성물은 커밋하지 않고, `.gitignore` 의 `# START Ruler Generated Files` … `# END Ruler Generated Files` 블록이 가린다. 이 블록은 apply 가 갱신한다.
+생성물은 커밋하지 않고, `.gitignore` 의 `# START guideline generated files` … `# END guideline generated files` 블록과 `# START Ruler Generated Files` … `# END Ruler Generated Files` 블록이 가린다. 두 블록은 apply 가 갱신한다.
 
 - **Why:** apply 가 블록 안을 다시 쓰므로 손으로 넣은 줄은 다음 apply 에서 사라진다.
-- **How to apply:** 새 생성물 경로를 가려야 하면 소스(`.ruler/`)나 `ruler.toml` 을 고치고 apply 를 돌려 블록이 스스로 바뀌게 한다. 생성물이 아닌 파일을 가려야 하면 블록 **바깥**에 적는다.
+- **How to apply:** 새 생성물 경로를 가려야 하면 소스나 `ruler.project.toml` 을 고치고 apply 를 돌려 블록이 스스로 바뀌게 한다. 생성물이 아닌 파일을 가려야 하면 블록 **바깥**에 적는다. 나만 쓰는 파일은 `.gitignore` 대신 `"$(git rev-parse --git-common-dir)/info/exclude"` 에 쓴다.
 
 
 
@@ -677,35 +646,37 @@ LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
 
 ## `AGENTS.md` 만은 생성물이지만 커밋한다
 
-바꾸는 절: `ruler/00-sources.md` 「지침 소스는 `.ruler/` 이고 에이전트가 읽는 파일은 생성물이다」
+바꾸는 절: `ruler/00-sources.md` 「지침 소스는 `.guideline/`·프로젝트 `.ruler/*.md`·`ruler.project.toml` 이고, 에이전트가 읽는 파일은 생성물이다」
 
 | 구분 | 파일 |
 | --- | --- |
-| 소스(수정 대상) | `.ruler/*.md`, `.ruler/skills/` |
-| 설정 | `.ruler/ruler.toml` |
-| 생성물(직접 수정 금지) | `AGENTS.md`(Claude Code 도 이것을 읽는다), 에이전트별 설정·스킬 경로(`.mcp.json`, `.codex/config.toml`, `.claude/`, `.agents/` 등), 이들의 `.bak` |
+| 받은 사본(커밋, 직접 고치지 않음) | `.guideline/`(`rules/<스택 경로>/`, `skills/`, `agents/`, `mcp/`) |
+| 프로젝트 소스(수정 대상) | `.ruler/*.md`(예: `.ruler/project.md`), 바꿈 `.guideline/overrides/<스택 경로>/` |
+| 설정(수정 대상) | `.ruler/ruler.project.toml` |
+| `guideline apply` 의 생성물(gitignore) | `.ruler/<스택 경로>/`, `.ruler/guideline.md`, `.ruler/skills/`, `.ruler/agents/`, `.ruler/ruler.toml`, `docs/guideline/` |
+| ruler 의 생성물 | `AGENTS.md`(**커밋한다**. Claude Code 도 이것을 읽는다), 에이전트별 설정·스킬 경로(`.codex/config.toml`, `.claude/`, `.agents/`, `.mcp.json` 등. gitignore), 이들의 `.bak` |
 
-생성물에 지침을 써 넣지 않는다. 지침을 고치려면 소스를 고치고 `ruler apply` 를 돌린다.
+생성물에 지침을 써 넣지 않는다. 지침을 고치려면 소스를 고치고 `guideline apply` 를 돌린다(ruler 까지 돈다).
 
-**생성물 중 `AGENTS.md` 하나만 git 에 추적한다.** `.gitignore` 의 Ruler 블록에 `/AGENTS.md` 가 있어도 이미 추적 중인 파일이라 ignore 가 듣지 않는다. 나머지 생성물(`.mcp.json`, `.codex/config.toml`, `.claude/skills`, `.agents/skills`)은 커밋하지 않고, 루트 `package.json` 의 `prepare` 가 `pnpm install` 때 만든다.
+**생성물 중 `AGENTS.md` 하나만 git 에 추적한다.** `.gitignore` 의 Ruler 블록에 `/AGENTS.md` 가 있어도 이미 추적 중인 파일이라 ignore 가 듣지 않는다. 나머지 생성물은 커밋하지 않고, 루트 `package.json` 의 `prepare`(`guideline apply`)가 `pnpm install` 때 만든다.
 
-`.ruler/<스택>/` 과 `docs/guideline/` 은 `guideline` CLI 가 지침 서버에서 받은 **사본**이다. 직접 고치지 않는다 — 고칠 것은 `guideline propose` 로 올린다(에이전트는 `guideline-export` 스킬). 직접 고친 사본은 다음 `guideline update` 에서 건너뛰어지거나 원본과 조용히 갈라진다.
+`.guideline/` 의 사본은 지침 서버에서 받은 것이다. 직접 고치지 않는다 — 고칠 것은 `guideline propose` 로 올리고(에이전트는 `guideline-export` 스킬), 이 프로젝트에만 다르게 할 것은 바꿈에 쓴다.
 
-- **Why:** 생성물은 다음 apply 에서 통째로 덮어써진다. 생성물이 소스로 다시 읽히는 설정이면 apply 마다 자기 자신을 덧붙여 중복 헤더로 오염된다. `AGENTS.md` 를 추적하는 것은 `pnpm install` 전의 새 클론·새 워크트리에서도 에이전트가 지침을 받게 하려는 것이다 — 그 시점에는 `prepare` 가 아직 돌지 않았다.
+- **Why:** 생성물은 다음 apply 에서 통째로 덮어써진다. `AGENTS.md` 를 추적하는 것은 `pnpm install` 전의 새 클론·새 워크트리에서도 에이전트가 지침을 받게 하려는 것이다 — 그 시점에는 `prepare` 가 아직 돌지 않았다.
 - **How to apply:**
-  - 어떤 파일이 생성물인지 헷갈리면 `.ruler/ruler.toml` 의 에이전트 목록과 `.gitignore` 의 Ruler 블록을 본다. 블록 안에 있으면 생성물이다.
+  - 어떤 파일이 생성물인지 헷갈리면 `.gitignore` 의 두 블록을 본다. 블록 안에 있으면 생성물이다.
   - `AGENTS.md` 를 손으로 고치지 않는다. 추적 파일이라 손으로 고친 것도 커밋에 실리고, 다음 apply 가 조용히 되돌린다.
   - 새 생성물 경로가 추적되고 있으면(`git ls-files` 에 나오면) `git rm --cached` 로 뺀다. `AGENTS.md` 만 예외다.
 
-## `ruler apply` 는 저절로 돌지 않는다 — 소스를 고친 턴에 직접 돌리고 바뀐 `AGENTS.md` 를 함께 커밋한다
+## `guideline apply` 는 저절로 돌지 않는다 — 소스를 고친 턴과 새 체크아웃 직후에 직접 돌리고 바뀐 `AGENTS.md` 를 함께 커밋한다
 
-바꾸는 절: `ruler/00-sources.md` 「`ruler apply` 는 저절로 돌지 않는다 — 소스를 고친 턴에 직접 돌린다」
+바꾸는 절: `ruler/00-sources.md` 「`guideline apply` 는 저절로 돌지 않는다 — 소스를 고친 턴과 새 체크아웃 직후에 직접 돌린다」
 
 `prepare` 스크립트에 걸어 둔 apply 는 **install 할 때만** 돈다. 소스를 고쳤다고 돌지 않는다.
 
 - **Why:** `AGENTS.md` 밖의 생성물은 gitignore 되어 `git status` 에 뜨지 않는다. 안 돌려도 경고가 없고 리뷰에도 안 걸리므로, 다른 에이전트와 다음 세션이 낡은 지침을 최신인 줄 알고 주입받는다. 원칙과 나머지 근거는 `base` 스택 「생성물을 직접 편집하지 않는다」 절.
-- **How to apply:** 저장소 루트에서 apply 를 돌린 뒤 `git status` 를 본다. **바뀌는 추적 파일은 `AGENTS.md` 뿐이어야 정상이다**(생성물 경로가 새로 생겼으면 `.gitignore` 블록도 바뀐다). 소스 변경과 바뀐 `AGENTS.md` 를 같은 커밋에 싣는다. 그 밖의 추적 파일이 바뀌었으면 생성물이 추적되고 있는 것이다 — 위 절대로 추적에서 뺀다.
+- **How to apply:** git 루트에서 apply 를 돌린 뒤 `git status` 를 본다. **바뀌는 추적 파일은 `AGENTS.md` 뿐이어야 정상이다**(생성물 경로가 새로 생겼으면 `.gitignore` 블록도 바뀐다). 소스 변경과 바뀐 `AGENTS.md` 를 같은 커밋에 싣는다. 그 밖의 추적 파일이 바뀌었으면 생성물이 추적되고 있는 것이다 — 위 절대로 추적에서 뺀다. `ruler apply` 만 따로 돌리지 않는다.
   ```bash
-  pnpm exec ruler apply
+  pnpm exec guideline apply
   git status
   ```

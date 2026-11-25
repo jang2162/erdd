@@ -20,8 +20,8 @@ This page does not repeat the project rules. It points to the documents that own
 | [docs/guides/](docs/guides/)       | The rules for each area of the code: data layer, naming, DDL parser, export format, realtime, CLI, release, and more. |
 | [docs/manual/en/](docs/manual/en/) | The user manuals. Update them when you change product behavior or on-screen text.                                     |
 
-`AGENTS.md` is generated. Edit its sources under `.ruler/` and run `pnpm exec ruler apply` instead of
-editing `AGENTS.md` directly.
+`AGENTS.md` is generated. Edit its sources under `.ruler/` or `.guideline/overrides/` and run
+`pnpm exec guideline apply` instead of editing `AGENTS.md` directly.
 
 ## Set up the development environment
 

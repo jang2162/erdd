@@ -11,6 +11,9 @@ importers:
       '@intellectronica/ruler':
         specifier: ^0.3.44
         version: 0.3.44
+      guideline-manage:
+        specifier: ^0.25.0
+        version: 0.25.0
       lefthook:
         specifier: ^2.2.1
         version: 2.2.1
@@ -2778,6 +2781,11 @@ packages:
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
+
+  guideline-manage@0.25.0:
+    resolution: {integrity: sha512-e8DAjBppYB3dLKeUu3XdPI2wYEAq923V3opLWYR+vrBSMahi19VQSrWRITerv/RqRpUiiJpe3wKcbv3AYE9r/g==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   html-encoding-sniffer@6.0.0:
     resolution: {integrity: sha512-CV9TW3Y3f8/wT0BRFc1/KAVQ3TUHiXmaAb6VW9vtiMFf7SLoMd1PdAc4W3KFOFETBJUb90KatHqlsZMWV+R9Gg==}
@@ -6033,6 +6041,8 @@ snapshots:
       path-is-absolute: 1.0.1
 
   graceful-fs@4.2.11: {}
+
+  guideline-manage@0.25.0: {}
 
   html-encoding-sniffer@6.0.0:
     dependencies:

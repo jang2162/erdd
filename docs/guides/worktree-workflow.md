@@ -24,7 +24,7 @@ IDE, 실행 중인 dev 서버(`tsx watch`·vite 는 세션을 넘어 살아남�
 
 ## 1. 워크트리 만들기
 
-**Orca 가 살아 있으면(`orca status --json` 이 running) Orca 로 만든다** — `.ruler/orca/05-switch.md`
+**Orca 가 살아 있으면(`orca status --json` 이 running) Orca 로 만든다** — `.ruler/base/orca/05-switch.md`
 「Orca 가 살아 있으면 워크트리도 Orca 로 만든다」. 반환 JSON 에 워크트리 id 가 있고, 저장소 셋업 정책에
 따라 `orca.yaml` 의 셋업(`mise trust`·`mise install`·`pnpm install`·codegraph 인덱스)이 돈다(강제하려면
 `--setup run`).
@@ -315,9 +315,10 @@ heredoc 만의 문제가 아니다 — `task-create --spec "…"` · `send --bod
 ## 5. 스모크는 누가 하나
 
 - **CLI 처럼 터미널로 끝나는 것은 워커에게 시킨다**(격리 포트·격리 DB 를 브리프에 준다).
-- **브라우저 스모크도 워커에게 넘긴다.** 어느 브라우저 도구로 볼지는 `.ruler/browseros-neo/00-switch.md`
-  「BrowserOS neo 가 깔려 있으면 neo 로 본다」 와 `browser` 스택 `03-cdp.md` 「새 브라우저를 띄우지
-  말고 이미 로그인된 브라우저의 CDP 에 붙는다」 가 정한다. 워커에게 맡기는 조건은 `browser` 스택
+- **브라우저 스모크도 워커에게 넘긴다.** 어느 브라우저 도구로 볼지는 `browser/browseros-neo`
+  스택(개인 범위 — `guideline pick --local` 로 받는다) `00-switch.md` 「BrowserOS neo 가 깔려 있으면
+  neo 로 본다」 와 `browser` 스택 `03-cdp.md` 「새 브라우저를 띄우지 말고 이미 로그인된 브라우저의
+  CDP 에 붙는다」 가 정한다. 워커에게 맡기는 조건은 `browser` 스택
   `01-mcp-lifecycle.md` 「워커는 재연결을 못 누른다」. ERDD 에서 더하는 것은 셋이다.
   - **presence·실시간 수신은 둘째 클라이언트로 검증한다** — 별도 브라우저 컨텍스트 + 별도 계정.
     다른 계정이 필요하므로 같은 절의 예외대로 독립 브라우저를 띄운다.
@@ -325,7 +326,7 @@ heredoc 만의 문제가 아니다 — `task-create --spec "…"` · `send --bod
     안으로 커서를 12회 떨어뜨려 히트 0회」 같은 **수치 단언**을 만들 수 있고 손으로 흔드는 것보다
     재현성이 높다.
   - ⚠️ 브리프에 `.playwright-mcp/` 를 **저장소에 남기지 않게** 적는다. 스크린샷은 그 아래에 찍고
-    끝에 저장소 밖으로 옮긴 뒤 지운다(경로 제한은 `browseros-neo` 스택 `02-playwright.md`).
+    끝에 저장소 밖으로 옮긴 뒤 지운다(경로 제한은 `browser/browseros-neo` 스택 `02-playwright.md`).
 - **에디터 캔버스가 보이는 스모크는 neo 백그라운드 탭에서 하지 않는다** — 노드 크기를
   ResizeObserver 로 재므로 노드 대부분이 `visibility: hidden` 으로 남아 렌더 버그와 구분되지 않는다.
   `browser` 스택 `03-cdp.md` 예외 ①대로 독립 브라우저로 본다([setup.md](setup.md) 「백그라운드 탭에서는

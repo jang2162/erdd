@@ -72,7 +72,7 @@
 **코드 변경 작업은 항상 워크트리에서 한다. 병렬 작업이든 단일 작업이든 예외 없다.**
 
 - **Orca 가 running 이면 `orca worktree create --name <작업명> --base-branch main --json` 으로 만든다** —
-  `.ruler/orca/05-switch.md` 「Orca 가 살아 있으면 워크트리도 Orca 로 만든다」. 아래 `git worktree add` 는
+  `.ruler/base/orca/05-switch.md` 「Orca 가 살아 있으면 워크트리도 Orca 로 만든다」. 아래 `git worktree add` 는
   Orca 가 없을 때의 경로다.
 - **위치는 `.worktrees/<브랜치-슬러그>/`, 기준 브랜치는 로컬 `main` 을 명시한다.**
   ```bash
