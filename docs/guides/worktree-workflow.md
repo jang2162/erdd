@@ -26,7 +26,7 @@ IDE, 실행 중인 dev 서버(`tsx watch`·vite 는 세션을 넘어 살아남�
 
 **Orca 가 살아 있으면(`orca status --json` 이 running) Orca 로 만든다** — `.ruler/base/orca/05-switch.md`
 「Orca 가 살아 있으면 워크트리도 Orca 로 만든다」. 반환 JSON 에 워크트리 id 가 있고, 저장소 셋업 정책에
-따라 `orca.yaml` 의 셋업(`mise trust`·`mise install`·`pnpm install`·codegraph 인덱스)이 돈다(강제하려면
+따라 `orca.yaml` 의 셋업(`mise trust`·`mise install`·`pnpm install`)이 돈다(강제하려면
 `--setup run`).
 
 ```bash

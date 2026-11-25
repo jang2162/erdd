@@ -299,9 +299,16 @@
 | --- | --- |
 | base | `docs/guideline/base/SETUP.md` |
 | base/orca | `docs/guideline/base/orca/SETUP.md` |
-| codegraph | `docs/guideline/codegraph/SETUP.md` |
+| codegraph (개인) | `docs/guideline/codegraph/SETUP.md` |
 | mise | `docs/guideline/mise/SETUP.md` |
 | ruler | `docs/guideline/ruler/SETUP.md` |
+
+## 이 작업자의 개인 범위
+
+이 작업자는 프로젝트 선택 위에 아래 개인 선택을 얹었다. 개인 선택은 이 작업자의 git 저장소에만 있고 커밋되지 않는다. 개인 범위에서만 나온 생성물은 `.gitignore` 가 아니라 git 의 `info/exclude` 에 적힌다.
+
+- 더한 것: `mcp/codegraph`, `mcp/context7`, `rules/codegraph`
+- 개인 범위 스택(세팅 표에서 「개인」 표시)의 세팅은 세팅 문서를 따르되 커밋되는 파일을 바꾸지 않는다. 바꿔야 하는 단계(커밋되는 설정 파일, `.gitignore` 등)는 건너뛰지 말고 사용자에게 알린다.
 
 
 

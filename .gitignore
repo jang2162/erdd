@@ -16,14 +16,15 @@ packages/cli/docs/
 # Orca 개인용 이슈 명령
 /.orca/issue-command
 
+# MCP 설정은 작업자마다 다르다(공용 지침에 MCP 없음)
+/.mcp.json
+
 
 # START Ruler Generated Files
 /.agents/skills
 /.claude/skills
 /.codex/config.toml
 /.codex/config.toml.bak
-/.mcp.json
-/.mcp.json.bak
 /AGENTS.md
 /AGENTS.md.bak
 # END Ruler Generated Files
@@ -37,7 +38,6 @@ packages/cli/docs/
 /.ruler/base/orca/05-switch.md
 /.ruler/base/orca/99-reference.md
 /.ruler/browser/99-reference.md
-/.ruler/codegraph/99-reference.md
 /.ruler/guideline.md
 /.ruler/komodo/99-reference.md
 /.ruler/komodo/override.md
@@ -77,9 +77,6 @@ packages/cli/docs/
 /docs/guideline/browser/03-cdp.md
 /docs/guideline/browser/04-shared-profile.md
 /docs/guideline/browser/05-page-scripts.md
-/docs/guideline/codegraph/00-index.md
-/docs/guideline/codegraph/01-orca-setup.md
-/docs/guideline/codegraph/SETUP.md
 /docs/guideline/komodo/00-stack.md
 /docs/guideline/komodo/01-environment.md
 /docs/guideline/komodo/02-override.md
