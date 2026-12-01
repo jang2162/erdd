@@ -25,8 +25,11 @@ packages/cli/docs/
 /.claude/skills
 /.codex/config.toml
 /.codex/config.toml.bak
+/.opencode/skills
 /AGENTS.md
 /AGENTS.md.bak
+/opencode.json
+/opencode.json.bak
 # END Ruler Generated Files
 # START guideline generated files
 /.ruler/base/00-agent.md
