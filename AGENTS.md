@@ -281,6 +281,44 @@
 
 
 
+<!-- Source: .ruler/container-deploy/99-reference.md -->
+
+# container-deploy 참조 지침
+
+아래 작업을 할 때는 **시작하기 전에** 그 파일을 읽는다. 이 규칙들은 상시 지침에 없다.
+
+| 언제 | 읽을 파일 |
+| --- | --- |
+| 배포용 compose 파일을 새로 만들거나 서비스·볼륨·이미지 빌드·컨테이너 이름을 고칠 때, 또는 배포 가이드를 쓸 때 | `docs/guideline/container-deploy/00-compose.md` |
+| 배포하는 compose 에 환경 변수를 추가·변경하거나, 서버의 .env(Komodo 면 Stack Environment)를 채울 때 | `docs/guideline/container-deploy/01-environment.md` |
+| 서버용으로 compose 의 네트워크·볼륨·포트 등을 덮어쓰는 override 파일을 쓰거나 고칠 때 | `docs/guideline/container-deploy/02-override.md` |
+| 이 compose 를 Komodo 의 Git Repo Stack 으로 올리려고 Stack 을 만들거나, Stack 의 Source·Environment·File Paths·Webhook 을 고치거나, 서버에 override 파일을 둘 때 | `docs/guideline/container-deploy/03-komodo.md` |
+
+
+
+<!-- Source: .ruler/container-deploy/override.md -->
+
+# container-deploy 바꿈 (ERDD)
+
+## DB 비밀번호에만 기본값을 둔다
+
+바꾸는 절: `container-deploy/01-environment.md` 「필수값은 `${VAR:?메시지}`, 선택값은 `${VAR:-기본값}` 으로 쓴다」
+
+```yaml
+API_URL: ${API_URL:?API_URL is required}   # 없으면 up 단계에서 바로 실패
+LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
+```
+
+비밀값·접속 주소에는 기본값을 두지 않는다. **예외는 `docker-compose.yml` 의 `POSTGRES_PASSWORD` 하나다** — `${POSTGRES_PASSWORD:-erdd}` 로 기본값 `erdd` 를 둔다. `db`·`migrate`·`app` 세 서비스가 같은 기본값을 쓴다.
+
+- **Why:** 아무 표기 없는 `${VAR}` 는 값이 없으면 빈 문자열이 되어, 앱이 떠도 잘못 설정된 채 돈다. `:?` 는 배포를 compose 단계에서 멈춘다. DB 비밀번호만 예외인 것은 `.env` 없이 `docker compose up` 한 번으로 뜨는 빠른 시작을 설치 매뉴얼이 전제하기 때문이다. `db` 의 포트는 호스트 루프백(`127.0.0.1`)에만 붙고 앱은 compose 네트워크로 붙으므로, 기본값이 그대로 남아도 외부에서 닿는 길이 없다.
+- **How to apply:**
+  - 기본값이 있어도 안전한지(운영에서 틀리면 곤란한 값이 아닌지) 보고 `:-` 를 쓴다. 비밀값·접속 주소에는 기본값을 두지 않는다 — 위 예외 하나만 빼고.
+  - ⚠️ **예외의 전제는 `db.ports` 가 루프백에만 붙는 것이다.** 그 줄을 `0.0.0.0` 이나 포트만으로 바꿔 외부에 열면 알려진 비밀번호로 DB 가 열린다 — 그때는 이 예외를 걷고 `${POSTGRES_PASSWORD:?…}` 로 바꾼다.
+  - 운영 설치(Komodo 포함)에서는 `POSTGRES_PASSWORD` 를 Komodo Variable(Secret)로 넣는다(→ 「비밀값은 Komodo Variables(Secret)에 두고 Environment 에서 `[[KEY]]` 로 참조한다」). 값은 데이터 디렉터리를 **처음 초기화할 때만** 반영되므로 첫 기동 전에 넣는다.
+
+
+
 <!-- Source: .ruler/guideline.md -->
 
 # 공용 지침 관리
@@ -310,43 +348,6 @@
 
 - 더한 것: `mcp/codegraph`, `mcp/context7`, `rules/codegraph`
 - 개인 범위 스택(세팅 표에서 「개인」 표시)의 세팅은 세팅 문서를 따르되 커밋되는 파일을 바꾸지 않는다. 바꿔야 하는 단계(커밋되는 설정 파일, `.gitignore` 등)는 건너뛰지 말고 사용자에게 알린다.
-
-
-
-<!-- Source: .ruler/komodo/99-reference.md -->
-
-# komodo 참조 지침
-
-아래 작업을 할 때는 **시작하기 전에** 그 파일을 읽는다. 이 규칙들은 상시 지침에 없다.
-
-| 언제 | 읽을 파일 |
-| --- | --- |
-| Komodo 에 Git Repo Stack 을 새로 만들거나, Stack 의 Source·File Paths·Webhook 설정을 고칠 때 | `docs/guideline/komodo/00-stack.md` |
-| Komodo 로 배포하는 compose 에 환경 변수를 추가·변경하거나, Stack Environment 를 채울 때 | `docs/guideline/komodo/01-environment.md` |
-| Komodo 서버용으로 compose 의 네트워크·볼륨·포트 등을 덮어쓰는 override 파일을 서버에 쓰거나 고치거나, Stack 의 File Paths·git ignore 를 설정할 때 | `docs/guideline/komodo/02-override.md` |
-
-
-
-<!-- Source: .ruler/komodo/override.md -->
-
-# komodo 바꿈 (ERDD)
-
-## DB 비밀번호에만 기본값을 둔다
-
-바꾸는 절: `komodo/01-environment.md` 「필수값은 `${VAR:?메시지}`, 선택값은 `${VAR:-기본값}` 으로 쓴다」
-
-```yaml
-API_URL: ${API_URL:?API_URL is required}   # 없으면 up 단계에서 바로 실패
-LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
-```
-
-비밀값·접속 주소에는 기본값을 두지 않는다. **예외는 `docker-compose.yml` 의 `POSTGRES_PASSWORD` 하나다** — `${POSTGRES_PASSWORD:-erdd}` 로 기본값 `erdd` 를 둔다. `db`·`migrate`·`app` 세 서비스가 같은 기본값을 쓴다.
-
-- **Why:** 아무 표기 없는 `${VAR}` 는 값이 없으면 빈 문자열이 되어, 앱이 떠도 잘못 설정된 채 돈다. `:?` 는 배포를 compose 단계에서 멈춘다. DB 비밀번호만 예외인 것은 `.env` 없이 `docker compose up` 한 번으로 뜨는 빠른 시작을 설치 매뉴얼이 전제하기 때문이다. `db` 의 포트는 호스트 루프백(`127.0.0.1`)에만 붙고 앱은 compose 네트워크로 붙으므로, 기본값이 그대로 남아도 외부에서 닿는 길이 없다.
-- **How to apply:**
-  - 기본값이 있어도 안전한지(운영에서 틀리면 곤란한 값이 아닌지) 보고 `:-` 를 쓴다. 비밀값·접속 주소에는 기본값을 두지 않는다 — 위 예외 하나만 빼고.
-  - ⚠️ **예외의 전제는 `db.ports` 가 루프백에만 붙는 것이다.** 그 줄을 `0.0.0.0` 이나 포트만으로 바꿔 외부에 열면 알려진 비밀번호로 DB 가 열린다 — 그때는 이 예외를 걷고 `${POSTGRES_PASSWORD:?…}` 로 바꾼다.
-  - 운영 설치(Komodo 포함)에서는 `POSTGRES_PASSWORD` 를 Komodo Variable(Secret)로 넣는다(→ 「비밀값은 저장소에 두지 않고 Komodo Variables(Secret)에서 `[[KEY]]` 로 참조한다」). 값은 데이터 디렉터리를 **처음 초기화할 때만** 반영되므로 첫 기동 전에 넣는다.
 
 
 
@@ -688,3 +689,15 @@ LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
   pnpm exec guideline apply
   git status
   ```
+
+
+
+<!-- Source: .ruler/web/99-reference.md -->
+
+# web 참조 지침
+
+아래 작업을 할 때는 **시작하기 전에** 그 파일을 읽는다. 이 규칙들은 상시 지침에 없다.
+
+| 언제 | 읽을 파일 |
+| --- | --- |
+| 웹 서비스를 새로 공개하거나, 라우트·API·CLI·인증 방식을 바꿀 때 | `docs/guideline/web/00-llms-txt.md` |

@@ -38,9 +38,9 @@ packages/cli/docs/
 /.ruler/base/orca/05-switch.md
 /.ruler/base/orca/99-reference.md
 /.ruler/browser/99-reference.md
+/.ruler/container-deploy/99-reference.md
+/.ruler/container-deploy/override.md
 /.ruler/guideline.md
-/.ruler/komodo/99-reference.md
-/.ruler/komodo/override.md
 /.ruler/lefthook/99-reference.md
 /.ruler/mise/99-reference.md
 /.ruler/oxc/01-formatting.md
@@ -59,6 +59,7 @@ packages/cli/docs/
 /.ruler/skills/orca-worker/dispatch.md
 /.ruler/skills/orca-worker/worker-start.md
 /.ruler/skills/orca-worker/worktree.md
+/.ruler/web/99-reference.md
 /docs/guideline/README.md
 /docs/guideline/base/03-comments.md
 /docs/guideline/base/04-citation.md
@@ -77,9 +78,10 @@ packages/cli/docs/
 /docs/guideline/browser/03-cdp.md
 /docs/guideline/browser/04-shared-profile.md
 /docs/guideline/browser/05-page-scripts.md
-/docs/guideline/komodo/00-stack.md
-/docs/guideline/komodo/01-environment.md
-/docs/guideline/komodo/02-override.md
+/docs/guideline/container-deploy/00-compose.md
+/docs/guideline/container-deploy/01-environment.md
+/docs/guideline/container-deploy/02-override.md
+/docs/guideline/container-deploy/03-komodo.md
 /docs/guideline/lefthook/00-toolchain.md
 /docs/guideline/lefthook/01-pre-push.md
 /docs/guideline/lefthook/02-post-checkout.md
@@ -99,4 +101,5 @@ packages/cli/docs/
 /docs/guideline/ruler/01-nested.md
 /docs/guideline/ruler/02-documents.md
 /docs/guideline/ruler/SETUP.md
+/docs/guideline/web/00-llms-txt.md
 # END guideline generated files
