@@ -11,6 +11,7 @@
     "pnpm-lock.yaml",
     "docs/**",
     ".ruler/**",
+    ".guideline/**",
     ".claude/**",
     ".codegraph/**",
     "**/drizzle/**",
