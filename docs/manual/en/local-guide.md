@@ -36,9 +36,9 @@ organization shared resources (standard domains and words). → [install.md](ins
 | Snapshots | `.erdd/model/snapshots/` (**committed**, so they stay in git history) | Server DB |
 | Organization shared resources (standard words, terms, domains) | No screen. Receive them with `erdd dict pull --file` (without a server connection) | **공용 리소스** (Shared resources) on the web. A project connected to a server can also receive them into local files and push them with `erdd dict` (→ [7.3](#73-use-shared-dictionaries--erdd-dict)) |
 
-**The two are not mutually exclusive.** You can open a server-connected project with `erdd serve` to refine it
-visually, and you can move a project you started locally to a server later (one `erdd init --create` command)
-→ [section 7](#7-working-with-a-server).
+**The two are not mutually exclusive.** You can open a server-connected project with `erdd serve` to
+refine it visually. You can also move a project you started locally to a server later (one
+`erdd init --create` command) → [section 7](#7-working-with-a-server).
 
 ---
 
@@ -71,10 +71,11 @@ npm install -D @erdd/cli tsx
 ```
 
 - ⚠️ **Do not leave out `tsx`.** The package contains the original TypeScript, not build output, and
-  `@erdd/cli` does not pull in `tsx` for you. Whatever your package manager, you must declare it directly in
-  your project. If you leave it out, `npx` fetches it on demand and it often runs, but that depends on the
-  network and cache, so the symptoms differ by package manager (the table in [section 8](#8-troubleshooting)).
-  An explicit declaration is the only guaranteed path (→ [CLI manual 2.1](cli-guide.md#21-requirements)).
+  `@erdd/cli` does not pull in `tsx` for you. Whatever your package manager, you must declare it directly
+  in your project. If you leave it out, `npx` fetches it on demand and it often runs. That depends on the
+  network and cache, so the symptoms differ by package manager (the table in [section
+  8](#8-troubleshooting)). An explicit declaration is the only guaranteed path (→ [CLI manual
+  2.1](cli-guide.md#21-requirements)).
 - **You do not need to build the web bundle.** The editor ships whole inside the package, so
   [2.3](#23-path-b-erdd-repository-checkout--build-the-web-bundle-once) does not apply to this path. An installed
   copy cannot have a repository layout, so the bundled copy is always used.
@@ -99,9 +100,9 @@ pnpm -C apps/web build      # creates apps/web/dist
 ```
 
 > [!WARNING]
-> **If you skip it, the symptom is not "the server does not start" but "only the screen does not appear", which
-> makes the cause hard to find.** `erdd serve` starts as usual with the same terminal output, but the browser shows
-> JSON instead of the editor.
+> **If you skip it, the symptom is not "the server does not start" but "only the screen does not
+> appear".** That makes the cause hard to find. `erdd serve` starts as usual with the same terminal
+> output, but the browser shows JSON instead of the editor.
 
 ```json
 {"message":"Route GET:/p/00000000-0000-7000-8000-000000000000 not found","error":"Not Found","statusCode":404}
@@ -209,8 +210,9 @@ An invalid value stops with a usage error (`2`):
 `--case 값이 올바르지 않습니다: Camel — UPPER_SNAKE | lower_snake` ("invalid --case value").
 
 > [!WARNING]
-> **These two are only for `--local`.** Passing them to an `erdd init` that connects to a server is a usage error
-> (`2`), because the server project's settings are the source of truth and the first `pull` would overwrite them at once.
+> **These two are only for `--local`.** Passing them to an `erdd init` that connects to a server is a
+> usage error (`2`), because the server project's settings are the source of truth. The first `pull`
+> would overwrite them at once.
 
 > [!WARNING]
 > **`--local` does not overwrite, even with `--yes`.** If `.erdd/config.yaml` already exists, it stops with
@@ -299,8 +301,8 @@ in the next erdd serve").
 | `/p/<id>` | ERD editor | Canvas, tree, edit panel. The same as server mode |
 | `/p/<id>/settings` | Project settings | The gear icon (**설정**, Settings) in the editor header → [4.3](#43-project-settings) |
 
-The login, home, organization, and admin screens do not exist at all. Clicking the logo at the left of the header
-does not go home; it **returns to the editor**, because local mode has no home to go to.
+The login, home, organization, and admin screens do not exist at all. Clicking the logo at the left of
+the header does not go home. It **returns to the editor**, because local mode has no home to go to.
 
 ### 4.2 Which chapters of the user guide apply
 
@@ -351,7 +353,7 @@ and nothing is written to the files.
 | Header | |
 |---|---|
 | **● 미저장** (Unsaved) | There is something left to save. If you revert your edits back to the original, it disappears on its own |
-| **저장** (Save) | Writes to the files. Disabled when there is nothing to write. After a save, **it is still disabled while you type the first edit into an input field** (that value applies only when focus leaves), so use `Cmd+S` then |
+| **저장** (Save) | Writes to the files. Disabled when there is nothing to write. After a save, **it is still disabled while you type the first edit into an input field** (that value applies only when focus leaves). Use `Cmd+S` then |
 | **⌄ → 변경 버리기** (Discard changes) | Discards your edits and returns to the file contents (asks for confirmation once) |
 
 You do not lose unsaved edits. Anything not saved is recorded automatically in `.erdd/local/draft.json`, so even if you
@@ -390,8 +392,9 @@ screen."
   confirmation once).
 
 > [!WARNING]
-> **Saving never overwrites changes you have not seen.** Even if the banner has not appeared yet, **저장** rereads
-> the files the moment you click it, and if they differ, it writes nothing and shows the banner above.
+> **Saving never overwrites changes you have not seen.** Even if the banner has not appeared yet, **저장**
+> rereads the files the moment you click it. If they differ, it writes nothing and shows the banner
+> above.
 
 ### 4.5 A broken file locks editing
 
@@ -404,10 +407,11 @@ is locked.
 - **Fixing the file unlocks it automatically.** You do not need to restart the server
 
 > [!WARNING]
-> **This lock protects your data.** If edits kept being accepted, the healthy screen state would overwrite the broken
-> file entirely, and what you were fixing by hand would be lost. `layout.yaml` is no exception. It holds not only
-> coordinates but also the text of notes, so allowing edits while it is broken would make the next save erase the
-> notes with `notes: []`. **저장** (Save) is also blocked while a file is broken.
+> **This lock protects your data.** If edits kept being accepted, the healthy screen state would
+> overwrite the broken file entirely, and what you were fixing by hand would be lost. `layout.yaml` is no
+> exception. It holds not only coordinates but also the text of notes. Allowing edits while it is broken
+> would make the next save erase the notes with `notes: []`. **저장** (Save) is also blocked while a file
+> is broken.
 
 Naming warnings and missing required custom fields are not errors. They do not lock anything and appear in
 **모델 검사** (Model check).
@@ -415,10 +419,10 @@ Naming warnings and missing required custom fields are not errors. They do not l
 ### 4.6 Opening several tabs
 
 > [!WARNING]
-> **An edit made in the browser shows only in the tab that made it.** All tabs receive changes made to the files
-> from outside, but a tab's own edits are filtered out when they come back, because otherwise the tab you are
-> dragging in would keep jumping. Other tabs catch up at the next external change. To catch up before that, reload.
-> Local mode assumes one person working on one screen.
+> **An edit made in the browser shows only in the tab that made it.** All tabs receive changes made to
+> the files from outside. A tab's own edits are filtered out when they come back, because otherwise the
+> tab you are dragging in would keep jumping. Other tabs catch up at the next external change. To catch
+> up before that, reload. Local mode assumes one person working on one screen.
 
 However, **all tabs share the 미저장 (Unsaved) indicator.** The server holds a single draft, so whichever tab you save
 from, the indicator in the other tabs clears as well.
@@ -638,9 +642,9 @@ git add .erdd/model/snapshots
 git commit -m "스냅샷: 회원 도메인 정리 전"
 ```
 
-- **File names are only the id.** The snapshot name is not put in the file name, because macOS and git normalize Korean
-  names differently and they would look like different files on different platforms. Ids sort by time, so `ls` is
-  already in time order.
+- **File names are only the id.** The snapshot name is not put in the file name. macOS and git normalize
+  Korean names differently, so they would look like different files on different platforms. Ids sort by
+  time, so `ls` is already in time order.
 - **A restore cannot be undone.** The undo history is cleared right after a restore. To go back, restore another
   snapshot (if you have not saved, **변경 버리기** (Discard changes) is enough), or recover `.erdd/model/` from git.
 - Do not edit `.erdd/model/snapshots/` by hand. If the content is broken, that snapshot is rejected with
@@ -684,9 +688,9 @@ erdd push -m "회원 등급 컬럼 추가"
 
 ### 7.2 Move a project started locally to a server
 
-**It takes one `erdd init --create` command.** It creates an empty project on the server and connects this directory
-to it. It does not touch a single byte of `.erdd/model/`, and it sets the "last pull point" to an empty server, so your
-entire schema counts as changes to push (additions).
+**It takes one `erdd init --create` command.** It creates an empty project on the server and connects
+this directory to it. It does not touch a single byte of `.erdd/model/`. It sets the "last pull point" to
+an empty server, so your entire schema counts as changes to push (additions).
 
 ```bash
 $ git add .erdd && git commit -m "스키마: 서버 이관 전 상태"   # recommended: a point to return to
@@ -719,8 +723,8 @@ reports that it applied the changes as revision 1.
   오류: 프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, .erdd/model/ 을 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요
   ```
 
-  The message says you have no project creation permission, and asks you to have an organization admin create an
-  empty project, commit `.erdd/model/` to git, and follow the manual procedure of this section.
+  The message says you have no project creation permission. It asks you to have an organization admin
+  create an empty project, commit `.erdd/model/` to git, and follow the manual procedure of this section.
 
 - **The server project is created from this directory's settings.** The dialects, naming rules, and table options in
   `.erdd/config.yaml` go up as is, and `serverUrl` and `projectId` are filled into the config. That is why you cannot
@@ -757,14 +761,14 @@ erdd push -m "로컬에서 설계한 스키마 이관"
   this one is overwritten).
 - `init` overwrites `.erdd/config.yaml` with the server's values (dialects, naming rules). If they differ from the rules
   you set locally, align them in the project settings on the web.
-- `layout.yaml` does not go up, and you lay out the server side anew with **자동 정렬** (Auto layout) in the web editor
-  or with `erdd layout` (the same as above).
+- `layout.yaml` does not go up. You lay out the server side anew with **자동 정렬** (Auto layout) in the web
+  editor or with `erdd layout` (the same as above).
 
 ### 7.3 Use shared dictionaries — `erdd dict`
 
-**A project connected to a server** can receive organization and global shared dictionaries (standard words, terms,
-domains, custom fields) into local files, and push new words up to the shared library. Editing happens locally
-(`erdd serve` + git), and the server serves as storage.
+**A project connected to a server** can receive organization and global shared dictionaries (standard
+words, terms, domains, custom fields) into local files. It can also push new words up to the shared
+library. Editing happens locally (`erdd serve` + git), and the server serves as storage.
 
 ```bash
 erdd dict pull --library "플랫폼팀 표준 사전"   # receive; .erdd/model/words.yaml etc. and .erdd/model/origins.yaml change
@@ -773,20 +777,20 @@ erdd push -m "…"                                # bring the storage (server pr
 erdd dict push --library "플랫폼팀 표준 사전"   # push to the shared library; a promotion request without permission
 ```
 
-- **This flow (receive by server subscription, push by promotion) exists only for connected projects.** Connect to a
-  server first with [7.2](#72-move-a-project-started-locally-to-a-server). If you only receive, local-only projects
-  work too. See "Local-only projects can also receive distribution files" below.
-  For a project that already has its own words, `erdd dict pull --adopt` links only the source of words whose name and
-  content are the same (sort out words with different content as described in the `--adopt` part of
-  [CLI manual 6.11](cli-guide.md#611-erdd-dict--shared-dictionaries)).
+- **This flow (receive by server subscription, push by promotion) exists only for connected projects.**
+  Connect to a server first with [7.2](#72-move-a-project-started-locally-to-a-server). If you only
+  receive, local-only projects work too. See "Local-only projects can also receive distribution files"
+  below. For a project that already has its own words, `erdd dict pull --adopt` links only the source of
+  words whose name and content are the same. (Sort out words with different content as described in the
+  `--adopt` part of [CLI manual 6.11](cli-guide.md#611-erdd-dict--shared-dictionaries).)
 - **`.erdd/model/origins.yaml` records where received items came from. Do not edit it by hand.** It is committed.
 - Details of the commands, options, and output are in [CLI manual 6.11](cli-guide.md#611-erdd-dict--shared-dictionaries).
 
 #### Local-only projects can also receive distribution files
 
-**Even with no server connection at all**, if you have a distribution file (`.erdd-lib.yaml`) that an admin made with
-`erdd library export` or with **내보내기** (Export) in **공용 리소스** (Shared resources) on the web, you can receive it
-with `erdd dict pull --file`. That command only reads the file and does not call the server.
+**Even with no server connection at all**, you can receive a distribution file (`.erdd-lib.yaml`) with
+`erdd dict pull --file`. An admin makes that file with `erdd library export` or with **내보내기** (Export) in **공용
+리소스** (Shared resources) on the web. That command only reads the file and does not call the server.
 
 ```bash
 $ erdd init --local
@@ -797,19 +801,20 @@ $ erdd dict pull --file .erdd/lib/standard.erdd-lib.yaml
 반영했습니다 — .erdd/model/custom-fields.yaml, .erdd/model/domains.yaml, .erdd/model/origins.yaml, .erdd/model/terms.yaml, .erdd/model/words.yaml
 ```
 
-The output names the library ("데모 사전", from the file), counts 14 added, 0 auto-updated, 0 linked, and 0 kept, and
-lists the files it applied.
+The output names the library ("데모 사전", from the file). It counts 14 added, 0 auto-updated, 0 linked, and
+0 kept, and lists the files it applied.
 
 - **Put the distribution file in `.erdd/lib/` and commit it.** Teammates who clone the repository then receive the
   same file. A path under `.erdd/model/` or `.erdd/local/` is refused.
 - The first time you receive it, the file path is recorded as a subscription in `dictionaries[].file` of
   `.erdd/config.yaml`. From then on, `erdd dict pull` without arguments also receives from this file again (overwrite it
   with a new distribution file to pick up the changes).
-- **You can only receive.** Local-only projects do not have `erdd dict push` in the first place (it needs a server
-  connection). To push items you made locally to the shared library, connect to a server with
-  [7.2](#72-move-a-project-started-locally-to-a-server). (If a server-connected project tries to push a library it
-  received through a file subscription, it is blocked separately with `파일에서 받은 사전은 올릴 수 없습니다`
-  ("A dictionary received from a file cannot be pushed") → [CLI manual 6.11](cli-guide.md#611-erdd-dict--shared-dictionaries).)
+- **You can only receive.** Local-only projects do not have `erdd dict push` in the first place (it needs
+  a server connection). To push items you made locally to the shared library, connect to a server with
+  [7.2](#72-move-a-project-started-locally-to-a-server). (If a server-connected project tries to push a
+  library it received through a file subscription, that is blocked separately with
+  `파일에서 받은 사전은 올릴 수 없습니다` ("A dictionary received from a file cannot be pushed") → [CLI manual
+  6.11](cli-guide.md#611-erdd-dict--shared-dictionaries).)
 - The options and decision rules are the same as `dict pull` for a server subscription (add, auto update, conflict,
   duplicate name). For details, see
   [`--file` in CLI manual 6.11](cli-guide.md#611-erdd-dict--shared-dictionaries).
@@ -822,7 +827,7 @@ lists the files it applied.
 |---|---|---|
 | `erdd serve` started, but the browser shows only `{"message":"Route GET:/p/… not found"…}` | The web bundle (`apps/web/dist`) is missing. **This happens only when you use a repository checkout.** Registry installs have the bundle included | In the ERDD checkout, run `pnpm -C apps/web build` (→ [2.3](#23-path-b-erdd-repository-checkout--build-the-web-bundle-once)) |
 | `sh: tsx: command not found` (exit code 127) | The project has no `tsx`. **The symptom of leaving it out differs by package manager.** With pnpm, `npx` fetches it on demand, so it usually runs, but it fails without a network. The flat npm layout fails with `ENOTCACHED` when there is no cache | `pnpm add -D tsx` (→ [2.1](#21-what-you-need--there-are-two-paths)) |
-| `pnpm exec erdd …` fails with `ERR_PNPM_IGNORED_BUILDS` (`esbuild`) | **This is pnpm 11's behavior.** `pnpm exec` first checks the dependency state by running `pnpm install`, and that install fails when there is a package whose build script is not approved (`esbuild`, which `tsx` pulls in). It is unrelated to `@erdd/cli` and does not happen with pnpm 10 | Approve `esbuild` with `pnpm approve-builds`, as pnpm suggests. Even before that, **calling `./node_modules/.bin/erdd` directly works** (verified) |
+| `pnpm exec erdd …` fails with `ERR_PNPM_IGNORED_BUILDS` (`esbuild`) | **This is pnpm 11's behavior.** `pnpm exec` first checks the dependency state by running `pnpm install`. That install fails when there is a package whose build script is not approved (`esbuild`, which `tsx` pulls in). It is unrelated to `@erdd/cli` and does not happen with pnpm 10 | Approve `esbuild` with `pnpm approve-builds`, as pnpm suggests. Even before that, **calling `./node_modules/.bin/erdd` directly works** (verified) |
 | `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요` (".erdd/config.yaml not found. Run erdd init first") | You ran it outside the project root | Move to the project root, or run `erdd init --local` |
 | `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it either |
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port`. Not picking the next port automatically is intentional |
@@ -858,8 +863,9 @@ smoke-test items are in the [CLI manual appendix](cli-guide.md#local-mode).
 - **The symptom without the web bundle** — `apps/web/dist` was moved away and `erdd serve` was run. The terminal output
   was the same as usual, and `/` returned 302 to `/p/<id>`, but that address returned the JSON 404 quoted in
   [2.3](#23-path-b-erdd-repository-checkout--build-the-web-bundle-once).
-- That `init --local` in a local-only project creates only `.erdd/config.yaml` and `.gitignore` (one `.erdd/local/` line), the
-  human-readable and `--json` output of `status`, and that `validate` works as is.
+- That `init --local` in a local-only project creates only `.erdd/config.yaml` and `.gitignore` (one
+  `.erdd/local/` line). The human-readable and `--json` output of `status`, and that `validate` works as
+  is.
 
 **Verified with a package install.**
 
@@ -876,19 +882,20 @@ smoke-test items are in the [CLI manual appendix](cli-guide.md#local-mode).
   this by putting `tsx` in `@erdd/cli`'s `dependencies` made pnpm consumers regress instead (what worked became
   `127`), so it was reverted.
 
-**Verified by installing from the public npm.** Unlike the item above (a tarball made with `pnpm pack`), this installed
-the version published on npm. In an empty directory, installing exactly as in
-[2.2](#22-path-a-install-from-npm-recommended) with `pnpm add -D @erdd/cli tsx`, `erdd init --local` and `validate`
-exited with `0`, and in `erdd serve --no-open`, `/` returned 302 to `/p/<id>` and that address returned
-200 + HTML. That is, the bundled web app is served in a project that never built the web app. The raw output and
-the combinations not verified (npm install, global install, `npx @erdd/cli`, Windows) are in the
-[CLI manual appendix](cli-guide.md#registry-publishing).
+**Verified by installing from the public npm.** Unlike the item above (a tarball made with `pnpm pack`),
+this installed the version published on npm. In an empty directory, installing exactly as in
+[2.2](#22-path-a-install-from-npm-recommended) with `pnpm add -D @erdd/cli tsx`, `erdd init --local` and
+`validate` exited with `0`. In `erdd serve --no-open`, `/` returned 302 to `/p/<id>` and that address
+returned 200 + HTML. That is, the bundled web app is served in a project that never built the web app.
+The raw output and the combinations not verified (npm install, global install, `npx @erdd/cli`, Windows)
+are in the [CLI manual appendix](cli-guide.md#registry-publishing).
 
-**Verified against a real server** — The `init --create` move in [7.2](#72-move-a-project-started-locally-to-a-server)
-(`init --local` → add a word → `init --create` → `diff` shows everything as additions → `push`), `dict pull`,
-`--adopt`, and `dict push` in [7.3](#73-use-shared-dictionaries--erdd-dict), and that `pull` in a directory connected
-without a baseline lists every file and asks. The list is in the
-[CLI manual appendix](cli-guide.md#shared-dictionaries-and-server-project-creation--real-server).
+**Verified against a real server** — The `init --create` move in
+[7.2](#72-move-a-project-started-locally-to-a-server) (`init --local` → add a word → `init --create` →
+`diff` shows everything as additions → `push`). `dict pull`, `--adopt`, and `dict push` in
+[7.3](#73-use-shared-dictionaries--erdd-dict). `pull` in a directory connected without a baseline lists
+every file and asks. The list is in the [CLI manual
+appendix](cli-guide.md#shared-dictionaries-and-server-project-creation--real-server).
 
 **Not verified with a server attached** — The manual procedure "Without create permission" in 7.2 was carried over from
 reading the source and unit tests. The quoted messages were taken verbatim from the implementation and the expected

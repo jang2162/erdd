@@ -79,6 +79,9 @@ git log --oneline "$TAG"..origin/main -- packages/cli packages/core apps/web doc
 # 1) 버전을 올린다
 #    packages/cli/package.json  의 "version"  — 항상
 #    packages/core/package.json 의 "version"  — packages/core 를 고쳤으면 반드시(아래 가드가 죽인다)
+#    README.md·README.ko.md 의 `erdd --version` 예상 출력 — 새 CLI 버전으로
+#    번역본(*.ko.md, docs/manual/ko/)의 `source` 주석 — 원본과 내용이 맞는지 보고 새 CLI 버전으로
+git grep -nF '<옛 버전>' -- '*.md' ':!CHANGELOG.md' ':!docs/superpowers'
 
 # 2) CHANGELOG.md 의 "## [Unreleased]" 내용을 "## [<버전>] - <YYYY-MM-DD>" 절로 옮기고
 #    빈 "## [Unreleased]" 를 그 위에 다시 둔다. 맨 아래 비교 링크도 새 태그 기준으로 고친다
@@ -93,6 +96,11 @@ git tag cli-v0.1.0 <main 의 커밋> && git push <GitHub 원격> cli-v0.1.0
 ```
 
 **태그는 main 에 병합된 커밋에 단다.** 아니면 가드 5 가 빌드 전에 죽인다(→ 「게시를 막는 가드 다섯」).
+
+**번역본의 `source` 주석은 패키지가 달라도 모두 CLI 버전(태그의 버전)으로 적는다.** 원본은 저장소 한 벌이고
+그 벌을 가리키는 이름이 태그다. 원본과 맞지 않는 번역본은 버전을 올리지 말고 뒤처졌다는 알림을 단다
+(`public-docs` 스택 「원본을 바꾸면 같은 PR 에서 번역본도 고치고, 못 하면 뒤처졌다고 표시한다」).
+올리지 않으면 최신인 번역본이 옛 버전 기준으로 보이고, 보지 않고 올리면 낡은 번역본이 최신으로 보인다.
 
 **`CHANGELOG.md` 는 태그 전에 옮긴다.** 태그 커밋에 그 버전의 절이 없으면 게시본에 대응하는 변경 기록이
 영영 `[Unreleased]` 아래에 섞여, 다음 릴리스 때 어느 항목이 어느 버전 것인지 가를 수 없다. 형식은 Keep a

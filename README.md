@@ -1,6 +1,6 @@
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
-<p align="center"><img src="docs/manual/images/erdd-icon.svg" width="96" height="96" alt=""></p>
+<p align="center"><img src="docs/manual/images/erdd-icon.svg" width="96" height="96" alt="ERDD logo"></p>
 
 <h1 align="center">ERDD</h1>
 
@@ -21,9 +21,9 @@
 Korean teams usually design databases around naming standards: approved word, term, and domain
 dictionaries, plus table definition documents. Most ERD tools ignore those standards or keep the diagram
 far from the code. ERDD checks every name against your dictionaries while you design together in the
-browser, and its CLI keeps the schema as YAML files that pull requests and AI agents read. It runs as a
-shared server for your team (**server mode**) or on your repository files with no server (**local mode**).
-It is for teams and developers who design relational schemas and follow a naming standard.
+browser. Its CLI keeps the schema as YAML files that pull requests and AI agents read. It runs as a
+shared server for your team (**server mode**) or on your repository files with no server (**local
+mode**). It is for teams and developers who design relational schemas and follow a naming standard.
 
 > [!NOTE]
 > The editor UI and CLI messages are currently in Korean.
@@ -55,7 +55,7 @@ pnpm exec erdd --version
 ```
 
 ```text
-0.6.0
+0.8.0
 ```
 
 To host a server for your team, see the [installation and operations manual](docs/manual/en/install.md).

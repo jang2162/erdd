@@ -5,12 +5,12 @@ see the [user guide](user-guide.md). For the command-line tool, see the [CLI man
 For the contributor workflow, see the [development environment guide](../../guides/setup.md).
 
 > [!WARNING]
-> **If you work alone, you do not need this document.** ERDD has a local mode that opens the same
-> web editor from the YAML files in your repository, with no server, account, or database. It takes one
-> command: `erdd serve`. You need this document (Docker, PostgreSQL, a reverse proxy, account management)
-> only when several people edit one project at the same time and you need separate accounts,
-> permissions, and organizations. The [local mode manual](local-guide.md) explains how to decide and how
-> to use it.
+> **If you work alone, you do not need this document.** ERDD has a local mode that opens the same web
+> editor from the YAML files in your repository, with no server, account, or database. It takes one
+> command: `erdd serve`. This document covers Docker, PostgreSQL, a reverse proxy, and account
+> management. You need it only when several people edit one project at the same time and you need
+> separate accounts, permissions, and organizations. The [local mode manual](local-guide.md) explains how
+> to decide and how to use it.
 
 ## 1. Overview
 
@@ -28,7 +28,7 @@ You install **two things**.
 ```
 
 - **The server is a single process.** One process serves the API, the static web files, and the
-  WebSocket. When `apps/web/dist` exists, the server registers it as the static root and sends every
+  WebSocket. When `apps/web/dist` exists, the server registers it as the static root. It sends every
   unmatched path that does not start with `/trpc` to `index.html` (SPA fallback). You do not need a
   separate web server.
 - **All state lives in PostgreSQL.** There is no file upload storage and nothing is written to disk.
@@ -70,12 +70,12 @@ ADMIN_EMAIL=admin@your-domain.example
 ADMIN_PASSWORD=<a long temporary password>
 ```
 
-- **Set `POSTGRES_PASSWORD` now, before the first start.** Postgres applies this value only when it
-  first initializes the data directory. If you change it on an installation that already has a
-  `pgdata` volume, compose connects with the new value while the DB keeps the old password, so the app
-  fails to start with an authentication error (verified). To change it later, run
-  `ALTER USER postgres PASSWORD …` inside the DB and update `.env` at the same time. If you leave it out,
-  the default `erdd` is used. Always change it in production.
+- **Set `POSTGRES_PASSWORD` now, before the first start.** Postgres applies this value only when it first
+  initializes the data directory. On an installation that already has a `pgdata` volume, compose then
+  connects with the new value while the DB keeps the old password. The app then fails to start with an
+  authentication error (verified). To change it later, run `ALTER USER postgres PASSWORD …` inside the DB
+  and update `.env` at the same time. If you leave it out, the default `erdd` is used. Always change it
+  in production.
 - A password that contains `@ : / # ?` breaks the connection URL. Percent-encode it or avoid those
   characters.
 - `docker compose` **reads `.env` in the same directory automatically** and substitutes the `${...}`
@@ -105,8 +105,8 @@ This one command does the following, in order.
    because it installs dependencies and builds the web app.
 
    ⚠️ **Do not build only one of them** (by naming a service, as in `docker compose build app`).
-   `migrate` stays on the old image, exits with 0 without knowing about the new migration, and the new
-   `app` starts without the new schema, which causes the symptom in 9.3. Always build without naming a
+   `migrate` stays on the old image, exits with 0 without knowing about the new migration. The new `app`
+   then starts without the new schema, which causes the symptom in 9.3. Always build without naming a
    service (`up -d --build`, `docker compose build`).
 2. **Start `db`.** Compose waits until the `pg_isready` healthcheck passes and the service is healthy.
 3. **Run `migrate`.** It runs `pnpm --filter @erdd/server db:migrate` (drizzle-kit) once and exits. If
@@ -134,8 +134,8 @@ connection works, if the tables are missing it fails at that point and the proce
 `db` healthcheck checks only whether a connection is possible, not the schema, so `migrate` is what
 guarantees the schema.
 
-**If `migrate` fails, the app does not start.** `up` ends with the following line and returns exit code
-1. In `docker compose ps -a`, `migrate` shows `Exited (1)` and `app` stays at `Created`.
+**If `migrate` fails, the app does not start.** `up` ends with the following line and returns exit code `1`.
+In `docker compose ps -a`, `migrate` shows `Exited (1)` and `app` stays at `Created`.
 
 ```text
 service "migrate" didn't complete successfully: exit 1
@@ -209,9 +209,9 @@ complete over plain HTTP** (9.6). Set up the reverse proxy in section 7 first.
 
 ### 3.5 Deploying with a compose management tool (Komodo and others)
 
-If you use a tool that builds and deploys a compose file from a Git repository on your server, the
-procedure is the same as 3.1–3.4. This section covers only what the tool does for you and what changes
-because of the tool.
+Some tools build and deploy a compose file from a Git repository on your server. The procedure with them
+is the same as 3.1–3.4. This section covers only what the tool does for you and what changes because of
+the tool.
 
 - **Use the repository's `docker-compose.yml` as is, and enable builds on deploy.** This compose file
   builds images from source rather than pulling them from a registry. If one deploy is equivalent to
@@ -224,9 +224,9 @@ because of the tool.
 - **Put environment variables into the tool.** If the tool writes them to a `.env` next to the compose
   file, substitution works exactly as in 3.1. The values to set are the three from 3.1 and the compose
   variable table in section 5.
-- **Set `POSTGRES_PASSWORD` before the first deploy** (3.1). If the first deploy initializes the DB with
-  the default `erdd`, changing the value in the tool later makes `migrate` stop with an authentication
-  failure (9.8).
+- **Set `POSTGRES_PASSWORD` before the first deploy** (3.1). Suppose the first deploy initializes the DB
+  with the default `erdd`. Changing the value in the tool later makes `migrate` stop with an
+  authentication failure (9.8).
 - ⚠️ **The stack name is the compose project name, and the volume name (`<stack name>_pgdata`) depends
   on it.** If you rename the stack or create a new stack from the same repository, a new, empty DB is
   created. The old volume remains but is not attached. This is the same trap as the project name item
@@ -335,7 +335,7 @@ The table below lists every place where the server code reads `process.env`.
 |---|---|---|---|---|
 | `DATABASE_URL` | **Yes** | None | PostgreSQL connection string. Without it, the server starts but every API returns 412 (9.1). | `apps/server/src/main.ts`, `apps/server/drizzle.config.ts` |
 | `PORT` | No | `3000` | Listen port. The bind address is always `0.0.0.0`. **Compose does not pass this value to the app container.** To move the port in Method A, use `ERDD_PORT` below. | `apps/server/src/main.ts` |
-| `NODE_ENV` | No | None | Only when it is `production` does the session cookie get `Secure`. **This is the only behavior this variable changes in the server code**, and the only place that reads it is `auth.login` (read on every login request). The Docker image hardcodes `production`, and compose fills this value from `ERDD_NODE_ENV`. | `apps/server/src/routers/auth.ts` |
+| `NODE_ENV` | No | None | Only when it is `production` does the session cookie get `Secure`. **This is the only behavior this variable changes in the server code.** The only place that reads it is `auth.login` (read on every login request). The Docker image hardcodes `production`, and compose fills this value from `ERDD_NODE_ENV`. | `apps/server/src/routers/auth.ts` |
 | `ADMIN_EMAIL` | No | None | Initial admin bootstrap. It works only when **both** this and `ADMIN_PASSWORD` are set. | `apps/server/src/services/accounts.ts` |
 | `ADMIN_PASSWORD` | No | None | Same as above. Used only when no account exists for that email. | 〃 |
 
@@ -377,11 +377,11 @@ hands it over. **ERDD does not send email.** The link appears on screen, and the
 For the screens themselves, see the [user guide](user-guide.md).
 
 > [!WARNING]
-> Invite and reset links are built from "the address the admin is using". The link URL is
-> assembled by appending a path to the origin the browser is currently connected to. If an admin
-> connects through `http://10.0.0.5:3000` and creates a link, that address is baked into the link and it
-> does not open from outside the office. **Admins must connect through the same public address as users**
-> when they issue links.
+> Invite and reset links are built from "the address the admin is using". The link URL is assembled by
+> appending a path to the origin the browser is currently connected to. If an admin connects through
+> `http://10.0.0.5:3000` and creates a link, that address is baked into the link. The link does not open
+> from outside the office. **Admins must connect through the same public address as users** when they
+> issue links.
 
 ## 7. Reverse proxy
 
@@ -488,8 +488,9 @@ In Method B, keep the order by hand: `systemctl stop erdd` → `git pull` →
 - **The service is down during an upgrade.** There is only one process, so zero-downtime rolling
   replacement is not supported.
 - **Back up before you upgrade** (8.2). Migrations have no rollback scripts.
-- **If you run the server with a `PORT` other than 3000**, users must log in once more after you upgrade
-  from a version that always used the session cookie name `erdd_session` (9.6).
+- **If you run the server with a `PORT` other than 3000**, users must log in once more after an upgrade.
+  This applies when you upgrade from a version that always used the session cookie name `erdd_session`
+  (9.6).
 
 ### 8.2 Back up and restore
 
@@ -528,7 +529,7 @@ DB.** If you want your load balancer to reflect DB status, use the second row.
 
 | Service | Check | Notes |
 |---|---|---|
-| `db` | `pg_isready -U postgres -d erdd -h 127.0.0.1` | `-h 127.0.0.1` is required. During initialization a temporary server runs with `listen_addresses=''` and does not open TCP, so a check over the Unix socket reports "ready" before the DB exists. |
+| `db` | `pg_isready -U postgres -d erdd -h 127.0.0.1` | `-h 127.0.0.1` is required. During initialization a temporary server runs with `listen_addresses=''` and does not open TCP. A check over the Unix socket reports "ready" before the DB exists. |
 | `app` | The same `health.ping` call as the first row of the table above | The image has no curl or wget, so it calls the endpoint with Node's `fetch`. |
 
 Because the `app` healthcheck uses `health.ping`, **it does not reflect DB status.** To include the DB,
@@ -576,9 +577,9 @@ docker compose exec app printenv DATABASE_URL     # Method A
 sudo systemctl show erdd -p Environment           # Method B (does not show EnvironmentFile contents)
 ```
 
-Three common mistakes: you wrote it only in `.env` and did not export it in the shell (the server does
-not read `.env`); a typo in the systemd `EnvironmentFile` path; in compose, you edited `DATABASE_URL` in
-`.env` instead of the `app` service (the container does not use that value).
+There are three common mistakes. You wrote it only in `.env` and did not export it in the shell (the
+server does not read `.env`). There is a typo in the systemd `EnvironmentFile` path. In compose, you
+edited `DATABASE_URL` in `.env` instead of the `app` service (the container does not use that value).
 
 ### 9.2 The port is already in use
 
@@ -710,8 +711,8 @@ message; see 3.2).
 
 **Cause:** Postgres applies `POSTGRES_PASSWORD` **only when it first initializes the data directory**
 (verified). If you change the value on an installation that already has a `pgdata` volume, only the
-`DATABASE_URL` of `migrate` and `app` gets the new value, while the DB keeps the old password. `migrate`
-fails authentication first, so `app` never starts.
+`DATABASE_URL` of `migrate` and `app` gets the new value. The DB keeps the old password. `migrate` fails
+authentication first, so `app` never starts.
 
 **Fix: choose one of the following.**
 
@@ -737,7 +738,7 @@ production data.
 | Name | Any name. It becomes the compose project name and the prefix of the volume name, so do not change it after the first deploy (3.5) |
 | Source | Git Repo — `github.com` / `jang2162/erdd` / branch `main` |
 | File Paths | `docker-compose.yml` |
-| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. Reference secrets as Komodo Variables (Secret), for example `[[ERDD_POSTGRES_PASSWORD]]` |
+| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. Optional: `ERDD_DB_PORT` (when port 5432 on the host is already in use) and `ERDD_NODE_ENV` (leave it out in production) → section 5. Reference secrets as Komodo Variables (Secret), for example `[[ERDD_POSTGRES_PASSWORD]]` |
 | Webhook | Off — a redeploy recreates `app` and drops the real-time editing connections (`/ws`) |
 | Override file | None. This repository has no override file to add to File Paths |
 
@@ -747,23 +748,23 @@ variable, write it in the compose file's `environment:` first, then add it to En
 ## Appendix: Verification status
 
 **Verified with real commands.** The image build and, inside the image, Node 22 · pnpm 10.4.1 ·
-`apps/web/dist` · `apps/server/drizzle/`; the `db:migrate` execution path; the `health.ping` response;
-412 without `DATABASE_URL`; static serving and the SPA fallback; the `app` healthcheck command; compose
-syntax and the variable substitution result. In addition:
+`apps/web/dist` · `apps/server/drizzle/`. The `db:migrate` execution path, the `health.ping` response,
+and 412 without `DATABASE_URL`. Static serving and the SPA fallback. The `app` healthcheck command.
+Compose syntax and the variable substitution result. In addition:
 
-- **Method A from start to finish.** In an isolated project (`docker compose -p <name>`, free host ports
-  through `ERDD_PORT` and `ERDD_DB_PORT`, and `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` from
-  the command-line environment), one `docker compose up -d --build` ran against an empty volume. Result:
-  `migrate` at `Exited (0)`, `app` at `(healthy)`, the three lines from 3.3 in the `app` log,
-  `health.ping` 200, `auth.me` 401. Running the same command again reruns `migrate`, which exits with 0,
-  leaves the `app` container as is, and keeps the data.
+- **Method A from start to finish.** One `docker compose up -d --build` ran against an empty volume in an
+  isolated project (`docker compose -p <name>`). The host ports were free ones set through `ERDD_PORT`
+  and `ERDD_DB_PORT`. `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` came from the command-line
+  environment. Result: `migrate` at `Exited (0)`, `app` at `(healthy)`, the three lines from 3.3 in the
+  `app` log, `health.ping` 200, `auth.me` 401. Running the same command again reruns `migrate`, which
+  exits with 0, leaves the `app` container as is, and keeps the data.
 - **Number of builds.** The environment above used the classic builder (buildx not installed). It built
-  `migrate` and `app` twice, and in the second build every stage after `FROM` finished with
-  `Using cache`, so both tags pointed to the same image ID.
+  `migrate` and `app` twice. In the second build every stage after `FROM` finished with `Using cache`, so
+  both tags pointed to the same image ID.
 - **Upgrade order.** The `docker events` observation in 8.1 (Docker Compose v5.1.4).
 - **`migrate` failure.** Running `up -d --build` on an existing volume with a different
   `POSTGRES_PASSWORD` made only `migrate` fail. `up` returned exit code 1 and
-  `service "migrate" didn't complete successfully: exit 1`, `app` stayed at `Created` and did not start,
+  `service "migrate" didn't complete successfully: exit 1`. `app` stayed at `Created` and did not start,
   and the authentication failure message appeared only in the `db` log (3.2). Reverting to the original
   password and running again recovers, and the data remains.
 - **DB port.** `docker port <project>-db-1` shows only `5432/tcp -> 127.0.0.1:<port>`. From the host,
@@ -786,10 +787,10 @@ syntax and the variable substitution result. In addition:
 - **The temporary server during initialization uses `listen_addresses=''`.** Confirmed in the image's
   `docker-entrypoint.sh`. This is why the healthcheck passes `-h 127.0.0.1`.
 
-**Not verified.** Login completion (needs HTTPS), backup and restore, nginx, systemd, all of Method B,
-deployment through a real compose management tool (Komodo and others), and the build count and cache
-behavior under BuildKit (buildx) were written from reading the code and configuration. They still need
-verification in a real environment.
+**Not verified.** The following were written from reading the code and configuration: login completion
+(needs HTTPS), backup and restore, nginx, systemd, and all of Method B. The same is true of deployment
+through a real compose management tool (Komodo and others). It is also true of the build count and cache
+behavior under BuildKit (buildx). They still need verification in a real environment.
 
 ---
 

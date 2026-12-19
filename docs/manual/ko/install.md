@@ -1,9 +1,9 @@
-<!-- source: docs/manual/en/install.md @ v0.6.0 -->
+<!-- source: docs/manual/en/install.md @ v0.8.0 -->
 
 # ERDD 설치·운영 매뉴얼
 
 이 문서는 자체 서버에 ERDD 를 설치하고 운영하는 담당자를 위한 문서입니다. 에디터 사용법은
-[사용자 가이드](user-guide.md)를, 명령줄 도구는 [CLI 매뉴얼](cli-guide.md)을 보세요.
+[사용 매뉴얼](user-guide.md)을, 명령줄 도구는 [CLI 매뉴얼](cli-guide.md)을 보세요.
 기여자용 워크플로는 [개발 환경 가이드](../../guides/setup.md)에 있습니다.
 
 > [!WARNING]
@@ -363,7 +363,7 @@ journalctl -u erdd -f      # you should see: ERDD server listening on :3000
 4. **팀 조직을 만들고 멤버를 추가하세요.** 조직을 만드세요. 이미 계정이 있는 사용자는 이메일로 찾아
    추가하세요. 계정이 없는 사람에게는 조직 초대 링크를 발급하세요.
 
-화면 자체는 [사용자 가이드](user-guide.md)를 보세요.
+화면 자체는 [사용 매뉴얼](user-guide.md)을 보세요.
 
 > [!WARNING]
 > 초대·재설정 링크는 「관리자가 쓰고 있는 주소」로 만들어집니다. 링크 URL 은 브라우저가 지금
@@ -718,7 +718,7 @@ docker compose up -d
 | Name | 원하는 이름. compose 프로젝트 이름이자 볼륨 이름의 앞부분이 되므로 첫 배포 뒤에는 바꾸지 마세요(3.5) |
 | Source | Git Repo — `github.com` / `jang2162/erdd` / 브랜치 `main` |
 | File Paths | `docker-compose.yml` |
-| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. 비밀 값은 Komodo Variables(Secret)로 참조합니다. 예: `[[ERDD_POSTGRES_PASSWORD]]` |
+| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. 선택: `ERDD_DB_PORT`(호스트의 5432 포트를 이미 쓰고 있을 때), `ERDD_NODE_ENV`(운영에서는 넣지 않습니다) → 5절. 비밀 값은 Komodo Variables(Secret)로 참조합니다. 예: `[[ERDD_POSTGRES_PASSWORD]]` |
 | Webhook | 끔 — 재배포하면 `app` 이 다시 만들어져 실시간 편집 연결(`/ws`)이 끊깁니다 |
 | override 파일 | 없음. File Paths 에 더할 override 파일이 이 저장소에는 없습니다 |
 
@@ -770,5 +770,5 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
 
 ---
 
-**다음 문서** — 첫 기동 뒤 여러분과 사용자가 일할 화면은 [사용자 가이드](user-guide.md)가 다룹니다.
+**다음 문서** — 첫 기동 뒤 여러분과 사용자가 일할 화면은 [사용 매뉴얼](user-guide.md)이 다룹니다.
 저장소의 파일과 스키마를 동기화하려면 [CLI 매뉴얼](cli-guide.md)을 읽으세요.
