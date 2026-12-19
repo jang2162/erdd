@@ -256,10 +256,9 @@ import 하면 된다.
 ### ⚠️ 백그라운드 탭에서는 에디터 캔버스가 제대로 그려지지 않는다
 
 백그라운드 탭에서는 `requestAnimationFrame`·`ResizeObserver` 가 돌지 않는다 — 원리와 대안(로그인이
-필요 없으면 독립 브라우저)은 `browser/browseros-neo` 스택 `01-limits.md` 「neo 의 한계에 걸리는 확인은 neo
-만으로 결론 내지 않는다」 와 `browser` 스택 `03-cdp.md` 의 예외가 갖는다. ERDD 에서 이것이 위험한
-이유는 증상이다 — **캔버스 노드 대부분이 `visibility: hidden` 인 채로 남는데, 고치려는 렌더 버그의
-증상과 구분되지 않는다.** rAF 대기는 45초 CDP 타임아웃으로 끝나 렌더러가 멈춘 것으로 오인하기 쉽다.
+필요 없으면 독립 브라우저)은 `browser` 스택 `03-cdp.md` 「새 브라우저를 띄우지 말고 이미 로그인된 브라우저의
+CDP 에 붙는다」 의 예외가 갖는다. ERDD 에서 이것이 위험한 이유는 증상이다 — **캔버스 노드 대부분이
+`visibility: hidden` 인 채로 남는데, 고치려는 렌더 버그의 증상과 구분되지 않는다.** rAF 대기는 45초 CDP 타임아웃으로 끝나 렌더러가 멈춘 것으로 오인하기 쉽다.
 
 로그인이 필요 없는 렌더 측정(노드 폭·겹침)은 `erdd serve` 를 독립 헤드리스 브라우저로 연다. playwright-core 의
 기본 브라우저 빌드가 설치본과 다르면 `chromium.launch({ executablePath })` 로
