@@ -17,6 +17,7 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ### Fixed
 
+- Groups on the canvas no longer have a second, black frame around them.
 - With the operating system in dark mode, parts of the light interface no longer pick up dark-theme colors.
 
 ## [0.8.0] - 2026-11-18

@@ -98,6 +98,16 @@
   }
 }
 
+/*
+ * 그룹 노드의 타입 이름 `group` 은 React Flow 의 내장 타입과 같아서 내장 테두리(검은 선)·여백·바탕이
+ * 함께 붙는다. 그룹 영역은 group-node.tsx 가 그리므로 내장 모양을 걷는다.
+ */
+.react-flow__node-group {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 /* 시그니처: 모눈(도면) 배경 — 로그인·빈 상태 전용 */
 .bg-dotgrid {
   background-image: radial-gradient(circle, #d3d8e0 1px, transparent 1px);
