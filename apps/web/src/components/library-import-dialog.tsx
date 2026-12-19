@@ -260,7 +260,7 @@ export function LibraryImportDialog({
           {s && (
             <>
               {s.warnings.map((w) => (
-                <p key={w} className="text-xs text-amber-600">
+                <p key={w} className="text-xs text-warning">
                   {w}
                 </p>
               ))}

@@ -85,7 +85,7 @@ export function TableNode({
     <div
       className={cn(
         'min-w-48 overflow-hidden rounded-lg border bg-card shadow-sm',
-        selected && 'ring-2 ring-primary',
+        selected && 'ring-2 ring-primary-ink',
       )}
       // 로컬 선택(ring)과 구분되도록 peer는 바깥쪽 외곽선을 쓴다.
       style={
@@ -153,7 +153,7 @@ export function TableNode({
                 'relative flex items-center gap-2 px-3 py-1.5 text-xs',
                 c.id === lastPkId && 'border-b',
                 cWarnings.length > 0 && 'bg-warning-bg',
-                selectedColumnIds.includes(c.id) && 'bg-primary/10',
+                selectedColumnIds.includes(c.id) && 'bg-selected',
                 onColumnClick && 'cursor-pointer',
               )}
               onClick={(e) => {

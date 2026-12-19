@@ -471,7 +471,7 @@ export function OrgDetailPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {projects.data?.map((p) => (
             <Link key={p.id} to={`/p/${p.id}`}>
-              <Card className="h-full transition-colors hover:border-primary">
+              <Card className="h-full transition-colors hover:border-primary-ink">
                 <CardHeader>
                   <CardTitle className="text-base">{p.name}</CardTitle>
                   <CardDescription>{p.description || '설명 없음'}</CardDescription>

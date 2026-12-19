@@ -20,7 +20,7 @@ type RevisionItem = {
 function SourceBadge({ source }: { source: RevisionSource }) {
   if (source === 'system') {
     return (
-      <Badge variant="outline" className="border-key/30 bg-key/15 text-key">
+      <Badge variant="outline" className="border-key/30 bg-key/15">
         system
       </Badge>
     )

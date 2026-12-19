@@ -69,7 +69,7 @@ export function RelationshipEdge(props: EdgeProps) {
       markerEnd="url(#erd-one)"
       style={{
         stroke: selected
-          ? 'var(--color-primary)'
+          ? 'var(--color-primary-ink)'
           : (data?.peers?.[0]?.color ?? 'var(--color-muted-foreground)'),
         strokeWidth: selected || data?.peers?.length ? 2 : 1.5,
         strokeDasharray: identifying ? undefined : '6 4',

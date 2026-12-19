@@ -40,7 +40,7 @@ export function LocalSaveControls() {
     <>
       {dirty && (
         <span className="flex items-center gap-1 text-xs text-muted-foreground" role="status">
-          <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
+          <span aria-hidden className="size-1.5 rounded-full bg-warning" />
           미저장
         </span>
       )}
@@ -125,7 +125,7 @@ export function LocalSaveBanner() {
     <>
       <div
         role="alert"
-        className="flex shrink-0 flex-wrap items-center gap-3 border-b bg-amber-500/10 px-4 py-2 text-sm"
+        className="flex shrink-0 flex-wrap items-center gap-3 border-b border-warning-border bg-warning-bg px-4 py-2 text-sm"
       >
         <span>
           파일이 밖에서 바뀌었습니다.{' '}

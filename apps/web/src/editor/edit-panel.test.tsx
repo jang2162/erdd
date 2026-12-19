@@ -1028,7 +1028,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     renderPanel()
 
     expect(within(rowOf('MBR_NO')).getByLabelText('기본 키')).toHaveClass('text-key-strong')
-    expect(within(rowOf('GRD_CD')).getByLabelText('외래 키')).toHaveClass('text-primary')
+    expect(within(rowOf('GRD_CD')).getByLabelText('외래 키')).toHaveClass('text-primary-ink')
     expect(within(rowOf('MBR_NM')).queryByLabelText(/기본 키|외래 키/)).toBeNull()
   })
 

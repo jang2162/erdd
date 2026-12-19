@@ -173,7 +173,7 @@ describe('TableNode — 키·경고·NN·그룹 표시', () => {
     renderNode({ ...DATA, viewMode: 'physical', fkColumnIds: ['c1', 'c2'] })
     const fk = screen.getByLabelText('외래 키')
     expect(fk.closest('li')).toHaveTextContent('MBR_NM')
-    expect(fk).toHaveClass('text-primary')
+    expect(fk).toHaveClass('text-primary-ink')
     expect(screen.getAllByLabelText('외래 키')).toHaveLength(1)
     expect(screen.getByLabelText('기본 키').closest('li')).toHaveTextContent('MBR_NO')
   })

@@ -12,6 +12,9 @@ import { formatCount } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+/** 선택한 줄. 왼쪽 막대는 바탕색만으로는 올림과 구분이 약한 화면에서도 선택이 보이게 한다. */
+const SELECTED_ROW = 'bg-selected hover:bg-selected inset-shadow-[2px_0_0_var(--color-primary-ink)]'
+
 export function TableTree({ projectId }: { projectId: string }) {
   const model = useEditorStore((s) => s.model)
   const canEdit = useEditorStore((s) => s.canEdit)
@@ -180,14 +183,14 @@ export function TableTree({ projectId }: { projectId: string }) {
             <div
               key={g.id}
               data-drop-group={dropAttrValue(g.id)}
-              className={cn('mb-1 rounded', dragOverGroupId === g.id && 'ring-2 ring-primary')}
+              className={cn('mb-1 rounded', dragOverGroupId === g.id && 'ring-2 ring-primary-ink')}
             >
               <button
                 type="button"
                 onClick={() => selectGroup(g.id)}
                 className={cn(
                   'flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-accent',
-                  g.id === selectedGroupId && 'bg-accent',
+                  g.id === selectedGroupId && SELECTED_ROW,
                   g.id === scopedGroupId && 'ring-1 ring-inset ring-ring',
                 )}
               >
@@ -219,7 +222,7 @@ export function TableTree({ projectId }: { projectId: string }) {
             data-drop-group={dropAttrValue(null)}
             className={cn(
               'mb-1 rounded',
-              dragging && dragOver?.groupId === null && 'ring-2 ring-primary',
+              dragging && dragOver?.groupId === null && 'ring-2 ring-primary-ink',
             )}
           >
             {groups.length > 0 && (
@@ -282,7 +285,7 @@ function TableItem({
       <button
         type="button"
         /*
-         * 선택 상태를 보조기술에 노출하는 **유일한 채널**이다. 표시가 `bg-accent` 클래스뿐이면
+         * 선택 상태를 보조기술에 노출하는 **유일한 채널**이다. 표시가 `SELECTED_ROW` 클래스뿐이면
          * 스크린리더 사용자는 무엇이 선택됐는지 알 방법이 없다 — 단일 선택 시절엔 편집 패널이
          * 대상을 열어 주는 것이 사실상 피드백이었지만, 다중 선택이 1급 조작이 된 지금은 대체
          * 채널이 없다. role은 건드리지 않는다: 항목은 실제 `<button>`이고 Cmd+클릭이 그것을
@@ -339,7 +342,7 @@ function TableItem({
         }}
         className={cn(
           'flex w-full flex-col items-start rounded px-2 py-1.5 text-left hover:bg-accent',
-          selected && 'bg-accent',
+          selected && SELECTED_ROW,
         )}
       >
         <span className="font-mono text-xs font-medium">{t.physicalName}</span>

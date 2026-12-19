@@ -12,6 +12,12 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 ### Changed
 
 - The editor, including in `erdd serve`, shows the new ERDD logo, and the browser tab now has an icon.
+- The editor's accent color now follows the logo: slate blue instead of teal. Selected rows, hovered rows, and
+  keyboard focus are easier to tell apart.
+
+### Fixed
+
+- With the operating system in dark mode, parts of the light interface no longer pick up dark-theme colors.
 
 ## [0.8.0] - 2026-11-18
 

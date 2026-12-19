@@ -94,7 +94,7 @@ export function HomePage() {
           const pendingCount = pendingByOrg.get(org.id) ?? 0
           return (
             <Link key={org.id} to={`/org/${org.id}`}>
-              <Card className="transition-colors hover:border-primary">
+              <Card className="transition-colors hover:border-primary-ink">
                 <CardHeader className="flex flex-row items-center gap-3">
                   <Building2 className="size-5 text-muted-foreground" />
                   <CardTitle className="flex-1 text-base">{org.name}</CardTitle>

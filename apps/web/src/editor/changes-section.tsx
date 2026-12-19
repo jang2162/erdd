@@ -83,7 +83,7 @@ export function ChangesSection() {
         </p>
       )}
       {data?.warnings.map((w, i) => (
-        <p key={i} className="text-sm text-amber-700 dark:text-amber-400">
+        <p key={i} className="text-sm text-warning">
           ⚠️ 기록 간 경합 — {formatChangeIssue(w)}
         </p>
       ))}

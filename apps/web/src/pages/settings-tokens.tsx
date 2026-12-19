@@ -70,7 +70,7 @@ export function AccessTokensCard() {
         </form>
 
         {issued !== null && (
-          <div className="grid gap-1.5 rounded-md border border-amber-300 bg-amber-50 p-3">
+          <div className="grid gap-1.5 rounded-md border border-warning-border bg-warning-bg p-3">
             <code className="font-mono text-sm break-all">{issued}</code>
             <p className="text-muted-foreground text-xs">
               이 값은 지금만 보입니다 — 창을 닫으면 다시 볼 수 없습니다.

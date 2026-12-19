@@ -76,7 +76,7 @@ export function ResourcePanel({
           <button
             key={lib.id}
             type="button"
-            className={`rounded border px-2 py-1.5 text-left text-sm ${libraryId === lib.id ? 'border-primary' : ''}`}
+            className={`rounded border px-2 py-1.5 text-left text-sm ${libraryId === lib.id ? 'border-primary-ink bg-selected' : ''}`}
             onClick={() => setLibraryId(lib.id)}
           >
             <span className="block">{lib.name}</span>

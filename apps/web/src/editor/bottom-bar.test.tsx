@@ -74,7 +74,10 @@ describe('BottomBar', () => {
     await userEvent.click(screen.getByRole('button', { name: '물리명' }))
     expect(useEditorStore.getState().viewMode).toBe('physical')
     expect(pressed()).toEqual(['물리명'])
-    expect(screen.getByRole('button', { name: '물리명' })).toHaveClass('bg-card', 'text-primary')
+    expect(screen.getByRole('button', { name: '물리명' })).toHaveClass(
+      'bg-card',
+      'text-primary-ink',
+    )
     expect(screen.getByRole('button', { name: '논리명' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: '논리명' })).not.toHaveClass('bg-card')
   })

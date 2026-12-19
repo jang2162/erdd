@@ -45,7 +45,7 @@ export function ColumnMark({
   } else if (warnings.length > 0) {
     icon = <AlertTriangle className="size-[13px] text-warning" />
   } else if (isFk) {
-    icon = <Link className="size-[13px] text-primary" aria-label="외래 키" />
+    icon = <Link className="size-[13px] text-primary-ink" aria-label="외래 키" />
   }
   if (warnings.length > 0) {
     const text = warnings.map((w) => w.message).join('\n')

@@ -183,9 +183,9 @@ export function Toolbar({ projectId }: { projectId: string }) {
       </Button>
       {/* 테이블이 1개 이상 선택됐을 때만 나타난다. 「삭제」는 선택한 테이블을 지운다(2개 이상이면 확인
           다이얼로그) — 컬럼이 펼쳐져 있어도 지우는 것은 테이블이다. 삭제 버튼은 흰 바탕 위에 둔다:
-          destructive 글자가 primary/10 위에서는 4.31:1 이라 4.5:1 에 못 미친다(흰 바탕 4.93, 호버 4.64). */}
+          destructive 글자가 selected 위에서는 3.90:1 이라 4.5:1 에 못 미친다(흰 바탕 4.93, 호버 4.64). */}
       {selectedTableIds.length >= 1 && (
-        <div className="flex h-8 items-center gap-1 rounded-md bg-primary/10 pr-0.5 pl-2.5 text-xs font-semibold text-primary">
+        <div className="flex h-8 items-center gap-1 rounded-md bg-selected pr-0.5 pl-2.5 text-xs font-semibold text-primary-ink">
           <span>{formatCount(selectedTableIds.length)}개 선택됨</span>
           <Button
             size="sm"

@@ -12,9 +12,9 @@ export function NoteNode({ data }: NodeProps) {
       className="min-h-16 min-w-40 max-w-64 rounded-md border p-2 text-xs shadow-sm"
       style={{
         background: note.color,
-        borderColor: selected ? 'var(--color-primary)' : 'var(--color-border)',
+        borderColor: selected ? 'var(--color-primary-ink)' : 'var(--color-border)',
         outline: selected
-          ? '2px solid var(--color-primary)'
+          ? '2px solid var(--color-primary-ink)'
           : peerColorHex
             ? `2px solid ${peerColorHex}`
             : undefined,

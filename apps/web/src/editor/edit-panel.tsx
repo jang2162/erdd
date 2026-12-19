@@ -351,13 +351,13 @@ function ColumnRow(props: {
       <div
         className={cn(
           'flex min-h-9 items-center gap-1.5 rounded-md px-1.5 hover:bg-secondary',
-          props.selected && 'rounded-b-none bg-primary/10 hover:bg-primary/10',
+          props.selected && 'rounded-b-none bg-selected hover:bg-selected',
         )}
       >
         <button
           type="button"
           aria-expanded={props.selected}
-          className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
           onClick={(e) => {
             const mode = e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'replace'
             props.onSelect(mode)
@@ -530,7 +530,7 @@ function KeyToggle(props: {
       aria-pressed={props.pressed}
       disabled={props.disabled}
       className={cn(
-        'inline-flex h-7 items-center rounded-md border px-2.5 font-mono text-xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60',
+        'inline-flex h-7 items-center rounded-md border px-2.5 font-mono text-xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-60',
         props.pressed && 'border-primary bg-primary text-primary-foreground',
       )}
       onClick={() => props.onToggle(!props.pressed)}
@@ -563,7 +563,7 @@ function EmptyPanel({ projectId, canEdit }: { projectId: string; canEdit: boolea
             읽기 전용으로 열려 있습니다
           </p>
         )}
-        <span className="flex size-10 items-center justify-center rounded-[10px] bg-primary/10 text-primary">
+        <span className="flex size-10 items-center justify-center rounded-[10px] bg-selected text-primary-ink">
           <Table2 className="size-5" />
         </span>
         <div className="grid gap-1">

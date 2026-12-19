@@ -343,7 +343,7 @@ export function AdminPage() {
                 <TableCell>{u.name}</TableCell>
                 <TableCell>
                   {u.role === 'admin' ? (
-                    <Badge className="bg-key/15 text-key border-key/30" variant="outline">
+                    <Badge className="bg-key/15 border-key/30" variant="outline">
                       관리자
                     </Badge>
                   ) : (

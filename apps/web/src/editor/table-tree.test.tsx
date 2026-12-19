@@ -190,7 +190,7 @@ function tbl(id: string, physicalName: string, logicalName: string, groupId: str
  */
 describe('TableTree 다중 선택 제스처', () => {
   it('선택 상태가 보조기술에 노출된다 — 클래스 말고 aria로도 읽힌다', () => {
-    // `bg-accent` 클래스는 눈에만 보인다. 단일 선택 시절엔 편집 패널이 대상을 열어 주는 것이
+    // `bg-selected` 클래스는 눈에만 보인다. 단일 선택 시절엔 편집 패널이 대상을 열어 주는 것이
     // 사실상 피드백이었지만, 다중 선택이 1급 조작이 된 지금은 대체 채널이 없다 —
     // 스크린리더 사용자는 무엇이 선택됐는지 알 방법이 없어진다.
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
@@ -384,7 +384,7 @@ describe('TableTree 다중 선택 제스처', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderTree()
     for (const name of ['MBR', 'MBR_GRD']) {
-      expect(screen.getByText(name).closest('button')).toHaveClass('bg-accent')
+      expect(screen.getByText(name).closest('button')).toHaveClass('bg-selected')
     }
   })
 
@@ -796,7 +796,10 @@ describe('TableTree 드래그 그룹 이동', () => {
       useDragStore.getState().moveOver({ groupId: 'g2' })
     })
 
-    expect(document.querySelector('[data-drop-group="g2"]')).toHaveClass('ring-2', 'ring-primary')
+    expect(document.querySelector('[data-drop-group="g2"]')).toHaveClass(
+      'ring-2',
+      'ring-primary-ink',
+    )
     expect(document.querySelector('[data-drop-group="g1"]')).not.toHaveClass('ring-2')
   })
 
@@ -817,7 +820,7 @@ describe('TableTree 드래그 그룹 이동', () => {
     })
     expect(document.querySelector('[data-drop-group="unassigned"]')).toHaveClass(
       'ring-2',
-      'ring-primary',
+      'ring-primary-ink',
     )
     expect(document.querySelector('[data-drop-group="g1"]')).not.toHaveClass('ring-2')
   })
@@ -943,7 +946,10 @@ describe('TableTree 드래그 그룹 이동', () => {
     act(() => {
       useDragStore.getState().moveOver({ groupId: 'g2' })
     })
-    expect(document.querySelector('[data-drop-group="g2"]')).toHaveClass('ring-2', 'ring-primary')
+    expect(document.querySelector('[data-drop-group="g2"]')).toHaveClass(
+      'ring-2',
+      'ring-primary-ink',
+    )
   })
 
   /**

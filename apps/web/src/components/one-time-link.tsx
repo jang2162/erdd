@@ -53,7 +53,7 @@ export function OneTimeLink({
     }
   }
   return (
-    <div className="grid gap-1.5 rounded-md border border-amber-300 bg-amber-50 p-3">
+    <div className="grid gap-1.5 rounded-md border border-warning-border bg-warning-bg p-3">
       {recipient !== undefined && (
         <p className="text-sm">
           <span className="text-muted-foreground">받는 사람 </span>

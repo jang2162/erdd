@@ -47,6 +47,6 @@ describe('키 골드 토큰의 사용처', () => {
 
   it('훑는 범위가 비어 있지 않다 — 경로가 틀리면 위 두 단언이 빈 목록끼리 통과한다', () => {
     expect(sources(SRC).length).toBeGreaterThan(100)
-    expect(usages(KEY)['pages/admin.tsx']).toEqual(expect.arrayContaining(['bg-key', 'text-key']))
+    expect(usages(KEY)['pages/admin.tsx']).toEqual(expect.arrayContaining(['bg-key', 'border-key']))
   })
 })

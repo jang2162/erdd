@@ -4,27 +4,43 @@
 @import '@fontsource-variable/jetbrains-mono';
 @import '@xyflow/react/dist/style.css';
 
+/*
+ * 어두운 테마는 없다. 이 줄이 없으면 Tailwind 의 `dark:` 가 OS 설정을 따라가, OS 가 어두운 모드인
+ * 사람에게만 밝은 화면 위에 어두운 테마용 색이 섞인다. `.dark` 를 붙이는 코드가 없으니 늘 꺼져 있다.
+ */
+@custom-variant dark (&:is(.dark *));
+
 :root {
-  /* 데이터 도면 팔레트 */
-  --background: #f7f8fa; /* 페이퍼 */
-  --foreground: #1a2340; /* 잉크 */
+  /*
+   * 강조색은 로고에서 온다(밝은 쪽 #7a8ba3, 기본 #475569, 짙은 쪽 #2b3646 — OKLCH 색조 257).
+   * 로고색은 채도가 낮아 얇은 글자나 선으로 쓰면 중립 회색과 구분되지 않는다. 그래서 둘로 나눈다.
+   *   면을 채우는 것(단추·켜진 토글·배지)  → --primary 계열. 로고색 그대로다.
+   *   얇은 것(링크·아이콘·선택 테두리·초점) → --primary-ink, --ring. 같은 색조에서 채도를 올렸다.
+   * 중립 글자색은 채도를 낮게 둔다 — 올리면 강조 글자가 본문에 묻힌다. 대비는 color-tokens.test.ts 가 잰다.
+   */
+  --background: #f7f8fa; /* 페이퍼. image-export.ts 의 PAPER 와 같은 값이다 */
+  --foreground: #1e242e; /* 잉크 */
   --card: #ffffff;
-  --card-foreground: #1a2340;
+  --card-foreground: #1e242e;
   --popover: #ffffff;
-  --popover-foreground: #1a2340;
-  --primary: #0e7a6c; /* 청록 */
+  --popover-foreground: #1e242e;
+  --primary: #475569; /* 로고 기본 */
+  --primary-hover: #384457;
+  --primary-active: #2b3646; /* 로고 짙은 쪽 */
   --primary-foreground: #ffffff;
+  --primary-ink: #335686;
+  --selected: #dae6f6; /* 선택한 줄의 바탕. 올림(--accent)과 색으로 갈린다 */
   --secondary: #eef0f3;
-  --secondary-foreground: #1a2340;
+  --secondary-foreground: #1e242e;
   --muted: #eef0f3;
-  --muted-foreground: #5b6478;
+  --muted-foreground: #5c6169;
   --accent: #eef0f3;
-  --accent-foreground: #1a2340;
+  --accent-foreground: #1e242e;
   --destructive: #c4453c;
   --destructive-foreground: #ffffff;
   --border: #e2e5ea;
   --input: #e2e5ea;
-  --ring: #0e7a6c;
+  --ring: #5d82b6; /* 초점 테두리 — 투명도를 주지 않는다(3:1 밑으로 내려간다) */
   --key: #c89b3c; /* 키 골드 — PK·강조 전용, 경고는 --warning. 쓰는 자리는 styles/key-token.test.ts 가 잠근다(유틸리티 클래스만 — var(--key)·CSS 는 보지 않는다) */
   --key-strong: #946c1a; /* PK 아이콘 획 — 흰 배경 4.75:1 */
   --warning: #b45309; /* 경고 글자·아이콘 — 흰 배경 5.02:1 */
@@ -41,7 +57,11 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
+  --color-selected: var(--selected);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -67,7 +87,11 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  /* 체크박스·라디오는 브라우저 기본 모양을 쓴다. 채움 색만 맞춘다. */
+  :root {
+    accent-color: var(--primary);
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
