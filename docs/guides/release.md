@@ -83,9 +83,16 @@ git log --oneline "$TAG"..origin/main -- packages/cli packages/core apps/web doc
 # 2) CHANGELOG.md 의 "## [Unreleased]" 내용을 "## [<버전>] - <YYYY-MM-DD>" 절로 옮기고
 #    빈 "## [Unreleased]" 를 그 위에 다시 둔다. 맨 아래 비교 링크도 새 태그 기준으로 고친다
 
-# 3) 커밋하고 태그를 GitHub 원격에 push 한다. 게시 파이프라인은 이 태그에서만 돈다
-git tag cli-v0.1.0 && git push <GitHub 원격> cli-v0.1.0
+# 3) 커밋해 main 에 병합하고 GitHub 원격에 push 한다. PR 로 올리면 release.yml 의 dry-run 이 함께 돈다
+
+# 4) main 의 그 커밋에서 CI 가 초록인지 본다
+gh run list --branch main --limit 3
+
+# 5) 그 커밋에 태그를 달아 GitHub 원격에 push 한다. 게시는 이 태그에서만 한다
+git tag cli-v0.1.0 <main 의 커밋> && git push <GitHub 원격> cli-v0.1.0
 ```
+
+**태그는 main 에 병합된 커밋에 단다.** 아니면 가드 5 가 빌드 전에 죽인다(→ 「게시를 막는 가드 다섯」).
 
 **`CHANGELOG.md` 는 태그 전에 옮긴다.** 태그 커밋에 그 버전의 절이 없으면 게시본에 대응하는 변경 기록이
 영영 `[Unreleased]` 아래에 섞여, 다음 릴리스 때 어느 항목이 어느 버전 것인지 가를 수 없다. 형식은 Keep a
@@ -102,10 +109,13 @@ Changelog 이고 영어로 쓴다(`public-docs` 스택 「영어가 원본이고
 시작되지 않는다** — 실패한 실행이 남지 않아 Actions 화면에서도 조용하다. 저장소에 없는 옛 태그를 올려야
 하면 그 묶음을 먼저 따로 밀고(이벤트가 생기지 않는 것이 정상이다) 게시할 태그는 그 뒤에 혼자 민다.
 
-`release.yml` 은 `cli-v<SemVer>` 태그 push 에서만 뜬다. GitHub 의 태그 필터는 정규식이 아니라 글롭이라
-`cli-v[0-9]+.[0-9]+.[0-9]+` 와 그 뒤 `-*` 을 넓게 받고, publish 잡의 「태그 형식 확인」 단계가 정확한
-SemVer 로 좁힌다(어긋나면 거기서 죽는다). 프리릴리스 버전(`0.4.0-rc.1` 등)은 npm dist-tag `next` 로,
-나머지는 `latest` 로 올라간다 — npm 11 은 프리릴리스를 `--tag` 없이 게시하면 거절한다.
+`release.yml` 은 `cli-v<SemVer>` 태그 push 에서만 게시한다. GitHub 의 태그 필터는 정규식이 아니라 글롭이라
+`cli-v[0-9]+.[0-9]+.[0-9]+` 와 그 뒤 `-*` 을 넓게 받고, plan 잡의 「태그 형식 확인」 단계가 좁힌다(어긋나면
+거기서 죽는다). 받는 꼴은 `cli-v<X.Y.Z>` 와 `cli-v<X.Y.Z>-rc.<N>` 둘뿐이고 앞자리 0 은 거절한다.
+
+프리릴리스는 `--tag next` 로 올린다 — npm 11 은 프리릴리스를 `--tag` 없이 게시하면 거절한다. **안정판에는
+`--tag` 를 주지 않는다.** 주지 않아도 `latest` 로 올라가고, `--tag latest` 를 적으면 「더 높은 버전이 이미
+있다」 는 npm 의 거절이 꺼져 옛 줄기의 패치가 `latest` 를 끌어내린다.
 
 **새 패키지의 첫 버전은 이 절차로 올리지 않는다** — 레지스트리에 없는 패키지에는 trusted publisher 를
 걸 수 없다. → 「첫 게시 — 패키지가 아직 없을 때」.
@@ -128,11 +138,25 @@ SemVer 로 좁힌다(어긋나면 거기서 죽는다). 프리릴리스 버전(`
 | 파일 | 언제 | 무엇을 |
 |---|---|---|
 | `.github/workflows/ci.yml` | PR, `main` push, **그리고 `release.yml` 이 부를 때**(`workflow_call`) | `verify` 잡: `pnpm install --frozen-lockfile` · `pnpm -r typecheck` · **core·cli·web 테스트** · `apps/web build` · `bundle:web`. `server` 잡: PostgreSQL 서비스를 띄워 `apps/server` 테스트 |
-| `.github/workflows/release.yml` | `cli-v<SemVer>` 태그 push | `verify`(= `ci.yml` 전체) → `publish` |
+| `.github/workflows/release.yml` | `cli-v<SemVer>` 태그 push. **PR(그 파일이나 두 `package.json` 을 바꾼 것)과 `workflow_dispatch` 에서는 dry-run** | `plan` → `verify`(= `ci.yml` 전체) → `pack` → `publish`(태그 push 에서만) |
+
+`release.yml` 의 잡은 신원을 기준으로 나눈다.
+
+| 잡 | 하는 일 | 게시 신원(`id-token: write`) |
+|---|---|---|
+| `plan` | 태그 형식, 가드 1·3·5, 낼 것을 실행 요약에 표로 남긴다. 빌드보다 앞이라 잘못 단 태그는 몇 초 만에 죽는다 | 없음 |
+| `verify` | `ci.yml` 을 부른다 | 없음 |
+| `pack` | `pnpm install`, 가드 2·4, `pnpm pack`, tarball 확인(이름·버전·남은 `workspace:`), dry-run 이면 `npm publish --dry-run` | 없음 |
+| `publish` | tarball 만 받아 `npm publish` 한다. 체크아웃도 설치도 하지 않는다 | **있음** |
+
+**dry-run 을 게시로 바꾸는 입력을 두지 마라.** 태그·main 검사 없이 아무 브랜치에서나 게시되는 길이 된다.
+dry-run 은 버전을 올리기 전에도 돈다 — 이미 npm 에 있는 버전은 `npm publish --dry-run` 을 건너뛰고 알림만
+남기고, 가드 3 은 경고로 낮춘다.
 
 **게시 전 검증은 PR 검증을 그대로 부른다.** `release.yml` 의 `verify` 잡은 `ci.yml` 을 `workflow_call` 로
 부르고 `upload-web-bundle: true` 를 넘겨, `ci.yml` 의 `verify` 잡이 빌드한 `packages/cli/web/` 를
-artifact(`cli-web-bundle`)로 올리게 한다. `publish` 는 그것을 그대로 받아 게시한다 —
+artifact(`cli-web-bundle`)로 올리게 한다. `pack` 은 그것을 그대로 받아 팩하고, `publish` 는 팩한
+tarball(artifact `npm-tarballs`)을 올린다 —
 **재빌드하지 않는다**(검증한 것과 게시하는 것이 같아야 한다). 검증 단계를 `release.yml` 에 따로
 적지 마라 — 두 곳이 갈리면 PR 에서 통과한 것과 게시 전에 도는 것이 달라진다.
 
@@ -152,16 +176,21 @@ cli 의 퍼미션 테스트 둘 — `packages/cli/src/commands/push.test.ts` 의
 
 ---
 
-## 게시를 막는 가드 넷
+## 게시를 막는 가드 다섯
 
 워크플로 주석도 같은 번호·이름으로 부른다. 「태그 형식 확인」 단계는 트리거 조건의 일부라 가드에 넣지 않는다.
 
 | # | 가드 | 어디서 | 무엇을 막나 |
 |---|---|---|---|
-| 1 | **태그 버전** — 태그의 버전 == `packages/cli/package.json` 의 `version` | CI publish | 태그만 올리고 매니페스트를 잊는 것. 그대로 나가면 npm 에 태그와 다른 버전이 올라간다 |
-| 2 | **웹 번들** — `packages/cli/web/index.html` 존재 | CI publish | 번들 없는 게시. 설치한 쪽에서 서버는 뜨는데 `/p/<id>` 만 404 를 내는, 원인을 짚기 어려운 상태가 된다 |
-| 3 | **core 버전 누락** | CI publish | 「새 cli + 옛 core」가 조용히 나가는 것. 아래 절 |
+| 1 | **태그 버전** — 태그의 버전 == `packages/cli/package.json` 의 `version` | CI plan | 태그만 올리고 매니페스트를 잊는 것. 그대로 나가면 npm 에 태그와 다른 버전이 올라간다 |
+| 2 | **웹 번들** — `packages/cli/web/index.html` 존재 | CI pack | 번들 없는 게시. 설치한 쪽에서 서버는 뜨는데 `/p/<id>` 만 404 를 내는, 원인을 짚기 어려운 상태가 된다 |
+| 3 | **core 버전 누락** | CI plan | 「새 cli + 옛 core」가 조용히 나가는 것. 아래 절 |
 | 4 | **`prepack`**(`check-web-bundle.mjs` → `bundle-docs.mjs`) | pack·publish 어디서나 | 웹 번들 없이 팩하는 것. CI 가드와 겹치지만 **CI 밖의 손 게시까지** 덮는다. CI 의 `pnpm pack` 이 `--ignore-scripts` 를 쓰지 않는 것이 이 훅을 거기서도 돌게 하려는 것이다 |
+| 5 | **main 위의 커밋** — 태그 커밋이 `origin/main` 의 조상 | CI plan | 병합·리뷰를 거치지 않은 커밋의 코드가 태그만으로 공개 npm 까지 가는 것 |
+
+⚠️ **가드 5 는 혼자서는 뚫린다.** 검사를 집행하는 것이 태그 커밋 자신의 워크플로라, 검사를 지운 커밋에 태그를
+달면 돌지 않는다. GitHub 의 태그 ruleset 으로 `cli-v*` 의 생성·변경·삭제를 제한해야 막힌다(저장소 설정이라
+관리자가 건다).
 
 **패키지 이름을 검사하는 가드는 두지 않는다.** 게시 권한은 패키지 이름마다 npmjs.com 에 건 trusted
 publisher 설정이 쥔다 — 설정하지 않은 이름으로는 OIDC 게시가 거절된다(→ 「게시 경로와 인증」).
@@ -171,7 +200,7 @@ publisher 설정이 쥔다 — 설정하지 않은 이름으로는 OIDC 게시�
 
 ### core 를 고쳤으면 `packages/core/package.json` 의 `version` 을 반드시 올려라
 
-publish 잡은 `npm view "@erdd/core@<버전>"` 으로 「이미 있으면 건너뛴다」를 한다(cli 만 고친
+plan 잡과 publish 잡은 `npm view "@erdd/core@<버전>"` 으로 「이미 있으면 건너뛴다」를 한다(cli 만 고친
 릴리스에서 이미 있는 버전을 다시 올리다 죽지 않게 하려는 의도된 동작이다).
 **판정은 404 만 「없음」으로 읽는다** — `npm view` 가 `E404` 가 아닌 이유(네트워크·인증·레지스트리
 오류)로 실패하면 출력을 그대로 남기고 **멈춘다.** 게시 여부를 모르는 채 어느 쪽으로도 가지 않는다.
@@ -196,10 +225,10 @@ packages/core/package.json 의 version 을 올리고 태그를 다시 미세요.
 (레지스트리 순간 오류·네트워크) 재시도에서는 core 가 이미 npm 에 있으므로 건너뛰기 분기로
 들어가고, 거기서 파일 변경만 보는 가드가 발동해 **그 태그로는 다시는 성공할 수 없게 된다.**
 
-⚠️ **이 판정은 저장소에 `cli-v*` 태그가 전부 있어야 성립한다.** 그래서 publish 잡은 체크아웃을
+⚠️ **이 판정은 저장소에 `cli-v*` 태그가 전부 있어야 성립한다.** 그래서 plan 잡은 체크아웃을
 `fetch-depth: 0` 으로 하고(직전 태그까지 커밋 **깊이**가 있어야 `git describe`·`git diff` 가 돈다),
 그 **바로 다음**, 가드보다 **앞**에서 태그를 refspec 을 명시해 따로 fetch 한다
-(`git fetch origin '+refs/tags/*:refs/tags/*'`). 체크아웃 옵션이 태그를 함께 가져오는지에 판정을
+(`git fetch origin '+refs/tags/*:refs/tags/*' '+refs/heads/main:refs/remotes/origin/main'`). 체크아웃 옵션이 태그를 함께 가져오는지에 판정을
 기대지 않고, 못 가져오면 **릴리스를 죽인다. `|| true` 로 넘기게 고치지 마라** — 태그가 없는 상태의
 「직전 태그 없음」은 첫 릴리스와 구분되지 않아, 가드가 발동해야 할 때 조용히 통과한다. 그 조용한
 통과가 이 가드가 막으려는 사고 그 자체다.
@@ -227,17 +256,17 @@ packages/core/package.json 의 version 을 올리고 태그를 다시 미세요.
 
 ### `pnpm pack` 으로 팩하고 `npm publish <tarball>` 로 올린다
 
-publish 잡은 두 패키지를 각각 `pnpm -C packages/<이름> pack --pack-destination …` 으로 팩하고,
-그 tarball 을 `npm publish <tarball> --access public --provenance --tag <latest|next>` 로 올린다.
+pack 잡이 두 패키지를 각각 `pnpm -C packages/<이름> pack --pack-destination …` 으로 팩하고, publish 잡이
+그 tarball 을 `npm publish <tarball> --access public --provenance`(프리릴리스면 `--tag next` 추가)로 올린다.
 **둘을 나눈 이유는 한 도구가 두 절반을 다 하지 못하기 때문이다.**
 
 - **`workspace:^` 를 실제 버전으로 바꾸는 것은 `pnpm pack`/`pnpm publish` 뿐이다.** `npm publish` 를
   디렉터리에 바로 쓰면 `workspace:^` 가 그대로 나가 설치가 깨진다. `pnpm pack` 은 의존성이 설치돼
-  있어야 그 치환을 한다(설치 전에는 `ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOCOL`) — 그래서 publish
+  있어야 그 치환을 한다(설치 전에는 `ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOCOL`) — 그래서 pack
   잡도 `pnpm install --frozen-lockfile` 을 한다.
 - **trusted publishing 의 OIDC 교환은 npm CLI 11.5.1 이상이 한다.** Node 22 에 딸린 npm 은 그보다
-  낮아 publish 잡이 `npm install -g 'npm@^11.5.1'` 로 올린다. Node 는 22.14.0 이상이어야 한다
-  (워크플로의 `node-version: 22` 가 최신 22.x 로 풀린다).
+  낮아 publish 잡만 `node-version: 24` 를 쓰고(저장소 코드를 돌리지 않으므로 `mise.toml` 의 22 와 맞출 이유가
+  없다), 첫 단계가 npm 버전을 확인해 모자라면 죽는다.
 - ⚠️ **`pnpm --filter <패키지> publish` 로 바꾸지 마라.** `--filter` 는 pnpm 의 재귀 게시 경로를 타는데,
   그 경로는 **이미 있는 버전을 조용히 건너뛰고**(「There are no new packages that should be published」,
   종료 코드 `0`) npm 에 넘기는 인자에서 `--provenance` 를 떨어뜨린다(`--access`·`--otp`·`--dry-run`
@@ -249,11 +278,12 @@ publish 잡은 두 패키지를 각각 `pnpm -C packages/<이름> pack --pack-de
 라이프사이클 스크립트를 다시 돌리지 않는다.
 
 ⚠️ **publish 잡에서 도는 것은 전부 게시 신원 옆에서 돈다.** `id-token: write` 의 OIDC 요청 토큰은 잡의
-모든 단계에 보인다. 지금은 의존성 설치(`pnpm install`)가 의존성의 빌드 스크립트를 돌리지 않는다 —
-pnpm 10 은 `onlyBuiltDependencies` 에 적힌 것만 돌리고 이 저장소에는 그 설정이 없다.
-**`onlyBuiltDependencies` 에 무언가를 넣으면 그 스크립트가 `id-token: write` 옆에서 돈다** — 넣어야 하면
-팩 잡(신원 없음)과 게시 잡(tarball 만 받아 `npm publish`)을 나누는 것을 먼저 검토하라. 같은 이유로 publish
-잡의 `setup-node` 에는 `cache: pnpm` 을 두지 않는다(다른 실행이 만든 캐시를 신원 있는 잡에 복원하지 않는다).
+모든 단계에 보인다. 그래서 publish 잡에는 체크아웃·`pnpm install`·캐시 복원을 두지 않는다 — 설치는 루트
+`package.json` 의 `prepare` 와 `onlyBuiltDependencies` 에 적힌 의존성의 빌드 스크립트를 돌린다. **설치나
+저장소 스크립트가 필요한 일은 pack 잡에 넣어라.**
+
+core 를 올린 뒤에는 레지스트리에 보일 때까지(최대 15분) 기다렸다가 cli 를 올린다. 기다리지 않으면 cli 가
+아직 없는 core 버전을 가리키는 틈이 생긴다.
 
 ### trusted publishing 과 provenance
 
@@ -285,13 +315,13 @@ publish 잡은 `permissions: id-token: write` 를 갖는다.
 둔다.** 같은 Settings 화면에 있지만 trusted publisher 와 **따로 저장된다** — 그 선택지를 고른 뒤
 「Update Package Settings」를 눌러야 반영되고, 연결만 만들고 나오면 바뀌지 않는다. 이 선택은 trusted
 publishing 을 막지 않는다(화면 안내대로 어느 선택지든 OIDC 게시는 계속 된다). 닫히는 것은 2FA 우회
-토큰으로 게시하는 경로다 — 새 패키지 첫 게시의 (b) 가 기대는 경로라 그 패키지에는 첫 버전이 올라간 뒤에
-건다(설정 화면 자체가 그때 생긴다).
+토큰으로 게시하는 경로이고, 이 저장소는 그 경로를 쓰지 않는다. 새 패키지에는 첫 버전이 올라간 뒤에 건다
+(설정 화면 자체가 그때 생긴다).
 
 - ⚠️ **publish 잡에 GitHub environment(`environment:`)를 붙이면 trusted publisher 의 environment 칸에
   같은 이름을 넣어야 한다.** 한쪽만 있으면 OIDC 게시가 거절된다. environment 는 필수 리뷰어로 게시를
   사람 승인 뒤로 미는 용도다 — 지금은 두지 않았으므로 쓰기 권한이 있는 사람은 `cli-v*` 태그를 밀어
-  게시할 수 있다. 그것을 좁히려면 GitHub 의 태그 ruleset 으로 `cli-v*` 생성을 제한하거나 environment 를 둔다.
+  게시할 수 있다. 그것을 좁히려면 GitHub 의 태그 ruleset 으로 `cli-v*` 생성을 제한하거나(→ 「게시를 막는 가드 다섯」) environment 를 둔다.
   칸은 고칠 수 없으므로 environment 를 붙이면 두 패키지의 연결을 각각 지우고 다시 만든다.
 - ⚠️ **워크플로 파일 이름을 바꾸거나 publish 잡을 다른 파일로 옮기면 게시가 거절된다.** npm 은
   OIDC 토큰의 워크플로 이름을 그 설정과 대조한다. `workflow_call` 로 불린 워크플로 안에서 게시하면
@@ -300,7 +330,7 @@ publishing 을 막지 않는다(화면 안내대로 어느 선택지든 OIDC 게
   provenance 는 매니페스트의 저장소와 실제로 빌드한 저장소를 대조해 어긋나면 게시를 거절한다.
 - **GitHub 호스트 러너에서만 된다.** npm 이 셀프 호스트 러너의 OIDC 게시를 받지 않는다.
 - **저장소가 공개여야 한다.** npm 의 provenance 는 공개 저장소에서 빌드한 공개 패키지에만 붙는다 —
-  비공개 저장소에서 `--provenance` 로 게시하면 거절된다. publish 잡의 태그 fetch 도 자격증명 없이
+  비공개 저장소에서 `--provenance` 로 게시하면 거절된다. plan 잡의 태그 fetch 도 자격증명 없이
   돌아 공개 저장소를 전제한다.
 - `publishConfig` 에는 `access: "public"` 만 둔다. 스코프 패키지의 게시는 기본이 비공개(`restricted`)라
   유료 플랜이 아니면 그것이 없을 때 거절된다(CLI 의 `--access public` 과 겹치지만 손 게시까지 덮는다).
@@ -311,44 +341,28 @@ publishing 을 막지 않는다(화면 안내대로 어느 선택지든 OIDC 게
 **npm 은 레지스트리에 아직 없는 패키지에 trusted publisher 를 걸 수 없다**(`npm trust` 문서의
 「Package must exist」 — 웹 화면도 패키지 페이지가 생긴 뒤에야 열린다). 그래서 `@erdd/` 에 새 패키지를
 더하면 **그 첫 버전 한 번은 OIDC 로 올릴 수 없다.** 전제로 게시할 계정이 npm 조직 **`erdd`**(`@erdd`
-스코프의 소유자)에 쓰기 권한을 가져야 한다. 길은 둘이고 **기본은 (a) 다.**
+스코프의 소유자)에 쓰기 권한을 가져야 한다.
 
-**(a) 로컬에서 OTP 로 손 게시한다 — 권장.** 아래 「손 게시(CI 밖)」 절차 그대로 한다. 계정 2FA 의 OTP 로
-올리므로 **2FA 를 우회하는 토큰을 만들 일이 없다.** 대가는 **그 버전에 provenance 가 없다는 것**이다
-(CI 밖에는 서명할 OIDC 신원이 없다). 다음 버전부터는 CI 가 provenance 를 붙여 올린다.
+**로컬에서 OTP 로 손 게시한다.** 아래 「손 게시(CI 밖)」 절차 그대로 한다. 대가는 **그 버전에 provenance 가
+없다는 것**이다(CI 밖에는 서명할 OIDC 신원이 없다). 다음 버전부터는 CI 가 provenance 를 붙여 올린다.
 
-**(b) 2FA 우회 토큰으로 CI 가 올린다 — 폴백.** publish 잡은 저장소 시크릿 `NPM_TOKEN` 이 있을 때만
-`~/.npmrc` 에 `//registry.npmjs.org/:_authToken=${NPM_TOKEN}` 을 적는다(값이 아니라 참조다). npm 은 OIDC 를
-먼저 시도하고, 그 패키지에 trusted publisher 가 없으면 토큰으로 떨어진다. 토큰은 **Granular Access Token**
-— 스코프 `@erdd` 에 Read and write, 만료는 짧게, **「Bypass two-factor authentication」 을 켠다.**
+⚠️ **워크플로에 npm 토큰(`NPM_TOKEN`·`_authToken`)을 되살리지 마라.** CI 에는 OTP 를 넣을 자리가 없어 토큰으로
+올리려면 2FA 를 우회하는 장기 토큰이 있어야 하는데, 그것은 유출 표면이고 npm 이 그런 토큰의 직접 게시를
+끝내 가고 있다(https://gh.io/npm-gat-bypass2fa-deprecation).
 
-- ⚠️ **npm 은 2FA 우회 토큰의 직접 게시를 제한해 가고 있다**(게시 로그에 찍히는 공지 `npm tokens that
-  bypass 2FA are being restricted for account changes and direct publishing` —
-  https://gh.io/npm-gat-bypass2fa-deprecation). 이 경로는 언제든 막힐 수 있어 기본으로 두지 않는다.
-- 쓴다면 **첫 버전이 올라간 직후 시크릿 `NPM_TOKEN` 을 지우고 npm 에서 토큰을 폐기한다.** 남겨 두면
-  장기 토큰이 CI 에 계속 열려 있다.
-
-⚠️ **계정에 쓰기 2FA 가 켜져 있는데 bypass 가 꺼진 토큰으로 CI 가 게시하면 이렇게 죽는다.**
-
-```
-npm error 403 403 Forbidden - PUT https://registry.npmjs.org/@erdd%2fcore - Two-factor authentication or granular access token with bypass 2fa enabled is required to publish packages.
-```
-
-CI 에는 OTP 를 넣을 자리가 없어 그 토큰으로는 재시도해도 통과하지 못한다 — (a) 로 간다. 이때
-provenance 서명은 sigstore 에 기록되지만 **패키지는 올라가지 않는다.** 투명성 로그에 서명이 남은 것을
-게시로 읽지 말고 `npm view @erdd/<이름>@<버전> version` 이 404 인지로 판정한다.
+⚠️ **투명성 로그의 서명을 게시로 읽지 마라.** 게시가 거절돼도 provenance 서명은 sigstore 에 남을 수 있다.
+`npm view @erdd/<이름>@<버전> version` 이 그 버전을 내는지로 판정한다.
 
 ⚠️ **첫 버전을 손으로 올렸으면 그 태그의 release 실행을 다시 돌리지 마라.** 이미 있는 버전을 또 올리려다
-죽을 뿐이다(cli 는 건너뛰지 않는다 — 「게시를 막는 가드 넷」). 그 태그는 그대로 두고 다음 버전부터 CI 로
+죽을 뿐이다(cli 는 건너뛰지 않는다 — 「게시를 막는 가드 다섯」). 그 태그는 그대로 두고 다음 버전부터 CI 로
 게시한다.
 
 첫 버전이 올라가면 그 패키지에 차례로 건다(→ 「trusted publishing 과 provenance」).
 
 1. trusted publisher 연결 — 표의 값, 「Allow `npm publish`」 체크.
 2. Publishing access — 「disallow bypass 2fa tokens」, 「Update Package Settings」.
-3. (b) 를 썼다면 시크릿 `NPM_TOKEN` 삭제와 토큰 폐기.
 
-시크릿이 없는 상태에서 trusted publisher 가 없는 패키지를 게시하려 하면 npm 이 인증 오류로 거절한다 —
+trusted publisher 가 없는 패키지를 게시하려 하면 npm 이 인증 오류로 거절한다 —
 조용히 잘못되지는 않는다.
 
 ---
@@ -357,7 +371,7 @@ provenance 서명은 sigstore 에 기록되지만 **패키지는 올라가지 �
 
 새 패키지의 첫 버전(→ 「첫 게시 — 패키지가 아직 없을 때」)이 이 경로의 몫이다. 그 밖에는 태그 게시를 쓴다.
 
-⚠️ **손 게시는 CI 가드 셋(태그 버전·웹 번들·core 버전)을 거치지 않는다.** 남는 것은 `prepack` 하나다.
+⚠️ **손 게시는 CI 가드 넷(태그 버전·웹 번들·core 버전·main 위의 커밋)을 거치지 않는다.** 남는 것은 `prepack` 하나다.
 provenance 도 붙지 않는다(CI 밖에서는 서명할 OIDC 신원이 없다). 가드 1 이 하던 대조 — 태그의 버전과
 `packages/cli/package.json` 의 `version` 이 같은가 — 는 손으로 한다.
 
@@ -428,7 +442,7 @@ echo "sha512-$(openssl dgst -sha512 -binary <밖의 디렉터리>/erdd-core-<버
   기다린 뒤에 한다.
 - ⚠️ **「안 보인다」를 게시 실패로 읽고 다시 게시하지 마라.** 게시 성공의 판정은 publish 잡의 종료와 로그의
   `+ …` 줄이다. 같은 버전의 재게시는 npm 이 거절하므로 재실행은 죽을 뿐이고(cli 는 건너뛰지 않는다 —
-  「게시를 막는 가드 넷」), 그 빨간 실행이 남아 이미 성공한 게시를 실패로 보이게 한다.
+  「게시를 막는 가드 다섯」), 그 빨간 실행이 남아 이미 성공한 게시를 실패로 보이게 한다.
 
 조회 결과가 이상하면 `npm config get @erdd:registry` 도 본다 — `@erdd` 스코프 레지스트리 설정이 남아 있으면
 조회와 설치가 공개 npm 이 아닌 그곳으로 간다(→ 「손 게시(CI 밖)」 4단계).
@@ -525,13 +539,10 @@ npm 은 `files` 와 무관하게 **패키지 루트의** `LICENSE` 를 tarball �
 - **게시본에 죽은 항목이 남는다.** tarball 의 `package.json` 에 `scripts.bundle:web`·
   `scripts.bundle:docs` 가 남는데 `scripts/` 는 동봉되지 않는다. `devDependencies` 의
   `@erdd/server` 버전도 npm 에 없다(`private` 패키지다). 둘 다 소비처에 실질 피해는 없다.
-- **떠 있는 버전이 셋 있다.** 워크플로의 `node-version: 22` 는 실행 시점의 최신 22.x 로, `npm@^11.5.1` 은 최신
-  11.x 로, 러너 이미지 `ubuntu-24.04` 는 GitHub 가 갱신하는 대로 풀린다. 재현 가능한 파이프라인을
-  원하면 워크플로의 `node-version` 과 `mise.toml` 의 node 를 `22.x.y` 로, npm 을 정확한 버전으로 고정한다. 액션은 커밋 SHA 로 고정돼 있다.
-- **게시 대기열은 하나뿐이다.** `concurrency: release` 는 한 번에 하나를 돌리고 대기는 하나만 둔다 —
-  도는 중에 태그 둘을 더 밀면 먼저 대기하던 쪽이 취소된다. 태그는 앞 게시가 끝난 뒤 하나씩 민다.
-  취소된 태그는 그 실행을 다시 돌리면 된다.
-- **publish 잡을 다시 돌릴 수 있는 창은 7일이다.** verify 가 올린 웹 번들 artifact 의 보존 기간이다.
+- **떠 있는 버전이 셋 있다.** 워크플로의 `node-version: 22` 는 실행 시점의 최신 22.x 로, publish 잡의 `24` 는
+  최신 24.x 와 거기 딸린 npm 으로, 러너 이미지 `ubuntu-24.04` 는 GitHub 가 갱신하는 대로 풀린다. 재현 가능한 파이프라인을
+  원하면 워크플로의 `node-version` 과 `mise.toml` 의 node 를 `22.x.y` 로, publish 잡의 것도 정확한 버전으로 고정한다. 액션은 커밋 SHA 로 고정돼 있다.
+- **publish 잡을 다시 돌릴 수 있는 창은 7일이다.** pack 이 올린 tarball artifact 의 보존 기간이다.
   지나서 「Re-run failed jobs」를 누르면 download 단계가 죽는다(시끄럽게) — 그때는 실행 전체를 다시 돌린다.
 - **태그 필터가 빌드 메타데이터를 잡지 않는다.** `cli-v0.1.0+build.1` 형태는 워크플로를 띄우지
   않는다. 의도라면 그대로 둬도 된다.
@@ -544,18 +555,14 @@ npm 은 `files` 와 무관하게 **패키지 루트의** `LICENSE` 를 tarball �
   이 때문에 `packages/cli/src/local/watch.test.ts` 의 「감시 등록이 그 밖의 이유로 실패해도 던지지
   않는다」는 **macOS 에서만 검증력이 있어** `skipIf` 에 플랫폼을 함께 뒀다 — CI(Linux 러너)에서는
   skip 되고, 검증력은 macOS 로컬 실행에만 있다.
-- **러너에서 한 번도 돈 적 없는 게시 경로가 셋 있다.** 첫 실행에서 깨질 수 있다는 뜻이다.
-  - **core 건너뛰기 분기와 가드 3.** core 의 version 이 이미 npm 에 있을 때만 들어가는 분기라, core 를
-    고치지 않고 cli 만 올리는 릴리스(또는 core 게시 뒤 cli 에서 죽은 실행의 재시도)에서만 들어간다. 그 안의
-    `git describe --match 'cli-v*'` 로 직전 태그를 찾는 것, 직전 태그의 `packages/core/package.json` 을
-    읽는 것, version 비교가 전부 여기 걸려 있다. 로그에서 「이미 있습니다 — 게시를 건너뜁니다」 계열 문구가
-    나오고 `git describe` 가 직전 태그를 찾았는지(`fatal: No names found` 가 **없는지**) 본다.
-  - **프리릴리스 태그의 `--tag next` 게시.** 프리릴리스 버전을 태그로 민 적이 없다.
-  - **`NPM_TOKEN` 폴백으로 성공하는 게시**(「첫 게시」의 (b)). 시크릿이 없을 때 OIDC 만 쓰는 쪽은 아래처럼 돈다.
+- **지금 꼴의 `release.yml` 은 러너에서 한 번도 돈 적이 없다.** 첫 실행에서 깨질 수 있다는 뜻이다. 태그를
+  달기 전에 dry-run(`gh workflow run release.yml`)을 한 번 끝까지 돌려 plan·verify·pack 을 본다. **publish 잡은
+  dry-run 이 닿지 않는다** — 아래는 실제 태그에서만 확인된다.
+  - **팩한 tarball 을 다른 잡에서 받아 올리는 것과 OIDC 게시.** 거절되면 「trusted publishing 과 provenance」의
+    표 — 특히 Workflow filename·Environment name·「Allow `npm publish`」 — 를 먼저 의심한다. 잡 이름(`publish`)과
+    파일 이름은 바뀌지 않았고, 설정이 대조하는 것은 파일 이름과 environment 다.
+  - **core 를 올린 뒤의 레지스트리 대기와, 이미 있는 core 를 건너뛰는 재시도.**
+  - **프리릴리스의 `--tag next` 게시.** 프리릴리스 버전을 태그로 민 적이 없다.
 
-  러너에서 이미 도는 것은 verify·server 잡, 자격증명 없는 태그 fetch(체크아웃이 `persist-credentials: false`
-  다)와 그 목록 로그, 가드 1·2, core 의 `npm view` 404 판정, 시크릿 없이 OIDC 로 두 패키지를 게시하는 것과
-  그 provenance(`https://slsa.dev/provenance/v1`), `timeout-minutes`(20분) 안의 완료다.
-  OIDC 게시가 거절되면 「trusted publishing 과 provenance」의 표 — 특히 Workflow filename·Environment
-  name·「Allow `npm publish`」 — 를 먼저 의심한다. **태그 fetch 는 fetch 직후에 찍히는 `cli-v*` 개수로
-  판정한다** — 이번 태그 하나뿐이면 옛 태그가 GitHub 에 없거나 refspec 쪽이고, 여럿이면 들어온 것이다.
+  **태그 fetch 는 plan 잡이 찍는 `cli-v*` 개수로 판정한다** — 이번 태그 하나뿐이면 옛 태그가 GitHub 에 없거나
+  refspec 쪽이고, 여럿이면 들어온 것이다.
