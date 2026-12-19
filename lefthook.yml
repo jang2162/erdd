@@ -31,3 +31,19 @@ post-checkout:
       run: "[ '{3}' = 1 ] || exit 0; if command -v mise >/dev/null; then mise trust && mise install; else echo 'mise 가 없어 런타임 버전을 맞추지 못했다'; fi"
     - name: deps
       run: "[ '{3}' = 1 ] || exit 0; pnpm install"
+
+# git 은 merge·pull 뒤에 post-merge 를, rebase·`commit --amend` 뒤에 post-rewrite 를 부르고 post-checkout 은
+# 부르지 않는다. 여기 없으면 받은 커밋이 lockfile 을 바꿔도 의존성이 옛 상태로 남는다.
+# post-checkout 의 잡을 앵커로 공유하지 않는다 — 두 훅에는 세 번째 인자가 없어 `{3}` 이 글자 그대로 남고,
+# 가드가 늘 설치를 건너뛴다.
+post-merge:
+  piped: true
+  jobs: &after-update
+    - name: runtime
+      run: "if command -v mise >/dev/null; then mise trust && mise install; else echo 'mise 가 없어 런타임 버전을 맞추지 못했다'; fi"
+    - name: deps
+      run: 'pnpm install'
+
+post-rewrite:
+  piped: true
+  jobs: *after-update

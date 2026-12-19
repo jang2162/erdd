@@ -7,4 +7,13 @@ scripts:
     mise trust
     mise install
     mise exec -- pnpm install --frozen-lockfile
+  # 이 워크트리의 스모크 컨테이너만 라벨로 찾아 내린다(라벨은 docs/guides/setup.md 「워크트리에서는 포트·DB 를
+  # 트랙별로 가른다」 가 붙이게 한다). Docker 가 없거나 꺼져 있으면 내릴 것도 없으므로 그냥 끝낸다 —
+  # 실패로 끝내면 워크트리를 지울 수 없다. CLI 로 지울 때는 `orca worktree rm --run-hooks` 여야 돈다.
+  archive: |
+    set -e
+    [ -n "$ORCA_WORKTREE_PATH" ] || exit 0
+    command -v docker >/dev/null || exit 0
+    ids=$(docker ps -aq --filter "label=erdd.worktree=$ORCA_WORKTREE_PATH") || exit 0
+    [ -z "$ids" ] || printf '%s\n' "$ids" | xargs docker rm -f -v
 setupAgentStartupPolicy: wait-for-setup

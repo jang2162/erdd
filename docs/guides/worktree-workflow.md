@@ -71,6 +71,9 @@ git worktree remove .worktrees/<...>
   `git worktree lock` 이다. 나머지 관문(미병합 커밋·미커밋 변경·그 안에서 도는 프로세스)은
   `docs/guideline/base/07-worktree-cleanup.md` 를 따른다.
 - 디렉터리를 `rm -rf` 로 지웠다면 `git worktree prune` 을 함께 돌린다.
+- **Orca 로 만든 워크트리는 `orca worktree rm … --run-hooks` 로 지운다.** `--run-hooks` 가 없으면 `orca.yaml` 의
+  `scripts.archive` 가 오류 없이 건너뛰어져, 라벨을 붙여 띄운 스모크 컨테이너가 남는다([setup.md](setup.md)
+  「워크트리에서는 포트·DB 를 트랙별로 가른다」).
 - ⚠️ **지우기 전에 컨테이너·볼륨을 정리한다.** compose `down` 은 컨테이너만 내리고 named volume 을
   남기므로, 워크트리를 지우면 볼륨이 고아로 쌓인다. 워크트리 디렉터리 안에서 `down -v` 까지 돌린 뒤
   제거한다. 볼륨을 직접 지울 때는 **접두사를 확인해라** — 최상위 체크아웃의 공유 DB 볼륨

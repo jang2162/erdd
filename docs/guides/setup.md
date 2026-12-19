@@ -31,6 +31,10 @@ docker ps --filter name=erdd-db      # erdd-db-1, postgres:17, :5432
 pnpm dev            # web :5173(127.0.0.1), server :3000
 ```
 
+⚠️ **에이전트의 셸에서는 `mise exec -- <명령>` 으로 부른다.** 비로그인 셸은 mise 설정을 읽지 않아 `mise.toml` 과
+다른 Node 가 PATH 에 잡힐 수 있다. `node -v` 가 `mise.toml` 의 버전과 다르면 그 상태다
+(`docs/guideline/mise/01-path.md`).
+
 ⚠️ **서버 프로세스 자체는 `.env` 를 읽지 않는다**(dotenv 를 쓰지 않는다). 루트 `dev` 스크립트가
 `.env` 를 셸에 로드해 넘긴다. **`.env` 가 없으면 아무 말 없이 그대로 뜨는데**, 그때는
 `DATABASE_URL` 이 없어 `ctx.db = null` → 모든 tRPC 가 412 → 화면에 「연결에 문제가 있습니다」가 뜬다.
@@ -63,7 +67,9 @@ PORT=3001 ERDD_SERVER_PORT=3001 ERDD_WEB_PORT=5174 pnpm dev
   넘기는 것이 이 규칙의 유일한 배선이다 — 그 인자를 빠뜨리면 모든 서버가 `erdd_session` 으로
   돌아가는데, 테스트는 `main.ts` 를 부르지 않으므로 잡지 못한다.
 - 공유 `erdd-db-1` 이 꺼져 있으면 켜지 말고, 스모크 전용 컨테이너를 루프백에 띄워 쓴 뒤 지운다 —
-  `docker run --rm -d --name erdd-<트랙>-smoke-pg -p 127.0.0.1:<포트>:5432 -e POSTGRES_PASSWORD=erdd -e POSTGRES_DB=erdd_dev_<트랙> postgres:17`.
+  `docker run --rm -d --name erdd-<트랙>-smoke-pg --label erdd.worktree="$(git rev-parse --show-toplevel)" -p 127.0.0.1:<포트>:5432 -e POSTGRES_PASSWORD=erdd -e POSTGRES_DB=erdd_dev_<트랙> postgres:17`.
+  - ⚠️ **`--label` 을 빼지 마라.** `orca.yaml` 의 `scripts.archive` 가 이 라벨로 그 워크트리의 컨테이너만 찾아
+    내린다. 라벨이 없으면 워크트리를 지운 뒤에도 컨테이너가 포트를 쥔 채 남는다.
 - 워크트리 생성·정리 절차는 [worktree-workflow.md](worktree-workflow.md).
 
 ## 포맷·린트·훅
@@ -78,6 +84,8 @@ pnpm lint         # oxlint
 ```
 
 - **훅은 `pnpm install` 의 `prepare` 가 설치한다.** 훅은 `.git/hooks` 를 쓰므로 워크트리가 공유한다.
+- **브랜치 체크아웃·병합·pull·rebase 뒤에는 런타임과 의존성 설치가 저절로 돈다**(`post-checkout`·`post-merge`·
+  `post-rewrite`). `git commit --amend` 도 `post-rewrite` 를 부르므로 amend 마다 설치가 한 번 돈다.
 - **pre-commit 은 staged 파일을 고쳐 다시 stage 하고, pre-push 는 저장소 전체를 검사만 한다.**
 - ⚠️ **oxfmt 0.72 는 한 번에 수렴하지 않는 파일이 있다.** 큰 변경 뒤 `pnpm fmt:check` 가 걸리면 `pnpm fmt` 를 한 번 더 돌린다.
 - ⚠️ **`pnpm fmt`·`pnpm lint` 는 저장소 루트에서 돌린다.** 하위 패키지(`packages/cli` 등)에서 부르면 그 패키지에
