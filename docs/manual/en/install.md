@@ -246,17 +246,7 @@ because of the tool.
   docker compose -p <stack name> logs migrate
   ```
 
-#### Komodo Stack settings
-
-| Item | Value |
-| --- | --- |
-| Source | Git Repo — `github.com` / `jang2162/erdd` / branch `main` |
-| File Paths | `docker-compose.yml` |
-| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. Reference secrets as Komodo Variables (Secret), for example `[[ERDD_POSTGRES_PASSWORD]]` |
-| Webhook | Off — a redeploy recreates `app` and drops the real-time editing connections (`/ws`) |
-
-The Stack Environment becomes the `.env` that compose uses for `${VAR}` substitution. To add a new
-variable, write it in the compose file's `environment:` first, then add it to Environment.
+The Komodo Stack settings for this repository are in the [appendix](#appendix-komodo-stack-settings).
 
 ## 4. Method B: Run from source
 
@@ -739,6 +729,20 @@ If you are right after installation and can discard the data, you can also remov
 production data.
 
 ---
+
+## Appendix: Komodo Stack settings
+
+| Item | Value |
+| --- | --- |
+| Name | Any name. It becomes the compose project name and the prefix of the volume name, so do not change it after the first deploy (3.5) |
+| Source | Git Repo — `github.com` / `jang2162/erdd` / branch `main` |
+| File Paths | `docker-compose.yml` |
+| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. Reference secrets as Komodo Variables (Secret), for example `[[ERDD_POSTGRES_PASSWORD]]` |
+| Webhook | Off — a redeploy recreates `app` and drops the real-time editing connections (`/ws`) |
+| Override file | None. This repository has no override file to add to File Paths |
+
+The Stack Environment becomes the `.env` that compose uses for `${VAR}` substitution. To add a new
+variable, write it in the compose file's `environment:` first, then add it to Environment.
 
 ## Appendix: Verification status
 

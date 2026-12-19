@@ -236,17 +236,7 @@ curl -s http://127.0.0.1:3000/trpc/health.ping
   docker compose -p <stack name> logs migrate
   ```
 
-#### Komodo Stack 설정
-
-| 항목 | 값 |
-| --- | --- |
-| Source | Git Repo — `github.com` / `jang2162/erdd` / 브랜치 `main` |
-| File Paths | `docker-compose.yml` |
-| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. 비밀 값은 Komodo Variables(Secret)로 참조합니다. 예: `[[ERDD_POSTGRES_PASSWORD]]` |
-| Webhook | 끔 — 재배포하면 `app` 이 다시 만들어져 실시간 편집 연결(`/ws`)이 끊깁니다 |
-
-Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다. 새 변수를 더하려면 compose
-파일의 `environment:` 에 먼저 적고, 그다음 Environment 에 더하세요.
+이 저장소의 Komodo Stack 설정은 [부록](#부록-komodo-stack-설정)에 있습니다.
 
 ## 4. 방법 B: 소스에서 직접 실행
 
@@ -720,6 +710,20 @@ docker compose up -d
 됩니다. **`-v` 는 DB 전체를 지웁니다.** 운영 데이터가 있으면 쓰지 마세요.
 
 ---
+
+## 부록: Komodo Stack 설정
+
+| 항목 | 값 |
+| --- | --- |
+| Name | 원하는 이름. compose 프로젝트 이름이자 볼륨 이름의 앞부분이 되므로 첫 배포 뒤에는 바꾸지 마세요(3.5) |
+| Source | Git Repo — `github.com` / `jang2162/erdd` / 브랜치 `main` |
+| File Paths | `docker-compose.yml` |
+| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. 비밀 값은 Komodo Variables(Secret)로 참조합니다. 예: `[[ERDD_POSTGRES_PASSWORD]]` |
+| Webhook | 끔 — 재배포하면 `app` 이 다시 만들어져 실시간 편집 연결(`/ws`)이 끊깁니다 |
+| override 파일 | 없음. File Paths 에 더할 override 파일이 이 저장소에는 없습니다 |
+
+Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다. 새 변수를 더하려면 compose
+파일의 `environment:` 에 먼저 적고, 그다음 Environment 에 더하세요.
 
 ## 부록: 검증 상태
 
