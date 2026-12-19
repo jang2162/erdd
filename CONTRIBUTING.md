@@ -16,12 +16,12 @@ This page does not repeat the project rules. It points to the documents that own
 
 | Document                           | What it owns                                                                                                          |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [AGENTS.md](AGENTS.md)             | The working rules for people and AI agents. It also maps each kind of change to the guide that covers it.             |
+| [.ruler/](.ruler/)                 | The working rules for people and AI agents. It also maps each kind of change to the guide that covers it.             |
 | [docs/guides/](docs/guides/)       | The rules for each area of the code: data layer, naming, DDL parser, export format, realtime, CLI, release, and more. |
 | [docs/manual/en/](docs/manual/en/) | The user manuals. Update them when you change product behavior or on-screen text.                                     |
 
-`AGENTS.md` is generated. Edit its sources under `.ruler/` or `.guideline/overrides/` and run
-`pnpm exec guideline apply` instead of editing `AGENTS.md` directly.
+AI agents read `AGENTS.md`. It is generated and not committed: `pnpm install` creates it. To change a
+rule, edit its source under `.ruler/` or `.guideline/overrides/` and run `pnpm exec guideline apply`.
 
 ## Set up the development environment
 
