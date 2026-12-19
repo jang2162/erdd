@@ -19,10 +19,13 @@ on:
       - 'cli-v[0-9]+.[0-9]+.[0-9]+'
       - 'cli-v[0-9]+.[0-9]+.[0-9]+-*'
   pull_request:
+    # 게시 전 검증(ci.yml)과 팩(scripts 의 prepack)을 바꾼 PR 도 여기서 끝까지 팩해 본다 — ci.yml 은 팩하지 않는다.
     paths:
       - .github/workflows/release.yml
+      - .github/workflows/ci.yml
       - packages/core/package.json
       - packages/cli/package.json
+      - packages/cli/scripts/**
   # 늘 dry-run 이다. 게시로 바꾸는 입력을 두지 않는다 — 태그·main 검사 없이 아무 브랜치에서나 나가게 된다.
   workflow_dispatch:
 
