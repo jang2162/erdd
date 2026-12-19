@@ -33,7 +33,7 @@
 ## 사본과 정본 — 같은 규칙을 두 문서에 적지 마라
 
 규칙은 `docs/guideline/base/04-citation.md` 「가르치는 자리가 여럿이면 전부 맞아야 한다」 와
-`docs/guideline/base/03-comments.md` 「사본을 걷기 전에 정본을 먼저 채운다」 가 갖는다. 이 저장소의
+`docs/guideline/base/14-comment-cleanup.md` 「사본을 걷기 전에 정본을 먼저 채운다」 가 갖는다. 이 저장소의
 정본 자리는 `docs/guides/` 다. 이 저장소에서 더하는 것은 하나다.
 
 - ⚠️ **코드 주석의 인용은 줄바꿈에 걸린다.** 절 제목이 주석 두 줄에 나뉘면 한 줄 `grep` 은 그 자리를
