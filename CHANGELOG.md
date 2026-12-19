@@ -19,6 +19,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 - Groups on the canvas no longer have a second, black frame around them.
 - With the operating system in dark mode, parts of the light interface no longer pick up dark-theme colors.
+- The bundled agent skill no longer says that every `erdd dict` command needs a server. A local-only project can
+  receive a distribution file with `erdd dict pull --file`.
 
 ## [0.8.0] - 2026-11-18
 
