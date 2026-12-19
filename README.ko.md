@@ -1,6 +1,8 @@
 <!-- source: README.md @ v0.6.0 -->
 <p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
 
+<p align="center"><img src="docs/manual/images/erdd-icon.svg" width="96" height="96" alt=""></p>
+
 <h1 align="center">ERDD</h1>
 
 <p align="center">실시간 협업 설계, 한국어 명명 사전, 코드와 AI 에이전트가 읽을 수 있는 스키마를 갖춘 오픈소스 ERD 도구</p>

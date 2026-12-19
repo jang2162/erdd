@@ -1,5 +1,7 @@
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
+<p align="center"><img src="docs/manual/images/erdd-icon.svg" width="96" height="96" alt=""></p>
+
 <h1 align="center">ERDD</h1>
 
 <p align="center">An open-source ERD tool for real-time collaborative design, Korean naming dictionaries, and schemas your code and AI agents can read.</p>

@@ -44,7 +44,7 @@ export function ProjectPage() {
       <ReactFlowProvider>
         <header className="flex h-12 shrink-0 items-center justify-between border-b bg-card px-4">
           <div className="flex items-center gap-2">
-            <Link to="/" aria-label="홈으로">
+            <Link to="/">
               <BrandWordmark />
             </Link>
             <AppVersion />

@@ -26,7 +26,7 @@ export function AppShell({
       <header className="sticky top-0 z-10 border-b bg-card">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <div className="flex items-center gap-2">
-            <Link to="/" aria-label="홈으로">
+            <Link to="/">
               <BrandWordmark />
             </Link>
             <AppVersion />

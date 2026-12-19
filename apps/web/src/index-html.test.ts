@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -15,5 +15,31 @@ describe('index.html', () => {
   it('turns the referrer off for the whole document', () => {
     const html = readFileSync(path.resolve(import.meta.dirname, '../index.html'), 'utf8')
     expect(html).toMatch(/<meta\s+name="referrer"\s+content="no-referrer"\s*\/?>/)
+  })
+})
+
+/**
+ * 서버와 `erdd serve` 는 없는 경로에 `index.html` 을 200 으로 준다. 아이콘 파일의 이름이 어긋나도
+ * 404 가 나지 않고 탭 아이콘만 조용히 빠지므로, 링크가 가리키는 파일이 있는지를 여기서 본다.
+ */
+describe('index.html 의 아이콘', () => {
+  const html = readFileSync(path.resolve(import.meta.dirname, '../index.html'), 'utf8')
+  const icons = [
+    ...html.matchAll(/<link\s+rel="(icon|apple-touch-icon)"[^>]*?href="([^"]+)"/g),
+  ].map(([, rel, href]) => ({ rel, href: href! }))
+
+  it('SVG·PNG 파비콘과 apple-touch-icon 을 건다', () => {
+    expect(icons).toEqual([
+      { rel: 'icon', href: '/favicon-32.png' },
+      { rel: 'icon', href: '/favicon.svg' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+    ])
+  })
+
+  it('가리키는 파일이 public/ 에 있다', () => {
+    const missing = icons.filter(
+      ({ href }) => !existsSync(path.join(import.meta.dirname, '../public', href)),
+    )
+    expect(missing).toEqual([])
   })
 })

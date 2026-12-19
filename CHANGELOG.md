@@ -9,6 +9,10 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Changed
+
+- The editor, including in `erdd serve`, shows the new ERDD logo, and the browser tab now has an icon.
+
 ## [0.8.0] - 2026-11-18
 
 ### Added
