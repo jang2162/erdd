@@ -143,11 +143,11 @@ function keptSelection(s: EditorState, model: ProjectModel) {
         ? NO_TABLES
         : keptTables
   /*
-   * 컬럼은 **테이블에 종속된 선택**이라(canvas-clipboard 설계 D-C1) 테이블이 걸러진 뒤에도
+   * 컬럼은 **테이블에 종속된 선택**이라 테이블이 걸러진 뒤에도
    * 불변식 `selectedTableIds.length !== 1 → selectedColumnIds가 빈 배열`이 유지돼야 한다.
    * 그래서 남은 테이블이 정확히 하나일 때만, 그 테이블에 아직 붙어 있는 컬럼만 남긴다.
-   * 이 규칙은 원래 resync 안에만 있었다 — pruneSelection(로컬 편집·남의 삭제 수신)이 같은 사건을
-   * 다르게 처리하지 않도록 keptSelection 안으로 들였다.
+   * 이 규칙을 resync 쪽에 따로 두지 마라 — pruneSelection(로컬 편집·남의 삭제 수신)이 같은 사건을
+   * 다르게 처리하게 된다.
    */
   const keptColumns =
     selectedTableIds.length === 1
@@ -192,7 +192,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   // 그대로 넘어와** BulkPanel이 "N개 테이블 선택됨 + 빈 목록"으로 뜨고 죽은 id의 선택이
   // presence로 계속 나간다. keptSelection(살아남은 것만 남기기)을 쓰지 않는 이유: 모델이 통째로
   // 바뀌었으므로 "살아남았다"의 기준이 다른 모델이고, 걸러 남는 것이 있다면 id가 우연히 겹친
-  // 것뿐이다. 같은 프로젝트를 서버 상태로 되맞추는 경로는 resync가 맡는다(설계 §4 — 규칙 한 벌).
+  // 것뿐이다. 같은 프로젝트를 서버 상태로 되맞추는 경로는 resync가 맡는다(editor-state.md 「선택 상태」 — 규칙 한 벌).
   setLoaded: (model, seq, projectId) =>
     set({
       model,
@@ -245,7 +245,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
   // 빈 배열은 **다른 종류의** 선택(메모·관계·그룹)을 지우지 않는다 — 캔버스에서 메모를 클릭하면
   // ReactFlow가 테이블 해제로 빈 배열을 쏘는데, 그것이 같은 클릭의 selectNote를 지우면 안 된다.
-  // **컬럼은 예외다**: 형제가 아니라 테이블에 종속된 선택이라(D-C1) 테이블이 비면 불변식상
+  // **컬럼은 예외다**: 형제가 아니라 테이블에 종속된 선택이라 테이블이 비면 불변식상
   // 함께 비어야 한다. 이미 비어 있는지 따로 보지 않는다 — zustand는 어떤 partial을 받든 새 루트
   // 상태를 만들어 리스너를 전부 호출하므로 `{}` 를 돌려줘도 리렌더가 줄지 않는다. 억제는
   // **같은 참조**가 한다.

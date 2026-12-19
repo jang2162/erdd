@@ -3,7 +3,7 @@
 //
 // CI 의 publish 잡에도 같은 취지의 가드가 있지만, 그것은 **CI 안에서만** 돈다.
 // 손으로 `pnpm publish` / `pnpm pack` 하면 그 가드를 통째로 우회해서 `web/` 이 빠진
-// tarball 이 조용히 성공한다(리뷰에서 `총 파일: 26 | web/ 파일: 0` 으로 재현됐다).
+// tarball 이 조용히 성공한다.
 // 그렇게 나간 패키지는 설치본에서 서버는 뜨는데 `/p/<id>` 만 404 를 내서 원인을 짚기 어렵다.
 //
 // `prepack` 은 `npm pack`·`pnpm pack`·`npm publish`·`pnpm publish` 가 **팩 직전에** 부르므로

@@ -37,13 +37,13 @@ export function InviteAcceptPage() {
   const peek = useMutation(trpc.invitation.peek.mutationOptions())
   const accept = useMutation(
     trpc.invitation.accept.mutationOptions({
-      // 자동 로그인하지 않는다 — 세션 발급 경로를 auth.login 하나로 유지한다(설계 §6.1).
+      // 자동 로그인하지 않는다 — 세션 발급 경로를 auth.login 하나로 유지한다.
       // replace라 뒤로 가기가 이미 소비된 초대 URL로 돌아가지 않는다.
       onSuccess: () => navigate('/login', { replace: true }),
     }),
   )
 
-  // peek은 query가 아니라 mutation이다(설계 §3.5) — query면 토큰이 GET URL의 쿼리스트링에
+  // peek은 query가 아니라 mutation이다(auth-links.md 「`peek` 도 mutation(POST)이다」) — query면 토큰이 GET URL의 쿼리스트링에
   // 실려 역방향 프록시·접근 로그에 평문으로 남는다. 그래서 마운트 시 이 이펙트가 대신 부른다.
   //
   // 결과를 mutation이 아니라 **로컬 상태로 받는 것이 의도다.** MutationObserver는
@@ -67,7 +67,7 @@ export function InviteAcceptPage() {
       .catch(setPeekError)
   }, [peekAsync, token, peekAttempt])
 
-  // 폼을 지우는 판정은 "오류가 있는가"가 아니라 **"다시 제출해도 결과가 같은가"**다(설계 §6.1).
+  // 폼을 지우는 판정은 "오류가 있는가"가 아니라 **"다시 제출해도 결과가 같은가"**다(auth-links.md 「링크 화면의 오류 판정」).
   // 그 판정은 서버가 명시한 표식으로만 한다 — 네트워크 단절·5xx·입력 검증 실패로 폼을 지우면
   // 살아 있는 토큰이 죽은 것으로 보이고 입력한 이름까지 사라진다. 최악은 accept가 서버에서
   // 커밋된 뒤 응답만 유실되는 경우다 — 계정은 만들어졌는데 화면이 "링크가 죽었다"고 말한다.

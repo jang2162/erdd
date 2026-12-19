@@ -504,12 +504,10 @@ describe('useRealtime selection 발신', () => {
   })
 
   it('다중 선택은 고른 것 **전부**가 프레임에 실린다 — 대표 1건으로 접히지 않는다', async () => {
-    // 설계 2절 D4에서 사용자가 명시적으로 고른 결정이다("선택한 것 전부"). 대표 1건만 보내면
-    // D4가 배격한 상태로 돌아간다 — 남이 5개를 잡고 있어도 4개는 자유로워 보인다.
-    // core(프로토콜)·server(허브)·web 수신(peer-marks)은 잠겨 있는데 **발신만 비어 있었다**:
-    // `selectionsOf`를 `[{ kind:'table', id: s.selectedTableIds.at(-1)! }]`로 되돌려도 585건이
-    // 전부 초록이었다. 기존 발신 테스트는 메모 1건과 빈 선택뿐이라 배열이 N건 나가는지를
-    // 한 번도 보지 않는다.
+    // 선택한 것을 전부 보낸다. 대표 1건만 보내면 남이 5개를 잡고 있어도 4개는 자유로워 보인다.
+    // 발신을 잠그는 것은 이 테스트뿐이다 — `selectionsOf`를
+    // `[{ kind:'table', id: s.selectedTableIds.at(-1)! }]`로 바꿔도 core(프로토콜)·server(허브)·
+    // web 수신(peer-marks)과 다른 발신 테스트(메모 1건·빈 선택)는 전부 초록이다.
     renderHook()
     const s = await socket()
     useEditorStore.getState().selectTables([TABLE_A, TABLE_B, TABLE_C])

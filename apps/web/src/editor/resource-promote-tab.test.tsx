@@ -397,7 +397,7 @@ describe('ResourcePromoteTab', () => {
       { ...createEmptyModel(), words: { w1: word('w1', '회원', 'MBR') } },
       { canEdit: false, canManage: false },
     )
-    // 라이브러리 조회가 끝난 뒤에 단언한다 — 전에는 트리거 클릭의 await가 이 시간을 벌어 줬다.
+    // 라이브러리 조회가 끝난 뒤에 단언한다 — 조회 전에는 탭이 원래 없어 무조건 통과한다.
     await settle()
     expect(screen.queryByRole('tab', { name: '조직으로 승격' })).toBeNull()
   })

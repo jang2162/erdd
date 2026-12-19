@@ -31,7 +31,7 @@ function renderGhost(data: GhostNodeData) {
 
 describe('GhostNode', () => {
   it('앵커 핸들을 전부 렌더한다', () => {
-    // 컬럼 행이 없어도 핸들은 있어야 한다 — 없으면 그룹↔외부 관계선이 사라진다(설계 3.4).
+    // 컬럼 행이 없어도 핸들은 있어야 한다 — 없으면 그룹↔외부 관계선이 사라진다.
     const { container } = renderGhost({
       table: TABLE,
       targetGroupId: null,

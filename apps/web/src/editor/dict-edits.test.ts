@@ -574,7 +574,7 @@ describe('canRegisterTerm', () => {
   })
 
   // ⚠️ 중복 판정이 평문이면 `회원_번호` 가 통과해 같은 bare 이름의 용어가 둘 생긴다 —
-  // generatePhysicalName 의 find 가 모델 순서로 하나를 골라 나머지는 유령이 된다(설계 D4).
+  // generatePhysicalName 의 find 가 모델 순서로 하나를 골라 나머지는 유령이 된다.
   it('구분자 표기만 다른 용어는 중복으로 막는다', () => {
     expect(
       canRegisterTerm(

@@ -109,7 +109,7 @@ describe('DdlImportDialog', () => {
   })
 
   // I-1: 미리보기의 "건너뜀 N개"에 건너뛴 테이블 이름도 함께 보여야 어느 테이블이 겹쳤는지
-  // 알 수 있다(설계 §7 목업: "건너뜀 2개 (이미 있는 이름: MBR, ORD)").
+  // 알 수 있다.
   //
   // ⚠️ `screen.findByText(/MBR/)` 로 찾지 마라 — 붙여넣은 DDL 텍스트가 <textarea>에 그대로
   // echo되어 그 안에 이미 'MBR'이 들어 있으므로, 이 배너를 구현하지 않아도 통과한다.
@@ -167,8 +167,8 @@ describe('DdlImportDialog', () => {
     expect(await screen.findByText(/건너뜀 2개 \(이름이 겹침: MBR, ORD\)/)).toBeInTheDocument()
   })
 
-  // 「편집 권한이 없으면 진입점이 없다」는 header-tools.test.tsx 로 옮겼다 — canEdit 가드가
-  // 컴포넌트에서 「파일 ▾」 메뉴 항목으로 이동했기 때문이다(설계 3.3).
+  // 「편집 권한이 없으면 진입점이 없다」는 header-tools.test.tsx 가 본다 — canEdit 가드가
+  // 이 컴포넌트가 아니라 「파일 ▾」 메뉴 항목에 있기 때문이다.
 
   it('5,000건을 넘는 가져오기는 막지 않고 나눠 보내며 버튼에 진행을 보인다', async () => {
     const calls: { ops: unknown[]; summary?: string }[] = []
@@ -289,7 +289,7 @@ describe('DdlImportDialog — DBML 형식', () => {
 })
 
 /**
- * 가져오기가 프로젝트의 테이블 옵션도 갱신할지(설계 §5.5-3·§9 ⑥).
+ * 가져오기가 프로젝트의 테이블 옵션도 갱신할지.
  *
  * ⚠️ **모델 변경과 갈린다** — 모델은 undo 되지만 프로젝트 설정은 op 로그 밖이라 되돌아가지
  * 않는다. 그래서 `model.mutate` **뒤에** `project.update` 를 따로 부르고, 그 사실을 문구로 알린다.

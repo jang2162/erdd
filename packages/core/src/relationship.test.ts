@@ -440,7 +440,7 @@ describe('resolveManyToMany', () => {
   it('FK 컬럼이 자식의 유일한 PK면 아무것도 하지 않는다', () => {
     // identifying:false 인데 FK 의 isPk 가 true 인 불일치 상태 — 모델이 둘을 묶지 않는다.
     // 삭제 '전' 개수로 세면 통과해 버리고, FK 를 지운 뒤 두 번째 관계 생성이 조용히
-    // no-op 이 되어 교차 테이블과 관계 하나만 남는다(설계 3.4).
+    // no-op 이 되어 교차 테이블과 관계 하나만 남는다.
     const base = m2mBase()
     const { C_PK, ...rest } = base.columns
     const m = { ...base, columns: { ...rest, fk1: { ...base.columns['fk1']!, isPk: true } } }
@@ -450,7 +450,7 @@ describe('resolveManyToMany', () => {
   it('삭제량이 자식 PK 수를 넘어도 no-op 이다', () => {
     // 매핑이 자식 밖 컬럼(P_PK = 부모의 PK)을 가리키는 무결성 위반 모델이다 —
     // remapRelationshipChildColumn 이 자식 테이블 밖 컬럼을 거부하므로 공개 함수로는 도달할
-    // 수 없지만, 설계 4.2 의 no-op 규약이 막으려는 것은 경합으로 뒤늦게 도착한 mutation 이고
+    // 수 없지만, no-op 규약이 막으려는 것은 경합으로 뒤늦게 도착한 mutation 이고
     // 그 mutation 은 web 의 planJunction 을 거치지 않는다. dedup 으로는 막지 못하는(중복이
     // 없다) 경우라 '<= 0' 이중 방어를 단독으로 잠근다 — '=== 0' 이면 1 - 2 = -1 이 비교를
     // 빠져나가 교차 테이블과 관계 하나만 남는 부분 상태가 된다.
@@ -520,7 +520,7 @@ describe('resolveManyToMany', () => {
 
   it('부모 PK 컬럼을 자식 PK 컬럼보다 먼저 넣는다', () => {
     // 교차 테이블 컬럼의 order 는 그대로 DDL 의 PRIMARY KEY (…) 순서가 된다.
-    // 설계 4.2 는 부모(7번) → 자식(8번) 순서를 명시한다.
+    // 부모(7번) → 자식(8번) 순서가 계약이다.
     const out = resolveManyToMany(m2mBase(), ARGS)
     const jCols = Object.values(out.columns)
       .filter((c) => c.tableId === 'J')
@@ -589,7 +589,7 @@ describe('resolveManyToMany — 하위 관계가 FK 컬럼을 참조', () => {
     ])
 
     // 가드가 없으면 fk1 이 사라지면서 r2 의 매핑이 조용히 1개로 줄고, 배송.ORD_NO 가
-    // 아무도 참조하지 않는 고아 컬럼으로 남는다 — 무결성 검사도 경고도 잡지 못한다(설계 3.3).
+    // 아무도 참조하지 않는 고아 컬럼으로 남는다 — 무결성 검사도 경고도 잡지 못한다.
     expect(resolveManyToMany(m, ARGS)).toEqual(m)
   })
 })
@@ -635,7 +635,7 @@ describe('resolveManyToMany — 복합 PK 부모', () => {
   it('같은 컬럼이 두 번 매핑돼 있어도 부분 상태를 만들지 않는다', () => {
     // 중복 매핑은 합성이 아니다 — 공개 함수 remapRelationshipChildColumn 으로 만들어진다.
     // 중복을 세면 droppedPk 가 실제보다 커져 pkCount - droppedPk 가 음수가 되고,
-    // '=== 0' 비교를 빠져나가 교차 테이블과 관계 하나만 생긴다(설계 3.4 가 막으려던 상태).
+    // '=== 0' 비교를 빠져나가 교차 테이블과 관계 하나만 생긴다.
     const dup = remapRelationshipChildColumn(m2mCompositeBase(), {
       relationshipId: 'r1',
       parentColumnId: 'P_PK2',

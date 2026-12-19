@@ -236,7 +236,7 @@ describe('planPromote — 분류', () => {
     // ORDER BY 없음) 이 순서는 보장되지 않는다. 클라(스토어 모델)와 서버(재조회 모델)가
     // 같은 두 엔티티를 반대 순서로 들고 있어도 planPromote는 같은 결과를 내야 한다 —
     // 그렇지 않으면 두 쪽이 서로 다른 엔티티를 선점자로 보고, 재시도해도 영원히
-    // plan-changed로 건너뛴다(리뷰가 재현한 무한 skip).
+    // plan-changed로 건너뛴다(무한 skip).
     const later = localWord('id-b-later', '회원', 'MB') // id 사전식으로 더 큼
     const earlier = localWord('id-a-earlier', '회원', 'MEM') // id 사전식으로 더 작음 → 먼저 나온 것으로 취급돼야 함
     const items = [wordItem('s1', '회원', 'MBR')]

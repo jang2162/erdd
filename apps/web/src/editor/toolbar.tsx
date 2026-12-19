@@ -65,7 +65,7 @@ export function Toolbar({ projectId }: { projectId: string }) {
 
   const onAdd = useAddTable(projectId)
   // 다중 선택이면 일괄 패널과 **같은 확인 다이얼로그**를 띄운다. 여기서 주 선택 하나만 지우면
-  // 화면에 3개가 하이라이트된 채 1개만 사라져 무엇이 지워질지 예측할 수 없다(설계 7절).
+  // 화면에 3개가 하이라이트된 채 1개만 사라져 무엇이 지워질지 예측할 수 없다.
   // 선택 정리는 여기서 하지 않는다 — useSubmit의 낙관적 setModel 직후 pruneSelection이
   // 모든 로컬 쓰기 경로를 덮으므로, 여기서 또 비우면 규칙이 두 벌이 된다.
   const onDelete = () => {

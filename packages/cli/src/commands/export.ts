@@ -23,7 +23,7 @@ export type ExportCtx = CommandCtx & {
  * ⚠️ **이 이름의 목적은 방언을 실어 나르는 것이다.** DBML 의 방언은 `Project { database_type }`
  * 이고(→ `import.ts` 의 `resolveDialect`), `generateDbml` 은 **이름이 있을 때만** 그 블록을 낸다.
  * 이름을 안 주면 블록이 통째로 빠져 **CLI 가 낸 DBML 을 되읽을 때 방언이 `config.dialects[0]` 로
- * 떨어진다** — 방언이 다른 프로젝트로 옮기면 컬럼 타입이 조용히 달라진다(리뷰가 실측으로 찾은
+ * 떨어진다** — 방언이 다른 프로젝트로 옮기면 컬럼 타입이 조용히 달라진다(실측으로 찾은
  * 구멍이다. `roundtrip.test.ts` 의 「방언이 다른 프로젝트로 되읽어도」가 이것을 잠근다).
  *
  * `.erdd/config.yaml` 에 이름 필드를 새로 만들지 않은 이유는 파일 포맷 변경이 딸려 오기 때문이다

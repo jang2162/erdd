@@ -405,7 +405,7 @@ describe.skipIf(!url)('admin.users', () => {
     expect(
       (await post(app, 'admin.invitations.revoke', adminToken, { id: created.id })).statusCode,
     ).toBe(200)
-    // 잘못된 주소로 나간 링크를 7일 내내 죽일 수 없으면 안 된다(설계 3.2 "취소: 가능").
+    // 잘못된 주소로 나간 링크를 7일 내내 죽일 수 없으면 안 된다(auth-links.md 「초대 취소·조회 경로가 둘인 것은 …」).
     expect(await peekStatus(created.token)).toBe(400)
 
     // 조직 초대는 이 경로의 대상이 아니다 — 그 조직 매니저의 invitation.revoke 몫이다.
@@ -526,8 +526,8 @@ describe.skipIf(!url)('admin.users', () => {
     expect([...paths].sort()).toEqual([...ADMIN_PATHS].sort())
   })
 
-  it('세션 없이 부를 수 있는 프로시저가 설계 3.5의 목록과 정확히 같다', async () => {
-    // 설계 3.5의 "새 프로시저의 기본은 authedProcedure(fail-closed)"를 라우터 전수로 잠근다.
+  it('세션 없이 부를 수 있는 프로시저가 열거된 공개 목록과 정확히 같다', async () => {
+    // "새 프로시저의 기본은 authedProcedure(fail-closed)"를 라우터 전수로 잠근다 — auth-links.md 「공개(세션 없이 닿는) 프로시저는 …」.
     // 새 프로시저를 dbProcedure로 잘못 열면 목록에 없는 경로가 401을 피해 여기서 잡힌다.
     const reachable: string[] = []
     for (const [path, type] of procedureEntries()) {

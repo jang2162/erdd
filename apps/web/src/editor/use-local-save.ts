@@ -57,7 +57,7 @@ function restoreFocus(el: HTMLInputElement | HTMLTextAreaElement): void {
  *
  * ⚠️ **`beforeunload` 경고를 붙이지 않는다.** 커밋된 편집은 서버가 드래프트로 들고 있어 탭을 닫아도
  * 잃지 않는다 — 미저장 편집을 이유로 경고하면 거짓말이다. 잃는 것은 **포커스를 빼기 전에 치고 있던
- * 한 칸**뿐이고(매뉴얼 4.4 의 예외), 그것 하나 때문에 닫을 때마다 경고하는 것이 더 나쁘다.
+ * 한 칸**뿐이고(로컬 모드 매뉴얼이 적은 예외), 그것 하나 때문에 닫을 때마다 경고하는 것이 더 나쁘다.
  */
 export function useLocalSave() {
   const { dirty, external, saving } = useEditorStore((s) => s.localSave)

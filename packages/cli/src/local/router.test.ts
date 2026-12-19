@@ -234,7 +234,7 @@ describe('로컬 라우터', () => {
     const c = await ctx()
     const call = createLocalRouter().createCaller(c)
     await call.model.mutate({ projectId: LOCAL_PROJECT_ID, ops: [createTable(T1)] })
-    // 스냅샷은 **저장된 상태**만 담는다(설계 D4) — 편집 뒤에는 저장을 거쳐야 만들 수 있다.
+    // 스냅샷은 **저장된 상태**만 담는다 — 편집 뒤에는 저장을 거쳐야 만들 수 있다.
     await c.store.flush()
     expect((await c.store.save()).ok).toBe(true)
     const { id } = await call.snapshot.create({ projectId: LOCAL_PROJECT_ID, name: '1차' })
@@ -453,7 +453,7 @@ describe('로컬 라우터', () => {
 
 describe('미저장 상태의 스냅샷', () => {
   /**
-   * 저장된 상태만 스냅샷 대상이다(설계 D4). 미저장 편집으로 버전을 만들 수 있게 두면
+   * 저장된 상태만 스냅샷 대상이다. 미저장 편집으로 버전을 만들 수 있게 두면
    * 「스냅샷이 가리키는 상태가 파일 어디에도 없는」 것이 생긴다.
    */
   it('드래프트가 있으면 snapshot.create 를 BAD_REQUEST 로 거절한다', async () => {

@@ -170,11 +170,11 @@ const TERMS: Record<string, Term> = {
 const NO_LOGICAL_SEP = { ...DEFAULT_NAMING_RULES, logicalSeparator: '' as const }
 
 describe('restoreLogicalName', () => {
-  // ⚠️ 기댓값이 구분자 형식으로 바뀐 것은 의도된 변경이다(설계 3.3). 각 케이스마다 구분자를
+  // ⚠️ 기댓값이 구분자 형식으로 바뀐 것은 의도된 변경이다. 각 케이스마다 구분자를
   // 끈 규칙의 대조군을 함께 둬 옛 경로가 살아 있음을 잠근다.
   it('용어 물리명이 통째로 일치하면 단어 분해보다 우선한다', () => {
     // 용어 저장값은 '회원식별번호'(구분자 없음)이고 '식별'은 사전에 없다 —
-    // 미매칭 구간도 세그먼트 하나라 그 앞뒤에 구분자가 붙는다(설계 3.2).
+    // 미매칭 구간도 세그먼트 하나라 그 앞뒤에 구분자가 붙는다.
     expect(restoreLogicalName('MBR_ID', WORDS, TERMS, DEFAULT_NAMING_RULES)).toEqual({
       ok: true,
       logicalName: '회원_식별_번호',
@@ -216,7 +216,7 @@ describe('restoreLogicalName', () => {
       ok: true,
       logicalName: '회원_번호',
     })
-    // 두 구분자는 별도 축이다(설계 D1) — 물리명 쪽만 꺼도 논리명 쪽은 그대로 붙는다.
+    // 두 구분자는 별도 축이다 — 물리명 쪽만 꺼도 논리명 쪽은 그대로 붙는다.
     expect(restoreLogicalName('MBRNO', WORDS, TERMS, { ...rules, logicalSeparator: '' })).toEqual({
       ok: true,
       logicalName: '회원번호',
@@ -234,7 +234,7 @@ describe('restoreLogicalName', () => {
     })
   })
 
-  // 왕복 계약이 바뀌었다 — 되돌아오는 것은 원본이 아니라 **구분자 형식으로 정규화된** 논리명이다.
+  // 되돌아오는 것은 원본이 아니라 **구분자 형식으로 정규화된** 논리명이다.
   it('왕복 — 되돌린 논리명은 원본의 구분자 형식이다', () => {
     for (const logical of ['회원번호', '주문번호', '회원식별번호']) {
       const gen = generatePhysicalName(logical, WORDS, TERMS, DEFAULT_NAMING_RULES)
@@ -256,7 +256,7 @@ describe('restoreLogicalName', () => {
     }
   })
 
-  // 구분자가 든 논리명으로 시작해도 왕복이 닫힌다 — D2 가 저장값에 구분자를 넣기 때문에
+  // 구분자가 든 논리명으로 시작해도 왕복이 닫힌다 — 저장값에 구분자가 들어 있어
   // 실사용에서 가장 흔한 입력 모양이다.
   it('왕복 — 구분자가 든 논리명은 그대로 돌아온다', () => {
     const gen = generatePhysicalName('회원_번호', WORDS, {}, DEFAULT_NAMING_RULES)
@@ -644,7 +644,7 @@ describe('decomposeByWords 구분자', () => {
     expect(texts('회원_주문_번호')).toEqual(['회원', '주문', '번호'])
   })
 
-  // ⚠️ 폴백이 없으면 기존 프로젝트 전체가 통째로 미등록 단어가 된다(설계 3.1 급소).
+  // ⚠️ 폴백이 없으면 기존 프로젝트 전체가 통째로 미등록 단어가 된다.
   it('구분자가 없는 옛 논리명은 그리디로 재분해한다', () => {
     expect(texts('회원주문번호')).toEqual(['회원', '주문', '번호'])
     expect(
@@ -737,7 +737,7 @@ describe('구분자와 용어', () => {
       origin: null,
     },
   }
-  // ⚠️ 용어 저장값에는 구분자가 없다 — 공용 라이브러리에서 내려온 모양이다(설계 D4).
+  // ⚠️ 용어 저장값에는 구분자가 없다 — 공용 라이브러리에서 내려온 모양이다.
   const t = {
     t1: {
       id: 't1',
@@ -865,10 +865,10 @@ describe('suggestCompletions 구분자', () => {
     expect(r.items.some((i) => i.kind === 'term')).toBe(true)
   })
 
-  // ⚠️ 「용어 등록」은 draft 논리명을 그대로 저장한다(edit-panel.tsx). D2 가 논리명 저장값에
-  // 구분자를 넣으라고 하므로 이 프로젝트에서 만든 용어는 저장값에 구분자가 든다. 그 용어도
+  // ⚠️ 「용어 등록」은 draft 논리명을 그대로 저장한다(edit-panel.tsx). 논리명 저장값에는
+  // 구분자를 넣으므로 이 프로젝트에서 만든 용어는 저장값에 구분자가 든다. 그 용어도
   // 매칭돼야 한다 — generatePhysicalName 은 매칭하는데 자동완성만 못 하면 같은 용어가 경로에
-  // 따라 나오거나 안 나온다(설계 D4 · naming.md 「논리명 구분자」 의 완전일치 조회 규칙).
+  // 따라 나오거나 안 나온다(naming.md 「논리명 구분자」 의 완전일치 조회 규칙).
   it('구분자가 든 용어 저장값도 후보로 나온다', () => {
     const tSep = {
       t1: {
@@ -896,8 +896,8 @@ describe('suggestCompletions 구분자', () => {
 
   // ⚠️ 수용된 퇴행 — 구분자 규칙에서 **옛 형식**(구분자 없는) 논리명을 이어 치면 입력 전체가
   // 한 토큰이라 단어 후보가 좁아진다. 그리디로 되돌리면 '주'가 되어 후보가 나오지만, 그러면
-  // 설계 3.4 의 「경계가 흔들리지 않는다」가 깨진다. D3 이 옛 형식을 고쳐 쓰라고 정했으므로
-  // 자동완성도 구분자 형식을 유도하는 쪽에 선다. **분해 폴백(3.1)과는 다른 판단이다** —
+  // 「경계가 흔들리지 않는다」가 깨진다. 옛 형식은 고쳐 쓰는 것이 규칙이므로
+  // 자동완성도 구분자 형식을 유도하는 쪽에 선다. **분해 폴백과는 다른 판단이다** —
   // 그쪽은 물리명 생성이 죽는 것을 막고, 이쪽은 후보가 줄 뿐이다.
   it('구분자 규칙에서 옛 형식 입력은 입력 전체가 쿼리다(그리디로 되돌리지 않는다)', () => {
     const r = suggestCompletions('회원주', 'logical', w, {}, DEFAULT_NAMING_RULES)

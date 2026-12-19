@@ -34,7 +34,7 @@ const USERS = [
 const FUTURE = '2099-06-15T00:00:00.000Z'
 const PAST = '2020-01-01T00:00:00.000Z'
 
-/** 관리자 초대는 `orgId`가 null인 초대다 — 조직 초대와 다른 목록이다(설계 §5.4). */
+/** 관리자 초대는 `orgId`가 null인 초대다 — 조직 초대와 다른 목록이다. */
 const INVITATIONS = [
   {
     id: 'i1',
@@ -81,7 +81,7 @@ function renderAdmin(handlers: Parameters<typeof mockTrpcFetch>[0]) {
 }
 
 /**
- * **비밀번호를 받는 입력이 화면 어디에도 없다**(설계 §3.1). 세 갈래로 본다 — `type="password"`
+ * **비밀번호를 받는 입력이 화면 어디에도 없다**. 세 갈래로 본다 — `type="password"`
  * 입력, 라벨이 비밀번호를 가리키는 입력, `autocomplete`가 `-password`로 끝나는 입력.
  * 옛 폼(`초기 비밀번호`)은 평문 `type` 없는 Input이었으므로 첫 갈래만 보면 그것을 되살려도
  * 잡히지 않는다.
@@ -133,7 +133,7 @@ describe('AdminPage', () => {
     await waitFor(() => expect(screen.getByText('admin@test.dev')).toBeDefined())
     await userEvent.click(screen.getByRole('button', { name: '계정 초대' }))
     await userEvent.type(screen.getByLabelText('이메일'), 'new@test.dev')
-    // 서비스 역할은 초대 행이 들고 간다(설계 §5.4) — 화면이 고른 값이 실제로 실려야 한다.
+    // 서비스 역할은 초대 행이 들고 간다 — 화면이 고른 값이 실제로 실려야 한다.
     // 기본값만 단언하면 이 Select가 죽어도 통과한다(실측: onValueChange를 비워도 통과했다).
     expect(screen.getByLabelText('역할')).toHaveTextContent('일반') // 기본은 일반 사용자다
     await chooseOption(screen.getByLabelText('역할'), '관리자')

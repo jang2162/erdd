@@ -33,12 +33,12 @@ type ToolId =
 
 /**
  * 상단 우측 관리 도구. 열린 도구를 **단일 상태**로 들어 두 다이얼로그가 동시에 열리는 상태가
- * 구조적으로 생기지 않게 한다(설계 D5). 다이얼로그는 드롭다운 **바깥**에 마운트한다 — 메뉴 안에
+ * 구조적으로 생기지 않게 한다. 다이얼로그는 드롭다운 **바깥**에 마운트한다 — 메뉴 안에
  * 두면 메뉴가 닫힐 때 함께 언마운트된다.
  *
  * 성격이 같은 넷(도메인·사전·커스텀 항목·공용 리소스)과 파일 둘(가져오기·내보내기)만 묶는다.
  * 버전은 이력, 모델 검사는 진단이라 성격이 달라 단독으로 두고, 특히 모델 검사는 경고 건수 배지가
- * 상시 보여야 해서 메뉴 안에 숨기면 신호가 죽는다(설계 D2).
+ * 상시 보여야 해서 메뉴 안에 숨기면 신호가 죽는다.
  */
 export function HeaderTools({ projectId }: { projectId: string }) {
   const [tool, setTool] = useState<ToolId | null>(null)
@@ -106,7 +106,7 @@ export function HeaderTools({ projectId }: { projectId: string }) {
         <DropdownMenuContent align="end">
           {/*
             읽기 전용에는 가져오기 항목 자체를 렌더하지 않는다. 제어형이 되면서 다이얼로그가 스스로
-            사라져도 **메뉴에는 눌러도 아무 일 없는 죽은 항목이 남으므로** 가드가 여기로 왔다(설계 3.3).
+            사라져도 **메뉴에는 눌러도 아무 일 없는 죽은 항목이 남으므로** 가드가 여기로 왔다.
           */}
           {canEdit && (
             <DropdownMenuItem onSelect={() => setTool('ddlImport')}>

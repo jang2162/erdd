@@ -8,7 +8,7 @@ export type Anchor = {
   columnIds: string[]
 }
 
-/** 관계 하나의 양 끝 앵커 키. null이면 그 끝은 중앙 핸들 폴백(설계 3.5). */
+/** 관계 하나의 양 끝 앵커 키. null이면 그 끝은 중앙 핸들 폴백. */
 export type RelationshipAnchorKeys = { childKey: string | null; parentKey: string | null }
 
 export type AnchorIndex = {
@@ -21,7 +21,7 @@ export type AnchorIndex = {
 /**
  * 핸들 id 를 만드는 **유일한 자리**. 엣지의 `sourceHandle`/`targetHandle` 과 노드의
  * `<Handle id>` 가 반드시 이 함수를 거쳐야 한다 — 한 글자만 어긋나도 React Flow 는
- * 붙일 핸들을 못 찾고 예외도 경고도 없이 **선을 그리지 않는다**(설계 3.3).
+ * 붙일 핸들을 못 찾고 예외도 경고도 없이 **선을 그리지 않는다**.
  *
  * 키가 null 이면 기존 중앙 핸들 id(`l`/`r`)를 그대로 낸다.
  */
@@ -33,7 +33,7 @@ export function handleId(side: 'l' | 'r', key: string | null): string {
  * 유효한 컬럼만 남겨 앵커를 만든다. 남는 것이 없으면 null(→ 중앙 폴백).
  *
  * - 중복 제거: `remapRelationshipChildColumn` 이 같은 childColumnId 를 두 번 담을 수 있다.
- *   중복을 세면 단일 관계가 복합으로 오인되어 없는 합성 행을 가리킨다(설계 3.6).
+ *   중복을 세면 단일 관계가 복합으로 오인되어 없는 합성 행을 가리킨다.
  * - 소속 검사: 매핑이 다른 테이블의 컬럼을 가리키는 깨진 모델에서 엉뚱한 행에 붙지 않게 한다.
  */
 function anchorOf(model: ProjectModel, tableId: string, columnIds: string[]): Anchor | null {
@@ -98,7 +98,7 @@ export function buildAnchors(model: ProjectModel): AnchorIndex {
 }
 
 /**
- * 테이블별 앵커 서명. `updateNodeInternals` 대상을 고르는 데 쓴다(설계 5.5).
+ * 테이블별 앵커 서명. `updateNodeInternals` 대상을 고르는 데 쓴다.
  *
  * ⚠️ **키만 넣으면 안 된다 — 핸들의 y 는 키가 아니라 `그 행이 노드 안 몇 번째인가`로 정해진다.**
  * `reorderColumn` 은 두 컬럼의 `order` 만 맞바꾸므로 앵커 키 집합이 그대로다. 키만 서명에 넣으면
@@ -108,7 +108,7 @@ export function buildAnchors(model: ProjectModel): AnchorIndex {
  * `handleBounds` 를 그대로 물려준다. 그러면 **선이 옛 행 높이에 남는다.**
  *
  * 그래서 각 앵커에 **렌더 위치**를 붙인다(`키@행인덱스`). 위치를 바꾸는 편집만 서명을 바꾸므로,
- * 앵커도 순서도 그대로면 서명이 같아 호출이 아예 없다 — 5.5 의 "매 렌더 전부 부르지 않는다"가
+ * 앵커도 순서도 그대로면 서명이 같아 호출이 아예 없다 — "매 렌더 전부 부르지 않는다"가
  * 그대로 유지된다.
  *
  * 행 인덱스는 `TableNode` 가 실제로 그리는 순서(`order` 오름차순)와 같아야 한다. 복합 앵커는

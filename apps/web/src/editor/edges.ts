@@ -29,7 +29,7 @@ export function buildEdges(
     const parent = model.tables[rel.parentTableId]
     const child = model.tables[rel.childTableId]
     // 자식이 부모보다 오른쪽이면 자식의 왼쪽 핸들 → 부모의 오른쪽 핸들.
-    // 좌우 판정 근거는 앵커가 생겨도 여전히 **테이블 위치**다(설계 3.7).
+    // 좌우 판정 근거는 앵커가 생겨도 여전히 **테이블 위치**다.
     const childRight = !!parent && !!child && child.position.x >= parent.position.x
     // 앵커 키가 null 인 끝은 기존 중앙 핸들('l'/'r')로 떨어진다 — 양 끝을 각각 판정한다.
     const keys = anchors.byRelationship.get(rel.id)
@@ -120,7 +120,7 @@ export function planJunction(
   if (!parent || !child) return { ok: false, reason: 'missing' }
   if (rel.identifying) return { ok: false, reason: 'identifying' }
 
-  // PK 개수는 "FK 를 지운 뒤" 기준이다(설계 3.4).
+  // PK 개수는 "FK 를 지운 뒤" 기준이다.
   // 매핑은 같은 childColumnId 를 두 번 담을 수 있으므로(remapRelationshipChildColumn 이
   // 그렇게 만든다) 중복을 없애고 센다 — 중복을 세면 droppedPk 가 실제 삭제량보다 커진다.
   const fkColumnIds = [...new Set(rel.columnMappings.map((m) => m.childColumnId))]
@@ -133,7 +133,7 @@ export function planJunction(
   if (parentPkCount === 0 || childPkCount <= 0) return { ok: false, reason: 'no-pk' }
 
   // 지울 FK 컬럼을 부모로 삼는 다른 관계가 있으면 그 관계의 매핑이 조용히 사라지고, 손자
-  // 테이블에는 아무도 참조하지 않는 고아 FK 컬럼이 남는다(설계 3.3 이 막으려던 연쇄).
+  // 테이블에는 아무도 참조하지 않는 고아 FK 컬럼이 남는다.
   // rel.identifying 이 아니라 FK 컬럼의 isPk 가 실제 조건인데 모델은 둘을 묶지 않으므로,
   // identifying 가드만으로는 이 상태를 잡지 못한다(core 와 동일한 규칙).
   const referencedAsParent = Object.values(model.relationships).some(
@@ -143,7 +143,7 @@ export function planJunction(
 
   const logicalName = junctionTableName(parent, child)
   const gen = generatePhysicalName(logicalName, model.words, model.terms, ctx.namingRules)
-  // 빈 물리명은 DDL 생성을 깨뜨리므로 임시 이름으로 채운다(설계 5.2).
+  // 빈 물리명은 DDL 생성을 깨뜨리므로 임시 이름으로 채운다.
   const physicalName = gen.physicalName || nextTablePhysicalName(model)
 
   // 활성 그룹뷰가 이미 삭제된 그룹을 가리킬 수 있다 — 원격 resync 는 activeGroupView 를 일부러

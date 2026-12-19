@@ -182,7 +182,7 @@ export function pasteColumns(
 /**
  * 메모를 붙여넣는다. 원본 좌표에서 offset 만큼 밀어 놓는다.
  * ⚠️ 다른 프로젝트에 붙여넣으면 그 좌표가 그 프로젝트와 무관한 자리일 수 있다 —
- * 테이블 붙여넣기와 같은 성질이고 사용자가 보고 끌어 옮긴다(설계 3.4).
+ * 테이블 붙여넣기와 같은 성질이고 사용자가 보고 끌어 옮긴다.
  */
 export function pasteNotes(
   model: ProjectModel,

@@ -446,9 +446,9 @@ function parseColumnDef(def: string): { column: ParsedColumn; attrs: string } | 
   if (rest === '') return null
 
   // 타입 = 첫 토큰(공백 허용 조합 포함) + 선택적 괄호 + 선택적 수치 접미(UNSIGNED·ZEROFILL)
-  // ⚠️ 접미를 여기서 함께 집어야 `dialect.ts` 의 `splitSqlType` 에 닿는다 — 예전에는 `attrs`
-  // 로 흘러가 **아무도 줍지 않았다**(설계 §3.1). 바뀌는 것은 `attrs` 의 시작 경계뿐이라
-  // 3.11 의 마스킹 길이 보존 계약은 그대로다(attrsScan 을 잘린 뒤 문자열에서 만든다).
+  // ⚠️ 접미를 여기서 함께 집어야 `dialect.ts` 의 `splitSqlType` 에 닿는다 — 남겨 두면 `attrs`
+  // 로 흘러가 **아무도 줍지 않는다.** 달라지는 것은 `attrs` 의 시작 경계뿐이라 ddl-parser.md
+  // 「마스킹은 길이를 보존해야 한다」는 그대로다(attrsScan 을 잘린 뒤 문자열에서 만든다).
   // ⚠️ 괄호 앞 공백은 `(?:\s*\(…\))?` 로 **괄호와 한 묶음**이어야 한다. 바깥에 `\s*` 로 두면
   // 그것이 `int unsigned` 의 공백을 먼저 먹어 뒤의 `\s+UNSIGNED` 가 못 맞고, 앵커가 없어
   // 역추적도 일어나지 않아 조용히 `int` 만 집는다(실측).
@@ -681,7 +681,7 @@ function parseCreateTable(stmt: RawStatement, out: ParsedDdl): boolean {
   }
   const options = optionsSource.replace(/\s+/g, ' ').trim()
 
-  // ⚠️ 옵셔널로 두는 이유는 3.17 의 `nameMeta?` 와 같다 — 기존 테스트의 `ParsedDdl` 리터럴이
+  // ⚠️ 옵셔널로 두는 이유는 `nameMeta?` 와 같다 — 기존 테스트의 `ParsedDdl` 리터럴이
   // 안 깨진다. 빈 꼬리에 `''` 를 넣으면 「옵션 없음」이 값으로 승격돼 다수결이 오염된다.
   out.tables.push(options === '' ? { name: table, columns } : { name: table, columns, options })
   return true

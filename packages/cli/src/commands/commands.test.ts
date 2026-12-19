@@ -185,7 +185,7 @@ describe('pull', () => {
     expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toContain('MBR')
   })
 
-  // 리뷰 초점 1 — syncDown 이 config 를 서버 값으로 통째로 새로 만들며 구독을 지우면 안 된다.
+  // syncDown 이 config 를 서버 값으로 통째로 새로 만들며 구독을 지우면 안 된다.
   it('pull 은 config 를 서버 값으로 갱신하면서 구독(dictionaries)을 보존한다', async () => {
     await writeConfig(dir, {
       ...CONFIG,
@@ -729,12 +729,9 @@ describe('validate 경고 좌표', () => {
   })
 
   it('물리명이 비어도 좌표가 그 테이블이 들어 있는 실제 파일을 가리킨다', async () => {
-    // ⚠️ 이 테스트는 **의미가 바뀌었다.** 예전에는 「없는 경로를 가리키지 않는다」였다 —
-    // 좌표를 물리명에서 재조립하던 시절에는 물리명이 비면 '.erdd/model/tables/.yaml'이라는 없는
-    // 파일이 나와서, 좌표를 아예 내지 않는 것(path: null)이 할 수 있는 최선이었다.
-    // 이제 좌표는 filesToModel이 실제로 읽어 온 경로다. 만들 거짓 경로 자체가 없으므로
-    // 좌표를 버릴 이유도 없다 — 물리명이 빈 테이블도 자기가 들어 있는 파일을 올바로
-    // 가리킨다. **막던 것이 고쳐졌다.**
+    // 좌표는 filesToModel이 실제로 읽어 온 경로다. 물리명에서 재조립하면 물리명이 빌 때
+    // '.erdd/model/tables/.yaml'이라는 없는 파일이 나온다. 읽어 온 경로를 쓰면 거짓 경로가
+    // 생기지 않으므로 좌표를 버릴(path: null) 이유도 없다.
     // 라벨은 그대로 둔다 — 파일에 그렇게 적혀 있는 것이 사실이다.
     // 🔥 구분력은 픽스처의 빈 물리명이 진다. 그것을 되돌리면 재조립과 실제 경로가 같은 값이
     // 되어(둘 다 .erdd/model/tables/MBR.yaml) 이 테스트는 아무것도 잠그지 못한다.
@@ -837,7 +834,7 @@ describe('미저장 편집 알림', () => {
   })
 
   /**
-   * ⚠️ **판정을 바꾸지 않는다**(설계 D3 — validate·push·export 는 파일만 본다).
+   * ⚠️ **판정을 바꾸지 않는다**(validate·push·export 는 파일만 본다).
    * 미저장 편집이 있어도 종료 코드는 파일 검사 결과 그대로다 — 아니면 커밋 훅·CI 가
    * 화면 상태에 좌우된다.
    */

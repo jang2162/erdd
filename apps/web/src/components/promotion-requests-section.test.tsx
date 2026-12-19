@@ -386,7 +386,7 @@ describe('PromotionRequestsSection', () => {
 
   it('상태 필터로 승인 이력과 처리 메모를 읽을 수 있다', async () => {
     // 이 필터가 없으면 승인자가 남긴 resolutionNote를 어느 화면에서도 읽을 수 없다 —
-    // 저장만 되고 아무도 못 보는 값이 된다(설계 §6.3).
+    // 저장만 되고 아무도 못 보는 값이 된다.
     const listForOrg = statusAwareList()
     renderSection({ 'promotion.listForOrg': listForOrg })
 

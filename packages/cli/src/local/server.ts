@@ -86,7 +86,7 @@ export async function startLocalServer(opts: {
   const projectId = config.projectId ?? LOCAL_PROJECT_ID
   const store = new FileStore(cwd)
   await store.load()
-  // 미저장 편집이 있으면 그것을 얹어 연다(설계 D1) — 첫 load 가 실패했으면 들고 있다가
+  // 미저장 편집이 있으면 그것을 얹어 연다 — 첫 load 가 실패했으면 들고 있다가
   // 파일이 고쳐지는 순간 얹힌다.
   const corrupt = await store.adoptDraft()
   if (corrupt !== null) {
@@ -99,7 +99,7 @@ export async function startLocalServer(opts: {
   const router = createLocalRouter()
 
   // ── Host 검사: DNS 리바인딩 차단 ──
-  // 127.0.0.1 바인딩(설계 D8)은 **네트워크 경로**만 막고 **브라우저 경유**는 못 막는다.
+  // 127.0.0.1 바인딩은 **네트워크 경로**만 막고 **브라우저 경유**는 못 막는다.
   // 공격자 도메인이 짧은 TTL 로 DNS 를 127.0.0.1 로 다시 풀면, 그 페이지는 브라우저가 보기에
   // 이 서버와 동일 출처가 되어 preflight 없이 GET·POST 를 보낸다 — 인증이 없으므로 모델 전문을
   // 읽고 `model.mutate`(= 파일 쓰기 프리미티브)까지 그대로 실행된다. 그때 오는 요청의 `Host` 는
@@ -208,7 +208,7 @@ export async function startLocalServer(opts: {
    * ⚠️ **전부 POST 다.** GET 이면 공격자 페이지의 `<img src>` 한 줄로 저장·버리기가 불린다.
    * Host 검사(onRequest 훅)는 라우트 전체에 걸리므로 여기도 자동으로 그 아래 들어온다.
    *
-   * **한자리에 모아 둔다** — 다음 사이클의 `POST /local/apply`(에이전트의 op 주입)가 여기 붙는다.
+   * **한자리에 모아 둔다** — `/local/*` 쓰기 경로를 더할 때도 여기에 붙인다.
    */
   app.post(LOCAL_SAVE_PATH, async () => {
     const result = await store.save()
@@ -332,7 +332,7 @@ export async function startLocalServer(opts: {
       // 자기 쓰기 판정과 무관하게(그 판정은 모델/레이아웃 서명만 본다) 여기서 직접 내보낸다.
       if (configChanged) broadcast()
       // 미저장 편집이 있는데 밖이 바뀌었다 — 모델을 채택하지 않았으므로 reload 가 아니라
-      // 배너를 띄우는 status 다(설계 D2). ⚠️ config 갈래에서도 보내야 한다 — config 와 파일이
+      // 배너를 띄우는 status 다. ⚠️ config 갈래에서도 보내야 한다 — config 와 파일이
       // 한 디바운스 창에 함께 바뀌면(`dict pull`, `git checkout`) 콜백이 하나로 합쳐지고,
       // external 플래그 변화는 onStatusChange 를 부르지 않아 여기 말고는 알릴 경로가 없다.
       if (store.external) {
@@ -359,7 +359,7 @@ export async function startLocalServer(opts: {
     })
   }
 
-  // 인증이 없는 서버다. LAN 노출은 옵션으로도 열지 않는다(설계 D8) — host 를 받는 자리를
+  // 인증이 없는 서버다. LAN 노출은 옵션으로도 열지 않는다 — host 를 받는 자리를
   // 아예 두지 않는다.
   try {
     await app.listen({ port, host: '127.0.0.1' })

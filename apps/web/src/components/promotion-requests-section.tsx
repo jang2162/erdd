@@ -213,7 +213,7 @@ export function PromotionRequestsSection({
   const trpc = useTRPC()
   // 프로젝트명까지 들고 간다 — 검토 다이얼로그가 계획 조회를 기다리는 동안에도 제목이 비지 않는다.
   const [reviewing, setReviewing] = useState<{ id: string; projectName: string } | null>(null)
-  // 기본은 대기 목록이고 상태를 골라 이력을 본다(설계 §6.3). 이 화면이 아니면 승인자가 남긴
+  // 기본은 대기 목록이고 상태를 골라 이력을 본다. 이 화면이 아니면 승인자가 남긴
   // 처리 메모(resolutionNote)를 읽을 자리가 없다 — 저장만 되고 아무도 못 보는 값이 된다.
   // 반려에도 같은 칸에 사유가 저장되므로 'resolved'만 열면 정작 사유가 필요한 쪽이 가려진다.
   const [status, setStatus] = useState<RequestStatus>('pending')

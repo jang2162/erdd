@@ -34,7 +34,7 @@ export function parseTemplate(template: string): TemplateToken[] {
 
 const CUSTOM_PREFIX = '커스텀:'
 
-/** 알 수 없는 변수는 빈 값이다 — 설정 화면 오타로 모델 전체가 죽으면 안 된다(설계 3.2). */
+/** 알 수 없는 변수는 빈 값이다 — 설정 화면 오타로 모델 전체가 죽으면 안 된다. */
 function resolveVar(name: string, table: Table, model: ProjectModel): string {
   const group = table.groupId === null ? undefined : model.tableGroups[table.groupId]
   if (name === '그룹별칭') return group?.alias ?? ''
@@ -43,7 +43,7 @@ function resolveVar(name: string, table: Table, model: ProjectModel): string {
   if (name === '논리명') return table.logicalName
   if (name.startsWith(CUSTOM_PREFIX)) {
     const fieldName = name.slice(CUSTOM_PREFIX.length)
-    // 값 맵의 키가 UUID 라 사람이 쓸 수 없다 — 정의 이름으로 지목한다(설계 D4).
+    // 값 맵의 키가 UUID 라 사람이 쓸 수 없다 — 정의 이름으로 지목한다.
     const field = Object.values(model.customFields).find(
       (f) => f.target === 'table' && f.name === fieldName,
     )
@@ -55,7 +55,7 @@ function resolveVar(name: string, table: Table, model: ProjectModel): string {
 
 /**
  * 조합 중간 조각. `lit` 은 「리터럴 토큰에서 왔는가」다.
- * ⚠️ 이 표시가 필요한 이유: 말미 밑줄을 지울 때 **변수 값은 건드리면 안 된다**(설계 D2).
+ * ⚠️ 이 표시가 필요한 이유: 말미 밑줄을 지울 때 **변수 값은 건드리면 안 된다**.
  * 사용자가 물리명을 'ORD_' 로 넣었으면 그대로 나가야 한다.
  */
 type Piece = { text: string; lit: boolean }
@@ -111,9 +111,9 @@ function compose(template: string, table: Table, model: ProjectModel): string {
  * 테이블의 최종 물리명. 산출물(DDL·DBML·Excel)과 검사(중복·길이·예약어)가 이것을 쓴다.
  *
  * ⚠️ **템플릿이 비면 physicalName 을 그대로 돌려준다.** 소비처가 「템플릿이 있는가」를 몰라도 되게
- * 하는 계약이다 — 분기가 소비처로 새면 스무 곳이 각자 판단하게 된다(설계 3.1).
+ * 하는 계약이다 — 분기가 소비처로 새면 스무 곳이 각자 판단하게 된다(naming.md 「테이블 최종 이름」).
  *
- * ⚠️ 빈 변수 규칙(설계 D2): **빈 변수는 자기 자신과 바로 뒤 리터럴 선두의 밑줄들을 지운다. 뒤에
+ * ⚠️ 빈 변수 규칙(naming.md 「빈 구간 접기는 「밑줄만 지운다」」): **빈 변수는 자기 자신과 바로 뒤 리터럴 선두의 밑줄들을 지운다. 뒤에
  * 리터럴이 없으면 바로 앞 리터럴 말미의 밑줄들을 지운다. 변수 값은 절대 건드리지 않는다.**
  * 정규식 후처리로 흉내내지 않는다 — 변수 값 안의 연속 밑줄(`A__B`)까지 접힌다.
  */
@@ -130,7 +130,7 @@ export function composeTablePhysicalName(
  * 테이블의 최종 논리명. **산출물 전용이다**(DDL 코멘트 · DBML note · Excel 논리명 열).
  *
  * ⚠️ 용어 사전·미등록 단어 검사·물리명 재생성은 이것을 쓰지 않는다 — 부분(`table.logicalName`)을
- * 본다(설계 D1). `warnings.ts` 가 이 함수를 부르면 D1 위반이다.
+ * 본다(naming.md 「테이블 최종 이름」). `warnings.ts` 가 이 함수를 부르면 그 규칙이 깨진다.
  *
  * ⚠️ 변수는 **저장된 부분**을 돌려준다 — `{물리명}` 은 `table.physicalName` 이지 조합 물리명이
  * 아니다. 그래서 재귀가 원리적으로 불가능하다.

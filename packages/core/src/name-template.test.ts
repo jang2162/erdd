@@ -42,7 +42,7 @@ describe('parseTemplate', () => {
 })
 
 describe('composeTablePhysicalName', () => {
-  // ⚠️ 이것이 「소비처가 템플릿을 몰라도 된다」를 성립시키는 계약이다(설계 3.1).
+  // ⚠️ 이것이 「소비처가 템플릿을 몰라도 된다」를 성립시키는 계약이다.
   it('템플릿이 비면 물리명을 그대로 낸다', () => {
     expect(compose('')).toBe('ORD')
   })
@@ -154,14 +154,14 @@ describe('빈 구간 접기', () => {
     expect(compose('{그룹별칭}_{물리명}', m)).toBe('')
   })
 
-  // ⚠️ 정규식 후처리(`_{2,}` → `_`)로 흉내내면 이 케이스가 깨진다(설계 3.2).
+  // ⚠️ 정규식 후처리(`_{2,}` → `_`)로 흉내내면 이 케이스가 깨진다(naming.md 「빈 구간 접기는 「밑줄만 지운다」」).
   it('부분 이름 안의 연속 밑줄은 접지 않는다', () => {
     const m = model()
     m.tables['t2'] = { ...m.tables['t2']!, physicalName: 'A__B' }
     expect(compose('TB_{물리명}', m)).toBe('TB_A__B')
   })
 
-  // ⚠️ 여기부터가 이 태스크에서 새로 잠그는 것이다(설계 D2).
+  // ⚠️ 여기부터가 이 태스크에서 새로 잠그는 것이다.
   it('변수 뒤 리터럴이 구분자 하나가 아니면 밑줄만 지운다', () => {
     expect(compose('TB_{그룹별칭}_LOG', noGroup())).toBe('TB_LOG')
   })
@@ -203,7 +203,7 @@ describe('composeTableLogicalName', () => {
   const composeL = (tpl: string, m: ProjectModel = model()) =>
     composeTableLogicalName(m.tables['t2']!, m, withLogical(tpl))
 
-  // ⚠️ 물리명과 같은 계약이다 — 소비처가 템플릿 유무를 몰라도 된다(설계 D4).
+  // ⚠️ 물리명과 같은 계약이다 — 소비처가 템플릿 유무를 몰라도 된다.
   it('템플릿이 비면 논리명을 그대로 낸다', () => {
     expect(composeL('')).toBe('주문')
   })
@@ -230,7 +230,7 @@ describe('composeTableLogicalName', () => {
   })
 
   // ⚠️ 템플릿 변수의 계약. 변수는 **저장된 부분**을 돌려주지 조합 결과를 돌려주지 않는다 —
-  // 그래서 재귀가 원리적으로 불가능하다(설계 D4).
+  // 그래서 재귀가 원리적으로 불가능하다.
   it('{물리명} 은 조합 물리명이 아니라 부분을 돌려준다', () => {
     const m = model()
     const rules: NamingRules = {

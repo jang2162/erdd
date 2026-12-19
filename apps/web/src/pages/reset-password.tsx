@@ -28,7 +28,7 @@ export function ResetPasswordPage() {
   const reset = useMutation(
     trpc.auth.resetPassword.mutationOptions({
       // 성공 시 서버가 이 사용자의 세션을 전부 지운다. 자동 로그인하지 않고 로그인 화면으로
-      // 보낸다(설계 §6.1). replace라 뒤로 가기가 이미 소비된 재설정 URL로 돌아가지 않는다.
+      // 보낸다. replace라 뒤로 가기가 이미 소비된 재설정 URL로 돌아가지 않는다.
       onSuccess: () => navigate('/login', { replace: true }),
     }),
   )

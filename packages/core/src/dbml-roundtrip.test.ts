@@ -7,7 +7,7 @@ import { planDdlImport } from './ddl-import.js'
 import type { DdlScope } from './ddl.js'
 import type { Dialect } from './dialect.js'
 
-// 왕복 픽스처는 「템플릿 없는 규칙」을 전제한다 — 템플릿을 걸면 왕복이 깨진다(설계 D2).
+// 왕복 픽스처는 「템플릿 없는 규칙」을 전제한다 — 템플릿을 걸면 왕복이 깨진다.
 const generateDbml = (
   model: ProjectModel,
   dialect: Dialect,
@@ -17,9 +17,9 @@ const generateDbml = (
 ) => generateDbmlRaw(model, dialect, scope, opts, rules)
 
 /**
- * 왕복 픽스처. PostgreSQL 로 돌린다 — 타입 매핑이 단사라 방언 충돌 5건
- * (2026-08-03-ddl-reverse-engineering-design.md §2)이 개입하지 않는다.
- * 도메인은 쓰지 않는다(설계 §7 — domainId 는 이 범위의 경계다).
+ * 왕복 픽스처. PostgreSQL 로 돌린다 — 타입 매핑이 단사라 방언 충돌(`dialect.test.ts` 의
+ * `ROUND_TRIP_LOSSES`)이 개입하지 않는다.
+ * 도메인은 쓰지 않는다(domainId 는 이 범위의 경계다).
  */
 function roundTripModel(): ProjectModel {
   const m = createEmptyModel()
@@ -191,7 +191,7 @@ function roundTripModel(): ProjectModel {
 describe('DBML 왕복 — 내보낸 것을 다시 읽으면 같은 계획이 나온다', () => {
   const model = roundTripModel()
   const dbml = generateDbml(model, 'postgresql', { kind: 'all' }, { projectName: '회원 시스템' })
-  // 커스텀 항목 정의는 DBML 에 실리지 않으므로(설계 §1) 정의만 있는 빈 모델로 되읽는다.
+  // 커스텀 항목 정의는 DBML 에 실리지 않으므로 정의만 있는 빈 모델로 되읽는다.
   const target = createEmptyModel()
   target.customFields = model.customFields
   const plan = planDdlImport(target, parseDbml(dbml), 'postgresql', DEFAULT_NAMING_RULES)
@@ -269,9 +269,9 @@ describe('DBML 왕복 — 내보낸 것을 다시 읽으면 같은 계획이 나
     expect(named).toMatchObject({ cardinality: '1:1', name: 'FK_MBR_DTL_MBR' })
   })
 
-  // identifying 은 DBML 에 표현이 없어 "FK 컬럼 ⊆ 자식 PK" 로 재추론한다(설계 §7). 자식 PK 가
+  // identifying 은 DBML 에 표현이 없어 "FK 컬럼 ⊆ 자식 PK" 로 재추론한다. 자식 PK 가
   // 복합이든(indexes 블록) 단일이든(컬럼 설정 [pk]) 같은 결론이 나와야 한다 — 단일 PK 쪽이
-  // 파서에서 pk 제약으로 정규화되지 않아 전부 비식별로 뒤집히던 것이 리뷰 M-1 이다.
+  // 파서에서 pk 제약으로 정규화되지 않으면 전부 비식별로 뒤집힌다.
   it('identifying 이 왕복한다 — 복합 PK 자식과 단일 PK 자식 둘 다', () => {
     const composite = plan.relationships.find((r) => r.childPhysicalName === 'ORD')!
     expect(composite.identifying).toBe(true)
@@ -286,8 +286,8 @@ describe('DBML 왕복 — 내보낸 것을 다시 읽으면 같은 계획이 나
 })
 
 /**
- * DBML 은 `r.sql`(방언 타입)을 그대로 적으므로 **mysql 로 낼 때만** 부호 없음을 나른다
- * (설계 §4.5 끝·§10.9). 파서는 `[` 앞을 통째로 타입으로 읽어 왕복이 저절로 성립한다.
+ * DBML 은 `r.sql`(방언 타입)을 그대로 적으므로 **mysql 로 낼 때만** 부호 없음을 나른다.
+ * 파서는 `[` 앞을 통째로 타입으로 읽어 왕복이 저절로 성립한다.
  * 다른 방언 DBML 에는 CHECK 를 낼 자리가 없어 부호 없음이 사라진다 — 그 갈래를 함께 못 박는다.
  */
 describe('DBML 왕복 — 부호 없음', () => {
@@ -329,7 +329,7 @@ describe('DBML 왕복 — 부호 없음', () => {
     expect(plan.warnings.filter((w) => w.kind === 'unknown-type')).toEqual([])
   })
 
-  it('postgresql DBML 에서는 사라진다 — CHECK 를 적을 자리가 없다(범위 밖 §10.9)', () => {
+  it('postgresql DBML 에서는 사라진다 — CHECK 를 적을 자리가 없다(범위 밖)', () => {
     const dbml = generateDbml(model(), 'postgresql')
     expect(dbml).not.toContain('UNSIGNED')
     const plan = planDdlImport(

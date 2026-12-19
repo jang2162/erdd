@@ -129,7 +129,7 @@ describe('buildEdges', () => {
   })
 
   it('빈 매핑 관계는 양 끝 모두 중앙 핸들로 폴백한다', () => {
-    // DDL/DBML 가져오기가 이런 관계를 만든다 — 예외가 아니라 정상 경로다(설계 3.5).
+    // DDL/DBML 가져오기가 이런 관계를 만든다 — 예외가 아니라 정상 경로다.
     const e = buildEdges(model())[0]!
     expect(e.sourceHandle).toBe('l')
     expect(e.targetHandle).toBe('r')

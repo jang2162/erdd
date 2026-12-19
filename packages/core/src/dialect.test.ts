@@ -55,7 +55,7 @@ describe('resolveColumnType', () => {
   })
 })
 
-/** 왕복이 깨지는 조합. 설계 문서 §2의 표와 1:1 대응한다. */
+/** 왕복이 깨지는 조합 전부. 여기 없는 조합은 왕복해야 한다. */
 const ROUND_TRIP_LOSSES: Array<{
   kind: LogicalTypeKind
   dialect: Dialect
@@ -73,7 +73,7 @@ const SAMPLE: Record<LogicalTypeKind, LogicalType> = {
   VARCHAR: { kind: 'VARCHAR', length: 100 },
   DECIMAL: { kind: 'DECIMAL', precision: 12, scale: 3 },
   TEXT: { kind: 'TEXT' },
-  // 정수 3종은 `unsigned` 가 **필수**다 — 이 리터럴이 타입 검사에 걸려야 정상이다(설계 §4.3).
+  // 정수 3종은 `unsigned` 가 **필수**다 — 이 리터럴이 타입 검사에 걸려야 정상이다.
   SMALLINT: { kind: 'SMALLINT', unsigned: false },
   INT: { kind: 'INT', unsigned: false },
   BIGINT: { kind: 'BIGINT', unsigned: false },
@@ -191,7 +191,7 @@ describe('fromDialectType', () => {
 })
 
 /**
- * 부호 없음(설계 §4.4~4.5)과 정수 표시폭(§9 ①).
+ * 부호 없음과 정수 표시폭.
  *
  * ⚠️ `splitSqlType` 은 **접미를 이름에서 떼어내야** 방언별 전용 분기가 계속 맞는다 —
  * `tinyint unsigned` 의 이름이 `TINYINT UNSIGNED` 로 남으면 `fromMysql` 의 `TINYINT` 분기를
@@ -216,7 +216,7 @@ describe('fromDialectType — 부호 없음 접미', () => {
       dropped: false,
     })
   })
-  it('네 방언 모두 같게 읽는다 — 읽는 시점의 방언으로 모델 값을 깎지 않는다(§4.6)', () => {
+  it('네 방언 모두 같게 읽는다 — 읽는 시점의 방언으로 모델 값을 깎지 않는다', () => {
     for (const d of DIALECTS) {
       expect(from('INT UNSIGNED', d)).toEqual({ canonical: 'INT UNSIGNED', dropped: false })
     }
@@ -235,7 +235,7 @@ describe('fromDialectType — 부호 없음 접미', () => {
     })
     expect(from('double unsigned', 'mysql')).toEqual({ canonical: 'DOUBLE', dropped: true })
   })
-  it('ZEROFILL 은 삼키고 버린다 — UNSIGNED 를 함의하지 않는다(§10.5)', () => {
+  it('ZEROFILL 은 삼키고 버린다 — UNSIGNED 를 함의하지 않는다', () => {
     expect(from('int zerofill', 'mysql')).toEqual({ canonical: 'INT', dropped: false })
     expect(from('int unsigned zerofill', 'mysql')).toEqual({
       canonical: 'INT UNSIGNED',
@@ -253,7 +253,7 @@ describe('fromDialectType — 부호 없음 접미', () => {
   })
 })
 
-/** MySQL 5.7 의 `mysqldump`·`SHOW CREATE TABLE` 이 내는 표준 모양(설계 §9 ①·§3.4 가). */
+/** MySQL 5.7 의 `mysqldump`·`SHOW CREATE TABLE` 이 내는 표준 모양. */
 describe('fromDialectType — 정수 표시폭', () => {
   const canon = (t: string, d: Dialect) => {
     const r = fromDialectType(t, d)
@@ -283,7 +283,7 @@ describe('toDialectType — 부호 없음', () => {
     if (!p.ok) throw new Error('parse fail')
     return toDialectType(p.type, d)
   }
-  it('mysql 만 접미를 낸다 — 나머지는 기본 타입이고 CHECK 가 의미를 나른다(§4.5)', () => {
+  it('mysql 만 접미를 낸다 — 나머지는 기본 타입이고 CHECK 가 의미를 나른다', () => {
     expect(conv2('INT UNSIGNED', 'mysql')).toBe('INT UNSIGNED')
     expect(conv2('BIGINT UNSIGNED', 'mysql')).toBe('BIGINT UNSIGNED')
     expect(conv2('SMALLINT UNSIGNED', 'mysql')).toBe('SMALLINT UNSIGNED')
@@ -293,7 +293,7 @@ describe('toDialectType — 부호 없음', () => {
   })
 })
 
-describe('resolveColumnType — 부호 없음 상한 경고(§4.5 표)', () => {
+describe('resolveColumnType — 부호 없음 상한 경고', () => {
   const warn = (t: string, d: Dialect) => resolveColumnType(t, d).warning
   it('mysql 은 경고가 없다', () => {
     for (const t of ['SMALLINT UNSIGNED', 'INT UNSIGNED', 'BIGINT UNSIGNED']) {

@@ -116,8 +116,8 @@ describe('push', () => {
   })
 
   /**
-   * 🔥 충돌 리포트의 경로도 물리명에서 **재조립**하고 있었다(file-merge.ts의 pathOf) —
-   * validate 좌표와 같은 결함이 형제 경로에 남아 있던 것이다. 노출은 오히려 이쪽이 크다:
+   * 🔥 충돌 리포트의 경로(file-merge.ts의 pathOf)도 물리명에서 **재조립하지 마라** —
+   * validate 좌표와 같은 이유다. 노출은 오히려 이쪽이 크다:
    * 충돌은 사용자가 파일을 편집한 직후에만 나고, 개명은 그 편집의 흔한 형태이며,
    * renderConflicts는 그 경로를 그룹 헤더로 찍고 "pull 뒤 다시 정리해 push하세요"로 끝난다 —
    * 열라고 지시받은 파일이 없는 파일이 된다.
@@ -526,7 +526,7 @@ describe('push', () => {
       (await readFile(path, 'utf8')).replace('logicalName: 회원명', 'logicalName: 회원 이름'),
     )
 
-    // "-fix column"처럼 하이픈으로 시작하는 요약 — shortFlagValue가 예전처럼 단일 대시까지
+    // "-fix column"처럼 하이픈으로 시작하는 요약 — shortFlagValue가 단일 대시까지
     // 거절하면 여기서 undefined가 나와 아래 summary 단언이 자동 요약과 어긋나 실패한다.
     const argv = ['push', '-m', '-fix column', '--json']
     const message = messageFrom(argv)
@@ -1112,8 +1112,8 @@ describe('push', () => {
   })
 
   it('CONFLICT 재계산 뒤 삭제 확인에서 취소해도 첫 시도가 기록한 id는 남는다', async () => {
-    // 설계 §2.4의 전단("취소했는데 파일이 바뀌면 안 된다")과 후단("실패해도 지우지 않는다")이
-    // 재시도 경로에서 부딪히는 자리다. 코드는 후단을 택했다 — 되돌리는 순간 다음 push가
+    // 두 계약, "취소했는데 파일이 바뀌면 안 된다"와 "실패해도 지우지 않는다"가
+    // 재시도 경로에서 부딪히는 자리다. 코드는 뒤엣것을 택했다 — 되돌리는 순간 다음 push가
     // 새 id를 발급해 사본 문제가 부활한다. 그 선택을 고정한다.
     const original = fullModel()
     await seed(original)

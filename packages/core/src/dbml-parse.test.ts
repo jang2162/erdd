@@ -222,7 +222,7 @@ TableGroup "회원" {
   })
 
   // 다른 문자열 설정(note·name)은 전부 unquote 를 타는데 색만 빠져, 따옴표로 감싼 색을
-  // 쓴 남의 파일에서 `"#abcdef"` 가 그대로 모델에 들어가 캔버스 색이 깨졌다(리뷰 m-3).
+  // 쓴 남의 파일에서 `"#abcdef"` 가 그대로 모델에 들어가 캔버스 색이 깨졌다.
   it('따옴표로 감싼 color·headercolor 의 따옴표를 벗긴다', () => {
     const p = parseDbml(
       'Table "MBR" [headercolor: "#123456"] {\n  "A" int\n}\n' +

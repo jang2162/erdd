@@ -654,7 +654,7 @@ describe.skipIf(!url)('promotion', () => {
       inserted: number
       skipped: Array<{ entityId: string; reason: string }>
     }
-    // 승인자의 의사는 승인이었으므로 resolved다(§3.1). 실제 승격은 0건이다.
+    // 승인자의 의사는 승인이었으므로 resolved다. 실제 승격은 0건이다.
     expect(data.status).toBe('resolved')
     expect(data.inserted).toBe(0)
     expect(data.skipped).toEqual([{ entityId: wordId, reason: 'missing' }])

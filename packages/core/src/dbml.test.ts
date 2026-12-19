@@ -129,9 +129,9 @@ describe('generateDbml', () => {
     expect(out).toContain("note: '''회원 - it's\n두 줄'''")
   })
 
-  // 트리플 쿼트 경로가 백슬래시를 이스케이프하지 않아 (a) 설명이 백슬래시로 끝나면 닫는
+  // 트리플 쿼트 경로가 백슬래시를 이스케이프하지 않으면 (a) 설명이 백슬래시로 끝나면 닫는
   // 따옴표를 렉서가 못 보고 테이블이 통째로 사라지고, (b) 리터럴 백슬래시+글자가 제어문자로
-  // 변조됐다(리뷰 M-2). 한 줄 경로는 처음부터 이스케이프하고 있었다 — 비대칭이었다.
+  // 변조된다. 한 줄 경로와 같은 이스케이프를 해야 한다.
   describe('여러 줄 설명의 백슬래시', () => {
     const withComment = (comment: string) => {
       const m = baseModel()
@@ -172,7 +172,7 @@ describe('generateDbml', () => {
     it('NULL', () => expect(withDefault('NULL')).toContain('default: null'))
     it('표현식은 백틱', () => expect(withDefault('now()')).toContain('default: `now()`'))
     // 양끝이 작은따옴표라는 이유로 표현식을 문자열 리터럴로 오탐하면 의미가 바뀐다 —
-    // 'a' || 'b'(문자열 연결)가 "a' || 'b"라는 글자 하나로 왕복했다(리뷰 m-2).
+    // 'a' || 'b'(문자열 연결)가 "a' || 'b"라는 글자 하나로 왕복한다.
     it('양끝이 따옴표인 표현식을 리터럴로 오탐하지 않는다', () => {
       expect(withDefault("'a' || 'b'")).toContain("default: `'a' || 'b'`")
     })
@@ -230,7 +230,7 @@ describe('generateDbml', () => {
     expect(generateDbml(m, 'postgresql')).not.toContain('"MBR_NM" varchar(100) [increment')
   })
 
-  // 리뷰 M-3 의 실전형 재현을 왕복으로 잠근다 — 값에 따옴표·중괄호·JSON 문자열이 들어도
+  // 실전형 입력을 왕복으로 잠근다 — 값에 따옴표·중괄호·JSON 문자열이 들어도
   // 커스텀이 전부 유실되고 JSON 원문이 설명으로 새던 자리다.
   it('값에 중괄호·따옴표가 든 커스텀도 설명과 함께 왕복한다', () => {
     const m = baseModel()
@@ -476,7 +476,7 @@ describe('논리명 템플릿', () => {
     expect(out).toContain("note: 'SALES_회원 - 서비스 가입 회원'")
   })
 
-  // ⚠️ 생략 판정도 조합끼리다(설계 D5) — DDL 과 같은 성질이 note 에도 있다.
+  // ⚠️ 생략 판정도 조합끼리다 — DDL 과 같은 성질이 note 에도 있다.
   it('note 생략 판정이 조합끼리 비교된다', () => {
     const x = m()
     x.tables['t2'] = { ...x.tables['t2']!, logicalName: 'ORD', physicalName: 'ORD', comment: null }
@@ -488,8 +488,8 @@ describe('논리명 템플릿', () => {
       both('{그룹명}_{물리명}', '{그룹명}_{논리명}'),
     )
     expect(out).toContain('Table "SALES_ORD"')
-    // ⚠️ `not.toContain("note: 'SALES_ORD'")` 만으로는 구분이 안 된다 — 고치기 전에는 note 가
-    // 부분('ORD')이라 그 단언이 그냥 통과한다. 그 테이블의 설정 목록에 note 가 **아예 없어야** 한다.
+    // ⚠️ `not.toContain("note: 'SALES_ORD'")` 만으로는 구분이 안 된다 — note 에
+    // 부분('ORD')이 실려도 그 단언이 그냥 통과한다. 그 테이블의 설정 목록에 note 가 **아예 없어야** 한다.
     const settings = /Table "SALES_ORD" \[([^\]]*)\]/.exec(out)?.[1] ?? ''
     expect(settings).not.toContain('note:')
   })
@@ -509,7 +509,7 @@ describe('머릿말 메타', () => {
   }
   const tpl = (t: string): NamingRules => ({ ...DEFAULT_NAMING_RULES, tablePhysicalTemplate: t })
 
-  /** 그룹을 뗀 모델. D4 의 좁아진 보장(「그룹도 템플릿도 안 쓰는 프로젝트」)을 재는 자다. */
+  /** 그룹을 뗀 모델. 「산출물이 한 글자도 안 바뀐다」는 보장의 범위(「그룹도 템플릿도 안 쓰는 프로젝트」)을 재는 자다. */
   function ungrouped(): ProjectModel {
     const x = m()
     x.tables['t1'] = { ...x.tables['t1']!, groupId: null }
@@ -528,7 +528,7 @@ describe('머릿말 메타', () => {
     expect(out.split('\n')[0]!.startsWith('// erdd:v2 ')).toBe(true)
   })
 
-  // ⚠️ 머릿말은 Project 블록보다 **앞**이어야 파싱이 줍는다(설계 3.4).
+  // ⚠️ 머릿말은 Project 블록보다 **앞**이어야 파싱이 줍는다.
   it('머릿말이 Project 블록보다 앞에 온다', () => {
     const out = generateDbmlRaw(
       m(),
@@ -541,7 +541,7 @@ describe('머릿말 메타', () => {
     expect(parseNameMeta(out)).not.toBeNull()
   })
 
-  // ⚠️ 설계 D4(좁아짐) — 그룹도 템플릿도 없어야 기존 산출물 무변경이 보장된다.
+  // ⚠️ 그룹도 템플릿도 없어야 기존 산출물 무변경이 보장된다.
   it('그룹도 템플릿도 없으면 머릿말이 없다', () => {
     expect(
       parseNameMeta(

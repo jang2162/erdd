@@ -264,7 +264,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
  * 멤버에게 보여 주면 누를 때마다 403이 나는 폼이 된다.
  *
  * 여기 목록은 **이 조직의 초대만**이다(`orgId`가 이 조직). 관리자 초대(`orgId`가 null)는
- * 다른 묶음이고 관리자 화면에서만 보인다(설계 §3.2).
+ * 다른 묶음이고 관리자 화면에서만 보인다(auth-links.md 「초대 취소·조회 경로가 둘인 것은 …」).
  */
 function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: boolean }) {
   const trpc = useTRPC()

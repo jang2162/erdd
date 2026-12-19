@@ -231,7 +231,7 @@ describe('useEditorShortcuts', () => {
     expect(e.defaultPrevented).toBe(false)
   })
 
-  // ⚠️ 설계 §3.7 (b): 다이얼로그가 열려 있으면 단축키는 전부 브라우저 기본 동작에 넘긴다.
+  // ⚠️ 다이얼로그가 열려 있으면 단축키는 전부 브라우저 기본 동작에 넘긴다.
   // project.tsx는 Canvas와 다이얼로그 8개를 상시 마운트하고 Radix Dialog는 임의 keydown을
   // 막지 않으므로, 이 가드가 없으면 아래 두 사고가 실제로 난다.
   it('다이얼로그가 열려 있으면 Cmd+C가 클립보드를 건드리지 않는다', async () => {
@@ -258,9 +258,9 @@ describe('useEditorShortcuts', () => {
   })
 
   /*
-   * 다중 삭제는 진입점이 몇 개든 확인을 거친다(사이드바 설계 §7) — 단축키도 예외가 아니다.
+   * 다중 삭제는 진입점이 몇 개든 확인을 거친다 — 단축키도 예외가 아니다.
    * 실시간으로 남의 화면에도 즉시 반영되는 파괴적 동작이고, 잘못 선택한 채 누르는 것이 다중
-   * 선택에서 훨씬 쉽다. 확인 뒤에는 §3.6대로 **Revision 1건 · undo 1회**여야 한다.
+   * 선택에서 훨씬 쉽다. 확인 뒤에는 **Revision 1건 · undo 1회**여야 한다.
    */
   it('테이블 2개를 선택하고 Delete하면 바로 지우지 않고 확인을 요구한다', async () => {
     const calls: unknown[] = []
@@ -434,7 +434,7 @@ describe('useEditorShortcuts', () => {
     expect(useEditorStore.getState().selectedRelationshipId).toBeNull()
   })
 
-  // ⚠️ 설계 D2의 급소. 자식 FK 컬럼을 함께 지우는 함수로 바꾸면 이 케이스가 빨개진다.
+  // ⚠️ 자식 FK 컬럼을 함께 지우는 함수로 바꾸면 이 케이스가 빨개진다.
   it('관계를 지워도 자식 FK 컬럼은 남는다', async () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     useEditorStore.getState().selectRelationship('r1')
@@ -470,13 +470,13 @@ describe('useEditorShortcuts', () => {
     await waitFor(() => expect(useEditorStore.getState().model.notes['n1']).toBeUndefined())
     expect(writeText).toHaveBeenCalled()
     expect(countModelMutate(fetchMock)).toBe(1)
-    // 한 뮤테이션이면 실행 취소도 한 번이다(테이블 잘라내기와 같은 계약, 설계 3.5).
+    // 한 뮤테이션이면 실행 취소도 한 번이다(테이블 잘라내기와 같은 계약).
     expect(useEditorStore.getState().undoStack).toHaveLength(1)
   })
 
   /*
    * 삭제 summary 는 Revision 이력에 그대로 보이는 **사용자 대면 값**이고, 우측 패널 버튼과 같아야
-   * 한다는 것이 D2 의 일부다(`note-panel.tsx`·`relationship-panel.tsx`가 같은 문자열을 쓴다).
+   * 한다는 것이 같은 계약의 일부다(`note-panel.tsx`·`relationship-panel.tsx`가 같은 문자열을 쓴다).
    * 서버 입력을 직접 들여다봐야 관측된다 — 모델 결과만 보면 문자열을 바꿔도 초록이다.
    */
   it('메모·관계 삭제 summary 가 패널 버튼과 같다', async () => {

@@ -38,7 +38,7 @@ function entityLabel(
 /**
  * 헤더의 "모델 검사": 명명 규칙 위반·경고를 종류별로 모아 보고, 클릭 시 해당 엔티티로 이동한다.
  *
- * 열림 상태는 제어형이다 — 트리거(건수 배지 포함)는 `header-tools.tsx`가 렌더한다(설계 D5).
+ * 열림 상태는 제어형이다 — 트리거(건수 배지 포함)는 `header-tools.tsx`가 렌더한다.
  */
 export function NamingCheck({
   projectId: _projectId,

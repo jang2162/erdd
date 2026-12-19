@@ -485,7 +485,7 @@ describe('DictPanel 용어 전파', () => {
     renderPanel()
     await openTermEdit()
     // 용어에 도메인을 지정하면 사용처 컬럼(도메인 없음 → dom1)이 전파 대상이 된다.
-    // 설계 §5.2 — 「(선택)」 표기를 제거했다. 필수가 아니므로 별표 없이 정확히 "도메인"이다.
+    // 선택 항목에는 아무 표기도 붙지 않는다 — 별표도 「(선택)」도 없이 정확히 "도메인"이다.
     await userEvent.selectOptions(screen.getByLabelText('도메인'), 'dom1')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
 
@@ -582,7 +582,6 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    // 실측: 탭 제목이 "미등록 단어"에서 "미등록 항목"으로 바뀌었다.
     await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
     await userEvent.click(screen.getByRole('button', { name: /물리명 → 논리명/ }))
     const input = screen.getByLabelText('GRD 논리명')
@@ -654,8 +653,7 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     expect(screen.getByRole('button', { name: /논리명 → 약어 \(\d+\)/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /물리명 → 논리명 \(\d+\)/ })).toBeInTheDocument()
   })
-  // ⚠️ 설계 §4 가 요구한 세 번째 dict-panel 테스트. 계획서가 옮겨 담지 않아 통째로 빠져 있었다.
-  // 정방향은 rules 가 결과에 영향을 주지 않아 관측 차이가 0이지만, 역방향은 restoreLogicalName 이
+  // ⚠️ 정방향은 rules 가 결과에 영향을 주지 않아 관측 차이가 0이지만, 역방향은 restoreLogicalName 이
   // rules.separator 로 분기하므로 store 규칙이 필수다 — 실측: 'MBRXXX' 가 '_' 규칙에서는 통째로
   // 미등록 약어가 되고 '' 규칙에서는 'MBR' 이 떼여 'XXX' 만 남는다.
   it('통합 섹션이 store 명명 규칙을 받는다', async () => {
@@ -739,7 +737,7 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
 
 describe('DictPanel 사용처 계산의 명명 규칙', () => {
   /**
-   * ⚠️ `wordUsage` 에 `DEFAULT_NAMING_RULES` 를 하드코딩해도 아무것도 빨개지지 않았다(리뷰 실측).
+   * ⚠️ `wordUsage` 에 `DEFAULT_NAMING_RULES` 를 하드코딩해도 아무것도 빨개지지 않는다(실측).
    * 사용처는 **store 규칙**으로 분해해야 한다.
    *
    * 픽스처가 두 규칙에서 실제로 갈리는 것을 `dict-edits.test.ts` 의

@@ -22,10 +22,10 @@ const SELF_USER_ID = '018f6b0e-0000-7000-8000-0000000000cc'
 
 /*
  * `nodesDraggable`/`nodesConnectable`은 실제 렌더된 노드 클래스·핸들 DOM으로 관찰할 수 있다
- * (nodesConnectable은 TableNode/GhostNode가 isConnectable prop을 <Handle>에 전달하도록 고친
- * 뒤부터 — 이전에는 그 배선이 없어 핸들이 canEdit과 무관하게 항상 연결 가능했다. 아래
+ * (nodesConnectable은 TableNode/GhostNode가 isConnectable prop을 <Handle>에 전달하기 때문이다 —
+ * 그 배선이 끊기면 핸들이 canEdit과 무관하게 항상 연결 가능하다. 아래
  * '핸들 수준 연결 가능 여부' 단언 참조).
- * 삭제는 더 이상 React Flow의 `deleteKeyCode`가 아니라 useEditorShortcuts가 전담한다 —
+ * 삭제는 React Flow의 `deleteKeyCode`가 아니라 useEditorShortcuts가 전담한다 —
  * 그래서 `deleteKeyCode`는 권한과 무관하게 항상 null이고, "권한이 있으면 실제로 지워진다 /
  * 없으면 안 지워진다"는 Backspace를 눌러 모델·DOM 결과로 확인한다.
  * 그와 별개로 Canvas가 ReactFlow에 실제로 넘기는 리터럴 props도 캡처해 직접 단언한다
@@ -173,7 +173,7 @@ describe('Canvas — 읽기 전용 잠금', () => {
     expect(node.className).not.toMatch(/(^|\s)nopan(\s|$)/)
 
     // 그룹(색상 영역) 노드는 buildGroupNodes가 draggable:true를 명시하므로 nodesDraggable=false여도
-    // React Flow가 그 값을 그대로 존중해 계속 드래그 가능해지는 결함이 있었다(NodeWrapper의
+    // React Flow가 그 값을 그대로 존중해 계속 드래그 가능해진다(NodeWrapper의
     // isDraggable = node.draggable || (nodesDraggable && node.draggable === undefined) —
     // 노드가 draggable을 명시하면 캔버스 전역 nodesDraggable을 무시한다). 그룹 노드에도
     // draggable/nopan 클래스가 없어야 한다.
@@ -237,7 +237,7 @@ describe('Canvas — 읽기 전용 잠금', () => {
 
     // 대조군: 편집 권한이 있으면 핸들도 실제로 연결 가능 상태(class="connectable")로 렌더된다.
     // 대상은 **연결용 중앙 핸들('l'/'r')뿐이다.** 컬럼 앵커 핸들('l:c:…' 등)은 관계선이 붙는
-    // 자리를 표시하기만 하고 연결 대상이 아니어서(설계 D-3) 권한과 무관하게 connectable 이
+    // 자리를 표시하기만 하고 연결 대상이 아니어서 권한과 무관하게 connectable 이
     // 아니다 — 전부를 훑으면 그 설계를 위반해야만 통과하는 테스트가 된다.
     const handles = node.querySelectorAll(
       '.react-flow__handle[data-handleid="l"], .react-flow__handle[data-handleid="r"]',
@@ -367,10 +367,10 @@ describe('Canvas — store ↔ ReactFlow 선택 동기화', () => {
    * `store.test.ts`의 「selectTables([])는 테이블만 비우고 메모·관계·그룹 선택은 건드리지 않는다」
    * 한 건이다.
    *
-   * 캔버스 쪽에서 "순서가 뒤집혀도 옳다"를 따로 잠그려던 테스트가 있었으나 **아무것도 붙잡지
-   * 못해 지웠다.** `selectNote`가 이미 `selectedTableIds`를 비우므로, 뒤늦게 도착한 해제 델타는
+   * 캔버스 쪽에서 "순서가 뒤집혀도 옳다"를 따로 잠그는 테스트는 두지 않는다 — **아무것도 붙잡지
+   * 못한다.** `selectNote`가 이미 `selectedTableIds`를 비우므로, 뒤늦게 도착한 해제 델타는
    * 바꿀 것이 없어 루프 가드에 걸리고 `selectTables`를 **한 번도 부르지 않는다**(호출 횟수 0으로
-   * 계측). 두 단언이 `selectNote` 하나만으로 이미 참이라 어떤 회귀에도 반응하지 않았다.
+   * 계측). 두 단언이 `selectNote` 하나만으로 이미 참이라 어떤 회귀에도 반응하지 않는다.
    */
   it('메모를 클릭하면 테이블 선택만 풀리고 메모 선택은 남는다', async () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
@@ -389,7 +389,7 @@ describe('Canvas — store ↔ ReactFlow 선택 동기화', () => {
 })
 
 /**
- * 캔버스 → 사이드바 드롭(설계 5.4). 드래그 소스만 다르고 "좌표 → 드롭 타깃" 판정과 그룹 이동
+ * 캔버스 → 사이드바 드롭. 드래그 소스만 다르고 "좌표 → 드롭 타깃" 판정과 그룹 이동
  * 규칙은 사이드바와 같은 함수(`dropTargetAt`·`applyGroupMove`)로 수렴한다.
  *
  * ⚠️ **이 스위트는 `onNodeDrag*` 콜백을 직접 부른다.** jsdom에는 레이아웃이 없어 실제 포인터
@@ -507,7 +507,7 @@ describe('Canvas — 사이드바 그룹으로 드롭', () => {
     // 새 x = 1000 + W + GAP 60 · dy = 500 - 0 = 500.
     const x = 1000 + estimateTableSize(withGroupB(), 't3').width + 60
     expect(useEditorStore.getState().model.tables['t2']?.position).toEqual({ x, y: 500 })
-    // 그룹 뷰 전용 좌표는 새 그룹에서 의미가 없다(설계 6.1).
+    // 그룹 뷰 전용 좌표는 새 그룹에서 의미가 없다.
     expect(useEditorStore.getState().model.tables['t2']?.groupPosition).toBeNull()
 
     // 그룹 배정·groupPosition 초기화·좌표 재배치가 한 producer라 Revision도 undo도 한 건이다.
@@ -536,7 +536,7 @@ describe('Canvas — 사이드바 그룹으로 드롭', () => {
 
   it('드롭 타깃 위에 있는 동안에는 autoPanOnNodeDrag를 끈다', async () => {
     // 기본값이 true라, 사이드바 쪽 가장자리에 커서를 대고 있으면 캔버스가 계속 팬되어
-    // 다른 노드들이 화면 밖으로 밀려난다(설계 5.4).
+    // 다른 노드들이 화면 밖으로 밀려난다.
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderCanvas()
@@ -585,7 +585,7 @@ describe('Canvas — 사이드바 그룹으로 드롭', () => {
     expect(useDragStore.getState().over).toEqual({ groupId: 'g1' })
 
     // 대조군: 그룹 노드 드래그는 같은 좌표에서도 드롭 타깃을 세우지 않는다 —
-    // 그것은 "그룹 통째 이동"이라는 다른 조작이다(설계 5.4).
+    // 그것은 "그룹 통째 이동"이라는 다른 조작이다.
     act(() => {
       useDragStore.getState().end()
     })
@@ -723,7 +723,7 @@ describe('Canvas — 사이드바 그룹으로 드롭', () => {
 
   it('드롭 타깃이 그대로면 캔버스를 다시 그리지 않는다', () => {
     // 캔버스는 autoPanOnNodeDrag 때문에 드래그 store의 `over`를 구독한다. 타깃이 **바뀔 때만**
-    // 리렌더돼야 커서 움직임마다 캔버스 전체가 다시 그려지는 것(설계 5.2)을 피한다.
+    // 리렌더돼야 커서 움직임마다 캔버스 전체가 다시 그려지는 것을 피한다.
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderCanvas()
@@ -891,12 +891,12 @@ describe('Canvas — 컬럼 클릭 선택', () => {
 
 describe('Canvas — 앵커가 바뀌면 updateNodeInternals를 건다', () => {
   /*
-   * 설계 5.5 의 배선. 앵커 핸들은 모델에 따라 붙고 떨어지는데 React Flow 는 그 변화를 **자동으로
+   * 앵커 배선. 앵커 핸들은 모델에 따라 붙고 떨어지는데 React Flow 는 그 변화를 **자동으로
    * 반영하지 않는다** — `parseHandles` 는 `measured` 가 있으면(우리는 `keepMeasured` 로 항상
    * 보존한다) 이전 `handleBounds` 를 그대로 물려주고, `updateNodeInternals` 는
    * `dimensionChanged || !handleBounds || force` 일 때만 다시 잰다. 그래서 Canvas 가 명시적으로
    * 불러야 하고, 그 호출은 DOM 에 흔적을 남기지 않으므로 이 스파이 없이는 배선이 통째로 사라져도
-   * 아무 테스트가 빨개지지 않는다(실제로 리뷰 전까지 0건이었다).
+   * 아무 테스트가 빨개지지 않는다.
    */
   function loadAndRender(model: ProjectModel) {
     useEditorStore.getState().setLoaded(model, 1, PROJECT_ID)
@@ -963,7 +963,7 @@ describe('Canvas — 앵커가 바뀌면 updateNodeInternals를 건다', () => {
   })
 
   it('앵커도 컬럼 순서도 그대로면 아예 부르지 않는다', () => {
-    // 설계 5.5 의 성능 요건 — 매 렌더 전부 부르면 그때마다 DOM 을 다시 재는 비용이 붙는다.
+    // 성능 요건 — 매 렌더 전부 부르면 그때마다 DOM 을 다시 재는 비용이 붙는다.
     // 모델 객체는 새것이라 memo·effect 는 실제로 다시 도는데, 서명이 같아 호출이 없어야 한다.
     loadAndRender(buildSampleModel())
 
@@ -976,7 +976,7 @@ describe('Canvas — 앵커가 바뀌면 updateNodeInternals를 건다', () => {
 })
 
 /*
- * B-2: 이름 템플릿 설계 D3 의 약속 — **캔버스 노드는 저장된 부분 이름을 그대로 보인다.**
+ * **캔버스 노드는 저장된 부분 이름을 그대로 보인다.**
  * 조합된 최종 이름은 산출물(DDL·DBML·Excel)과 편집 패널 미리보기만 쓴다.
  *
  * 여기는 실제 `Canvas` 를 그리므로 store → buildNodes → TableNode 배선 전체를 지난다 —

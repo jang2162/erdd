@@ -11,7 +11,7 @@ import { LOCAL_PROJECT_ID } from '../config.js'
  * 404 를 낸다(게시 전 실측으로 확인된 사고다).
  *
  * 순서는 **저장소 우선**이다. 설치본을 먼저 보면 gitignore 된 `packages/cli/web/` 잔재가
- * 최신 `apps/web/dist` 빌드를 계속 가린다(리뷰에서 표식 파일로 재현됐다).
+ * 최신 `apps/web/dist` 빌드를 계속 가린다.
  */
 
 const dirs: string[] = []

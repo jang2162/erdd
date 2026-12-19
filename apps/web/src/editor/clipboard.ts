@@ -187,7 +187,7 @@ export function parseClipboard(text: string): ClipboardPayload | null {
 /**
  * used와 충돌하지 않는 이름을 만든다. 충돌이 없으면 base 그대로.
  * 「주문」→「주문_사본」→「주문_사본2」, 「ORD」→「ORD_COPY」→「ORD_COPY2」.
- * ⚠️ 물리명 길이 제한을 넘길 수 있다 — 자르지 않는다(too-long 경고가 잡는다, 설계 §3.5).
+ * ⚠️ 물리명 길이 제한을 넘길 수 있다 — 자르지 않는다(too-long 경고가 잡는다).
  */
 export function uniqueName(base: string, used: Set<string>, suffix: string): string {
   if (!used.has(base)) return base

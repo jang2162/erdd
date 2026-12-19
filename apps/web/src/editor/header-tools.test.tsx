@@ -94,7 +94,7 @@ describe('HeaderTools — 트리거와 다이얼로그의 배선', () => {
   }
 
   /**
-   * 설계 D5 의 실질은 "둘이 동시에 열리지 않는다"가 아니라 **트리거 렌더 책임의 단일화**다.
+   * 여기서 지키는 것은 "둘이 동시에 열리지 않는다"가 아니라 **트리거 렌더 책임의 단일화**다.
    * 전자는 행위 테스트로 못 잠근다 — Radix 모달이 서로를 닫으므로 "동시에 열린 상태"는 UI 로
    * 관측 자체가 불가능하고, 단일 상태를 다이얼로그별 개별 상태로 되돌려도 전부 통과한다(실측).
    * 대신 **잠글 수 있는 각도**가 이것이다: 다이얼로그가 닫혀 있으면 화면에 아무 버튼도 없어야 한다.
@@ -102,7 +102,7 @@ describe('HeaderTools — 트리거와 다이얼로그의 배선', () => {
    */
   // VersionDialog는 useIsLocal(→ useMe)을 쓰므로 RequireAuth 안에서 렌더해야 한다. RequireAuth의
   // auth.me 가 pending인 「불러오는 중…」 상태에서는 버튼이 0개인 것이 당연해 그 시점을 단언하면
-  // 이 케이스가 이빨을 잃는다(리뷰 I-2) — 실제로 로드된 뒤를 기다려야 한다.
+  // 이 케이스가 이빨을 잃는다 — 실제로 로드된 뒤를 기다려야 한다.
   it('VersionDialog 은 닫혀 있으면 자체 트리거를 렌더하지 않는다', async () => {
     mockTrpcFetch({
       'auth.me': () => ({
@@ -123,7 +123,7 @@ describe('HeaderTools — 트리거와 다이얼로그의 배선', () => {
   })
 
   // 나머지는 useIsLocal 을 쓰지 않아 RequireAuth 도 auth.me 목도 필요 없다 — 걸어 두면
-  // "이 컴포넌트도 인증이 필요하다"는 잘못된 신호가 된다(리뷰 M-4).
+  // "이 컴포넌트도 인증이 필요하다"는 잘못된 신호가 된다.
   const CLOSED: { name: string; render: () => ReactNode }[] = [
     {
       name: 'DomainPanel',
@@ -210,7 +210,7 @@ describe('HeaderTools — 모델 검사 배지와 파일 메뉴의 권한', () =
   })
 
   // ddl-import-dialog.test.tsx 의 「편집 권한이 없으면 진입점이 없다」가 여기로 왔다 —
-  // canEdit 가드가 컴포넌트에서 메뉴 항목으로 옮겨졌기 때문이다(설계 3.3).
+  // canEdit 가드가 컴포넌트에서 메뉴 항목으로 옮겨졌기 때문이다.
   it('읽기 전용이면 「파일」에 가져오기가 없고 내보내기는 있다', async () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID) // grantEditPermission 을 부르지 않는다
     renderTools()

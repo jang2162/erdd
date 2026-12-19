@@ -130,9 +130,9 @@ function columnLine(model: ProjectModel, col: Column, dialect: Dialect): string 
     const list = r.checkValues.map((v) => `'${esc(v)}'`).join(', ')
     parts.push(`CHECK (${quoteIdentifier(col.physicalName, dialect)} IN (${list}))`)
   }
-  // mysql 밖에는 부호 없음 타입이 없으므로 「음수가 될 수 없다」를 CHECK 로 나른다(설계 §4.5).
+  // mysql 밖에는 부호 없음 타입이 없으므로 「음수가 될 수 없다」를 CHECK 로 나른다.
   // ⚠️ 판정 기준은 **해석된 논리 타입**(`r.logicalType`)이다 — 컬럼 자신의 문자열을 보면
-  // 도메인을 지정한 컬럼이 조용히 빠진다(§3.4 다의 함정). 방언별 물리 타입 오버라이드가
+  // 도메인을 지정한 컬럼이 조용히 빠진다. 방언별 물리 타입 오버라이드가
   // 있어도 낸다 — 오버라이드는 저장 형태, CHECK 는 값이라 서로 배타적이지 않다.
   if (dialect !== 'mysql' && needsUnsignedCheck(r.logicalType)) {
     parts.push(`CHECK (${quoteIdentifier(col.physicalName, dialect)} >= 0)`)
@@ -157,12 +157,12 @@ function createTableBlock(
     )
   let block = `CREATE TABLE ${quoteIdentifier(tableName, dialect)} (\n${lines.join(',\n')}\n)`
   // ⚠️ **`COMMENT` 앞에 둔다.** 파서의 테이블 코멘트 추출이 꼬리에서 첫 `COMMENT` 키워드를
-  // 찾으므로 옵션이 앞이어야 그 스캔이 그대로 맞는다(설계 §5.4). 빈 문자열이면 한 글자도
+  // 찾으므로 옵션이 앞이어야 그 스캔이 그대로 맞는다. 빈 문자열이면 한 글자도
   // 붙이지 않는다 — 옵션을 안 쓰는 프로젝트의 산출물이 달라지면 안 된다.
   const opts = tableOptions?.[dialect].trim() ?? ''
   if (opts !== '') block += ` ${opts}`
   if (dialect === 'mysql') {
-    // 「논리명==물리명이면 생략」 판정은 **양쪽 다 최종 이름**으로 한다(설계 D5).
+    // 「논리명==물리명이면 생략」 판정은 **양쪽 다 최종 이름**으로 한다.
     const text = commentText(composeTableLogicalName(table, model, rules), tableName, table.comment)
     if (text !== null) block += ` COMMENT '${esc(text)}'`
   }
@@ -178,7 +178,7 @@ export function hasEmptyPhysicalName(
   table: Table,
   rules: NamingRules,
 ): boolean {
-  // ⚠️ 부분이 비어도 접두가 있으면 유효한 이름이다 — 조합 결과로 판정한다(설계 3.3).
+  // ⚠️ 부분이 비어도 접두가 있으면 유효한 이름이다 — 조합 결과로 판정한다.
   if (composeTablePhysicalName(table, model, rules).trim() === '') return true
   return tableColumns(model, table.id).some((c) => c.physicalName.trim() === '')
 }
@@ -200,7 +200,7 @@ export function exportableTables(
 /**
  * 경고 문구에 쓸 테이블 라벨. 물리명이 비어 있으면 논리명(없으면 id)으로 폴백한다 —
  * 그렇지 않으면 신규 테이블(물리명 '')의 경고가 ": ..." 형태로 이름 없이 뜬다.
- * ⚠️ 폴백도 **최종 이름**이다(설계 D5) — 화면에 없는 부분을 가리키면 안 된다.
+ * ⚠️ 폴백도 **최종 이름**이다 — 화면에 없는 부분을 가리키면 안 된다.
  */
 function warningLabel(t: Table, model: ProjectModel, rules: NamingRules): string {
   const name = composeTablePhysicalName(t, model, rules)
@@ -311,7 +311,7 @@ function commentStatements(
   const statements: string[] = []
   for (const table of tables) {
     const tableName = composeTablePhysicalName(table, model, rules)
-    // 「논리명==물리명이면 생략」 판정은 **양쪽 다 최종 이름**으로 한다(설계 D5).
+    // 「논리명==물리명이면 생략」 판정은 **양쪽 다 최종 이름**으로 한다.
     const tableText = commentText(
       composeTableLogicalName(table, model, rules),
       tableName,
@@ -360,7 +360,7 @@ function columnCommentStatement(
 /**
  * ⚠️ `tableOptions` 는 **옵셔널이라 빠뜨려도 조용히 동작한다.** 그래서 호출처 둘(웹
  * `export-dialog.tsx` · CLI `export.ts`)의 배선을 **각각** 잠그는 테스트가 따로 있다 —
- * core 테스트만으로는 절대 안 잡힌다(설계 §5.4·§8.2).
+ * core 테스트만으로는 절대 안 잡힌다.
  */
 export function generateDdl(
   model: ProjectModel,
@@ -406,8 +406,8 @@ export function ddlWarnings(
   }
   for (const t of inScope) {
     for (const c of tableColumns(model, t.id)) {
-      // ⚠️ **해석된 컬럼**을 본다 — 예전에는 `resolveColumnType(c.type, …)` 로 컬럼 자신의
-      // 문자열을 봐서 도메인을 지정한 컬럼의 경고가 통째로 빠졌다(설계 §3.4 다).
+      // ⚠️ **해석된 컬럼**을 본다 — `resolveColumnType(c.type, …)` 로 컬럼 자신의 문자열을
+      // 보면 도메인을 지정한 컬럼의 경고가 통째로 빠진다.
       // 방언별 물리 타입 오버라이드가 있으면 `resolveColumn` 이 경고를 내지 않는다 —
       // 사용자가 고른 물리 타입의 범위를 우리가 알 수 없으므로 그것이 맞다.
       const { warning } = resolveColumn(c, model, dialect)

@@ -40,7 +40,7 @@ import {
 
 /**
  * 계정을 만들지 않고 **초대 링크만** 만든다. 비밀번호 입력란이 없는 것이 이 화면의 성질이다
- * (설계 §3.1) — 이름도 비밀번호도 수락자가 초대 화면에서 정한다.
+ * — 이름도 비밀번호도 수락자가 초대 화면에서 정한다.
  */
 function InviteAccountDialog() {
   const trpc = useTRPC()
@@ -146,7 +146,7 @@ function InviteAccountDialog() {
 
 /**
  * 재설정 **링크만** 발급한다. 이 발급으로 비밀번호가 바뀌지 않고 세션도 죽지 않는다 —
- * 사용자가 링크를 열어 새 비밀번호를 정해야 바뀐다(설계 §5.4). 화면이 "재설정했다"고
+ * 사용자가 링크를 열어 새 비밀번호를 정해야 바뀐다. 화면이 "재설정했다"고
  * 말하면 거짓이고, 관리자는 링크 전달을 그만둔다.
  */
 function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
@@ -216,7 +216,7 @@ function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
 
 /**
  * 관리자 초대 목록 — `orgId`가 null인 초대만이다. 조직 초대(`invitation.listForOrg`)와는
- * 다른 묶음이고 권한 축도 다르다(설계 §3.2). 여기서 만든 초대를 취소할 자리가 이 화면뿐이다.
+ * 다른 묶음이고 권한 축도 다르다(auth-links.md 「초대 취소·조회 경로가 둘인 것은 …」). 여기서 만든 초대를 취소할 자리가 이 화면뿐이다.
  */
 function InvitationsSection() {
   const trpc = useTRPC()

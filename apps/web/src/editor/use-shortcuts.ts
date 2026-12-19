@@ -26,8 +26,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * 다이얼로그가 열려 있는가 — 그렇다면 단축키를 전부 브라우저 기본 동작에 넘긴다(설계 §3.7:
- * "편집 다이얼로그 안의 복사·붙여넣기는 브라우저 기본 동작이어야 한다").
+ * 다이얼로그가 열려 있는가 — 그렇다면 단축키를 전부 브라우저 기본 동작에 넘긴다.
+ * 편집 다이얼로그 안의 복사·붙여넣기는 브라우저 기본 동작이어야 한다(editor-state.md 「단축키」).
  *
  * `e.target`이 아니라 **문서 전체**를 본다. 다이얼로그가 떠 있어도 포커스는 닫기 버튼·
  * DialogContent 자신처럼 입력란이 아닌 곳에 있을 수 있고, 그때 Delete가 모달 뒤의 선택
@@ -71,19 +71,19 @@ function isInEditPanel(target: EventTarget | null): boolean {
 /**
  * 캔버스 단축키. document에 걸되 입력 중에는 아무것도 하지 않는다.
  * 붙여넣기는 paste 이벤트로 받는다 — navigator.clipboard.readText()는 권한 프롬프트를 띄우는
- * 브라우저가 있어 Cmd+V 경로에 쓸 수 없다(설계 §3.8).
+ * 브라우저가 있어 Cmd+V 경로에 쓸 수 없다.
  */
 export function useEditorShortcuts({ projectId }: { projectId: string }) {
   const mutate = useModelMutation(projectId)
   /*
    * Delete 키가 **테이블 2개 이상**을 겨눌 때 띄울 확인 대상. 빈 배열이면 다이얼로그가 없다.
    *
-   * 다중 삭제는 진입점이 몇 개든 확인을 거친다(사이드바 설계 §7) — undo로 되돌아가긴 하나
+   * 다중 삭제는 진입점이 몇 개든 확인을 거친다 — undo로 되돌아가긴 하나
    * 실시간으로 남의 화면에도 즉시 반영되는 파괴적 동작이고, 잘못 선택한 채 누르는 것이 다중
    * 선택에서 훨씬 쉽다. 툴바 버튼·일괄 패널과 **같은 BulkDeleteDialog**를 쓴다(나눠 보낼 때의 진행
    * 토스트가 그 안에 있으므로 이 경로에도 자동으로 따라온다).
    *
-   * 단일 선택은 기존 동작(즉시 삭제) 그대로다. 컬럼 삭제도 그대로다 — §7이 확인을 요구한 것은
+   * 단일 선택은 기존 동작(즉시 삭제) 그대로다. 컬럼 삭제도 그대로다 — 확인을 요구하는 것은
    * 테이블 일괄 삭제이고, 컬럼은 테이블 하나 안에서 일어나 되돌리기 범위가 눈에 보인다.
    *
    * 다이얼로그가 떠 있는 동안 단축키는 전부 멈춘다(아래 `isDialogOpen` 가드) — Delete를 연타해도
@@ -132,7 +132,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
           if (!canEdit) return
           e.preventDefault()
           const noteId = s.selectedNoteId
-          // 복사와 삭제를 한 mutation으로 — Revision 1건 · undo 1회(설계 3.5)
+          // 복사와 삭제를 한 mutation으로 — Revision 1건 · undo 1회
           void navigator.clipboard.writeText(JSON.stringify(serializeNotes(model, [noteId])))
           void mutate((m) => removeNote(m, noteId), { summary: '메모 잘라내기' })
           s.selectNote(null)
@@ -140,7 +140,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
         }
         if (!canEdit || nothingSelected) return
         e.preventDefault()
-        // 복사와 삭제를 한 producer로 — 편집 1건 · 실행 취소 1회(설계 §3.6). 5,000 op 를 넘으면 Revision 은 조각
+        // 복사와 삭제를 한 producer로 — 편집 1건 · 실행 취소 1회. 5,000 op 를 넘으면 Revision 은 조각
         // 수만큼 쌓인다(guides/data-layer.md 「한 요청의 op 상한은 …」).
         void navigator.clipboard.writeText(
           JSON.stringify(copyPayload(model, selectedTableIds, selectedColumnIds)),
@@ -166,7 +166,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
           return
         }
         // 메모·관계는 우측 패널 버튼과 **같은 함수·같은 summary·같은 순서**(선택을 먼저 비우고
-        // mutate)를 쓴다 — 진입점이 둘이면 규칙은 하나여야 한다(설계 D2).
+        // mutate)를 쓴다 — 진입점이 둘이면 규칙은 하나여야 한다.
         // 확인 다이얼로그는 없다: 그 정책은 「테이블 2개 이상」에만 걸리고 메모·관계는 단일 선택이다.
         //
         // ⚠️ 아래 `selectNote(null)`/`selectRelationship(null)` 은 **테스트로 잠기지 않는다.**
@@ -186,7 +186,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
           e.preventDefault()
           const relId = s.selectedRelationshipId
           s.selectRelationship(null)
-          // ⚠️ deleteRelationship 이다 — 자식 FK 컬럼을 일부러 보존한다(설계 D2).
+          // ⚠️ deleteRelationship 이다 — 자식 FK 컬럼을 일부러 보존한다.
           // deleteColumnCascade 로 바꾸면 같은 「관계 삭제」가 진입점에 따라 다른 결과를 낸다.
           void mutate((m) => deleteRelationship(m, relId), { summary: '관계 삭제' })
           return
@@ -237,7 +237,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
 
       if (payload.kind === 'notes') {
         // ⚠️ 그룹 뷰에서는 메모를 만들 수 없다 — 하단 바 「메모」 버튼이 `disabled={!!activeGroupView}`
-        // 로 막는 것과 **같은 규칙**이다(진입점이 둘이면 규칙은 하나여야 한다, 설계 D2).
+        // 로 막는 것과 **같은 규칙**이다(진입점이 둘이면 규칙은 하나여야 한다).
         // 이 가드가 없으면 메모가 모델에는 들어가는데 캔버스에는 안 그려진다(그룹 뷰는 noteNodes 를
         // 빼고 조립한다 — canvas.tsx) — 그리고 아래 selectNote 가 **보이지 않는 것을 선택해**
         // 편집 패널만 열린다. 붙여넣기는 선택과 무관하게 도달하므로 C·X 와 달리 이 갈래가 실재한다.

@@ -70,7 +70,7 @@ export type DdlImportPlan = {
    * 다수결로 채택한 **프로젝트 수준** 테이블 옵션. 아무 테이블도 옵션을 적지 않았으면 null 이다.
    *
    * ⚠️ **적용은 `applyDdlImport` 밖이다.** 프로젝트 설정은 op 로그 밖이라 실행 취소가
-   * 닿지 않는다 — 모델 변경에 섞으면 되돌리기가 반쪽이 된다(설계 §5.5-3).
+   * 닿지 않는다 — 모델 변경에 섞으면 되돌리기가 반쪽이 된다.
    * 웹은 체크박스 + `project.update`, CLI 는 `.erdd/config.yaml` 되쓰기로 **따로** 반영한다.
    */
   tableOptions: string | null
@@ -78,7 +78,7 @@ export type DdlImportPlan = {
 }
 
 /**
- * 꼬리 절에서 **프로젝트 수준으로 올릴 수 있는 것만** 뽑아 한 줄로 정규화한다(설계 §5.5-2).
+ * 꼬리 절에서 **프로젝트 수준으로 올릴 수 있는 것만** 뽑아 한 줄로 정규화한다.
  *
  * ⚠️ **`AUTO_INCREMENT=3` 을 반드시 버려야 한다** — 테이블마다 다른 일회성 카운터인데 프로젝트
  * 설정으로 올려 모든 테이블에 다시 붙이면 전 테이블의 시작값을 3 으로 바꾼다. `ROW_FORMAT`·
@@ -136,7 +136,7 @@ export function planDdlImport(
 ): DdlImportPlan {
   const warnings: DdlImportWarning[] = []
 
-  /** 머릿말이 실어 온 부분. 없거나 키가 안 맞으면 undefined 라 현행 동작으로 떨어진다(설계 D6). */
+  /** 머릿말이 실어 온 부분. 없거나 키가 안 맞으면 undefined 라 현행 동작으로 떨어진다. */
   const metaOf = (raw: string): NameMetaEntry | undefined => parsed.nameMeta?.tables[upper(raw)]
   /** 실제로 만들어질 물리명. 머릿말이 있으면 부분, 없으면 DDL 원문 이름 그대로다. */
   const madeName = (raw: string): string => metaOf(raw)?.p ?? raw
@@ -145,7 +145,7 @@ export function planDdlImport(
   // 경우뿐 아니라(I-2c) DDL 안에서 같은 이름의 CREATE TABLE이 두 번 오는 경우도 뒤엣것을
   // 건너뛴다 — 그렇지 않으면 alive.set이 조용히 덮어써 앞 테이블의 컬럼이 소리 없이 사라진다.
   /**
-   * 이름 충돌은 **(그룹, 만들어질 부분 이름)** 으로 본다(설계 D6). 그룹이 갈라 원본에서 정상
+   * 이름 충돌은 **(그룹, 만들어질 부분 이름)** 으로 본다. 그룹이 갈라 원본에서 정상
    * 공존하던 두 테이블은 부분 이름이 같아도 부딪히지 않는다.
    * ⚠️ 구분자가 NUL 인 이유: 그룹 이름은 사용자가 자유롭게 쓰는 문자열이라 `.` `_` 같은 흔한
    * 문자를 쓰면 서로 다른 짝이 같은 키가 된다(`A_B`+`C` 와 `A`+`B_C`). NUL 은 어느 이름에도
@@ -154,17 +154,17 @@ export function planDdlImport(
   const scopedKey = (group: string, name: string) => `${upper(group)}\u0000${upper(name)}`
   const groupNameById = new Map(Object.values(model.tableGroups).map((g) => [g.id, g.name]))
   /**
-   * DBML `TableGroup` 블록이 말하는 그룹. 8번 절이 블록도 그룹 소스로 인정하므로(설계 D7)
+   * DBML `TableGroup` 블록이 말하는 그룹. 블록도 그룹 소스이므로
    * 그 테이블은 **실제로** 그 그룹에 들어간다.
    * ⚠️ 키는 「머릿말이 말한 그룹」이 아니라 **「그 테이블이 실제로 들어갈 그룹」**을 봐야 한다.
    * 블록을 안 보면 같은 실행 안에서 그룹 배정과 충돌 판정이 서로 다른 사실을 보게 되고, 머릿말
-   * 없는 DBML 에서 **모델의 같은 그룹에 같은 물리명이 하나 더** 들어간다(리뷰가 실증한 회귀).
+   * 없는 DBML 에서 **모델의 같은 그룹에 같은 물리명이 하나 더** 들어간다.
    */
   const blockGroupOf = new Map<string, string>()
   for (const g of parsed.groups ?? []) for (const n of g.tables) blockGroupOf.set(upper(n), g.name)
   /**
-   * 그 테이블이 들어갈 그룹. **머릿말이 이긴다**(D7) — 없으면 블록이다.
-   * ⚠️ 둘 다 없으면(순수 DDL·블록 없는 DBML) 빈 문자열이라 옛 동작 그대로다. 그때는 들어온
+   * 그 테이블이 들어갈 그룹. **머릿말이 이긴다** — 없으면 블록이다.
+   * ⚠️ 둘 다 없으면(순수 DDL·블록 없는 DBML) 빈 문자열이다. 그때는 들어온
    * 테이블이 실제로도 그룹 없이 만들어지므로 키가 사실과 어긋나지 않는다.
    */
   const groupOf = (raw: string): string => metaOf(raw)?.g ?? blockGroupOf.get(upper(raw)) ?? ''
@@ -209,7 +209,7 @@ export function planDdlImport(
     }
     // ⚠️ 여기(아직 안 쓰인 이름)의 사유도 둘이다. 원문 이름까지 같으면 진짜 중복 CREATE TABLE
     // 이고, 원문 이름이 다르면 머릿말이 **서로 다른 두 이름**을 같은 부분으로 되돌린 것이다
-    // (그룹이 갈라 원본에서는 중복이 아니었는데 가져오기가 그룹을 복원하지 않아 겹친다 — 설계 D2).
+    // (그룹이 갈라 원본에서는 중복이 아니었는데 가져오기가 그룹을 복원하지 않아 겹친다).
     if (claimed.has(madeKey)) {
       // ⚠️ 두 사유 모두 담는다. skippedTables 라는 이름이 이미 「건너뛴 테이블」을 약속하므로
       // 세는 자리와 담는 자리를 하나로 둔다 — 한쪽 사유만 담으면 같은 자리에서 어떤 건너뜀은
@@ -248,7 +248,7 @@ export function planDdlImport(
   }
 
   // 3b) 커스텀 항목 값 색인. 커스텀 항목 정의는 **이름으로** 찾는다 — 문서에 UUID 를
-  // 노출하지 않으려고 DBML note 꼬리의 키를 정의 이름으로 냈기 때문이다(설계 §3).
+  // 노출하지 않으려고 DBML note 꼬리의 키를 정의 이름으로 냈기 때문이다.
   const fieldIdByName = new Map<string, string>()
   for (const f of Object.values(model.customFields))
     fieldIdByName.set(`${f.target}:${f.name}`, f.id)
@@ -345,7 +345,7 @@ export function planDdlImport(
       const isPk = pkCols.has(upper(c.name)) || c.inlinePk
       // 코멘트 출처는 COMMENT ON COLUMN(parsed.comments, postgres/oracle)이 먼저다. 그것이
       // 없을 때만 MySQL 인라인 COMMENT(c.comment)를 쓴다 — 한 컬럼에 둘 다 있을 일은 없다
-      // (방언마다 코멘트 표현 방식이 다르므로). c.comment도 논리명 복원 대상이다(§5) —
+      // (방언마다 코멘트 표현 방식이 다르므로). c.comment도 논리명 복원 대상이다 —
       // 방언 이름만 다를 뿐 "코멘트가 논리명을 담는다"는 규칙은 동일해야 한다.
       const rawComment =
         columnComment.get(`${upper(t.name)}.${upper(c.name)}`) ?? c.comment ?? undefined
@@ -370,7 +370,7 @@ export function planDdlImport(
     colMapByTable.set(upper(t.name), colMap)
     const entry: DdlImportTable = {
       physicalName: meta?.p ?? t.name,
-      // ⚠️ 논리명은 메타가 코멘트를 이긴다(설계 D5) — 코멘트에는 **조합된** 논리명이 들어 있다.
+      // ⚠️ 논리명은 메타가 코멘트를 이긴다 — 코멘트에는 **조합된** 논리명이 들어 있다.
       // 설명(' - ' 뒤)은 코멘트에서 그대로 가져온다.
       logicalName: meta?.l ?? named.logicalName,
       comment: named.comment,
@@ -551,16 +551,15 @@ export function planDdlImport(
   // 8) 그룹. 소스가 둘이다 — 머릿말(모든 형식)과 DBML 의 TableGroup 블록. 살아남은 테이블만
   // 담고, 같은 이름의 그룹이 모델에 있으면 그것을 쓴다.
   //
-  // ⚠️ **소속을 정하는 것은 `groupOf` 하나다 — 충돌 판정이 쓰는 바로 그 함수다.** 예전에는 이 절이
-  // 머릿말 멤버와 블록 멤버를 **각각 다른 규칙으로** 모았다(같은 이름이면 블록을 통째로 버렸다).
-  // 그래서 35a1684 가 충돌 키에 블록 폴백을 넣은 뒤로 **키와 배정이 서로 다른 사실을 봤다** —
+  // ⚠️ **소속을 정하는 것은 `groupOf` 하나다 — 충돌 판정이 쓰는 바로 그 함수다.** 여기서
+  // 머릿말 멤버와 블록 멤버를 다른 규칙으로 모으면 **키와 배정이 서로 다른 사실을 본다** —
   // 키는 「ORD 는 블록이 말한 그룹에 들어가니 모델의 그룹 없는 ORD 와 안 부딪힌다」로 들여보내는데
-  // 배정은 그 블록을 버려 ORD 를 그룹 없이 만들었고, 모델에 그룹 없는 ORD 가 둘이 됐다. 설계 3.3 이
-  // 금지한 비대칭이 정확히 반대 방향으로 남아 있던 것이다. **소스를 하나로 두면 그 어긋남이
-  // 구조적으로 성립할 수 없다** — 규약을 손으로 지키는 대신 한 함수만 보게 한다.
+  // 배정은 그 블록을 버려 ORD 를 그룹 없이 만들고, 모델에 그룹 없는 ORD 가 둘이 된다
+  // (export-format.md 「이름 충돌 판정 키는 …」). **소스를 하나로 두면 그 어긋남이 구조적으로
+  // 성립할 수 없다** — 규약을 손으로 지키는 대신 한 함수만 보게 한다.
   //
-  // ⚠️ **D7 은 그대로다.** 우선순위는 `groupOf` 안에 있고(머릿말 → 블록) 속성도 머릿말이 이긴다.
-  // 바뀌는 것은 **머릿말이 말한 적 없는 테이블**뿐인데, `buildNameMeta` 는 그룹도 템플릿도 없는
+  // ⚠️ 우선순위는 `groupOf` 안에 있고(머릿말 → 블록) 속성도 머릿말이 이긴다.
+  // 블록을 보는 것은 **머릿말이 말한 적 없는 테이블**뿐인데, `buildNameMeta` 는 그룹도 템플릿도 없는
   // 테이블을 아예 안 싣는다 — 머릿말의 침묵은 「그룹이 없다」가 아니라 「말한 적이 없다」다.
   const groups: DdlImportGroup[] = []
   const groupIdByName = new Map(Object.values(model.tableGroups).map((g) => [upper(g.name), g.id]))
@@ -601,7 +600,7 @@ export function planDdlImport(
     const attrs = parsed.nameMeta?.groups[k]
     const block = attrs === undefined ? blockByName.get(k) : undefined
     const existingId = groupIdByName.get(k) ?? null
-    // ⚠️ 별칭에만 경고한다(설계 D3). 별칭은 {그룹별칭} 변수로 **물리명 조합에 들어가 최종 이름을
+    // ⚠️ 별칭에만 경고한다. 별칭은 {그룹별칭} 변수로 **물리명 조합에 들어가 최종 이름을
     // 바꾸므로** 조용히 갈리면 사용자가 보는 이름이 원본과 달라지는데 이유를 알 길이 없다.
     // 색·코멘트는 표시용이라 갈려도 이름이 안 바뀐다 — 전부 경고하면 시끄러워 진짜 신호가 묻힌다.
     // ⚠️ 머릿말에 별칭이 **있을 때만** 본다. 없으면(빈 문자열도 없는 것이다 — 직렬화가 빈 별칭의
@@ -658,7 +657,7 @@ export function planDdlImport(
     for (const v of optionVotes) {
       if (v.value === best) continue
       warnings.push({
-        // ⚠️ target 은 **그 테이블의 DDL 원문 이름**이다(3.17 의 관례) — 어느 테이블이 달랐는지를
+        // ⚠️ target 은 **그 테이블의 DDL 원문 이름**이다(export-format.md 「`planDdlImport` 안에서 테이블 이름은 두 종류다」) — 어느 테이블이 달랐는지를
         // 못 찍으면 사용자가 원문에서 확인할 방법이 없다.
         kind: 'table-option-conflict',
         target: v.name,

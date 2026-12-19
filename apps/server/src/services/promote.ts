@@ -55,7 +55,7 @@ export function loadLibraryItems(dbOrTx: Db | MutationTx, libraryId: string) {
  *
  * 라이브러리 항목을 FOR UPDATE로 잠그고 그 값으로 계획을 재계산해, 기대치와 일치하는 항목만
  * 쓴다. 이 락이 보장하는 것은 "이미 존재하는 항목에 대한 갱신을 직렬화하고, 계획이 잠근 행의
- * 값과 항상 일치한다"까지다(동시 INSERT는 막지 않는다 — 승격 설계 §9).
+ * 값과 항상 일치한다"까지다(동시 INSERT는 막지 않는다).
  *
  * 호출자는 두 곳이다: resource.promote(직접 승격)와 promotion.resolve(요청 승인).
  * 반환한 nextModel을 호출부의 deriveOps가 diffModels에 넣는다.

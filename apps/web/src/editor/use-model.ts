@@ -210,7 +210,7 @@ function useSubmit(projectId: string) {
               //    통째로 사라진다.
               // ③ 선택: **resync만 keptSelection을 탄다.** 남이 먼저 지운 테이블 때문에 내 op가
               //    거절된 경우, setLoaded면 모델에 없는 id가 선택에 남아 BulkPanel 헤더 개수와
-              //    목록이 어긋나고 유령 presence가 나간다(설계 §4 — 사라진 대상은 모든 경로에서
+              //    목록이 어긋나고 유령 presence가 나간다(사라진 대상은 모든 경로에서
               //    같은 한 규칙으로 걷어낸다).
               useEditorStore.getState().resync(fresh.model, fresh.seq)
             }

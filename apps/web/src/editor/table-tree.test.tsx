@@ -140,7 +140,7 @@ describe('TableTree', () => {
     expect(added.name).toBe('그룹1')
   })
 
-  // B-1: 이름 템플릿 설계 D3 의 약속 — **사이드바 트리는 저장된 부분 이름을 그대로 보인다.**
+  // **사이드바 트리는 저장된 부분 이름을 그대로 보인다.**
   // 조합된 최종 이름은 산출물(DDL·DBML·Excel)과 편집 패널 미리보기만 쓴다. 트리는 store 에서
   // namingRules 를 한 줄이면 읽을 수 있어 조용히 깨질 수 있는 자리라, 테스트로 못 박는다.
   //
@@ -755,7 +755,7 @@ describe('TableTree 드래그 그룹 이동', () => {
   })
 
   it('사이드바 드래그에는 커서 고스트가 뜬다 — 트리가 심는 source가 고스트를 가른다', async () => {
-    // 계약 세 조각 중 이것만 잠기지 않아 있었다: 고스트가 `source==='sidebar'`일 때만 뜬다(✅),
+    // 이 테스트가 잠그는 것은 계약 세 조각 중 마지막이다: 고스트가 `source==='sidebar'`일 때만 뜬다(✅),
     // 캔버스가 `'canvas'`를 심는다(✅), **사이드바가 `'sidebar'`를 심는다(❌)**.
     // 원인은 `DragGhost`와 `TableTree`를 **함께 렌더하는 테스트가 하나도 없었던 것**이다 —
     // `drag-ghost.test.tsx`는 store를 직접 몰고, 이 파일은 고스트를 보지 않았다. 그래서
@@ -898,7 +898,7 @@ describe('TableTree 드래그 그룹 이동', () => {
   })
 
   it('드래그 중에는 검색으로 숨은 그룹도 드롭 타깃으로 보인다', async () => {
-    // 검색으로 찾은 테이블을 원하는 그룹에 놓을 수 없으면 드래그가 반쪽이다(설계 5.5).
+    // 검색으로 찾은 테이블을 원하는 그룹에 놓을 수 없으면 드래그가 반쪽이다.
     const user = userEvent.setup()
     useEditorStore.getState().setLoaded(withEmptyGroup('g2', '주문영역'), 1, PROJECT_ID)
     grantEditPermission()
@@ -969,7 +969,7 @@ describe('TableTree 드래그 그룹 이동', () => {
 
   it('드래그와 일괄 패널이 같은 선택·같은 타깃에서 같은 결과를 낸다', async () => {
     // "이미 그 그룹인 것은 뺀다"를 호출자마다 따로 걸면 같은 사용자 의도가 진입점에 따라
-    // **최종 좌표까지 갈린다**(실제로 갈라져 있었다). 규칙은 applyGroupMove 한 곳에만 있어야 한다.
+    // **최종 좌표까지 갈린다.** 규칙은 applyGroupMove 한 곳에만 있어야 한다.
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
 
     // 경로 ① 드래그

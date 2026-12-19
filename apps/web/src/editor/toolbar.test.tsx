@@ -138,9 +138,9 @@ describe('Toolbar', () => {
 
   it('다중 선택에서 확인하면 주 선택 하나가 아니라 선택 전체가 mutation 1건으로 지워진다', async () => {
     // 화면에 2개가 하이라이트된 상태에서 툴바 버튼만 주 선택 하나를 지우면
-    // 사용자가 무엇이 지워질지 예측할 수 없다(설계 7절). 단축키 Delete도 같은 다이얼로그를
+    // 사용자가 무엇이 지워질지 예측할 수 없다. 단축키 Delete도 같은 다이얼로그를
     // 거쳐 선택 전체를 지우므로, 툴바가 [0] 하나만 지우면 같은 "삭제"가 두 가지로 동작한다.
-    // 여러 대상을 지워도 **Revision 1건 · undo 1회**여야 한다(canvas-clipboard 설계 §3.6).
+    // 여러 대상을 지워도 **Revision 1건 · undo 1회**여야 한다.
     // 루프로 mutate를 여러 번 부르면 같은 "삭제"가 실행 취소 여러 번이 된다.
     const fetchMock = mockModelMutate()
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)

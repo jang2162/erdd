@@ -25,14 +25,14 @@ describe('serializeNameMeta', () => {
     expect(serializeNameMeta(META, '//')!.startsWith('// erdd:v2 ')).toBe(true)
   })
 
-  // ⚠️ 그룹 키가 곧 원문 이름이다 — name 을 따로 싣지 않는다(설계 3.1).
+  // ⚠️ 그룹 키가 곧 원문 이름이다 — name 을 따로 싣지 않는다.
   it('그룹 구획의 키가 원문 이름이고 name 키는 없다', () => {
     const line = serializeNameMeta(META, '--')!
     expect(line).toContain('"g":{"회원관리":{"a":"MBR","c":"#4A90D9","n":"회원 도메인"}}')
     expect(line).not.toContain('"name"')
   })
 
-  // ⚠️ 설계 D4 — 실을 것이 없으면 머릿말을 아예 내지 않는다.
+  // ⚠️ 실을 것이 없으면 머릿말을 아예 내지 않는다.
   it('테이블도 그룹도 없으면 null 이다', () => {
     expect(serializeNameMeta({ tables: {}, groups: {} }, '--')).toBeNull()
   })
@@ -111,7 +111,7 @@ describe('parseNameMeta — 스캔 규칙', () => {
     expect(parseNameMeta(raw)).toEqual(V1_PARSED)
   })
 
-  // ⚠️ 이 태스크의 급소(설계 3.2) — 첫 비주석 줄이 나오면 멈춘다.
+  // ⚠️ 이 태스크의 급소 — 첫 비주석 줄이 나오면 멈춘다.
   it('첫 문장 뒤의 마커는 줍지 않는다', () => {
     const raw = ['CREATE TABLE X ();', V1_LINE].join('\n')
     expect(parseNameMeta(raw)).toBeNull()
@@ -122,7 +122,7 @@ describe('parseNameMeta — 스캔 규칙', () => {
     expect(parseNameMeta('')).toBeNull()
   })
 
-  // ⚠️ 설계 D6 — 깨진 입력은 전부 null. 예외를 던지지 않는다.
+  // ⚠️ 깨진 입력은 전부 null. 예외를 던지지 않는다.
   it('깨진 JSON 은 null 이다', () => {
     expect(parseNameMeta('-- erdd:v1 {"TB":{"p":"ORD"')).toBeNull()
   })
@@ -137,7 +137,7 @@ describe('buildNameMeta', () => {
   }
   const tables = (m: ProjectModel) => Object.values(m.tables)
 
-  // ⚠️ 설계 D4 가 좁아진 자리 — 템플릿이 없어도 그룹이 있으면 싣는다.
+  // ⚠️ 템플릿이 없어도 그룹이 있으면 싣는다.
   it('조합 결과가 부분과 같아도 그룹에 속하면 싣는다', () => {
     const m = grouped()
     const meta = buildNameMeta(m, tables(m), DEFAULT_NAMING_RULES)

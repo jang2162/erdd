@@ -71,7 +71,7 @@ export function toDialectType(type: LogicalType, dialect: Dialect): string {
   if (isUnsignedCapable(type)) {
     const sql = FIXED[type.kind][dialect]
     // **mysql 만 접미를 낸다.** 나머지 셋에는 부호 없음 타입이 없어 `columnLine` 이
-    // `CHECK (col >= 0)` 로 의미를 나른다(설계 §4.5).
+    // `CHECK (col >= 0)` 로 의미를 나른다.
     return type.unsigned && dialect === 'mysql' ? `${sql} UNSIGNED` : sql
   }
   return FIXED[type.kind][dialect]
@@ -83,7 +83,7 @@ export type FromDialectResult =
       type: LogicalType
       canonical: string
       alternatives: LogicalTypeKind[]
-      /** 원문에 `UNSIGNED` 가 있었지만 허용 집합 밖이라 떨어뜨렸다(설계 §4.6 의 경고 재료). */
+      /** 원문에 `UNSIGNED` 가 있었지만 허용 집합 밖이라 떨어뜨렸다(경고 재료). */
       unsignedDropped: boolean
     }
   | { ok: false; raw: string }
@@ -105,7 +105,7 @@ type SqlTypeParts = {
  * `SMALLINT` 가 된다. 이름에 접미가 붙은 채로 넘기면 그 컬럼이 통째로 미지 타입이 된다.
  *
  * `ZEROFILL` 은 표시 전용이고 8.0.17 부터 deprecated 라 **삼키기만 하고 버린다.** MySQL 에서
- * `ZEROFILL` 이 `UNSIGNED` 를 함의하는 규칙은 **따르지 않는다**(설계 §10.5).
+ * `ZEROFILL` 이 `UNSIGNED` 를 함의하는 규칙은 **따르지 않는다**.
  */
 function splitSqlType(sqlType: string): SqlTypeParts | null {
   const m =
@@ -124,7 +124,7 @@ function splitSqlType(sqlType: string): SqlTypeParts | null {
 }
 
 // ⚠️ **`as LogicalType` 캐스트를 두지 마라** — 캐스트가 있으면 `unsigned` 필수화가 여기서
-// 무력화되어 강제되는 자리가 하나도 남지 않는다(설계 §4.3).
+// 무력화되어 강제되는 자리가 하나도 남지 않는다.
 const fixed = (
   kind: Exclude<LogicalTypeKind, 'CHAR' | 'VARCHAR' | 'DECIMAL'>,
   alternatives: LogicalTypeKind[] = [],
@@ -172,7 +172,7 @@ function fromOracle(t: SqlTypeParts): FromDialectResult | null {
     case 'DATE':
       return fixed('DATETIME', ['DATE'])
     // 우리 매핑에서는 TIME만 TIMESTAMP로 나가지만, 실무 Oracle DDL의 TIMESTAMP는
-    // 거의 항상 일시다. 실무 정확성을 택하고 TIME의 왕복을 포기한다(설계 §2).
+    // 거의 항상 일시다. 실무 정확성을 택하고 TIME의 왕복을 포기한다.
     case 'TIMESTAMP':
       return fixed('DATETIME', ['TIME'])
     case 'TIMESTAMP WITH TIME ZONE':
@@ -196,7 +196,7 @@ function fromMysql(t: SqlTypeParts): FromDialectResult | null {
     case 'TINYINT':
       return t.p1 === 1 ? fixed('BOOLEAN', ['SMALLINT']) : fixed('SMALLINT')
     // MySQL 5.7 의 `mysqldump`·`SHOW CREATE TABLE` 이 내는 표시폭(`int(11)`·`bigint(20)`)은
-    // 8.0.17 부터 deprecated 인 표시 전용 값이라 **무시한다**(설계 §9 ①). 공통 경로의
+    // 8.0.17 부터 deprecated 인 표시 전용 값이라 **무시한다**. 공통 경로의
     // `parseLogicalType` 은 모델 표기용이라 괄호를 거절하므로 여기서 받아야 한다.
     case 'SMALLINT':
       return fixed('SMALLINT')
@@ -290,7 +290,7 @@ function fromPostgres(t: SqlTypeParts): FromDialectResult | null {
  */
 /**
  * 부호 없음 접미를 base 결과에 얹는다. **방언별 분기를 새로 만들지 않는다** — 네 방언 공통
- * 경로라 postgresql 프로젝트로 `INT UNSIGNED` 가 든 DDL 이 들어와도 똑같이 해석된다(설계 §4.6).
+ * 경로라 postgresql 프로젝트로 `INT UNSIGNED` 가 든 DDL 이 들어와도 똑같이 해석된다.
  * 프로젝트는 방언을 여럿 가질 수 있으므로 읽는 시점의 방언 하나로 모델 값을 깎지 않는다.
  */
 function applyUnsigned(base: FromDialectResult, unsigned: boolean): FromDialectResult {
@@ -343,7 +343,7 @@ const ORACLE_WARN: Partial<Record<LogicalTypeKind, string>> = {
   JSON: 'Oracle에서는 CLOB으로 변환됩니다(21c+ JSON 타입은 도메인 오버라이드)',
 }
 
-// 부호 없음이 mysql 밖으로 나갈 때 표현되지 않는 상한(설계 §4.5 의 표). oracle 의 NUMBER(n)
+// 부호 없음이 mysql 밖으로 나갈 때 표현되지 않는 상한. oracle 의 NUMBER(n)
 // 은 10진 자릿수라 SMALLINT·INT 는 상한이 넉넉하고 BIGINT 만 걸린다.
 const UNSIGNED_LIMIT: Record<UnsignedCapableKind, string> = {
   SMALLINT: '65,535',

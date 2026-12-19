@@ -62,7 +62,7 @@ const text = (payload: Record<string, unknown>, key: string): string => {
   return typeof value === 'string' ? value : ''
 }
 
-/** 종류별 표 열(설계 1절의 표). 첫 칸은 논리명 칸, 둘째 칸은 단어·용어의 물리명 칸이다. */
+/** 종류별 표 열. 첫 칸은 논리명 칸, 둘째 칸은 단어·용어의 물리명 칸이다. */
 function columnsOf(kind: ResourceKind): readonly string[] {
   switch (kind) {
     case 'word':

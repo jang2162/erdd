@@ -454,7 +454,7 @@ describe.skipIf(!url)('project', () => {
     expect(got.json().result.data.namingRules).toEqual(customRules)
   })
 
-  // ── 테이블 옵션(설계 §5.2·§5.3) ────────────────────────────────────────────
+  // ── 테이블 옵션 ────────────────────────────────────────────
 
   it('테이블 옵션 기본값은 네 방언 모두 빈 문자열이다', async () => {
     const projectId = await createProject()

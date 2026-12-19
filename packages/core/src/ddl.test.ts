@@ -372,7 +372,7 @@ describe('물리명 템플릿', () => {
     expect(generateDdl(m(), 'postgresql')).toContain('CREATE TABLE MBR (')
   })
 
-  // ⚠️ 부분이 비어도 접두가 있으면 유효한 이름이다(설계 3.3 — hasEmptyPhysicalName).
+  // ⚠️ 부분이 비어도 접두가 있으면 유효한 이름이다(hasEmptyPhysicalName).
   it('부분이 비어도 조합 결과가 있으면 DDL 에 나가고 경고하지 않는다', () => {
     const x = m()
     x.tables['t2'] = { ...x.tables['t2']!, physicalName: '' }
@@ -394,7 +394,7 @@ describe('물리명 템플릿', () => {
     ).toBe(true)
   })
 
-  // ⚠️ 설계 3.3 이 ⚠️ 로 못 박은 자리다 — 「논리명==물리명이면 코멘트 생략」 판정이 **조합 이름**과
+  // ⚠️ naming.md 「테이블 최종 이름」이 못 박은 자리다 — 「논리명==물리명이면 코멘트 생략」 판정이 **조합 이름**과
   // 비교돼야 한다. 부분과 비교하면 논리명이 부분과 같은 테이블의 코멘트가 **통째로 사라진다**
   // (DBML 의 쌍둥이 자리는 「note 의 논리명 생략 판정이 조합 이름 기준이다」로 이미 잠겨 있다).
   // ⚠️ 두 방언을 모두 단언해야 두 자리가 잠긴다 — mysql 은 CREATE TABLE 안의 인라인 코멘트이고
@@ -451,7 +451,7 @@ describe('논리명 템플릿', () => {
     expect(sql).toContain("COMMENT 'SALES_회원 - 서비스 가입 회원'")
   })
 
-  // ⚠️ 설계 D5 의 갈리는 입력 그대로다. 논리명 == 물리명 == 'ORD' 이고 두 템플릿이 같은 결과를
+  // ⚠️ 판정이 갈리는 입력이다. 논리명 == 물리명 == 'ORD' 이고 두 템플릿이 같은 결과를
   // 내면 「같으면 생략」이 성립해 코멘트가 아예 안 나가야 한다.
   it('생략 판정이 조합끼리 비교된다', () => {
     const x = m()
@@ -485,7 +485,7 @@ describe('논리명 템플릿', () => {
     expect(warns.some((w) => w.startsWith('이력:'))).toBe(false)
   })
 
-  // ⚠️ 설계 3.3 — 조합 논리명이 비면 코멘트에 논리명을 안 넣는다(설명만 남는다).
+  // ⚠️ 조합 논리명이 비면 코멘트에 논리명을 안 넣는다(설명만 남는다).
   it('조합 논리명이 비면 설명만 코멘트로 나간다', () => {
     const x = m()
     x.tables['t2'] = { ...x.tables['t2']!, logicalName: '', comment: '서비스 가입 회원' }
@@ -509,7 +509,7 @@ describe('머릿말 메타', () => {
   }
   const tpl = (t: string): NamingRules => ({ ...DEFAULT_NAMING_RULES, tablePhysicalTemplate: t })
 
-  /** 그룹을 뗀 모델. D4 의 좁아진 보장(「그룹도 템플릿도 안 쓰는 프로젝트」)을 재는 자다. */
+  /** 그룹을 뗀 모델. 「산출물이 한 글자도 안 바뀐다」는 보장의 범위(「그룹도 템플릿도 안 쓰는 프로젝트」)을 재는 자다. */
   function ungrouped(): ProjectModel {
     const x = m()
     x.tables['t1'] = { ...x.tables['t1']!, groupId: null }
@@ -525,7 +525,7 @@ describe('머릿말 메타', () => {
     expect(meta.tables['TB_MBR_MBR']).toEqual({ p: 'MBR', l: '회원', g: '회원관리' })
   })
 
-  // ⚠️ 설계 D4(좁아짐) — 그룹도 템플릿도 없어야 기존 산출물 무변경이 보장된다.
+  // ⚠️ 그룹도 템플릿도 없어야 기존 산출물 무변경이 보장된다.
   it('그룹도 템플릿도 없으면 머릿말이 없다', () => {
     const sql = generateDdlRaw(ungrouped(), 'postgresql', { kind: 'all' }, DEFAULT_NAMING_RULES)
     expect(sql.startsWith('--')).toBe(false)
@@ -589,7 +589,7 @@ function domainModel(
 }
 
 /**
- * 방언 간 이동(설계 §4.5). mysql 은 접미로, 나머지 셋은 **기본 타입 + `CHECK (col >= 0)`** 로
+ * 방언 간 이동. mysql 은 접미로, 나머지 셋은 **기본 타입 + `CHECK (col >= 0)`** 로
  * 나간다 — 「이 컬럼은 음수가 될 수 없다」가 대상 DB 에서 실제로 강제되게 한다.
  *
  * ⚠️ **mysql 만 보면 CHECK 경로가 무테스트다** — 네 방언 전부의 출력을 고정한다.
@@ -635,8 +635,8 @@ describe('generateDdl — 부호 없음', () => {
   })
 
   /**
-   * ⚠️ 판정 기준은 **해석된 논리 타입**이다 — `ddlWarnings` 의 기존 결함(설계 §3.4 다)을
-   * 답습하면 도메인을 지정한 컬럼은 CHECK 도 경고도 못 받는다.
+   * ⚠️ 판정 기준은 **해석된 논리 타입**이다 — 컬럼 자신의 문자열로 판정하면 도메인을 지정한
+   * 컬럼은 CHECK 도 경고도 못 받는다.
    */
   it('도메인의 논리 타입이 부호 없음이면 그 컬럼도 CHECK 를 받는다', () => {
     expect(generateDdl(domainModel('INT UNSIGNED'), 'postgresql')).toContain('CHECK (QTY >= 0)')
@@ -674,7 +674,7 @@ describe('generateDdl — 부호 없음', () => {
     expect(ddl).toContain('CHECK (QTY >= 0)')
   })
 
-  it('ddlWarnings 가 상한 손실을 알린다 — 도메인 지정 컬럼도(설계 §3.4 다)', () => {
+  it('ddlWarnings 가 상한 손실을 알린다 — 도메인 지정 컬럼도', () => {
     expect(ddlWarnings(unsignedModel(), 'postgresql').join('\n')).toContain('ORD.ORD_NO')
     expect(ddlWarnings(unsignedModel(), 'postgresql').join('\n')).toContain('CHECK (컬럼 >= 0)')
     expect(ddlWarnings(domainModel('INT UNSIGNED'), 'postgresql').join('\n')).toContain('ORD.QTY')
@@ -683,7 +683,7 @@ describe('generateDdl — 부호 없음', () => {
 })
 
 /**
- * 테이블 옵션(설계 §5.4). `)` 뒤, **`COMMENT` 앞**에 붙는다 — 파서의 테이블 코멘트 추출이
+ * 테이블 옵션. `)` 뒤, **`COMMENT` 앞**에 붙는다 — 파서의 테이블 코멘트 추출이
  * `group.tail` 에서 첫 `COMMENT` 키워드를 찾으므로 옵션이 앞이어야 그 스캔이 맞는다.
  */
 describe('generateDdl — 테이블 옵션', () => {

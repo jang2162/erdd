@@ -94,7 +94,7 @@ describe('config', () => {
   })
 
   // 테이블 옵션도 같은 정책이다 — 방언별 자유 문자열이라 「잘못 적은 값」이 없고, 필수로
-  // 요구하면 옛 사용자의 pull 이 깨진다. **누락만** 기본값으로 채운다(설계 §5.2-2).
+  // 요구하면 옛 사용자의 pull 이 깨진다. **누락만** 기본값으로 채운다.
   it('tableOptions 가 없는 옛 config 에 기본값을 채운다', async () => {
     const yaml = [
       'serverUrl: https://erdd.example.com',

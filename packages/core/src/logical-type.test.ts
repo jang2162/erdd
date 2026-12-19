@@ -58,7 +58,7 @@ describe('parseLogicalType — 17종·별칭·정규화', () => {
 })
 
 /**
- * 부호 없음은 **논리 타입의 1급 속성**이다(설계 D1). 정수 3종만 열고, 표기는 대문자 접미
+ * 부호 없음은 **논리 타입의 1급 속성**이다. 정수 3종만 열고, 표기는 대문자 접미
  * `<KIND> UNSIGNED` 하나다. `parseLogicalType` 은 **모델 표기용이라 엄격하다** — 방언 원문
  * (`int(10) unsigned`·`tinyint unsigned`)을 관대하게 받는 것은 `splitSqlType` 의 일이다.
  */
@@ -94,7 +94,7 @@ describe('parseLogicalType — 부호 없음 접미', () => {
     expect(canon('UNSIGNED INT')).toBe('RAW:UNSIGNED INT')
     expect(canon('UNSIGNED')).toBe('RAW:UNSIGNED')
   })
-  it('허용 집합 밖의 타입에는 붙지 않는다(설계 §4.2)', () => {
+  it('허용 집합 밖의 타입에는 붙지 않는다', () => {
     expect(canon('decimal unsigned')).toBe('RAW:decimal unsigned')
     expect(canon('double unsigned')).toBe('RAW:double unsigned')
     expect(canon('boolean unsigned')).toBe('RAW:boolean unsigned')

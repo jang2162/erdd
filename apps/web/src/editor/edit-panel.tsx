@@ -268,7 +268,7 @@ function EditPanelBody({ projectId }: { projectId: string }) {
               applyNames={applyNames}
               onRegisterTerm={(draft) => {
                 // ⚠️ 아직 커밋되지 않은 draft 를 쓴다. 커밋값을 읽으면 「치고 바로 등록」에서 컬럼은
-                // 새 이름으로, 용어는 옛 이름으로 갈라진다(설계 §3.2 가 지목한 "등록 버튼").
+                // 새 이름으로, 용어는 옛 이름으로 갈라진다.
                 const { logicalName, physicalName } = draft
                 const domainId = c.domainId
                 const id = newId()
@@ -408,7 +408,7 @@ function ColumnRow(props: {
 function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
   const { column: c, canEdit } = props
   const model = useEditorStore((s) => s.model)
-  // 용어 중복 판정은 프로젝트 규칙으로 구분자를 벗겨 비교한다(설계 D4).
+  // 용어 중복 판정은 프로젝트 규칙으로 구분자를 벗겨 비교한다.
   const namingRules = useEditorStore((s) => s.namingRules)
   const locked = c.domainId !== null
   const domain = locked ? props.domains.find((d) => d.id === c.domainId) : undefined

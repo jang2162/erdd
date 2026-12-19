@@ -211,7 +211,7 @@ describe('anchorSignatures / changedAnchorTables', () => {
 
   it('앵커가 아닌 컬럼끼리 순서를 바꾸면 그 테이블은 바뀌지 않는다', () => {
     // 앵커는 c1(0번째). c2·c3 를 맞바꿔도 c1 의 행 인덱스는 그대로라 재측정이 필요 없다 —
-    // 설계 5.5 의 "매 렌더 전부 부르지 않는다"를 서명이 계속 지키는지 본다.
+    // "매 렌더 전부 부르지 않는다"를 서명이 계속 지키는지 본다.
     const m = withRel(model(), [{ childColumnId: 'c1', parentColumnId: 'p1' }])
     m.columns['c3'] = col('c3', 'C', 2)
     const before = sigOf(m)

@@ -340,7 +340,7 @@ function withTable(physicalName: string, logicalName: string, cols: Column[] = [
 }
 
 /**
- * 리뷰가 실측한 모양. P 는 복합 PK(p1, p2), K 는 P 를 가리키는 복합 FK 3개(컬럼 쌍이 서로 다르다)와
+ * 실측한 모양. P 는 복합 PK(p1, p2), K 는 P 를 가리키는 복합 FK 3개(컬럼 쌍이 서로 다르다)와
  * 다른 컬럼 4개로 컬럼 10개다. K 에는 합성 행 3개, P 에는 1개(세 관계가 같은 부모 컬럼 쌍)가 생긴다.
  */
 function compositeModel(): ProjectModel {

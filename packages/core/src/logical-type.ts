@@ -1,7 +1,7 @@
 /**
  * 방언 중립 논리 타입 17종과 그 표기(canonical).
  *
- * **부호 없음(`UNSIGNED`)은 논리 타입의 1급 속성이다**(설계 D1). 정수 3종
+ * **부호 없음(`UNSIGNED`)은 논리 타입의 1급 속성이다**. 정수 3종
  * (`SMALLINT`·`INT`·`BIGINT`)만 열고, 표기는 대문자 접미 `<KIND> UNSIGNED` 하나다
  * (`INT UNSIGNED`). 이 문자열이 `.erdd/model/tables/*.yaml` 과 서버 `columns.type` 에 그대로 박히므로
  * 표기를 바꾸는 비용이 곧 데이터 이행 비용이다.
@@ -31,7 +31,7 @@ export type LogicalTypeKind =
   | 'JSON'
   | 'UUID'
 
-/** 부호 없음을 붙일 수 있는 정수 3종(설계 §4.2). MySQL 8.0.17 이 나머지를 deprecated 했다. */
+/** 부호 없음을 붙일 수 있는 정수 3종. MySQL 8.0.17 이 나머지를 deprecated 했다. */
 export type UnsignedCapableKind = 'SMALLINT' | 'INT' | 'BIGINT'
 
 export type LogicalType =
@@ -125,7 +125,7 @@ export function parseLogicalType(input: string): ParseResult {
   if (kind === 'SMALLINT' || kind === 'INT' || kind === 'BIGINT') {
     return { ok: true, type: { kind, unsigned }, canonical: unsigned ? `${kind} UNSIGNED` : kind }
   }
-  // 허용 집합 밖(DECIMAL·FLOAT·BOOLEAN…)에는 접미를 붙이지 않는다(설계 §4.2).
+  // 허용 집합 밖(DECIMAL·FLOAT·BOOLEAN…)에는 접미를 붙이지 않는다.
   if (unsigned) return { ok: false, raw }
   return { ok: true, type: { kind }, canonical: kind }
 }

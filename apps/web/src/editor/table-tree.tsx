@@ -74,7 +74,7 @@ export function TableTree({ projectId }: { projectId: string }) {
   const membersOf = (groupId: string): Table[] => membersByGroup.get(groupId) ?? []
 
   // 유효 활성 그룹: 설정됐고 실제로 존재할 때만 스코핑한다(삭제된 경우 전체 뷰로 폴백 — canvas와 일치).
-  // 드래그 중에는 스코핑을 푼다 — 그룹 뷰에서 "이건 다른 그룹으로 보내야겠다"가 막히면 안 된다(설계 5.5).
+  // 드래그 중에는 스코핑을 푼다 — 그룹 뷰에서 "이건 다른 그룹으로 보내야겠다"가 막히면 안 된다.
   const scopedGroupId =
     !dragging && activeGroupView && model.tableGroups[activeGroupView] ? activeGroupView : null
   const visibleGroups = scopedGroupId ? groups.filter((g) => g.id === scopedGroupId) : groups
@@ -177,7 +177,7 @@ export function TableTree({ projectId }: { projectId: string }) {
         {visibleGroups.map((g) => {
           const members = membersOf(g.id)
           // 드래그 중이면 멤버가 검색에 걸리지 않는 그룹도 남긴다 — 그러지 않으면 검색으로 찾은
-          // 테이블을 원하는 그룹에 놓을 수 없다(설계 5.5).
+          // 테이블을 원하는 그룹에 놓을 수 없다.
           if (query !== '' && members.length === 0 && !dragging) return null
           return (
             <div

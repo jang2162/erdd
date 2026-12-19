@@ -25,7 +25,7 @@ describe('DragGhost', () => {
 
   it('캔버스 드래그에서는 뜨지 않는다', () => {
     // 캔버스는 ReactFlow가 **노드 자체를** 끌고 다닌다. 거기에 고스트까지 겹쳐 떠다니면 무엇을
-    // 조준하고 있는지 오히려 가려진다 — 고스트는 끄는 것이 안 보이는 사이드바 전용 표시다(설계 5.3).
+    // 조준하고 있는지 오히려 가려진다 — 고스트는 끄는 것이 안 보이는 사이드바 전용 표시다.
     render(<DragGhost />)
     act(() => {
       useDragStore.getState().start(['t1', 't2'], 'canvas')
@@ -57,7 +57,7 @@ describe('DragGhost', () => {
   })
 
   it('커서를 따라간다 — 리렌더가 아니라 자기 DOM의 transform만 고친다', () => {
-    // pointermove마다 React state를 갱신하면 사이드바 전체가 커서 한 픽셀마다 리렌더된다(설계 5.2).
+    // pointermove마다 React state를 갱신하면 사이드바 전체가 커서 한 픽셀마다 리렌더된다.
     render(<DragGhost />)
     act(() => {
       useDragStore.getState().start(['t1'], 'sidebar')

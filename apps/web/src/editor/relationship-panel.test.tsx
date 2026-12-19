@@ -134,7 +134,7 @@ describe('RelationshipPanel', () => {
   it('FK 컬럼을 참조하는 하위 관계가 있으면 버튼이 잠기고 이유가 보인다', () => {
     // r1 은 identifying:false 인데 FK c4 의 isPk 만 true 다 — 편집 패널의 PK 체크박스로
     // 도달하는 상태다. c4 를 지우면 그것을 부모로 삼는 r2 의 매핑이 조용히 사라지고
-    // 배송 t3 에 고아 FK 컬럼이 남는다(설계 3.3 이 막으려던 연쇄).
+    // 배송 t3 에 고아 FK 컬럼이 남는다.
     const base = buildSampleModel()
     const m = {
       ...base,

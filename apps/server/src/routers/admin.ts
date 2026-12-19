@@ -181,7 +181,7 @@ export const adminRouter = router({
       .input(z.object({ id: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
         // 조건부 UPDATE다 — 이미 사용된 초대를 되살리지 않고, 조직 초대(orgId 있음)도 건드리지
-        // 못한다. 잘못된 주소로 나간 링크를 7일 내내 죽일 수 없으면 안 된다(설계 3.2 "취소: 가능").
+        // 못한다. 잘못된 주소로 나간 링크를 7일 내내 죽일 수 없으면 안 된다(auth-links.md 「초대 취소·조회 경로가 둘인 것은 …」).
         const revoked = await ctx.db
           .update(invitations)
           .set({ expiresAt: new Date() })

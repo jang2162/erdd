@@ -3,7 +3,7 @@ import { handleId } from './anchors.js'
 
 /**
  * 관계선이 붙는 **표시 전용** 핸들 한 쌍. 보이지 않고 연결 대상도 아니다 —
- * 관계 생성 드래그는 테이블 좌우의 보이는 중앙 핸들(`l`/`r`)이 계속 전담한다(설계 D-3).
+ * 관계 생성 드래그는 테이블 좌우의 보이는 중앙 핸들(`l`/`r`)이 계속 전담한다.
  *
  * ⚠️ `display:none`·`hidden` 으로 감추지 마라. `getBoundingClientRect` 가 전부 0이 되어
  * React Flow 가 재는 `handleBounds` 좌표가 무너진다. 크기를 0으로 하되 렌더는 시킨다 —

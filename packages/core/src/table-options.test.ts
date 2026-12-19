@@ -5,7 +5,7 @@ import {
   TableOptionsStrictSchema,
 } from './table-options.js'
 
-describe('TableOptions — 읽기/쓰기 스키마 분리(설계 §5.3)', () => {
+describe('TableOptions — 읽기/쓰기 스키마 분리', () => {
   it('기본값은 네 방언 모두 빈 문자열이다', () => {
     expect(DEFAULT_TABLE_OPTIONS).toEqual({ postgresql: '', mysql: '', oracle: '', mssql: '' })
   })

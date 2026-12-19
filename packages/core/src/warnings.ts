@@ -32,7 +32,7 @@ export type Warning = {
 
 /**
  * terms에서 논리명이 정확히 일치하는 Term을 찾는다(naming.ts의 용어 완전일치 규칙과 동일).
- * 양쪽에서 구분자를 벗겨 비교한다 — generatePhysicalName 의 1단계와 같은 정책이어야 한다(설계 D4).
+ * 양쪽에서 구분자를 벗겨 비교한다 — generatePhysicalName 의 1단계와 같은 정책이어야 한다.
  * 그래서 조회를 `findTermByLogicalName` 한 곳에 맡긴다(사전 레코드당 한 번 만든 조회표를 쓴다).
  */
 function findMatchingTerm(
@@ -141,7 +141,7 @@ export function computeWarnings(
           })
         }
         // 구분자가 의미를 갖는 것은 단어가 둘 이상일 때뿐이다 — 단일 단어에까지 붙이면
-        // 경고가 노이즈가 되어 신호가 죽는다(설계 3.5).
+        // 경고가 노이즈가 되어 신호가 죽는다.
         if (rules.logicalSeparator !== '' && !logical.includes(rules.logicalSeparator)) {
           // ⚠️ 같은 논리명을 **두 번 분해하지 않는다.** 위 generatePhysicalName 이 2단계를
           // 탔다면 그 세그먼트가 그대로 온다. 용어 완전일치로 끝난 경우에만 없으므로 그때만
@@ -195,7 +195,7 @@ export function computeWarnings(
     }
 
     // 테이블 물리명 간 중복(테이블 간)
-    // 실제 DB 에서 충돌하는 것은 최종 이름이다 — 다른 그룹의 같은 부분 이름은 충돌이 아니다(설계 D3).
+    // 실제 DB 에서 충돌하는 것은 최종 이름이다 — 다른 그룹의 같은 부분 이름은 충돌이 아니다.
     const tableNames = new Map<string, string[]>() // 조합된 최종 이름 → tableIds
     for (const t of Object.values(model.tables)) {
       const finalName = composeTablePhysicalName(t, model, rules)

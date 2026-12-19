@@ -211,7 +211,7 @@ function SnapshotSection({ projectId, onRestored }: { projectId: string; onResto
 /**
  * 헤더의 "버전": 스냅샷·이력·비교, 로컬 모드에서는 변경 기록까지 섹션을 토글로 오간다.
  *
- * 열림 상태는 제어형이다 — 트리거는 `header-tools.tsx`가 렌더한다(설계 D5).
+ * 열림 상태는 제어형이다 — 트리거는 `header-tools.tsx`가 렌더한다.
  */
 export function VersionDialog({
   projectId,

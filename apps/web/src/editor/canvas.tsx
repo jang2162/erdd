@@ -138,7 +138,7 @@ export function Canvas({ projectId, selfUserId }: { projectId: string; selfUserI
   )
   const peers = useEditorStore((s) => s.peers)
   const peerMarks = useMemo(() => buildPeerMarks(peers, selfUserId), [peers, selfUserId])
-  // 앵커는 노드·엣지·고스트 셋이 함께 읽는다 — 한 번만 계산해 넘긴다(설계 3.3).
+  // 앵커는 노드·엣지·고스트 셋이 함께 읽는다 — 한 번만 계산해 넘긴다.
   const anchors = useMemo(() => buildAnchors(model), [model])
 
   // 유효 뷰: 활성 그룹이 삭제됐으면(그룹 뷰 도중 삭제) 전체 뷰로 폴백한다.
@@ -360,7 +360,7 @@ export function Canvas({ projectId, selfUserId }: { projectId: string; selfUserI
         onEdgeClick={(_, edge) => selectRelationship(edge.id)}
         onPaneClick={() => select(null)}
         // 드롭 타깃 위에 있는 동안에는 자동 팬을 끈다. 기본값이 true라 사이드바 쪽 가장자리에
-        // 커서를 대고 있으면 캔버스가 계속 팬되어 다른 노드들이 화면 밖으로 밀려난다(설계 5.4).
+        // 커서를 대고 있으면 캔버스가 계속 팬되어 다른 노드들이 화면 밖으로 밀려난다.
         autoPanOnNodeDrag={dragOver === null}
         onNodeDragStart={(_, node) => {
           if (node.type === 'table') {
@@ -458,7 +458,7 @@ export function Canvas({ projectId, selfUserId }: { projectId: string; selfUserI
       </ReactFlow>
       {/*
         Delete 단축키가 다중 선택을 겨눴을 때의 확인 다이얼로그. 툴바·일괄 패널과 같은 컴포넌트라
-        문구·진행 표시가 세 진입점에서 한 벌이다(설계 §7).
+        문구·진행 표시가 세 진입점에서 한 벌이다.
       */}
       <BulkDeleteDialog
         projectId={projectId}

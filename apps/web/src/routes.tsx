@@ -23,7 +23,7 @@ import { assignLocation } from '@/lib/browser-nav'
  *
  * `userMenu`도 로컬이면 아예 넘기지 않는다 — 로컬 계정은 `auth.logout`(로컬 라우터에 없어
  * 조용히 실패)·`/settings`(`auth.tokens.list`를 부르는 화면으로 이어짐)로 데려가는 죽은
- * 메뉴일 뿐이다(리뷰 I-1). `/p/:projectId/settings`가 로컬 모드에서 실제로 닿는 비-`bare`
+ * 메뉴일 뿐이다. `/p/:projectId/settings`가 로컬 모드에서 실제로 닿는 비-`bare`
  * 라우트라 이 자리가 아니면 새는 구멍이다.
  */
 function ShellForCurrentUser({ children }: { children: ReactNode }) {
@@ -99,7 +99,7 @@ export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   // 아래 둘은 **비보호다**. 초대받은 사람에게는 아직 계정이 없고, 비밀번호를 잊은 사람은
   // 로그인할 수 없다 — Protected로 감싸면 두 링크가 영원히 열리지 않는다.
-  // 유효한 일회용 토큰이 유일한 자격이고, 그 판정은 서버가 한다(설계 §3.5·§6.1).
+  // 유효한 일회용 토큰이 유일한 자격이고, 그 판정은 서버가 한다(auth-links.md 「비보호 라우트는 …」).
   { path: '/invite/:token', element: <InviteAcceptPage /> },
   { path: '/reset/:token', element: <ResetPasswordPage /> },
   {

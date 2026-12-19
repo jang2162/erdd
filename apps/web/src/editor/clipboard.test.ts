@@ -117,7 +117,7 @@ describe('parseClipboard', () => {
   })
 
   // ⚠️ 예시로 쓰던 `notes`가 이제 **아는 kind**가 됐다. 모르는 kind의 대표로는 관계를 쓴다 —
-  // 관계는 복사하지 않기로 확정돼 있어(설계 D3) 앞으로도 아는 kind가 될 일이 없다.
+  // 관계는 복사하지 않기로 확정돼 있어 앞으로도 아는 kind가 될 일이 없다.
   it('kind가 모르는 값이면 null', () => {
     expect(
       parseClipboard(

@@ -5,7 +5,7 @@ import { DIALECTS, type Dialect } from './dialect.js'
  * 프로젝트 수준 테이블 옵션 — `CREATE TABLE` 의 닫는 괄호 뒤에 붙는 방언별 자유 문자열.
  *
  * `ENGINE`·`DEFAULT CHARSET` 은 논리 모델이 아니라 **물리 배포 설정**이고 실무에서 프로젝트
- * 전체가 같은 값을 쓴다(설계 D2). 그래서 테이블별 필드가 아니라 프로젝트 설정이다.
+ * 전체가 같은 값을 쓴다. 그래서 테이블별 필드가 아니라 프로젝트 설정이다.
  *
  * **방언마다 문법이 다르므로 한 칸으로는 안 된다** — 한 문자열을 네 방언에 다 붙이면 MySQL 의
  * `ENGINE=` 이 PostgreSQL `CREATE TABLE` 뒤에 나가 DDL 이 아예 실행되지 않는다. 모양은

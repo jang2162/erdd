@@ -71,7 +71,7 @@ export function TableNode({
   )
   const composites = anchors.filter((a) => a.columnIds.length > 1)
   const columnById = new Map(columns.map((c) => [c.id, c]))
-  /** 합성 행 라벨. 혼합 모드는 물리명만 쓴다 — 둘 다 넣으면 노드가 과하게 넓어진다(설계 D-4). */
+  /** 합성 행 라벨. 혼합 모드는 물리명만 쓴다 — 둘 다 넣으면 노드가 과하게 넓어진다. */
   const compositeLabel = (a: Anchor) =>
     `(${a.columnIds
       .map((id) => {

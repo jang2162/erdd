@@ -35,7 +35,7 @@ export function quoteDbmlIdent(s: string): string {
  * **두 경로 모두 백슬래시를 먼저 이스케이프한다.** 가져오기의 `unquote` 는 트리플 쿼트
  * 내용에도 `unescapeDbml` 을 적용하므로 여기서 빼면 비대칭이 된다 — 리터럴 `\t`·`\n` 이
  * 제어문자로 변조되고, 설명이 백슬래시로 끝나면 렉서가 닫는 `'''` 를 이스케이프로 먹어
- * **테이블이 통째로 사라진다**(리뷰 M-2). 백슬래시를 먼저 늘려야 뒤이어 만드는 `\'` 가
+ * **테이블이 통째로 사라진다**. 백슬래시를 먼저 늘려야 뒤이어 만드는 `\'` 가
  * 다시 이스케이프되지 않는다.
  */
 export function quoteDbmlString(s: string): string {
@@ -52,7 +52,7 @@ export function normalizeHexColor(c: string): string {
   return `#${r}${r}${g}${g}${b}${b}`
 }
 
-/** 모델의 defaultValue 원문 → DBML 설정 값 (§4.2). 역은 dbml-parse 의 dbmlDefaultToRaw. */
+/** 모델의 defaultValue 원문 → DBML 설정 값. 역은 dbml-parse 의 dbmlDefaultToRaw. */
 export function rawDefaultToDbml(raw: string): string {
   const v = raw.trim()
   // 양끝이 따옴표라는 것만으로는 문자열 리터럴이 아니다 — `'a' || 'b'` 같은 표현식도 양끝이
@@ -62,7 +62,7 @@ export function rawDefaultToDbml(raw: string): string {
   if (/^true$/i.test(v)) return 'true'
   if (/^false$/i.test(v)) return 'false'
   if (/^null$/i.test(v)) return 'null'
-  // 표현식도 백슬래시를 먼저 늘린다 — quoteDbmlString 과 같은 이유다(리뷰 m-5). 빼면 가져오기의
+  // 표현식도 백슬래시를 먼저 늘린다 — quoteDbmlString 과 같은 이유다. 빼면 가져오기의
   // 되돌리기와 비대칭이 되어 왕복마다 백슬래시가 두 배가 되고, 표현식이 백슬래시로 끝나면
   // 닫는 백틱을 렉서가 이스케이프로 먹어 테이블이 통째로 사라진다.
   return `\`${v.replace(/\\/g, '\\\\').replace(/`/g, '\\`')}\``
@@ -154,7 +154,7 @@ function tableBlock(
   const settings: string[] = []
   const group = table.groupId === null ? undefined : model.tableGroups[table.groupId]
   if (group) settings.push(`headercolor: ${normalizeHexColor(group.color)}`)
-  // 「논리명==물리명이면 생략」 판정은 **양쪽 다 최종 이름**으로 한다(설계 D5).
+  // 「논리명==물리명이면 생략」 판정은 **양쪽 다 최종 이름**으로 한다.
   const note = buildDbmlNote(
     composeTableLogicalName(table, model, rules),
     tableName,
@@ -218,7 +218,7 @@ function refLines(model: ProjectModel, selectedIds: Set<string>, rules: NamingRu
     if (childCols.length === 0) continue
     if (childCols.some((c) => c === '') || parentCols.some((c) => c === '')) continue
     // 이름은 rel.name 이 있을 때만 붙인다 — 폴백(FK_자식_부모)을 쓰면 되읽을 때
-    // 원본에 없던 이름이 생겨 왕복이 깨진다(설계 §4.3).
+    // 원본에 없던 이름이 생겨 왕복이 깨진다.
     const label = rel.name && rel.name.trim() !== '' ? ` ${quoteDbmlIdent(rel.name)}` : ''
     const op = rel.cardinality === '1:1' ? '-' : '>'
     out.push(

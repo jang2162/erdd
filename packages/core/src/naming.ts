@@ -8,7 +8,7 @@ export type NamingRules = {
   /**
    * 논리명 단어 구분자. 물리명과 **별도 축**이다 — 한글 논리명과 영문 약어는 구분자 정책이
    * 다를 이유가 충분하고, 공유하면 물리명 규칙을 바꾸는 순간 논리명 저장값 전체가 규칙 위반이
-   * 된다(설계 D1).
+   * 된다.
    */
   logicalSeparator: '_' | ''
   maxLengthBytes: number
@@ -20,7 +20,7 @@ export type NamingRules = {
   /**
    * 테이블 논리명 조합 틀. 빈 문자열이면 조합하지 않고 logicalName 을 그대로 쓴다(기존 동작).
    * ⚠️ **산출물 전용이다** — 용어 사전 조회·미등록 단어 검사·물리명 재생성은 전부 부분(logicalName)을
-   * 본다(설계 D1). 조합 이름으로 사전을 찾게 하면 사용자가 조합된 이름을 등록해야 하고, 재생성이
+   * 본다. 조합 이름으로 사전을 찾게 하면 사용자가 조합된 이름을 등록해야 하고, 재생성이
    * 그룹 약어를 물리명에 넣어 물리명 템플릿과 이중 적용된다.
    * 예: '{그룹명}_{논리명}'
    */
@@ -38,7 +38,7 @@ export const DEFAULT_NAMING_RULES: NamingRules = {
 
 /**
  * 프로젝트 명명 규칙의 단일 스키마. 서버가 DB jsonb 를 이것으로 파싱해 **키가 없는 기존 행에
- * 기본값을 주입**한다(설계 3.6). 서버에 손으로 미러링한 zod 를 두지 않는다.
+ * 기본값을 주입**한다. 서버에 손으로 미러링한 zod 를 두지 않는다.
  */
 export const NamingRulesSchema = z.object({
   case: z.enum(['UPPER_SNAKE', 'lower_snake']),
@@ -91,7 +91,7 @@ export type WordSegment = { text: string; word: Word | null }
 // 결과가 나온다** — 사전을 바꿨으면 새 레코드를 넘겨라.
 // ⚠️ 규칙에 따라 달라지는 구조는 **그 구조에 영향을 주는 규칙 필드**로 한 번 더 나눈다(용어 논리명은
 // `logicalSeparator`). 규칙을 키에서 빼면 구분자를 바꾼 직후 옛 구분자의 매칭이 그대로 쓰인다.
-// ⚠️ 모든 구조가 **앞엣것 우선**이다 — 예전 `find`/`some` 과 같은 답을 내려면 `!has` 일 때만 넣는다.
+// ⚠️ 모든 구조가 **앞엣것 우선**이다 — `find`/`some` 과 같은 답을 내려면 `!has` 일 때만 넣는다.
 
 type WordIndex = {
   /** 논리명(원문) → 단어. 구분자 split 경로와 `logicalQuery` 가 쓴다. */
@@ -109,7 +109,7 @@ type WordIndex = {
 }
 
 type TermIndex = {
-  /** `logicalSeparator` → (구분자를 벗긴 trim 논리명 → 용어). 용어 완전일치(설계 D4)의 조회표. */
+  /** `logicalSeparator` → (구분자를 벗긴 trim 논리명 → 용어). 용어 완전일치의 조회표. */
   byBareLogical: Map<NamingRules['logicalSeparator'], Map<string, Term>>
   /** 물리명(trim·대문자) → 용어. `restoreLogicalName` 1단계. */
   byPhysical?: Map<string, Term>
@@ -243,7 +243,7 @@ function termsWithBareLogical(terms: Record<string, Term>, rules: NamingRules): 
 
 /**
  * 논리명이 완전일치하는 용어(generatePhysicalName 의 1단계 규칙). 양쪽을 trim 하고 구분자를 벗겨
- * 비교한다(설계 D4). 같은 이름에 매칭되는 용어가 여럿이면 **레코드 순서의 앞엣것**이다.
+ * 비교한다. 같은 이름에 매칭되는 용어가 여럿이면 **레코드 순서의 앞엣것**이다.
  */
 export function findTermByLogicalName(
   logicalName: string,
@@ -261,11 +261,10 @@ export function findTermByLogicalName(
  *
  * ⚠️ 폴백이 이 함수의 급소다. 구분자가 없는 옛 논리명('회원주문번호')을 split 하면 토큰이
  * 하나이고 사전에 그런 단어는 없다 → 폴백이 없으면 **통째로 미등록 단어**가 되어 물리명 생성이
- * 죽고 칩에 이름 전체가 뜬다. 기존 프로젝트가 전부 그 꼴이 된다(설계 3.1).
+ * 죽고 칩에 이름 전체가 뜬다. 기존 프로젝트가 전부 그 꼴이 된다.
  * 폴백 덕에 바뀌는 것은 경고 한 줄뿐이다.
  *
- * ⚠️ 계약 변경: 예전 주석은 "세그먼트 text 를 이어붙이면 원본이 복원된다"였지만, 구분자가 있으면
- * **구분자가 빠진 문자열**이 된다. 원본을 되살리려면 rules.logicalSeparator 로 join 해야 한다
+ * ⚠️ 세그먼트 text 를 이어붙이면 원본이 아니라, 구분자가 있을 때 **구분자가 빠진 문자열**이 된다. 원본을 되살리려면 rules.logicalSeparator 로 join 해야 한다
  * (withLogicalSeparator 가 그것을 한다).
  *
  * generatePhysicalName의 2단계와 동일 알고리즘 — 그쪽이 이 함수를 호출한다.
@@ -281,7 +280,7 @@ export function decomposeByWords(
 
   // ⚠️ 구분자가 없는 이름은 곧장 그리디로 간다. 구분자 없는 논리명은 split 토큰이 하나이고
   // 사전에 그런 단어가 없어 어차피 폴백으로 떨어지는데, 그 전에 사전 전체로 Map 을 만드는 것이
-  // **통째로 낭비**다(설계 D3 이 기존 프로젝트 전부를 이 상태로 만든다).
+  // **통째로 낭비**다(기존 프로젝트의 논리명은 전부 이 상태다).
   if (!name.includes(rules.logicalSeparator)) return greedyDecompose(name, words)
 
   const byName = wordsByName(words)
@@ -296,7 +295,7 @@ export function decomposeByWords(
 }
 
 /**
- * 구분자 없는 이름을 최장일치 그리디로 분해한다. 예전 decomposeByWords 의 본문이다.
+ * 구분자 없는 이름을 최장일치 그리디로 분해한다.
  * 매칭 실패 구간은 연속으로 모아 word: null 세그먼트 하나가 된다.
  */
 function greedyDecompose(name: string, words: Record<string, Word>): WordSegment[] {
@@ -324,7 +323,7 @@ function greedyDecompose(name: string, words: Record<string, Word>): WordSegment
 
 /**
  * 비교용 — 논리명에서 구분자를 벗긴다.
- * 용어 매칭이 구분자 유무에 흔들리지 않게 한다(설계 D4). 용어 저장값은 공용 라이브러리에서
+ * 용어 매칭이 구분자 유무에 흔들리지 않게 한다. 용어 저장값은 공용 라이브러리에서
  * 내려오므로 이 프로젝트의 구분자 정책을 강요할 수 없다.
  */
 export function stripLogicalSeparator(name: string, rules: NamingRules): string {
@@ -359,7 +358,7 @@ export function generatePhysicalName(
   rules: NamingRules,
 ): GenResult {
   const name = logicalName.trim()
-  // 1) 용어 완전일치 — 양쪽에서 구분자를 벗겨 비교한다(설계 D4).
+  // 1) 용어 완전일치 — 양쪽에서 구분자를 벗겨 비교한다.
   const term = findTermByLogicalName(name, terms, rules)
   if (term)
     return {
@@ -395,7 +394,7 @@ export function restoreLogicalName(
   if (name === '') return { ok: false, unknownTokens: [] }
 
   // 1) 용어 물리명 완전일치 — generatePhysicalName의 1단계와 대칭.
-  //    넣을 때는 구분자 형식으로 변환한다(용어 저장값은 그대로 둔다 — 설계 D4).
+  //    넣을 때는 구분자 형식으로 변환한다(용어 저장값은 그대로 둔다).
   const upper = name.toUpperCase()
   const term = termsByPhysical(terms).get(upper)
   if (term) return { ok: true, logicalName: withLogicalSeparator(term.logicalName, words, rules) }
@@ -447,7 +446,7 @@ export type CompletionResult = { query: string; items: Completion[] }
 
 /** 한 번에 보여 주는 후보 수. 이 위로는 목록이 스크롤되어 고르는 비용이 타이핑보다 커진다. */
 const MAX_COMPLETIONS = 8
-/** 그중 용어가 가져갈 수 있는 최대 칸. 나머지는 단어 몫으로 남는다(설계 §3.4). */
+/** 그중 용어가 가져갈 수 있는 최대 칸. 나머지는 단어 몫으로 남는다. */
 const MAX_TERM_COMPLETIONS = 3
 
 /**
@@ -480,12 +479,12 @@ export function suggestCompletions(
 
   // ⚠️ 용어는 **입력 전체** 접두일치라 꼬리 쿼리와 무관하다 — 그래서 빈 쿼리 조기 반환보다 **앞**에
   // 있어야 한다. 뒤에 두면 입력이 사전 단어로 딱 떨어지는 순간(= 용어로 가는 길목의 정상 모양)
-  // 용어 후보가 통째로 죽고, 물리명 쪽은 구분자 덕에 우연히 안 걸려 D2 의 대칭이 깨진다.
+  // 용어 후보가 통째로 죽고, 물리명 쪽은 구분자 덕에 우연히 안 걸려 양쪽의 대칭이 깨진다.
   // 용어 먼저 담는 것은 generatePhysicalName 이 용어를 먼저 보는 것과 같은 우선순위다.
   const termItems: Completion[] = []
-  // 논리명 쪽은 입력에도 **용어 저장값에도** 구분자가 있을 수 있으므로 양쪽을 벗겨 비교한다
-  // (설계 D4). ⚠️ 한쪽만 벗기면 구분자가 든 용어가 후보에서 통째로 사라진다 —
-  // 「용어 등록」이 draft 논리명을 그대로 저장하므로 D2 이후 그 모양이 오히려 표준이다.
+  // 논리명 쪽은 입력에도 **용어 저장값에도** 구분자가 있을 수 있으므로 양쪽을 벗겨 비교한다.
+  // ⚠️ 한쪽만 벗기면 구분자가 든 용어가 후보에서 통째로 사라진다 —
+  // 「용어 등록」이 draft 논리명을 그대로 저장하므로 그 모양이 오히려 표준이다.
   const probe = side === 'logical' ? stripLogicalSeparator(input, rules) : input
   for (const [t, bareLogical] of termsWithBareLogical(terms, rules)) {
     const target = side === 'logical' ? t.logicalName : t.physicalName

@@ -91,7 +91,7 @@ describe('computeWarnings', () => {
 
   /**
    * 부호 없음이 1급이 되면서 이 경고가 덤으로 정확해진다 — **MySQL 이 실제로 FK 를 거절하는
-   * 바로 그 조건**이다(부모 `INT UNSIGNED` ↔ 자식 `INT`). 의도한 효과다(설계 §4.6).
+   * 바로 그 조건**이다(부모 `INT UNSIGNED` ↔ 자식 `INT`). 의도한 효과다.
    */
   it('부호 없음이 다르면 타입 불일치를 경고한다', () => {
     const m = createEmptyModel()
@@ -376,7 +376,7 @@ describe('findMatchingTerm 구분자 정규화', () => {
   // ⚠️ 용어 매칭은 네 자리(generatePhysicalName · restoreLogicalName · suggestCompletions ·
   // findMatchingTerm)가 같은 정규화를 써야 한다(naming.md 「논리명 구분자」). 여기만 평문 비교로 되돌리면
   // 구분자가 든 논리명에서 term-mismatch 가 통째로 사라지는데, 되돌려도 아무것도 빨개지지
-  // 않았다(리뷰 실측).
+  // 않았다(실측).
   const modelWithPair = () => {
     const m = createEmptyModel()
     m.words = {
@@ -397,7 +397,7 @@ describe('findMatchingTerm 구분자 정규화', () => {
         origin: null,
       },
     }
-    // 용어 저장값에는 구분자가 없다(공용 라이브러리에서 내려온 모양 — 설계 D4).
+    // 용어 저장값에는 구분자가 없다(공용 라이브러리에서 내려온 모양).
     m.terms['tm1'] = {
       id: 'tm1',
       logicalName: '회원주문',
@@ -477,7 +477,7 @@ describe('missing-logical-separator', () => {
     expect(kinds('회원_주문')).not.toContain('missing-logical-separator')
   })
 
-  // ⚠️ 이것이 없으면 단일 단어 논리명 전부에 경고가 붙어 신호가 죽는다(설계 3.5).
+  // ⚠️ 이것이 없으면 단일 단어 논리명 전부에 경고가 붙어 신호가 죽는다.
   it('단일 단어에는 경고하지 않는다', () => {
     expect(kinds('회원')).not.toContain('missing-logical-separator')
   })
@@ -544,7 +544,7 @@ describe('물리명 템플릿과 경고', () => {
     return m
   }
 
-  // ⚠️ D3 의 근거를 잠근다 — 실제 DB 에서 충돌하는 것은 최종 이름이다.
+  // ⚠️ 판정 기준을 잠근다 — 실제 DB 에서 충돌하는 것은 최종 이름이다.
   it('다른 그룹의 같은 부분 이름은 중복이 아니다', () => {
     const kinds = computeWarnings(twoGroups(), tpl(TPL)).map((w) => w.kind)
     expect(kinds).not.toContain('duplicate-physical-table')
@@ -650,7 +650,7 @@ describe('물리명 템플릿과 경고', () => {
   })
 })
 
-// ⚠️ 설계 D1 을 잠근다 — 논리명 조합은 **산출물 전용**이다. 사전·검사는 부분을 본다.
+// ⚠️ 논리명 조합은 **산출물 전용**이다. 사전·검사는 부분을 본다.
 // 이 케이스들은 「무언가를 바꾼다」가 아니라 「아무것도 안 바뀐다」를 지킨다.
 describe('논리명 템플릿과 경고', () => {
   const withLogical: NamingRules = {
@@ -667,7 +667,7 @@ describe('논리명 템플릿과 경고', () => {
   it('용어 검사가 부분 논리명을 본다', () => {
     const x = m()
     x.terms['tm1'] = term('tm1', '주문', 'ORD') // 부분과 정확히 일치 → 불일치 경고가 없어야 한다
-    // ⚠️ 이 줄이 구분력을 만든다. 없으면 D1 을 위반해도 초록이다 — 조합 이름('회원관리_주문')으로
+    // ⚠️ 이 줄이 구분력을 만든다. 없으면 이 규칙을 위반해도 초록이다 — 조합 이름('회원관리_주문')으로
     // 등록된 용어가 없어 「매칭 없음 → 경고 없음」이 되고 단언이 「경고가 없다」라서 통과한다.
     // 물리명을 일부러 다르게 둔다(MBR_ORD ≠ ORD) — 조합을 보면 불일치 경고가 뜬다.
     x.terms['tm2'] = term('tm2', '회원관리_주문', 'MBR_ORD')
@@ -682,7 +682,7 @@ describe('논리명 템플릿과 경고', () => {
   })
 
   // ⚠️ 템플릿에 밑줄이 있으면(`{그룹명}_{논리명}`) 조합 결과에도 밑줄이 있어 이 검사가 **통째로
-  // 건너뛴다** — 그러면 D1 을 위반해도 초록이다. 밑줄 없는 템플릿을 써야 구분력이 생긴다.
+  // 건너뛴다** — 그러면 이 규칙을 위반해도 초록이다. 밑줄 없는 템플릿을 써야 구분력이 생긴다.
   it('논리 구분자 경고가 부분 논리명을 본다', () => {
     const x = m()
     x.words['w1'] = word('w1', '주문', 'ORD')

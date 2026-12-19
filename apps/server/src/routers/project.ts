@@ -93,7 +93,7 @@ export const projectRouter = router({
       const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'view')
       return {
         ...access.project,
-        // ⚠️ DB jsonb 를 스키마로 파싱해야 키가 없는 기존 행에 기본값이 주입된다(설계 3.6).
+        // ⚠️ DB jsonb 를 스키마로 파싱해야 키가 없는 기존 행에 기본값이 주입된다.
         // 파싱 없이 넘기면 logicalSeparator 가 undefined 인 채로 클라이언트에 도착한다.
         namingRules: NamingRulesSchema.parse(access.project.namingRules ?? DEFAULT_NAMING_RULES),
         // 같은 이유로 테이블 옵션도 읽기 스키마로 파싱한다 — 키가 넷이라 옛 행에서 일부만

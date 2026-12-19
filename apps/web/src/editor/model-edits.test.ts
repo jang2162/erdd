@@ -15,9 +15,8 @@ describe('model-edits', () => {
   })
 
   it('연속으로 addTable 해도 물리명은 계속 비어 있고 논리명 번호만 늘어난다', () => {
-    // 예전에는 물리명이 nextTablePhysicalName 으로 채워지고 논리명이 그 번호를 그대로
-    // 따라갔다(D-A3 이전 설계). 지금은 물리명이 항상 비고, 논리명 번호는 물리명과 무관하게
-    // logicalName 집합만 보고 독립적으로 매겨진다.
+    // 물리명은 항상 비고, 논리명 번호는 물리명과 무관하게 logicalName 집합만 보고
+    // 독립적으로 매겨진다.
     const used = addTable(createEmptyModel(), { id: 'x1', position: { x: 0, y: 0 } })
     const next = addTable(used, { id: 'x2', position: { x: 0, y: 0 } })
     expect(next.tables['x2']).toMatchObject({ logicalName: '테이블2', physicalName: '' })

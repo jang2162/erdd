@@ -36,7 +36,7 @@ async function loadRequest(db: Db, requestId: string) {
   return row
 }
 
-/** 요청 시점이 아니라 **지금**의 계획을 계산한다(§2.1 — 요청은 포인터만 담는다). */
+/** 요청 시점이 아니라 **지금**의 계획을 계산한다(요청은 포인터만 담는다). */
 async function planFor(db: Db, projectId: string, libraryId: string) {
   const model = await loadProjectModel(db, projectId)
   const items = await loadLibraryItems(db, libraryId)

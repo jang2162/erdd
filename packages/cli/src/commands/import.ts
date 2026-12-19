@@ -163,7 +163,7 @@ export function importCommand(ctx: ImportCtx): Promise<number> {
     const plan = planDdlImport(result.model, parsed, dialect, config.namingRules)
     const summary = planSummary(plan)
 
-    // 테이블 옵션 반영 판정(설계 §5.5-3). **공통 규칙을 웹과 CLI 가 같이 쓴다**(3.19 의 정신):
+    // 테이블 옵션 반영 판정. **공통 규칙을 웹과 CLI 가 같이 쓴다**:
     //   비어 있다 → 반영 / 채택값과 같다 → 아무 일도 없음 / 값이 있고 다르다 → 반영하지 않고 알림.
     // ⚠️ 조용히 정하지 않는다 — 무엇을 했는지 사람용 출력과 --json 에 함께 싣는다
     // (`dialectSource` 를 싣는 것과 같은 정신).
@@ -241,7 +241,7 @@ export function importCommand(ctx: ImportCtx): Promise<number> {
     }
 
     // ⚠️ **설정 반영은 `applyDdlImport` 밖의 두 번째 동작이다** — 프로젝트 설정은 op 로그 밖이라
-    // 실행 취소·되돌리기가 닿지 않는다(설계 §5.5-3).
+    // 실행 취소·되돌리기가 닿지 않는다.
     if (tableOptionsApplied) {
       await writeConfig(ctx.cwd, {
         ...config,

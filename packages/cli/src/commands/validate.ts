@@ -34,11 +34,11 @@ function locate(
   /**
    * 좌표로 쓸 파일 경로. **filesToModel이 실제로 읽어 온 경로를 그대로 쓴다.**
    *
-   * 예전에는 `.erdd/model/tables/${physicalName}.yaml`로 **재조립**했는데, 파일명과 물리명은
+   * `.erdd/model/tables/${physicalName}.yaml`로 **재조립하지 마라.** 파일명과 물리명은
    * 정규 동선에서 어긋난다 — SKILL.md가 "테이블 파일 이름을 직접 바꾸지 않는다 … 이름을
    * 바꾸려면 파일 안의 `name`을 고친다"고 시키고 파일명은 다음 `pull`이 따라오기 때문이다.
-   * 개명 직후 파일은 `MBR.yaml`인데 물리명은 `MEMBER`라 재조립은 없는 파일을 가리켰고,
-   * 두 테이블이 이름을 맞바꾼 상태에서는 **있는 남의 파일**을 가리켰다. validate는 push 전
+   * 개명 직후 파일은 `MBR.yaml`인데 물리명은 `MEMBER`라 재조립은 없는 파일을 가리키고,
+   * 두 테이블이 이름을 맞바꾼 상태에서는 **있는 남의 파일**을 가리킨다. validate는 push 전
    * 검사라 정확히 그 창에서 돌고, 수렴(pull)은 그 뒤에나 온다.
    *
    * 그래서 `unsafeFileName` 가드도 함께 걷어냈다. 그것은 빈 물리명이 `.erdd/model/tables/.yaml`이라는
@@ -107,7 +107,7 @@ export function validate(ctx: CommandCtx): Promise<number> {
     const warnings = computeWarnings(result.model, config.namingRules, config.dialects).map(
       (w) => ({ ...w, ...locate(result.model, result.tableFiles, w) }),
     )
-    // ⚠️ **판정에 넣지 않는다**(설계 D3) — `validate` 는 파일만 본다. 미저장 편집이 있다고
+    // ⚠️ **판정에 넣지 않는다** — `validate` 는 파일만 본다. 미저장 편집이 있다고
     // 종료 코드가 바뀌면 커밋 훅·CI 가 화면 상태에 좌우된다.
     const unsavedDraft = await hasDraft(ctx.cwd)
     const ok = integrityIssues.length === 0 && (!ctx.strict || warnings.length === 0)

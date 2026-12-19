@@ -118,7 +118,7 @@ describe('ExportDialog', () => {
   })
 
   // ⚠️ 「구성 단어」는 분해 결과라 프로젝트 규칙에 따라 달라진다. rules 를 안 넘기면
-  // buildExcelSheets 가 DEFAULT 로 조용히 떨어져 통과하므로(리뷰 실측: 되돌려도 web 전건 초록)
+  // buildExcelSheets 가 DEFAULT 로 조용히 떨어져 통과하므로(실측: 되돌려도 web 전건 초록)
   // store 규칙이 실제로 흘러가는지를 **결과 값**으로 본다.
   it('Excel 내보내기는 store 의 namingRules 로 구성 단어를 분해한다', async () => {
     const m = buildSampleModel()
@@ -235,7 +235,7 @@ describe('ExportDialog — 범위 초기화', () => {
 
 /**
  * ⚠️ **`generateDdl` 의 5번째 인자는 옵셔널이라 빠뜨려도 조용히 동작한다.** core 테스트만으로는
- * 절대 안 잡히므로 호출처마다 「설정한 옵션이 산출물에 있다」를 따로 단언한다(설계 §5.4·§8.2).
+ * 절대 안 잡히므로 호출처마다 「설정한 옵션이 산출물에 있다」를 따로 단언한다.
  * CLI `export` 에도 짝이 되는 단언이 있다.
  */
 describe('ExportDialog — 테이블 옵션 배선', () => {

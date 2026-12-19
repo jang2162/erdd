@@ -222,7 +222,7 @@ describe('ProjectSettingsPage — 테이블 물리명 형식', () => {
     expect(await screen.findByText('TB_PRD_ITEM')).toBeInTheDocument()
   })
 
-  // ⚠️ 오타를 즉시 알게 하는 것이 미리보기의 목적이다(설계 3.2 — 알 수 없는 변수는 빈 값).
+  // ⚠️ 오타를 즉시 알게 하는 것이 미리보기의 목적이다(알 수 없는 변수는 빈 값이 된다).
   it('없는 변수를 적으면 미리보기가 그 자리를 비워 보여 준다', async () => {
     renderSettings({
       'project.get': () => ({
@@ -315,8 +315,8 @@ describe('ProjectSettingsPage — 테이블 논리명 형식', () => {
     expect(screen.queryByLabelText(/테이블 논리명 형식/)).not.toBeInTheDocument()
   })
 
-  // ⚠️ `TemplatePreview` 의 `template === '' → null` 가드를 잠근다(설계 3.4). 두 사이클 연속으로
-  // 이월돼 있던 자리다 — 가드를 지우면 빈 템플릿에서도 「미리보기: 」가 떠서 이 케이스가 빨개진다.
+  // ⚠️ `TemplatePreview` 의 `template === '' → null` 가드를 잠근다.
+  // 가드를 지우면 빈 템플릿에서도 「미리보기: 」가 떠서 이 케이스가 빨개진다.
   // 입력란을 먼저 기다려야 한다 — project.get 이 오기 전에는 절 자체가 없어 무조건 통과한다.
   it('두 템플릿이 다 비면 미리보기가 없다', async () => {
     renderSettings({ 'project.get': () => ({ data: projectFixture() }) })
@@ -326,8 +326,8 @@ describe('ProjectSettingsPage — 테이블 논리명 형식', () => {
 })
 
 /**
- * 테이블 옵션 섹션(설계 §5.6). 방언 4칸을 **언제나 전부** 보인다 — 도메인 편집 다이얼로그의
- * 「방언별 물리 타입 (선택)」과 같은 모양이어야 사용자가 배운 것을 다시 쓴다(§9 ⑦).
+ * 테이블 옵션 섹션. 방언 4칸을 **언제나 전부** 보인다 — 도메인 편집 다이얼로그의
+ * 「방언별 물리 타입 (선택)」과 같은 모양이어야 사용자가 배운 것을 다시 쓴다.
  */
 describe('ProjectSettingsPage — 테이블 옵션', () => {
   it('방언 4칸을 전부 보이고 현재 값을 채운다', async () => {

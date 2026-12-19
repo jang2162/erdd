@@ -120,7 +120,7 @@ export function push(ctx: PushCtx): Promise<number> {
     const config = await readConfig(ctx.cwd)
     const connection = requireConnection(config)
     // 미저장 편집이 **실제로 서버로 새어 나가는 유일한 자리**가 push 다 — 알림만 낸다.
-    // stderr 라 `--json` 봉투를 건드리지 않고, 판정·종료 코드도 그대로다(설계 D3).
+    // stderr 라 `--json` 봉투를 건드리지 않고, 판정·종료 코드도 그대로다.
     if (await hasDraft(ctx.cwd)) note(UNSAVED_NOTICE)
     const client = await clientFor(ctx)
     let retried = false

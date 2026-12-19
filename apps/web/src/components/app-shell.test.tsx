@@ -34,7 +34,7 @@ afterEach(() => {
 describe('AppShell', () => {
   it('대기 요청이 있으면 어느 화면에 있든 헤더에 배지가 보인다', async () => {
     // 요구사항은 "배지 컴포넌트가 있다"가 아니라 "승인자가 어느 화면에 있든 보인다"이다 —
-    // 배선이 빠지면 큐는 그대로 남되 아무도 보지 않는 상태로 되돌아간다(설계 §1.1).
+    // 배선이 빠지면 큐는 그대로 남되 아무도 보지 않는 상태로 되돌아간다.
     renderShell({
       'promotion.pendingCount': () => ({
         data: { total: 3, byOrg: [{ orgId: 'o1', count: 3 }] },

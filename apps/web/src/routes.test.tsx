@@ -11,7 +11,7 @@ import { useEditorStore } from '@/editor/store'
 import { assignLocation } from '@/lib/browser-nav'
 import { routes } from './routes.js'
 
-// HomeOrEditor는 로컬 모드에서 project id 를 클라이언트로 계산하지 않는다(리뷰 I-3) — 로컬
+// HomeOrEditor는 로컬 모드에서 project id 를 클라이언트로 계산하지 않는다 — 로컬
 // 서버가 실제로 여는 프로젝트(config.projectId ?? LOCAL_PROJECT_ID)를 웹은 알 방법이 없어,
 // 전체 이동으로 `/`를 다시 요청해 서버의 판정을 태운다. window.location.assign 은 jsdom 에서
 // 실제 이동을 일으키지 않으므로, "이동이 요청됐다"만 목으로 잠근다.
@@ -73,7 +73,7 @@ describe('routes', () => {
   // 서버 쪽 `/` 리다이렉트(Task 8)는 주소창으로 들어올 때만 걸린다 — AppShell의 브랜드 링크는
   // react-router가 클라이언트에서 처리해 서버에 닿지 않는다. 그렇다고 클라이언트가 project id 를
   // 계산해서는 안 된다 — 로컬 서버가 실제로 여는 프로젝트는 `config.projectId ?? LOCAL_PROJECT_ID`
-  // 라 연결형 설정에서는 상수와 다를 수 있다(리뷰 I-3). 그래서 전체 이동으로 `/`를 다시 요청해
+  // 라 연결형 설정에서는 상수와 다를 수 있다. 그래서 전체 이동으로 `/`를 다시 요청해
   // 서버의 판정(packages/cli/src/local/server.ts 의 `/` 302 라우트)을 그대로 태운다.
   it('로컬 모드에서 / 는 project id 를 계산하지 않고 서버로 전체 이동한다', async () => {
     renderAt('/', {
@@ -95,10 +95,10 @@ describe('routes', () => {
     expect(assignLocation).not.toHaveBeenCalled()
   })
 
-  // 리뷰 I-1 — 로컬 모드에서 실제로 닿는 비-bare 라우트(에디터 헤더의 「설정」에서 한 번의
+  // 로컬 모드에서 실제로 닿는 비-bare 라우트(에디터 헤더의 「설정」에서 한 번의
   // 클릭)에 사용자 메뉴가 남아 있으면 「로그아웃」(auth.logout, 로컬 라우터에 없어 조용히
   // 실패)·「설정」(→ auth.tokens.list 를 부르는 화면)으로 데려간다. 승격 배지(app-shell.tsx)도
-  // 같은 배선(ShellForCurrentUser → AppShell)이라 함께 잠근다(리뷰 M-3).
+  // 같은 배선(ShellForCurrentUser → AppShell)이라 함께 잠근다.
   it('로컬 모드의 /p/<id>/settings 에는 사용자 메뉴도 승격 배지도 없다', async () => {
     renderAt('/p/proj1/settings', {
       'auth.me': () => ({
@@ -121,7 +121,7 @@ describe('routes', () => {
         },
       }),
       // ⚠️ 이 목이 없으면 배지 단언이 **죽은 단언**이다 — 건수가 0이라 게이트를 지워도
-      // 배지가 렌더되지 않아 언제나 통과한다(리뷰 이월 항목). 0보다 큰 건수를 줘서,
+      // 배지가 렌더되지 않아 언제나 통과한다. 0보다 큰 건수를 줘서,
       // `isLocal` 게이트가 사라지면 실제로 링크가 생겨 빨개지게 만든다.
       'promotion.pendingCount': () => ({ data: { total: 2, byOrg: [{ orgId: 'o1', count: 2 }] } }),
     })

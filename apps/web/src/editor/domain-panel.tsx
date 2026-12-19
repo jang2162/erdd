@@ -30,7 +30,7 @@ function groupByCategory(domains: readonly Domain[]): [string, Domain[]][] {
 /**
  * 헤더의 "도메인": 공통 컬럼 도메인(타입·기본값·허용값 재사용 단위)의 목록·추가·편집·삭제.
  *
- * 열림 상태는 제어형이다 — 트리거는 `header-tools.tsx`가 렌더한다(설계 D5).
+ * 열림 상태는 제어형이다 — 트리거는 `header-tools.tsx`가 렌더한다.
  * 목록은 분류 → 이름 순으로 편 뒤 거르고 50건씩 자른다. 묶음 제목은 그 쪽에 나온 분류만 그린다.
  */
 export function DomainPanel({

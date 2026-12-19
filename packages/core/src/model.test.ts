@@ -190,7 +190,7 @@ describe('WordSchema englishName', () => {
 
 describe('TableGroupSchema alias', () => {
   it('alias 가 없는 옛 페이로드를 파싱하면 빈 문자열이 된다', () => {
-    // 별칭은 nullable 이 아니라 빈 문자열 기본값이다(설계 3.1) — null 이면 소비처마다 `?? ''` 가 붙는다.
+    // 별칭은 nullable 이 아니라 빈 문자열 기본값이다 — null 이면 소비처마다 `?? ''` 가 붙는다.
     const legacy = { id: 'g1', name: '회원관리', color: '#4A90D9', comment: null }
     expect(TableGroupSchema.parse(legacy).alias).toBe('')
   })

@@ -766,7 +766,7 @@ describe('planAdoption — 내용이 같은 항목만 연결', () => {
       assigned: new Map(),
       differs: new Map([['S1', ['abbreviation']]]),
     })
-    // sameContentOnly 가 아니면 예전처럼 배정한다(= adoptAssignments)
+    // sameContentOnly 가 아니면 그대로 배정한다(= adoptAssignments)
     expect([
       ...planAdoption(m, other, { S1: 'adopt' }, { sameContentOnly: false }).assigned,
     ]).toEqual([['S1', 'w1']])

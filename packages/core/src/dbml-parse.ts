@@ -39,9 +39,9 @@ export function dialectFromDatabaseType(s: string): Dialect | null {
 }
 
 /**
- * DBML 설정 값 → 모델의 defaultValue 원문. **rawDefaultToDbml 의 정확한 역**이어야 한다(설계 §4.2).
+ * DBML 설정 값 → 모델의 defaultValue 원문. **rawDefaultToDbml 의 정확한 역**이어야 한다.
  *
- * 이스케이프를 한 겹이라도 덜 풀면 왕복마다 백슬래시가 **두 배로 누적된다**(리뷰 m-5) — 한 번만
+ * 이스케이프를 한 겹이라도 덜 풀면 왕복마다 백슬래시가 **두 배로 누적된다** — 한 번만
  * 돌려 보면 "한 번 늘어난 값"이 그럴듯해 보여 눈에 띄지 않는다. 그래서 되돌리기는 전부
  * `unescapeDbml` 하나를 거치고, 문자열 리터럴은 **DBML 이스케이프를 푼 뒤 SQL 이스케이프로 다시
  * 감싼다**(내보내기가 정확히 그 반대 순서로 한다).
@@ -360,7 +360,7 @@ function findRefOperator(expr: string): { op: string; index: number } | null {
 /**
  * `좌 <연산자> 우` 를 **항상 자식→부모 방향의 fk 제약**으로 정규화한다.
  * `>` 와 `-` 는 왼쪽이 자식, `<` 는 오른쪽이 자식이다(뒤집는다).
- * `-` 는 oneToOne 으로 표시만 하고 UNIQUE 를 만들지 않는다(설계 §4.3).
+ * `-` 는 oneToOne 으로 표시만 하고 UNIQUE 를 만들지 않는다.
  */
 function parseRefExpr(out: Out, expr: string, name: string | null, line: number): void {
   const found = findRefOperator(expr)
@@ -516,7 +516,7 @@ function parseColumnItem(out: Out, table: string, item: Item): ParsedColumn | nu
   // 그 뒤 파이프라인의 여러 판정이 `inlinePk` 가 아니라 **pk 제약**(`pkOf`)만 본다 —
   // 관계의 identifying 재추론, PK 와 컬럼이 같은 유니크 인덱스 제외, 참조 컬럼을 생략한 FK 의
   // 부모 PK 해소가 전부 그렇다. 여기서 정규화하지 않으면 단일 PK 테이블에서 그 판정이 전부
-  // 어긋난다(리뷰 M-1: 식별 관계가 통째로 비식별로 뒤집혔다).
+  // 어긋난다(식별 관계가 통째로 비식별로 뒤집힌다).
   // `inlinePk` 는 그대로 둔다 — 컬럼의 `isPk` 판정이 그것도 함께 본다.
   if (col.inlinePk) out.constraints.push({ kind: 'pk', table, columns: [col.name] })
   return col

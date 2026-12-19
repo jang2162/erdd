@@ -67,7 +67,7 @@ type LibraryReport = {
 }
 
 /**
- * 웹 「가져오기」의 기본 선택과 같다 — 설계 3.2. 이름 중복 항목은 일단 모두 `adopt` 로 두고
+ * 웹 「가져오기」의 기본 선택과 같다. 이름 중복 항목은 일단 모두 `adopt` 로 두고
  * core `planAdoption` 으로 배정한다. 배정되지 않았거나 `--adopt` 가 없으면 `defer` 로 내린다 —
  * 남은 adopt 는 `applyResyncPlan` 이 같은 대상에 배정하므로 보고가 실제 적용과 갈라지지 않는다.
  *

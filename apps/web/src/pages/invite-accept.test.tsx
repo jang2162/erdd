@@ -66,7 +66,7 @@ describe('InviteAcceptPage', () => {
     expect(screen.getByText(/설계팀/)).toBeDefined()
   })
 
-  // peek은 query가 아니라 mutation이다(설계 §3.5) — 마운트 시 이펙트로 부르므로 StrictMode의
+  // peek은 query가 아니라 mutation이다(auth-links.md 「`peek` 도 mutation(POST)이다」) — 마운트 시 이펙트로 부르므로 StrictMode의
   // 이펙트 2회 호출을 막지 않으면 POST가 두 번 나간다.
   it('peeks exactly once even under StrictMode', async () => {
     const peeked = vi.fn(() => ({ data: PEEK_OK }))

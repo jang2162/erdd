@@ -6,9 +6,9 @@
  * `AppRouter` **타입**으로 클라이언트를 만들어 그 이름을 부를 수조차 없다.
  * `GET /local/events`(SSE)가 이미 같은 형태라 그 선례를 따른다.
  *
- * ⚠️ **tRPC 밖으로 나가면 타입 계약이 사라지므로 정의를 여기 한자리에 둔다.** 예전에는 SSE
- * 페이로드 모양이 `server.ts` 와 `use-local-watch.ts` 에 **각각 인라인 리터럴로 두 벌** 적혀
- * 있었다 — 로컬 라우터의 계약 표류와 같은 종류의 위험이다. `realtime-protocol.ts` 와 같은
+ * ⚠️ **tRPC 밖으로 나가면 타입 계약이 사라지므로 정의를 여기 한자리에 둔다.** SSE
+ * 페이로드 모양을 `server.ts` 와 `use-local-watch.ts` 에 **각각 인라인 리터럴로 두 벌** 적으면
+ * 한쪽만 바뀌어도 타입이 잡지 못한다 — 로컬 라우터의 계약 표류와 같은 종류의 위험이다. `realtime-protocol.ts` 와 같은
  * 형태이고 같은 이유로 IO 가 없다.
  */
 import type { ChangeIssue } from './changeset/types.js'

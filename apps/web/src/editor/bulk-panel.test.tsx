@@ -205,7 +205,7 @@ describe('BulkPanel', () => {
   it('이미 대상 그룹에 있던 테이블의 그룹 뷰 좌표도 비운다', async () => {
     // 섞인 선택(t1∈g1, t2∈g2)을 g2로 옮기면 t2는 groupId가 바뀌지 않는다. 그래도 groupPosition을
     // 비워야 한다 — 남기면 g2 그룹 뷰에서 t1만 폴백 좌표로 가고 t2는 옛 좌표에 남아 **함께 옮긴
-    // 둘이 갈라진다**. 전원 비우면 둘 다 폴백해 나란히 선다(설계 6.1).
+    // 둘이 갈라진다**. 전원 비우면 둘 다 폴백해 나란히 선다.
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     const model = modelWithMixedGroups()
     expect(model.tables['t2']?.groupPosition).not.toBeNull() // 픽스처 사실: {x:310,y:10}
@@ -277,7 +277,7 @@ describe('BulkPanel', () => {
       expect(tables['t1']?.groupPosition).toBeNull()
       expect(tables['t2']?.groupPosition).toBeNull()
     })
-    // 전체 뷰 좌표는 그대로다 — 새 그룹은 테이블을 옮기지 않는다(설계 D2).
+    // 전체 뷰 좌표는 그대로다 — 새 그룹은 테이블을 옮기지 않는다.
     expect(useEditorStore.getState().model.tables['t1']?.position).toEqual(
       buildSampleModel().tables['t1']?.position,
     )
