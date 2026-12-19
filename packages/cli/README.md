@@ -130,18 +130,18 @@ mode, file edits plus git commits in local mode) and its prohibitions. Change th
 
 ## Documentation
 
-The four manuals ship inside this package, in English (original) and Korean (translation). The links
-below open **only in the installed file tree (`node_modules/@erdd/cli/docs/`)**. On the npmjs.com package
-page or in the GitHub repository, that path is empty by design. The manuals are copied from the
-repository's `docs/manual/en/` and `docs/manual/ko/` when the package is packed.
+The links below open the latest manuals on GitHub. The same four manuals also ship inside this package,
+in English (original) and Korean (translation), and match the installed version. Read them in
+`node_modules/@erdd/cli/docs/en/` and `node_modules/@erdd/cli/docs/ko/`.
 
-- [Local mode manual](./docs/en/local-guide.md): the serverless path from start to finish. **If you only
-  use local mode, this one document is enough**
-- [CLI manual](./docs/en/cli-guide.md): reference for every command, the file format, conflict handling,
-  and CI
-- [User guide](./docs/en/user-guide.md): how to use the browser editor (both modes share the same screen)
-- [Installation and operations manual](./docs/en/install.md): running an ERDD **server**. Not needed for
-  local mode
+- [Local mode manual](https://github.com/jang2162/erdd/blob/main/docs/manual/en/local-guide.md): the
+  serverless path from start to finish. **If you only use local mode, this one document is enough**
+- [CLI manual](https://github.com/jang2162/erdd/blob/main/docs/manual/en/cli-guide.md): reference for
+  every command, the file format, conflict handling, and CI
+- [User guide](https://github.com/jang2162/erdd/blob/main/docs/manual/en/user-guide.md): how to use the
+  browser editor (both modes share the same screen)
+- [Installation and operations manual](https://github.com/jang2162/erdd/blob/main/docs/manual/en/install.md):
+  running an ERDD **server**. Not needed for local mode
 
 ## Automation
 

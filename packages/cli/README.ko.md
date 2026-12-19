@@ -1,4 +1,4 @@
-<!-- source: packages/cli/README.md @ v0.6.0 -->
+<!-- source: packages/cli/README.md @ v0.8.0 -->
 <p><a href="README.md">English</a> | <b>한국어</b></p>
 
 # @erdd/cli
@@ -128,17 +128,18 @@ erdd skill install                 # → .claude/skills/erdd/SKILL.md
 
 ## 문서
 
-이 패키지에 매뉴얼 네 편이 영어 원본과 한국어 번역본으로 함께 들어 있습니다. 아래 링크는 **설치본의
-파일 트리(`node_modules/@erdd/cli/docs/`)에서만** 열립니다. npmjs.com 의 패키지 페이지나 GitHub
-저장소에서는 그 경로가 비어 있는 것이 정상입니다. 매뉴얼은 패키지를 팩할 때 저장소의
-`docs/manual/en/`·`docs/manual/ko/` 에서 복사해 넣습니다.
+아래 링크는 GitHub 의 최신 매뉴얼을 엽니다. 같은 매뉴얼 네 편이 이 패키지에도 영어 원본과 한국어
+번역본으로 들어 있고, 그것은 설치한 버전과 맞습니다. `node_modules/@erdd/cli/docs/en/` 과
+`node_modules/@erdd/cli/docs/ko/` 에서 읽으세요.
 
-- [로컬 모드 매뉴얼](./docs/ko/local-guide.md): 서버 없이 쓰는 길을 처음부터 끝까지 다룹니다. **로컬
-  모드로만 쓸 생각이면 이 문서 하나로 충분합니다**
-- [CLI 매뉴얼](./docs/ko/cli-guide.md): 명령 하나하나의 레퍼런스, 파일 포맷, 충돌 처리, CI
-- [사용 매뉴얼](./docs/ko/user-guide.md): 브라우저 에디터 조작법 (두 모드가 같은 화면입니다)
-- [설치·운영 매뉴얼](./docs/ko/install.md): ERDD **서버**를 세우고 운영하는 방법입니다. 로컬 모드에는
-  필요하지 않습니다
+- [로컬 모드 매뉴얼](https://github.com/jang2162/erdd/blob/main/docs/manual/ko/local-guide.md): 서버 없이
+  쓰는 길을 처음부터 끝까지 다룹니다. **로컬 모드로만 쓸 생각이면 이 문서 하나로 충분합니다**
+- [CLI 매뉴얼](https://github.com/jang2162/erdd/blob/main/docs/manual/ko/cli-guide.md): 명령 하나하나의
+  레퍼런스, 파일 포맷, 충돌 처리, CI
+- [사용 매뉴얼](https://github.com/jang2162/erdd/blob/main/docs/manual/ko/user-guide.md): 브라우저 에디터
+  조작법 (두 모드가 같은 화면입니다)
+- [설치·운영 매뉴얼](https://github.com/jang2162/erdd/blob/main/docs/manual/ko/install.md): ERDD **서버**를
+  세우고 운영하는 방법입니다. 로컬 모드에는 필요하지 않습니다
 
 ## 자동화
 

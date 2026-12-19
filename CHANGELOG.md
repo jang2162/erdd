@@ -21,6 +21,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 - With the operating system in dark mode, parts of the light interface no longer pick up dark-theme colors.
 - The bundled agent skill no longer says that every `erdd dict` command needs a server. A local-only project can
   receive a distribution file with `erdd dict pull --file`.
+- The manual links in the `@erdd/cli` README now open on npmjs.com and GitHub. They used to work only inside the
+  installed package.
 
 ## [0.8.0] - 2026-11-18
 
