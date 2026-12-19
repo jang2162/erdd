@@ -15,9 +15,10 @@ docker ps --filter name=erdd-db      # erdd-db-1, postgres:17, :5432
 - compose 의 `db` 는 호스트 **루프백에만** 붙는다(`127.0.0.1:5432`, 포트는 `ERDD_DB_PORT` 로 옮긴다).
   호스트의 `localhost` 로 붙는 아래 흐름은 그대로 동작한다. DB 만 띄울 때는 `docker compose up -d db`
   — 서비스 이름 없이 `up` 하면 `migrate`·`app`(:3000)까지 뜬다(이미지가 없으면 빌드부터 한다).
-- 관리자 계정은 `admin@erdd.local` / `Passw0rd!erdd`.
-  `ADMIN_EMAIL`·`ADMIN_PASSWORD` 를 export 하고 서버를 띄우면 계정이 없을 때
-  `ensureBootstrapAdmin` 이 자동으로 만든다.
+- 개발 DB 의 관리자 계정은 `admin@erdd.local` / `Passw0rd!erdd` 로 쓴다.
+  `.env` 의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`(`.env.example` 에는 주석으로 꺼져 있다)에 그 값을 넣거나 export 하고
+  서버를 띄우면 계정이 없을 때 `ensureBootstrapAdmin` 이 자동으로 만든다.
+  - **둘 중 하나라도 비어 있으면 건너뛰고 서버는 그대로 뜬다.** 새 DB 라면 로그인할 계정이 없는 상태다.
   - 보는 것은 **그 이메일의 계정이 있는가** 하나다(다른 관리자가 있어도 만든다).
   - ⚠️ **루트 `pnpm dev` 로 띄우면 `.env` 의 `ADMIN_*` 가 인라인으로 준 값을 이긴다**(아래 「워크트리에서는
     포트·DB 를 트랙별로 가른다」의 `.env` 우선순위). 인라인 `ADMIN_*` 로 다른 계정을 부트스트랩하려면

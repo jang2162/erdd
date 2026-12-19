@@ -62,7 +62,11 @@ database.
    DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm -C apps/server exec drizzle-kit migrate
    ```
 
-6. Start the server on port 3000 and the web editor on port 5173.
+6. Choose the admin account for your development database. Uncomment `ADMIN_EMAIL` and `ADMIN_PASSWORD` in
+   `.env` and fill in both. The server creates the account on its next start if the email is not registered
+   yet. Without them the server still starts, but a new database has no account to log in with.
+
+7. Start the server on port 3000 and the web editor on port 5173.
 
    ```bash
    pnpm dev
