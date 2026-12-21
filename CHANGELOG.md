@@ -9,11 +9,14 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-21
+
 ### Changed
 
 - The editor, including in `erdd serve`, shows the new ERDD logo, and the browser tab now has an icon.
 - The editor's accent color now follows the logo: slate blue instead of teal. Selected rows, hovered rows, and
   keyboard focus are easier to tell apart.
+- `@erdd/core` 0.6.1 changes only source comments. Its behavior is the same as 0.6.0.
 
 ### Fixed
 
@@ -95,6 +98,7 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
   manuals were previously at the top level of `docs/`.
 - The `@erdd/cli` and `@erdd/core` package READMEs and npm descriptions are now in English.
 
-[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.8.0...HEAD
+[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.8.1...HEAD
+[0.8.1]: https://github.com/jang2162/erdd/compare/cli-v0.8.0...cli-v0.8.1
 [0.8.0]: https://github.com/jang2162/erdd/compare/cli-v0.7.0...cli-v0.8.0
 [0.7.0]: https://github.com/jang2162/erdd/compare/cli-v0.6.0...cli-v0.7.0

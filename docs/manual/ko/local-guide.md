@@ -1,4 +1,4 @@
-<!-- source: docs/manual/en/local-guide.md @ v0.8.0 -->
+<!-- source: docs/manual/en/local-guide.md @ v0.8.1 -->
 
 # ERDD 로컬 모드 매뉴얼
 

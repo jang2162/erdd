@@ -1,4 +1,4 @@
-<!-- source: README.md @ v0.8.0 -->
+<!-- source: README.md @ v0.8.1 -->
 <p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
 
 <p align="center"><img src="docs/manual/images/erdd-icon.svg" width="96" height="96" alt="ERDD 로고"></p>
@@ -56,7 +56,7 @@ pnpm exec erdd --version
 ```
 
 ```text
-0.8.0
+0.8.1
 ```
 
 팀이 함께 쓸 서버를 세우려면 [설치·운영 매뉴얼](docs/manual/ko/install.md)을 보세요. 권장 방법은 Docker
