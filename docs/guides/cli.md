@@ -268,7 +268,7 @@
 | `.erdd/config.yaml` | 한다 | 방언·명명 규칙·테이블 옵션·연결·구독 |
 | `.erdd/model/` | 한다 | 모델 파일 트리 — `tables/`·사전 파일·`origins.yaml`·`layout.yaml`·`changes/`·`snapshots/` |
 | `.erdd/lib/` | 한다 | 사전 배포 파일(`*.erdd-lib.yaml`)의 권장 자리. CLI 가 만들지 않는다 |
-| `.erdd/local/` | 하지 않는다 | `base.json`·`sync.json`·`credentials.json`·`draft.json` |
+| `.erdd/local/` | 하지 않는다 | `base.json`·`sync.json`·`credentials.json`·`draft.json`·`layout-undo.json` |
 
 - **`.gitignore` 에는 `.erdd/local/` 만 넣는다**(`ensureGitignore`). ⚠️ `.erdd` 전체를 가리는 줄
   (`wholeErddIgnoreLine` 의 집합 — `.erdd/`·`.erdd/*`·`**/.erdd` 등)이 있으면 `config.yaml`·`model/` 이 커밋에서

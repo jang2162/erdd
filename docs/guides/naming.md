@@ -117,8 +117,8 @@
 
 ### `rules` 폴백을 두지 마라
 
-**`rules` 를 받는 함수에 `?? DEFAULT_NAMING_RULES` 폴백을 두지 않는다.** 두 사이클 연속으로 그
-폴백이 프로젝트 규칙을 조용히 무시하는 결함이었다. 테스트가 편하려면 **테스트 파일에 import 별칭
+**`rules` 를 받는 함수에 `?? DEFAULT_NAMING_RULES` 폴백을 두지 않는다.** 그
+폴백은 프로젝트 규칙을 조용히 무시한다. 테스트가 편하려면 **테스트 파일에 import 별칭
 심**을 두어라 — 프로덕션 시그니처는 필수로 남긴다.
 
 ```ts
@@ -146,8 +146,7 @@ const generateDdl = (model, dialect, scope = { kind: 'all' }, rules = DEFAULT_NA
     옵셔널(`group?.alias ?? ''`)로 읽는다.
 - **`null` 이 아니라 빈 문자열이다**([data-layer.md](data-layer.md) 하위호환 관례와 갈리는 지점이다).
   DB 컬럼도 `text NOT NULL DEFAULT ''` 다.
-- **등록처는 일곱이다.** 새 엔티티 **필드**를 더할 때 이 목록을 그대로 훑어라 —
-  설계·계획서가 둘을 빠뜨렸고 리뷰가 잡았다.
+- **등록처는 일곱이다.** 새 엔티티 **필드**를 더할 때 이 목록을 그대로 훑어라.
   1. `packages/core/src/model.ts` — 스키마
   2. `packages/core/src/group.ts` — `updateGroup` patch 타입 + `createGroup` 리터럴
   3. `apps/server/src/db/schema.ts` + 마이그레이션

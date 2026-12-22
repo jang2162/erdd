@@ -5,14 +5,14 @@
 | 언제 | 읽을 파일 |
 | --- | --- |
 | 문서를 고치거나 주석을 걷을 때(연대기 금지, `파일:줄번호` 인용 금지, 사본과 정본, 「알려진 한계」 쓰는 법) | `docs/guides/doc-conventions.md` |
-| 코드 변경 작업을 시작할 때 — 병렬 여부 무관, 단일 작업 포함(워크트리 생성·정리, Orca 워커 띄우기와 제출 확인, 사이클 흐름, 리뷰·스모크, 병렬 트랙) | `docs/guides/worktree-workflow.md` |
+| 코드 변경 작업을 시작할 때 — 병렬 여부 무관, 단일 작업 포함(워크트리 생성·정리, 워커에게 보내는 문자열의 셸 해석 막기, 사이클 흐름, 리뷰·스모크, 병렬 트랙) | `docs/guides/worktree-workflow.md` |
 | 테스트를 돌리거나 DB·포트·서버를 만질 때(아래 경고 둘, 브라우저 스모크 준비) | `docs/guides/setup.md` |
 | CLI 패키지를 게시할 때(릴리스 전에 사용자에게 묻는 조건과 게시물 차이 판정, 태그 규약, 게시를 막는 가드 다섯, core 버전 가드, 게시 경로·trusted publisher 설정 값, 새 패키지 첫 버전의 OTP 손 게시, 게시 직후 레지스트리 반영 지연, 웹 번들·매뉴얼 동봉) | `docs/guides/release.md` |
 | 새 op 엔티티나 엔티티 필드를 추가할 때(등록처 여섯 + 일곱 번째, `ENTITY_KINDS` 순서가 정확성 제약인 이유, 하위호환, op 상한, diff 함수 둘) | `docs/guides/data-layer.md` |
 | 명명 규칙·사전·형식 템플릿·경고를 건드릴 때(논리명 구분자, `composeTablePhysicalName`/`composeTableLogicalName` 이 유일한 출구인 이유, 그룹 별칭 등록처 일곱, 새 `Warning['kind']` 체크리스트) | `docs/guides/naming.md` |
 | DDL·DBML 을 파싱하거나 가져오기를 고칠 때(마스킹 길이 보존 계약, `IDENT_PART`, `detectDialect` 를 DBML 에 태우지 않는 이유) | `docs/guides/ddl-parser.md` |
 | 내보내기 포맷·머릿말·Excel 정의서를 건드릴 때(`erdd:v2` 머릿말이 가져오기 계약인 이유, 이름 충돌 판정 키, 경고 문구 갈래) | `docs/guides/export-format.md` |
-| 캔버스·사이드바 선택 상태나 다이얼로그를 건드릴 때(선택의 진실 원본은 하나, React Flow 와의 창구는 `onNodesChange` 하나, 단축키 가드 셋) | `docs/guides/editor-state.md` |
+| 캔버스·사이드바 선택 상태나 다이얼로그를 건드릴 때(선택의 진실 원본은 하나, React Flow 와의 창구는 `onNodesChange` 하나, 단축키를 막는 조건) | `docs/guides/editor-state.md` |
 | 변경 기록(`.erdd/model/changes/`, `packages/core/src/changeset/`)을 건드릴 때(투영이 DDL 과 같은 함수를 쓰는 이유, 문장 순서, `after` 의 뜻, `@id` 재생, 생성 시 자기검증) | `docs/guides/changeset-format.md` |
 | 실시간 채널·`seq`·소켓을 건드릴 때(모델 변경은 전부 `mutateAndPublish`, `store.seq` 에 의미는 하나) | `docs/guides/realtime.md` |
 | CLI 를 고치거나 서버 프로시저를 토큰에 열 때(`apiProcedure` 는 명시적 opt-in, push 의 경합 방어선과 신규 id 고정, 로컬 라우터 계약) | `docs/guides/cli.md` |

@@ -296,7 +296,7 @@ WebKit 의 버튼 포커스 정책은 jsdom 이 재현하지 못한다 — 이 �
   된다(서버가 막으므로 데이터는 안전, 대신 FORBIDDEN 바운스가 발생한다).
   고친다면 `useModelLoader` 에서 `projectId` 변경 시 초기화해야 하며,
   **`setLoaded` 안에 넣으면 안 된다** — mutation 실패 롤백이 같은 함수를 쓰므로 Editor 가 잠긴다.
-- **잔여 커버리지 구멍:** 툴바의 Cmd+Z 가드(리포 전체에 키보드 단축키 테스트가 0건이다),
+- **잔여 커버리지 구멍:** 툴바의 Cmd+Z 가드(`toolbar.tsx` 의 keydown 처리 — `use-shortcuts.test.tsx` 는 다른 훅을 본다),
   `group-panel.tsx` 의 색상 입력 `disabled`, `relationship-panel.tsx` 의 관계명 `readOnly` 와 컬럼
   매핑 select `disabled`, `resource-panel.tsx` 의 충돌 라디오 숨김(픽스처에 충돌 항목이 없어 미도달),
   `ghost-node.tsx` 의 `isConnectable` 배선(`ghost-nodes.ts` 가 이미 `connectable:false` 라 실질 no-op).

@@ -168,8 +168,7 @@ pnpm -r typecheck; echo "EXIT=$?"
 ### ⚠️ `pnpm -s -r typecheck` 의 출력만 보고 판정하지 마라
 
 `-s` 가 자식 출력을 삼켜서 **타입 오류가 있어도 출력이 0바이트이고 종료코드만 1** 이다.
-이 함정 때문에 구현자·리뷰어가 전원 「typecheck clean」으로 오판하고 암묵적 `any` 가 그대로
-머지된 적이 있다. **종료코드로 판정하거나 패키지별로 돌린다.**
+출력만 보면 「typecheck clean」으로 오판해 암묵적 `any` 가 그대로 머지된다. **종료코드로 판정하거나 패키지별로 돌린다.**
 
 ```bash
 pnpm -r typecheck; echo "EXIT=$?"      # EXIT=0 이어야 통과
@@ -194,13 +193,13 @@ pnpm -s -C apps/server typecheck        # 또는 패키지별 — 오류가 그�
   반대로 `pkill -f "tsx src/main.ts"` / `pkill -f vite` 는 **부모만** 죽여 `node` 자식이 포트를 쥔 채
   남는다. 어느 쪽이든 새로 띄운 서버가 `EADDRINUSE` 로 죽고 몇 시간 전 코드와 계속 대화하게 된다 —
   증상은 API 의 「No procedure found on path …」와 최신 변경이 빠진 UI 다.
-  **띄우기 전에 항상 확인하고 나온 PID 를 `kill -9` 한다.**
+  **띄우기 전에 항상 확인하고, 나온 PID 의 작업 디렉터리가 자기 워크트리일 때만 `kill -9` 한다.**
   ```bash
   lsof -nP -iTCP:3000 -iTCP:5173 -sTCP:LISTEN
   lsof -a -p <PID> -d cwd     # 그 프로세스의 작업 디렉터리
   ```
-  ⚠️ **PID 의 작업 디렉터리가 이 저장소가 아니면 죽이지 말고 포트를 옮긴다.** 다른 저장소의 dev 서버가
-  같은 포트(3001 등)를 쓰고 있을 수 있다 — 그것은 좀비가 아니라 남의 작업이다.
+  ⚠️ **PID 의 작업 디렉터리가 자기 워크트리가 아니면 죽이지 말고 포트를 옮긴다.** 이 저장소의 다른 워크트리나
+  다른 저장소의 dev 서버가 같은 포트(3001 등)를 쓰고 있을 수 있다 — 그것은 좀비가 아니라 남의 작업이다.
   새 서버가 최신인지는 **이번에 추가한 프로시저**가 404 가 아니라 401 을 주는 것으로 확증한다.
   vite 는 `rm -rf apps/web/node_modules/.vite` 후 캐시버스팅 쿼리를 붙여 로드한다.
   스모크 중에는 watch 없이 `./node_modules/.bin/tsx src/main.ts` 로 띄우는 편이 안정적이다.

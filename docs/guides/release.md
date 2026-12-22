@@ -563,14 +563,14 @@ npm 은 `files` 와 무관하게 **패키지 루트의** `LICENSE` 를 tarball �
   이 때문에 `packages/cli/src/local/watch.test.ts` 의 「감시 등록이 그 밖의 이유로 실패해도 던지지
   않는다」는 **macOS 에서만 검증력이 있어** `skipIf` 에 플랫폼을 함께 뒀다 — CI(Linux 러너)에서는
   skip 되고, 검증력은 macOS 로컬 실행에만 있다.
-- **지금 꼴의 `release.yml` 은 러너에서 한 번도 돈 적이 없다.** 첫 실행에서 깨질 수 있다는 뜻이다. 태그를
-  달기 전에 dry-run(`gh workflow run release.yml`)을 한 번 끝까지 돌려 plan·verify·pack 을 본다. **publish 잡은
-  dry-run 이 닿지 않는다** — 아래는 실제 태그에서만 확인된다.
-  - **팩한 tarball 을 다른 잡에서 받아 올리는 것과 OIDC 게시.** 거절되면 「trusted publishing 과 provenance」의
-    표 — 특히 Workflow filename·Environment name·「Allow `npm publish`」 — 를 먼저 의심한다. 잡 이름(`publish`)과
-    파일 이름은 바뀌지 않았고, 설정이 대조하는 것은 파일 이름과 environment 다.
-  - **core 를 올린 뒤의 레지스트리 대기와, 이미 있는 core 를 건너뛰는 재시도.**
+- **`release.yml` 에서 실제 태그로 확인되지 않은 갈래가 둘 있다.** 안정판 태그의 plan·verify·pack·publish 는
+  끝까지 돈다(`gh run list --workflow release.yml`). dry-run(`gh workflow run release.yml`)은 publish 잡에 닿지
+  않으므로 아래 둘은 실제 태그에서만 확인된다.
+  - **이미 있는 core 를 건너뛰는 재시도.**
   - **프리릴리스의 `--tag next` 게시.** 프리릴리스 버전을 태그로 민 적이 없다.
+
+  **OIDC 게시가 거절되면** 「trusted publishing 과 provenance」의 표 — 특히 Workflow filename·Environment
+  name·「Allow `npm publish`」 — 를 먼저 의심한다.
 
   **태그 fetch 는 plan 잡이 찍는 `cli-v*` 개수로 판정한다** — 이번 태그 하나뿐이면 옛 태그가 GitHub 에 없거나
   refspec 쪽이고, 여럿이면 들어온 것이다.
