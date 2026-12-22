@@ -96,7 +96,7 @@ SQL 을 실행하고 **FK 는 NOT DEFERRABLE 이다.** → **참조 대상(부�
 
 엔티티를 `ENTITY_KINDS` 에 넣는 태스크와 서버 `TABLE_BY_KIND` 배선 태스크가 나뉘면 중간에 임시
 가드를 넣게 되는데, plain `Error` 면 라우터 catch(`OpApplyError` 만 400)를 못 타 **미제어 500** 이
-된다(두 번 재발했다). `@erdd/core` 의 `OpApplyError` 를 쓰고 「해당 op → 400」 회귀 테스트를 남긴다.
+된다. `@erdd/core` 의 `OpApplyError` 를 쓰고 「해당 op → 400」 회귀 테스트를 남긴다.
 
 ---
 

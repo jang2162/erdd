@@ -61,31 +61,31 @@
   `git diff --cached --name-status` 로 삭제 하나만 stage 된 것을 보고 경로 없이 `git commit` 한다.
 - **`add` 와 `commit` 사이에 틈을 두지 마라.** index 는 저장소 전체가 공유하는 단일 자원이라, 스테이징해 두고 다른 일을 하면 다른 작업의 `add -A`/`commit -a` 에 내 staged 파일이 딸려 들어간다.
 - `.idea/*` 와 루트 `.env` 는 커밋하지 않는다(워킹트리에 항상 `.idea` 노이즈가 있다).
-- 커밋 메시지는 한국어로 쓰고, 말미에 트레일러 2줄을 붙인다.
+- 커밋 메시지는 한국어로 쓰고, 말미에 트레일러를 붙인다.
   ```
   Co-Authored-By: Claude <노출용 이름> <noreply@anthropic.com>
-  Claude-Session: <세션 URL>
   ```
 
 ## 워크트리 작업 (ERDD 한정)
 
-**코드 변경 작업은 항상 워크트리에서 한다. 병렬 작업이든 단일 작업이든 예외 없다.**
+**코드 변경 작업은 항상 워크트리에서 한다. 병렬 작업이든 단일 작업이든 예외 없다.** 직접 처리해도 되는 범위는
+`base` 바꿈 「코드 변경 작업은 항상 워크트리에서 한다」 가 갖는다.
 
 - **Orca 가 running 이면 `orca worktree create --name <작업명> --base-branch main --json` 으로 만든다** —
   `.ruler/base/orca/05-switch.md` 「Orca 가 살아 있으면 워크트리도 Orca 로 만든다」. 아래 `git worktree add` 는
   Orca 가 없을 때의 경로다.
-- **위치는 `.worktrees/<브랜치-슬러그>/`, 기준 브랜치는 로컬 `main` 을 명시한다.**
+- **git 으로 만들 때 위치는 `.worktrees/<브랜치-슬러그>/` 다. 기준 브랜치는 Orca 로 만들든 git 으로 만들든 로컬 `main` 을
+  명시한다** — `orca-worker` 스킬이 말하는 「프로젝트 지침이 정한 기준 브랜치」가 이것이다.
   ```bash
   git worktree add -b feat/<작업명> .worktrees/feat-<작업명> main
   ```
   생략하면 진행 중인 주 트랙 위에 얹히고, `origin/main` 을 쓰면 뒤처진 옛 커밋을 잡는다.
-- **워커 띄우기·제출 확인·정리·병렬 트랙의 절차는 전부
-  [docs/guides/worktree-workflow.md](docs/guides/worktree-workflow.md) 에 있다.**
+- **워크트리 생성·정리와 병렬 트랙의 절차는 [docs/guides/worktree-workflow.md](docs/guides/worktree-workflow.md) 에,
+  워커를 띄우고 시작을 확인하는 절차는 `orca-worker` 스킬에 있다.**
   포트·격리 DB 할당표는 [docs/guides/setup.md](docs/guides/setup.md).
-- ⚠️ **브리프 주입의 성공 응답은 「전송」까지만 보증한다.** 제출은 `terminal read` 로 눈으로 확인한다 —
-  `Ctx Used: 0.0%` 면 무조건 미제출이다. **긴 한국어 브리프는 파일 경유가 기본이다.**
-- ⚠️ **워커에게 보내는 문자열을 셸이 한 번도 해석하지 않게 해라.** zsh 는 큰따옴표 안에서도 백틱을
-  실행하고, 따옴표 없는 heredoc 은 `$`·백틱·글롭·`!` 를 전부 해석한다 — **오류 없이 조용히 짧아진다.**
+- ⚠️ **워커에게 보내는 문자열을 셸이 한 번도 해석하지 않게 해라.** 본문은 파일에 쓰고
+  `--spec-file`·`--body-file` 로 넘긴다. zsh 는 큰따옴표 안에서도 백틱을 실행하고, 따옴표 없는 heredoc 은
+  `$`·백틱·글롭·`!` 를 전부 해석한다 — **오류 없이 조용히 짧아진다.**
 
 ---
 

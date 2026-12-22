@@ -10,15 +10,15 @@
 `apps/server/src/services/mutate-publish.ts` 다. **`runMutation` 을 직접 부르면 커밋은 되지만
 실시간 채널로 전파되지 않는다.**
 
-- 호출처는 `model.mutate` · `snapshot.restore` · CLI 의 `model.push` 셋이다.
+- 호출처는 `model.mutate` · `snapshot.restore` · CLI 의 `model.push` · `resource.promote` · `promotion.resolve` 다.
 - **발행은 `db.transaction()` 이 resolve 된 뒤에만 일어나야 한다** — 콜백 안에서 발행하면 롤백된
   op 가 채널로 나간다. drizzle 의 `transaction()` 은 `commit` 을 await 한 뒤에만 resolve 하므로 현재
   구조에선 구조적으로 불가능하다.
 - **모델 밖 테이블을 같은 트랜잭션에서 써야 하면 `runMutation` 의 `prepare(tx, model)` 훅을 쓴다**
   (승격이 라이브러리 항목을 이렇게 쓴다). 프로젝트 행 락 획득·모델 로드 뒤, `deriveOps` 앞에 돌아
   **권위 모델을 손에 쥔 채** 쓰고, 여기서 던지면 모델 변경과 함께 롤백된다.
-  ⚠️ **훅 없이 `runMutation` 을 직접 부르면** 네 번째 직접 호출자가 생겨 브로드캐스트를 손으로
-  발행해야 하고, **그 순간 이 절의 첫 불변식이 깨진다.**
+  ⚠️ **훅 없이 `runMutation` 을 직접 부르면** 브로드캐스트를 손으로 발행해야 하고, **그 순간 이 절의 첫
+  불변식이 깨진다.**
 
 ## `store.seq` 에는 의미가 하나여야 한다
 
