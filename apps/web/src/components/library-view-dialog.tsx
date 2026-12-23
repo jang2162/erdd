@@ -6,7 +6,6 @@ import {
   Cell,
   Column,
   Dialog,
-  Icon,
   IconButton,
   Row,
   SearchInput,
@@ -30,6 +29,7 @@ import { formatCount } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/paginate'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { libraryDomainsQueryKey, useLibraryDomains } from '@/lib/library-domains'
+import { icon } from '@/components/icon'
 import { Loading, LoadError } from '@/components/load-state'
 import { ResourceItemForm } from '@/components/resource-item-form'
 import { Pagination } from '@/components/pagination'
@@ -208,8 +208,7 @@ export function LibraryViewDialog({
             <Segment
               key={k}
               value={k}
-              label={`${RESOURCE_KIND_LABEL[k]} (${formatCount(library.countsByKind[k])})`}
-            />
+            >{`${RESOURCE_KIND_LABEL[k]} (${formatCount(library.countsByKind[k])})`}</Segment>
           ))}
         </SegmentedControl>
         <KindTab
@@ -321,16 +320,7 @@ function KindTab({
           onClear={() => onQueryChange('')}
         />
         {canManage && (
-          <Button
-            color="neutral"
-            label="추가"
-            startIcon={
-              <Icon>
-                <Plus />
-              </Icon>
-            }
-            onClick={onAdd}
-          />
+          <Button color="neutral" label="추가" startIcon={icon(Plus)} onClick={onAdd} />
         )}
       </div>
       {result.isError && (
@@ -383,11 +373,7 @@ function KindTab({
                         <IconButton
                           size="sm"
                           label={`${name} 편집`}
-                          icon={
-                            <Icon>
-                              <Pencil />
-                            </Icon>
-                          }
+                          icon={icon(Pencil)}
                           onClick={() => onEdit(item)}
                         />
                         <IconButton
@@ -395,11 +381,7 @@ function KindTab({
                           color="danger"
                           buttonStyle="plain"
                           label={`${name} 삭제`}
-                          icon={
-                            <Icon>
-                              <Trash2 />
-                            </Icon>
-                          }
+                          icon={icon(Trash2)}
                           onClick={() => onRemove(item)}
                         />
                       </Cell>

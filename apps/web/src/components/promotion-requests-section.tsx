@@ -243,7 +243,9 @@ export function PromotionRequestsSection({
           onChange={(value) => setStatus(value as RequestStatus)}
         >
           {STATUS_OPTIONS.map(({ value, label }) => (
-            <Segment key={value} value={value} label={label} />
+            <Segment key={value} value={value}>
+              {label}
+            </Segment>
           ))}
         </SegmentedControl>
       }

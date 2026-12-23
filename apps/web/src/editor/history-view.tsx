@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Badge, Button, List, ListItem, Text } from '@develma/ui'
 import { useTRPC } from '@/lib/trpc'
 import { formatCreatedAt } from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Loading, LoadError } from '@/components/load-state'
 
 type RevisionSource = 'web' | 'cli' | 'system'
 
@@ -16,19 +16,11 @@ type RevisionItem = {
   actorName: string
 }
 
-/** source 배지: system(복원 등 시스템 작업)은 key 색으로 구분한다. */
+/** source 배지: system(복원 등 시스템 작업)은 사람이 한 편집과 색으로 구분한다. */
 function SourceBadge({ source }: { source: RevisionSource }) {
-  if (source === 'system') {
-    return (
-      <Badge variant="outline" className="border-key/30 bg-key/15">
-        system
-      </Badge>
-    )
-  }
-  if (source === 'cli') {
-    return <Badge variant="outline">cli</Badge>
-  }
-  return <Badge variant="secondary">web</Badge>
+  if (source === 'system') return <Badge color="info">system</Badge>
+  if (source === 'cli') return <Badge variant="outline">cli</Badge>
+  return <Badge>web</Badge>
 }
 
 /**
@@ -56,40 +48,35 @@ export function HistoryView({ projectId }: { projectId: string }) {
   return (
     <div className="grid max-h-96 gap-2 overflow-y-auto">
       {list.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {list.error.message}
-        </p>
+        <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
       )}
-      {list.isLoading && items.length === 0 && (
-        <p className="text-sm text-muted-foreground">불러오는 중…</p>
-      )}
+      {list.isLoading && items.length === 0 && <Loading />}
       {!list.isLoading && items.length === 0 && !list.isError && (
-        <p className="text-sm text-muted-foreground">아직 이력이 없습니다</p>
+        <Text as="p" color="muted">
+          아직 이력이 없습니다
+        </Text>
       )}
-      {items.map((item) => (
-        <div key={item.seq} className="rounded-md border p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-medium">
-              #{item.seq} {item.summary}
-            </span>
-            <SourceBadge source={item.source} />
-          </div>
-          <span className="text-xs text-muted-foreground">
+      <List divider wrap>
+        {items.map((item) => (
+          <ListItem
+            key={item.seq}
+            title={`#${item.seq} ${item.summary}`}
+            action={<SourceBadge source={item.source} />}
+          >
             {item.actorName} · {formatCreatedAt(item.createdAt)}
-          </span>
-        </div>
-      ))}
+          </ListItem>
+        ))}
+      </List>
       {nextCursor !== null && (
         <Button
-          type="button"
           size="sm"
-          variant="outline"
+          color="neutral"
+          label="더 보기"
           className="justify-self-center"
-          disabled={list.isFetching}
+          loading={list.isFetching}
+          disabledMode="aria"
           onClick={onMore}
-        >
-          더 보기
-        </Button>
+        />
       )}
     </div>
   )

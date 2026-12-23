@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { toast } from '@/lib/toast'
 import { createEmptyModel, type ProjectModel, type Word } from '@erdd/core'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -57,7 +58,9 @@ function renderPanel(
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <ResourcePanel projectId={PROJECT_ID} open onOpenChange={() => {}} />
+        <UIProvider>
+          <ResourcePanel projectId={PROJECT_ID} open onOpenChange={() => {}} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
@@ -179,9 +182,9 @@ describe('ResourcePanel', () => {
     )
     await openLibrary()
     expect(await screen.findByText('충돌 (1)')).toBeDefined()
-    expect(screen.getByRole('radio', { name: '회원 보류' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('radio', { name: '보류' })).toHaveProperty('checked', true)
     await userEvent.click(screen.getByRole('button', { name: '모두 원본 반영' }))
-    expect(screen.getByRole('radio', { name: '회원 원본 반영' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('radio', { name: '원본 반영' })).toHaveProperty('checked', true)
   })
 
   it('충돌 항목은 프로젝트 현재값과 원본값을 나란히 보여준다', async () => {
@@ -394,10 +397,10 @@ describe('ResourcePanel', () => {
     )
     // 라이브러리 조회가 끝난 뒤에 단언한다 — 조회 전에는 탭이 원래 없어 무조건 통과한다.
     await settle()
-    expect(screen.queryByRole('tab', { name: '조직으로 승격' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: '조직으로 승격' })).toBeNull()
   })
 
-  it('방향 탭의 트리거는 실제로 있는 탭 패널을 가리킨다', async () => {
+  it('방향을 바꾸면 그 방향에서 쓸 수 있는 라이브러리만 보인다', async () => {
     renderPanel(
       {
         'resource.library.listForProject': () => ({
@@ -419,22 +422,12 @@ describe('ResourcePanel', () => {
       },
       createEmptyModel(),
     )
-    const panelOf = (name: string) => {
-      const trigger = screen.getByRole('tab', { name })
-      const panel = screen.getByRole('tabpanel')
-      expect(trigger).toHaveAttribute('aria-selected', 'true')
-      expect(panel.id).not.toBe('')
-      expect(trigger.getAttribute('aria-controls')).toBe(panel.id)
-      return panel
-    }
-    await screen.findByRole('tab', { name: '가져오기' })
-    expect(
-      within(panelOf('가져오기')).getByRole('button', { name: /표준 사전/ }),
-    ).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: '조직으로 승격' }))
-    expect(
-      within(panelOf('조직으로 승격')).getByRole('button', { name: /조직 표준/ }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: '가져오기' })).toBeChecked()
+    expect(screen.getByRole('button', { name: /표준 사전/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: '조직으로 승격' }))
+    expect(screen.getByRole('radio', { name: '조직으로 승격' })).toBeChecked()
+    expect(screen.getByRole('button', { name: /조직 표준/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /표준 사전/ })).toBeNull()
   })
 
   it('라이브러리 조회가 끝나기 전에는 "사용할 수 있는 라이브러리가 없습니다"가 뜨지 않는다', async () => {
@@ -456,7 +449,9 @@ describe('ResourcePanel', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-          <ResourcePanel projectId={PROJECT_ID} open onOpenChange={() => {}} />
+          <UIProvider>
+            <ResourcePanel projectId={PROJECT_ID} open onOpenChange={() => {}} />
+          </UIProvider>
         </TRPCProvider>
       </QueryClientProvider>,
     )
@@ -509,13 +504,13 @@ describe('ResourcePanel', () => {
     await screen.findByText('신규 추가 (60)')
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
     expect(section.getByText('W000')).toBeInTheDocument()
-    await userEvent.click(section.getByRole('checkbox', { name: '단어000 선택' }))
-    expect(section.getByRole('checkbox', { name: '단어000 선택' })).not.toBeChecked()
+    await userEvent.click(section.getByRole('checkbox', { name: /단어000/ }))
+    expect(section.getByRole('checkbox', { name: /단어000/ })).not.toBeChecked()
     await userEvent.click(section.getByRole('button', { name: '다음' }))
-    expect(section.queryByRole('checkbox', { name: '단어000 선택' })).toBeNull()
-    expect(section.getByRole('checkbox', { name: '단어050 선택' })).toBeChecked()
+    expect(section.queryByRole('checkbox', { name: /단어000/ })).toBeNull()
+    expect(section.getByRole('checkbox', { name: /단어050/ })).toBeChecked()
     await userEvent.click(section.getByRole('button', { name: '이전' }))
-    expect(section.getByRole('checkbox', { name: '단어000 선택' })).not.toBeChecked()
+    expect(section.getByRole('checkbox', { name: /단어000/ })).not.toBeChecked()
     expect(screen.getByText('처리 대상 59건')).toBeInTheDocument()
   })
 
@@ -565,7 +560,7 @@ describe('ResourcePanel', () => {
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
     await userEvent.click(section.getByRole('button', { name: '다음' }))
     await userEvent.click(section.getByRole('button', { name: '다음' }))
-    await userEvent.click(section.getByRole('checkbox', { name: '단어105 선택' }))
+    await userEvent.click(section.getByRole('checkbox', { name: /단어105/ }))
     expect(screen.getByText('처리 대상 119건')).toBeInTheDocument()
     // 다른 사용자의 실시간 편집이 도착한 것처럼 모델을 바꾼다 — 라이브러리와 무관한 프로젝트 자체 단어 하나.
     const local: Word = {
@@ -582,8 +577,8 @@ describe('ResourcePanel', () => {
       }))
     })
     expect(await screen.findByText(/프로젝트 자체 항목 1건/)).toBeInTheDocument()
-    expect(section.getByRole('checkbox', { name: '단어105 선택' })).not.toBeChecked()
-    expect(section.getByRole('checkbox', { name: '단어106 선택' })).toBeChecked()
+    expect(section.getByRole('checkbox', { name: /단어105/ })).not.toBeChecked()
+    expect(section.getByRole('checkbox', { name: /단어106/ })).toBeChecked()
     expect(screen.getByText('처리 대상 119건')).toBeInTheDocument()
   })
 

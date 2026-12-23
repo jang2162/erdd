@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { BookOpen, ChevronDown, FolderOpen, History, ListChecks } from 'lucide-react'
+import { BookOpen, FolderOpen, History, ListChecks } from 'lucide-react'
+import { Badge, Button, Menu, MenuItem, SystemIcon } from '@develma/ui'
 import { useEditorStore } from './store.js'
 import { useWarnings } from './use-warnings.js'
 import { DomainPanel } from './domain-panel.js'
@@ -10,14 +11,8 @@ import { VersionDialog } from './version-dialog.js'
 import { NamingCheck } from './naming-check.js'
 import { DdlImportDialog } from './ddl-import-dialog.js'
 import { ExportDialog } from './export-dialog.js'
-import { Button } from '@/components/ui/button'
+import { icon } from '@/components/icon'
 import { formatCount } from '@/lib/format'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { useIsLocal } from '@/components/require-auth'
 
 /** 상단 우측에서 열 수 있는 관리 도구. 한 번에 하나만 열린다. */
@@ -33,7 +28,7 @@ type ToolId =
 
 /**
  * 상단 우측 관리 도구. 열린 도구를 **단일 상태**로 들어 두 다이얼로그가 동시에 열리는 상태가
- * 구조적으로 생기지 않게 한다. 다이얼로그는 드롭다운 **바깥**에 마운트한다 — 메뉴 안에
+ * 구조적으로 생기지 않게 한다. 다이얼로그는 메뉴 **바깥**에 마운트한다 — 메뉴 안에
  * 두면 메뉴가 닫힐 때 함께 언마운트된다.
  *
  * 성격이 같은 넷(도메인·사전·커스텀 항목·공용 리소스)과 파일 둘(가져오기·내보내기)만 묶는다.
@@ -52,70 +47,66 @@ export function HeaderTools({ projectId }: { projectId: string }) {
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setTool('version')}>
-        <History />
-        버전
-      </Button>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm">
-            <BookOpen />
-            사전·리소스
-            <ChevronDown className="size-3 opacity-60" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setTool('domain')}>도메인</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setTool('dict')}>단어·용어 사전</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setTool('customField')}>커스텀 항목</DropdownMenuItem>
-          {!isLocal && (
-            <DropdownMenuItem onSelect={() => setTool('resource')}>공용 리소스</DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      {/* 건수는 앰버 숫자 배지로 보인다(0건이면 없음). 접근 이름은 「모델 검사 (N)」 — 배지 글자를
-          이어 읽으면 「모델 검사12」 가 되므로 aria-label 로 고정한다. */}
       <Button
-        variant="ghost"
-        size="sm"
+        color="neutral"
+        buttonStyle="plain"
+        startIcon={icon(History)}
+        label="버전"
+        onClick={() => setTool('version')}
+      />
+
+      <Menu
+        trigger={
+          <Button
+            color="neutral"
+            buttonStyle="plain"
+            startIcon={icon(BookOpen)}
+            endIcon={<SystemIcon name="chevronDown" />}
+            label="사전·리소스"
+          />
+        }
+      >
+        <MenuItem onAction={() => setTool('domain')}>도메인</MenuItem>
+        <MenuItem onAction={() => setTool('dict')}>단어·용어 사전</MenuItem>
+        <MenuItem onAction={() => setTool('customField')}>커스텀 항목</MenuItem>
+        {!isLocal && <MenuItem onAction={() => setTool('resource')}>공용 리소스</MenuItem>}
+      </Menu>
+
+      {/* 접근 이름은 「모델 검사 (N)」 — 배지 글자를 이어 읽으면 「모델 검사12」 가 되므로 aria-label 로 고정한다. */}
+      <Button
+        color="neutral"
+        buttonStyle="plain"
+        startIcon={icon(ListChecks)}
+        endIcon={
+          warnings.length > 0 && (
+            <Badge color="warn" data-testid="model-check-count">
+              {formatCount(warnings.length)}
+            </Badge>
+          )
+        }
+        label="모델 검사"
         aria-label={warnings.length > 0 ? `모델 검사 (${formatCount(warnings.length)})` : undefined}
         onClick={() => setTool('namingCheck')}
-      >
-        <ListChecks />
-        모델 검사
-        {warnings.length > 0 && (
-          <span
-            data-testid="model-check-count"
-            className="inline-flex h-[18px] min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-[11px] font-bold text-white tabular-nums"
-          >
-            {formatCount(warnings.length)}
-          </span>
-        )}
-      </Button>
+      />
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm">
-            <FolderOpen />
-            파일
-            <ChevronDown className="size-3 opacity-60" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {/*
-            읽기 전용에는 가져오기 항목 자체를 렌더하지 않는다. 제어형이 되면서 다이얼로그가 스스로
-            사라져도 **메뉴에는 눌러도 아무 일 없는 죽은 항목이 남으므로** 가드가 여기로 왔다.
-          */}
-          {canEdit && (
-            <DropdownMenuItem onSelect={() => setTool('ddlImport')}>
-              DDL·DBML 가져오기
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => setTool('export')}>내보내기</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Menu
+        trigger={
+          <Button
+            color="neutral"
+            buttonStyle="plain"
+            startIcon={icon(FolderOpen)}
+            endIcon={<SystemIcon name="chevronDown" />}
+            label="파일"
+          />
+        }
+      >
+        {/*
+          읽기 전용에는 가져오기 항목 자체를 렌더하지 않는다. 제어형이 되면서 다이얼로그가 스스로
+          사라져도 **메뉴에는 눌러도 아무 일 없는 죽은 항목이 남으므로** 가드가 여기로 왔다.
+        */}
+        {canEdit && <MenuItem onAction={() => setTool('ddlImport')}>DDL·DBML 가져오기</MenuItem>}
+        <MenuItem onAction={() => setTool('export')}>내보내기</MenuItem>
+      </Menu>
 
       <VersionDialog projectId={projectId} open={tool === 'version'} onOpenChange={close} />
       <DomainPanel projectId={projectId} open={tool === 'domain'} onOpenChange={close} />

@@ -28,28 +28,28 @@ describe('ExportScopeSelect', () => {
     loadWithGroups()
     const onChange = vi.fn()
     render(<ExportScopeSelect value={{ kind: 'all' }} onChange={onChange} />)
-    await userEvent.selectOptions(screen.getByLabelText('그룹 선택'), 'g2')
+    await userEvent.selectOptions(screen.getByLabelText('범위'), 'g2')
     expect(onChange).toHaveBeenCalledWith({ kind: 'group', groupId: 'g2' })
   })
 
-  it('전체 버튼을 누르면 all 범위를 낸다', async () => {
+  it('전체를 고르면 all 범위를 낸다', async () => {
     loadWithGroups()
     const onChange = vi.fn()
     const value: ExportScope = { kind: 'group', groupId: 'g1' }
     render(<ExportScopeSelect value={value} onChange={onChange} />)
-    await userEvent.click(screen.getByRole('button', { name: '전체' }))
+    await userEvent.selectOptions(screen.getByLabelText('범위'), '전체')
     expect(onChange).toHaveBeenCalledWith({ kind: 'all' })
   })
 
   it('현재 group 범위가 드롭다운에 선택되어 보인다', () => {
     loadWithGroups()
     render(<ExportScopeSelect value={{ kind: 'group', groupId: 'g2' }} onChange={vi.fn()} />)
-    expect(screen.getByLabelText<HTMLSelectElement>('그룹 선택').value).toBe('g2')
+    expect(screen.getByLabelText<HTMLSelectElement>('범위').value).toBe('g2')
   })
 
-  it('그룹이 하나도 없으면 드롭다운을 그리지 않는다', () => {
+  it('그룹이 하나도 없으면 전체만 고를 수 있다', () => {
     useEditorStore.getState().setLoaded({ ...buildSampleModel(), tableGroups: {} }, 1, 'p1')
     render(<ExportScopeSelect value={{ kind: 'all' }} onChange={vi.fn()} />)
-    expect(screen.queryByLabelText('그룹 선택')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['전체'])
   })
 })

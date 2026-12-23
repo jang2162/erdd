@@ -1,6 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Copy, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useReactFlow } from '@xyflow/react'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  CheckboxGroup,
+  CodeBlock,
+  CopyButton,
+  Dialog,
+  Field,
+  Segment,
+  SegmentedControl,
+  Text,
+} from '@develma/ui'
 import { toast } from '@/lib/toast'
 import {
   DIALECTS,
@@ -19,14 +32,7 @@ import { downloadCanvasImage, type ImageFormat } from './image-export.js'
 import { downloadExcelWorkbook } from './excel-file.js'
 import { ExportScopeSelect } from './export-scope-select.js'
 import { DIALECT_LABEL } from '@/lib/labels'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { icon } from '@/components/icon'
 
 type Section = 'ddl' | 'dbml' | 'image' | 'excel'
 
@@ -83,9 +89,6 @@ export function ExportDialog({
     [model, dialect, scope, namingRules],
   )
 
-  const onCopy = () => {
-    void navigator.clipboard?.writeText(ddl)
-  }
   const onDownload = () => {
     const blob = new Blob([ddl], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -96,9 +99,6 @@ export function ExportDialog({
     URL.revokeObjectURL(url)
   }
 
-  const onCopyDbml = () => {
-    void navigator.clipboard?.writeText(dbml)
-  }
   const onDownloadDbml = () => {
     const blob = new Blob([dbml], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -117,10 +117,6 @@ export function ExportDialog({
     }
   }
 
-  const toggleSheet = (key: ExcelSheetKey) => {
-    setSheets((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
-  }
-
   const onDownloadExcel = async () => {
     try {
       const data = buildExcelSheets(model, { scope, sheets, rules: namingRules })
@@ -132,197 +128,125 @@ export function ExportDialog({
     }
   }
 
+  const download = (onClick: () => void, isDisabled = false) => (
+    <Button
+      label="다운로드"
+      startIcon={icon(Download)}
+      disabled={isDisabled}
+      onClick={() => onClick()}
+    />
+  )
+  /** 글로 나가는 두 형식(DDL·DBML)은 방언·범위·경고를 함께 쓴다. */
+  const textExport = (label: 'DDL' | 'DBML', text: string) => (
+    <>
+      <div className="grid gap-1">
+        <Text size="xs" weight="semibold">
+          방언
+        </Text>
+        <SegmentedControl
+          size="sm"
+          aria-label="방언"
+          value={dialect}
+          onChange={(value) => setDialect(value as Dialect)}
+        >
+          {DIALECTS.map((d) => (
+            <Segment key={d} value={d}>
+              {DIALECT_LABEL[d]}
+            </Segment>
+          ))}
+        </SegmentedControl>
+      </div>
+      <ExportScopeSelect value={scope} onChange={setScope} />
+      <CodeBlock
+        role="region"
+        tabIndex={0}
+        aria-label={`${label} 미리보기`}
+        className="max-h-80 overflow-auto"
+      >
+        {text}
+      </CodeBlock>
+      {warnings.length > 0 && (
+        <Alert color="warn">
+          <ul aria-label={`${label} 경고`} className="grid gap-0.5">
+            {warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+    </>
+  )
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>내보내기</DialogTitle>
-        </DialogHeader>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={section === 'ddl' ? 'default' : 'outline'}
-            onClick={() => setSection('ddl')}
-          >
-            DDL
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={section === 'dbml' ? 'default' : 'outline'}
-            onClick={() => setSection('dbml')}
-          >
-            DBML
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={section === 'image' ? 'default' : 'outline'}
-            onClick={() => setSection('image')}
-          >
-            이미지
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={section === 'excel' ? 'default' : 'outline'}
-            onClick={() => setSection('excel')}
-          >
-            Excel
-          </Button>
-        </div>
-        {section === 'ddl' && (
-          <>
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">방언</span>
-              <div className="flex flex-wrap gap-2">
-                {DIALECTS.map((d) => (
-                  <Button
-                    key={d}
-                    type="button"
-                    size="sm"
-                    variant={dialect === d ? 'default' : 'outline'}
-                    onClick={() => setDialect(d)}
-                  >
-                    {DIALECT_LABEL[d]}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <ExportScopeSelect value={scope} onChange={setScope} />
-            <pre
-              aria-label="DDL 미리보기"
-              className="max-h-80 overflow-auto rounded-md border bg-muted p-3 font-mono text-xs whitespace-pre"
-            >
-              {ddl}
-            </pre>
-            {warnings.length > 0 && (
-              <ul aria-label="DDL 경고" className="grid gap-0.5 text-xs text-warning">
-                {warnings.map((w, i) => (
-                  <li key={i}>⚠ {w}</li>
-                ))}
-              </ul>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onCopy}>
-                <Copy /> 복사
-              </Button>
-              <Button type="button" onClick={onDownload}>
-                <Download /> 다운로드
-              </Button>
-            </DialogFooter>
-          </>
-        )}
-        {section === 'dbml' && (
-          <>
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">방언</span>
-              <div className="flex flex-wrap gap-2">
-                {DIALECTS.map((d) => (
-                  <Button
-                    key={d}
-                    type="button"
-                    size="sm"
-                    variant={dialect === d ? 'default' : 'outline'}
-                    onClick={() => setDialect(d)}
-                  >
-                    {DIALECT_LABEL[d]}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <ExportScopeSelect value={scope} onChange={setScope} />
-            <pre
-              aria-label="DBML 미리보기"
-              className="max-h-80 overflow-auto rounded-md border bg-muted p-3 font-mono text-xs whitespace-pre"
-            >
-              {dbml}
-            </pre>
-            {warnings.length > 0 && (
-              <ul aria-label="DBML 경고" className="grid gap-0.5 text-xs text-warning">
-                {warnings.map((w, i) => (
-                  <li key={i}>⚠ {w}</li>
-                ))}
-              </ul>
-            )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onCopyDbml}>
-                <Copy /> 복사
-              </Button>
-              <Button type="button" onClick={onDownloadDbml}>
-                <Download /> 다운로드
-              </Button>
-            </DialogFooter>
-          </>
-        )}
+    <Dialog
+      title="내보내기"
+      size="xl"
+      isOpen={open}
+      onOpenChange={onOpenChange}
+      isDismissable
+      footer={
+        <>
+          {section === 'ddl' && <CopyButton value={ddl} />}
+          {section === 'ddl' && download(onDownload)}
+          {section === 'dbml' && <CopyButton value={dbml} />}
+          {section === 'dbml' && download(onDownloadDbml)}
+          {section === 'image' && download(() => void onDownloadImage())}
+          {section === 'excel' && download(() => void onDownloadExcel(), sheets.length === 0)}
+        </>
+      }
+    >
+      <div className="grid gap-3">
+        <SegmentedControl
+          aria-label="내보내기 형식"
+          value={section}
+          onChange={(value) => setSection(value as Section)}
+        >
+          <Segment value="ddl">DDL</Segment>
+          <Segment value="dbml">DBML</Segment>
+          <Segment value="image">이미지</Segment>
+          <Segment value="excel">Excel</Segment>
+        </SegmentedControl>
+        {section === 'ddl' && textExport('DDL', ddl)}
+        {section === 'dbml' && textExport('DBML', dbml)}
         {section === 'image' && (
           <>
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">포맷</span>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={imageFormat === 'png' ? 'default' : 'outline'}
-                  onClick={() => setImageFormat('png')}
-                >
-                  PNG
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={imageFormat === 'svg' ? 'default' : 'outline'}
-                  onClick={() => setImageFormat('svg')}
-                >
-                  SVG
-                </Button>
-              </div>
+            <div className="grid gap-1">
+              <Text size="xs" weight="semibold">
+                포맷
+              </Text>
+              <SegmentedControl
+                size="sm"
+                aria-label="포맷"
+                value={imageFormat}
+                onChange={(value) => setImageFormat(value as ImageFormat)}
+              >
+                <Segment value="png">PNG</Segment>
+                <Segment value="svg">SVG</Segment>
+              </SegmentedControl>
             </div>
-            <p className="text-sm text-muted-foreground">
+            <Text as="p" color="muted">
               현재 화면(뷰·보기 모드)이 그대로 저장됩니다
-            </p>
-            <DialogFooter>
-              <Button type="button" onClick={() => void onDownloadImage()}>
-                <Download /> 다운로드
-              </Button>
-            </DialogFooter>
+            </Text>
           </>
         )}
         {section === 'excel' && (
           <>
             <ExportScopeSelect value={scope} onChange={setScope} />
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">시트</span>
-              <div className="grid gap-1.5">
+            <Field label="시트">
+              <CheckboxGroup value={sheets} onChange={(next) => setSheets(next as ExcelSheetKey[])}>
                 {EXCEL_SHEET_KEYS.map((k) => (
-                  <label key={k} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="size-4"
-                      checked={sheets.includes(k)}
-                      onChange={() => toggleSheet(k)}
-                    />
+                  <Checkbox key={k} value={k}>
                     {EXCEL_SHEET_NAME[k]}
-                  </label>
+                  </Checkbox>
                 ))}
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground">
+              </CheckboxGroup>
+            </Field>
+            <Text as="p" color="muted">
               범위는 테이블 목록·테이블정의서에만 적용됩니다. 사전 3종은 항상 전체를 내보냅니다
-            </p>
-            <DialogFooter>
-              <Button
-                type="button"
-                disabled={sheets.length === 0}
-                onClick={() => void onDownloadExcel()}
-              >
-                <Download /> 다운로드
-              </Button>
-            </DialogFooter>
+            </Text>
           </>
         )}
-      </DialogContent>
+      </div>
     </Dialog>
   )
 }

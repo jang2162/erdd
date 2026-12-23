@@ -79,9 +79,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// 표 한 쪽이 50행이고 행마다 단추가 둘이라 jsdom 의 역할 조회가 무겁다. 기본 5초는 부하가 걸린 컴퓨터에서 넘는다.
-vi.setConfig({ testTimeout: 20_000 })
-
 describe('LibraryViewDialog', () => {
   it('제목과 종류별 탭에 개수를 천 단위로 보이고 처음에는 단어 탭이다 — 행에 물리명 칸이 있다', async () => {
     renderDialog({ 'resource.items.page': pageHandler(() => words(3)) })

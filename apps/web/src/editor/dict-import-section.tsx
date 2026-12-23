@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
+import { Button, Field, Radio, RadioGroup, Text } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import {
   DICT_SHEET_KEYS,
@@ -13,7 +14,8 @@ import { useModelMutation } from './use-model.js'
 import { newId } from './uid.js'
 import { downloadExcelWorkbook, readDictSheets } from './excel-file.js'
 import { applyDictImport, countApplied, type DictImportMode } from './dict-import-edits.js'
-import { Button } from '@/components/ui/button'
+import { FileField } from '@/components/file-field'
+import { icon } from '@/components/icon'
 import { formatCount, formatProgress } from '@/lib/format'
 
 const MAX_ISSUES_SHOWN = 20
@@ -44,8 +46,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
     )
   }
 
-  const onFile = async (file: File | undefined) => {
-    if (!file) return
+  const onFile = async (file: File) => {
     setPlan(null)
     setFileName(file.name)
     try {
@@ -104,70 +105,45 @@ export function DictImportSection({ projectId }: { projectId: string }) {
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
+        <Text as="p" color="muted">
           정해진 양식의 Excel로 단어·용어·도메인을 한 번에 등록합니다
-        </p>
-        <Button size="sm" variant="outline" onClick={onTemplate}>
-          <Download /> 양식 다운로드
-        </Button>
+        </Text>
+        <Button
+          color="neutral"
+          label="양식 다운로드"
+          startIcon={icon(Download)}
+          onClick={onTemplate}
+        />
       </div>
 
       {canEdit && (
         <>
-          <div className="grid gap-1.5">
-            <label htmlFor="dict-import-file" className="text-sm font-medium">
-              Excel 파일 선택
-            </label>
-            <input
-              id="dict-import-file"
-              type="file"
-              accept=".xlsx"
-              disabled={importing}
-              className="text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5 file:text-sm disabled:opacity-50"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                // 같은 파일을 고치고 다시 고르면 change가 안 뜬다. 값을 비워 재선택을 살린다.
-                e.target.value = ''
-                void onFile(f)
-              }}
-            />
-          </div>
+          <FileField
+            label="Excel 파일 선택"
+            accept=".xlsx"
+            isDisabled={importing}
+            fileName={fileName === '' ? null : fileName}
+            onFile={(file) => void onFile(file)}
+          />
 
           {plan && (
-            <div className="grid gap-3 rounded-md border p-3">
-              <p className="text-sm">
+            <div className="grid gap-3 rounded-ui border border-ui-border p-3">
+              <p>
                 <span className="font-medium">{fileName}</span>
                 {' — '}
                 신규 {formatCount(plan.total.created)}건 · 중복 {formatCount(plan.total.duplicated)}
                 건 · 오류 {formatCount(plan.total.errored)}행
               </p>
 
-              <fieldset className="grid gap-1.5">
-                <legend className="text-sm font-medium">중복 항목 처리</legend>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="dict-import-mode"
-                    className="size-4"
-                    checked={mode === 'skip'}
-                    onChange={() => setMode('skip')}
-                  />
-                  건너뛰기
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="dict-import-mode"
-                    className="size-4"
-                    checked={mode === 'overwrite'}
-                    onChange={() => setMode('overwrite')}
-                  />
-                  덮어쓰기
-                </label>
-              </fieldset>
+              <Field label="중복 항목 처리">
+                <RadioGroup value={mode} onChange={(value) => setMode(value as DictImportMode)}>
+                  <Radio value="skip">건너뛰기</Radio>
+                  <Radio value="overwrite">덮어쓰기</Radio>
+                </RadioGroup>
+              </Field>
 
               {recognizedSheets.length > 0 && (
-                <div className="grid gap-0.5 text-xs text-muted-foreground">
+                <div className="grid gap-0.5 text-[length:var(--ui-text-sub)] text-ui-muted">
                   <p>덮어쓰기는 파일에 있는 아래 컬럼만 갱신하고 나머지 값은 그대로 둡니다</p>
                   <ul aria-label="인식한 컬럼">
                     {recognizedSheets.map(([key, cols]) => (
@@ -182,19 +158,19 @@ export function DictImportSection({ projectId }: { projectId: string }) {
               {plan.issues.length > 0 && (
                 <ul
                   aria-label="가져오기 이슈"
-                  className="grid max-h-48 gap-0.5 overflow-y-auto text-xs"
+                  className="grid max-h-48 gap-0.5 overflow-y-auto text-[length:var(--ui-text-sub)]"
                 >
                   {plan.issues.slice(0, MAX_ISSUES_SHOWN).map((i, idx) => (
                     <li
                       key={idx}
-                      className={i.level === 'error' ? 'text-destructive' : 'text-warning'}
+                      className={i.level === 'error' ? 'text-ui-danger-text' : 'text-ui-warn-text'}
                     >
                       {EXCEL_SHEET_NAME[i.sheet]} · {i.row === null ? '' : `${i.row}행 · `}
                       {i.message}
                     </li>
                   ))}
                   {plan.issues.length > MAX_ISSUES_SHOWN && (
-                    <li className="text-muted-foreground">
+                    <li className="text-ui-muted">
                       외 {formatCount(plan.issues.length - MAX_ISSUES_SHOWN)}건
                     </li>
                   )}
@@ -202,24 +178,19 @@ export function DictImportSection({ projectId }: { projectId: string }) {
               )}
 
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
-                  적용 대상 {formatCount(appliedTotal)}건
-                </p>
+                <Text color="muted">적용 대상 {formatCount(appliedTotal)}건</Text>
                 <Button
-                  type="button"
+                  label={
+                    progress !== null
+                      ? formatProgress(progress.done, progress.total)
+                      : '가져오기 실행'
+                  }
+                  startIcon={progress === null && icon(Upload)}
                   disabled={nothingToApply || importing}
                   onClick={() => {
                     void onImport()
                   }}
-                >
-                  {progress !== null ? (
-                    formatProgress(progress.done, progress.total)
-                  ) : (
-                    <>
-                      <Upload /> 가져오기 실행
-                    </>
-                  )}
-                </Button>
+                />
               </div>
             </div>
           )}

@@ -13,6 +13,7 @@ import {
   type Word,
 } from '@erdd/core'
 import { formatCount } from '@/lib/format'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -100,14 +101,16 @@ function renderPanel(
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <ResourcePanel projectId={PROJECT_ID} open onOpenChange={() => {}} />
+        <UIProvider>
+          <ResourcePanel projectId={PROJECT_ID} open onOpenChange={() => {}} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
 }
 
 async function openPromoteTab() {
-  await userEvent.click(await screen.findByRole('tab', { name: '조직으로 승격' }))
+  await userEvent.click(await screen.findByRole('radio', { name: '조직으로 승격' }))
   await userEvent.click(await screen.findByRole('button', { name: /조직 표준/ }))
 }
 
@@ -129,7 +132,7 @@ describe('ResourcePromoteTab', () => {
       },
       { ...createEmptyModel(), words: { w1: word('w1', '회원', 'MBR') } },
     )
-    await userEvent.click(await screen.findByRole('tab', { name: '조직으로 승격' }))
+    await userEvent.click(await screen.findByRole('radio', { name: '조직으로 승격' }))
     expect(screen.queryByRole('button', { name: /표준 사전/ })).toBeNull()
     expect(screen.getByRole('button', { name: /조직 표준/ })).toBeDefined()
   })
@@ -411,7 +414,7 @@ describe('ResourcePromoteTab', () => {
     )
     // 라이브러리 조회가 끝난 뒤에 단언한다 — 조회 전에는 탭이 원래 없어 무조건 통과한다.
     await settle()
-    expect(screen.queryByRole('tab', { name: '조직으로 승격' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: '조직으로 승격' })).toBeNull()
   })
 
   it('쓰기 권한이 없으면 승격 탭이 요청 모드로 열린다', async () => {
@@ -471,7 +474,7 @@ describe('ResourcePromoteTab', () => {
       createEmptyModel(),
     )
 
-    expect(await screen.findByRole('tab', { name: '조직으로 승격' })).toBeTruthy()
+    expect(await screen.findByRole('radio', { name: '조직으로 승격' })).toBeTruthy()
   })
 
   it('대기 중인 요청이 목록에 보이고 취소할 수 있다', async () => {

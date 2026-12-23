@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
@@ -44,7 +45,7 @@ function renderPanel(open = true) {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -58,7 +59,7 @@ function renderPanelWithRerender(open: boolean) {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -112,7 +113,7 @@ describe('DictPanel', () => {
   it('용어 탭으로 전환하면 용어 목록을 보여준다', async () => {
     loadModelWithDict()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^용어/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^용어/ }))
     expect(screen.getByText('등급코드')).toBeInTheDocument()
     expect(screen.getByText('GRD_CD')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '용어 추가' })).toBeInTheDocument()
@@ -121,7 +122,7 @@ describe('DictPanel', () => {
   it('미등록 단어 탭은 사전에 없는 단어 후보를 보여준다', async () => {
     loadModelWithDict()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
     // c1 "등급코드"(용어로 정확히 매치되지 않는 t1측 컬럼), c3 "회원명" 등에서 미분해 조각이 남는다.
     expect(screen.getByText('명')).toBeInTheDocument()
   })
@@ -135,7 +136,7 @@ describe('DictPanel', () => {
   it('가져오기 탭에 양식 다운로드와 파일 선택이 있다', async () => {
     loadModelWithDict()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: '가져오기' }))
+    await userEvent.click(screen.getByRole('radio', { name: '가져오기' }))
     expect(screen.getByRole('button', { name: /양식 다운로드/ })).toBeInTheDocument()
     expect(screen.getByLabelText('Excel 파일 선택')).toBeInTheDocument()
   })
@@ -161,20 +162,20 @@ describe('DictPanel', () => {
     expect(screen.queryByRole('button', { name: '회원 삭제' })).toBeNull()
 
     // 용어 탭도 마찬가지다.
-    await userEvent.click(screen.getByRole('tab', { name: /^용어/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^용어/ }))
     expect(screen.getByText('등급코드')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '용어 추가' })).toBeNull()
     expect(screen.queryByRole('button', { name: '등급코드 편집' })).toBeNull()
     expect(screen.queryByRole('button', { name: '등급코드 삭제' })).toBeNull()
 
     // 미등록 항목 탭은 후보는 보이되 등록 입력·버튼은 없다.
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
     expect(screen.getByText('명')).toBeInTheDocument()
     expect(screen.queryByLabelText('명 약어')).toBeNull()
     expect(screen.queryByRole('button', { name: '일괄 등록' })).toBeNull()
 
     // 가져오기 탭은 양식 다운로드만 남고 업로드는 숨는다.
-    await userEvent.click(screen.getByRole('tab', { name: '가져오기' }))
+    await userEvent.click(screen.getByRole('radio', { name: '가져오기' }))
     expect(screen.getByRole('button', { name: /양식 다운로드/ })).toBeInTheDocument()
     expect(screen.queryByLabelText('Excel 파일 선택')).toBeNull()
   })
@@ -184,7 +185,7 @@ describe('DictPanel', () => {
     vi.mocked(termUsage).mockClear()
     renderPanel()
     expect(screen.getByText(/사용처 \d+개/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: /^용어/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^용어/ }))
     expect(screen.getByText('GRD_CD')).toBeInTheDocument()
     expect(wordUsage).not.toHaveBeenCalled()
     expect(termUsage).not.toHaveBeenCalled()
@@ -206,15 +207,15 @@ describe('DictPanel', () => {
     useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    expect(screen.getByRole('tab', { name: '단어 (60)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('radio', { name: '단어 (60)' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('단어49')).toBeInTheDocument()
     expect(screen.queryByText('단어50')).toBeNull()
-    const list = screen.getByText('단어49').closest('ul')!
+    const list = screen.getByText('단어49').closest('ul')!.parentElement! // 스크롤하는 것은 목록을 감싼 상자다
     list.scrollTop = 400 // 끝까지 내려 「다음」을 누른다
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(screen.getByText('단어50')).toBeInTheDocument()
     expect(list.scrollTop).toBe(0)
-    await userEvent.type(screen.getByRole('textbox', { name: '단어 검색' }), 'ab05')
+    await userEvent.type(screen.getByRole('searchbox', { name: '단어 검색' }), 'ab05')
     expect(screen.getByText('단어05')).toBeInTheDocument()
     expect(screen.getByText('AB05')).toBeInTheDocument()
     expect(screen.queryByText('단어06')).toBeNull()
@@ -256,11 +257,11 @@ describe('DictPanel', () => {
     useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.type(screen.getByRole('textbox', { name: '단어 검색' }), 'membe')
+    await userEvent.type(screen.getByRole('searchbox', { name: '단어 검색' }), 'membe')
     expect(screen.getByText('회원')).toBeInTheDocument()
     expect(screen.queryByText('주문')).toBeNull()
-    await userEvent.click(screen.getByRole('tab', { name: /^용어/ }))
-    await userEvent.type(screen.getByRole('textbox', { name: '용어 검색' }), 'ord_d')
+    await userEvent.click(screen.getByRole('radio', { name: /^용어/ }))
+    await userEvent.type(screen.getByRole('searchbox', { name: '용어 검색' }), 'ord_d')
     expect(screen.getByText('주문일자')).toBeInTheDocument()
     expect(screen.queryByText('회원번호')).toBeNull()
   })
@@ -281,8 +282,8 @@ describe('DictPanel', () => {
     useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: '용어 (60)' }))
-    const list = screen.getByText('용어49').closest('ul')!
+    await userEvent.click(screen.getByRole('radio', { name: '용어 (60)' }))
+    const list = screen.getByText('용어49').closest('ul')!.parentElement! // 스크롤하는 것은 목록을 감싼 상자다
     list.scrollTop = 400
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(screen.getByText('용어50')).toBeInTheDocument()
@@ -317,25 +318,17 @@ describe('DictPanel', () => {
   })
 
   it('닫히는 애니메이션 동안 미등록 건수·사용처를 그대로 보이고, 닫힌 동안 모델이 바뀌어도 다시 계산하지 않는다', async () => {
-    // jsdom 에는 애니메이션이 없어 Radix Presence 가 닫자마자 내용을 걷는다. 닫힘 상태에서 애니메이션이 도는 것처럼
-    // 보이게 해 내용이 남아 있는 동안(브라우저의 페이드아웃 약 200ms)의 화면을 본다.
-    const real = window.getComputedStyle.bind(window)
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(
-      (el, pseudo) =>
-        new Proxy(real(el, pseudo), {
-          get: (target, prop) => {
-            if (prop === 'animationName')
-              return el.getAttribute('data-state') === 'closed' ? 'exit' : 'enter'
-            const value = Reflect.get(target, prop) as unknown
-            return typeof value === 'function'
-              ? (value as (...a: unknown[]) => unknown).bind(target)
-              : value
-          },
-        }),
-    )
+    // jsdom 에는 `getAnimations` 가 없어 react-aria 가 닫자마자 내용을 걷는다. 끝나지 않는 애니메이션을 돌려줘
+    // 내용이 남아 있는 동안(브라우저의 페이드아웃)의 화면을 본다.
+    const proto = Element.prototype as { getAnimations?: () => unknown[] }
+    proto.getAnimations = () => [{ playState: 'running', finished: new Promise(() => {}) }]
+    vi.stubGlobal('CSSTransition', class {})
+    onTestFinished(() => {
+      delete proto.getAnimations
+    })
     loadModelWithDict()
     const { rerender } = renderPanelWithRerender(true)
-    const unregisteredTab = screen.getByRole('tab', { name: /^미등록 항목 \(\d+\)$/ })
+    const unregisteredTab = screen.getByRole('radio', { name: /^미등록 항목 \(\d+\)$/ })
     const unregisteredTitle = unregisteredTab.textContent
     expect(screen.getByText(/사용처 \d+개/)).toBeInTheDocument()
     vi.mocked(unregisteredWords).mockClear()
@@ -358,8 +351,10 @@ describe('DictPanel', () => {
         PROJECT_ID,
       )
     })
-    expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('data-state', 'closed')
-    expect(screen.getByRole('tab', { name: unregisteredTitle!, hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: unregisteredTitle!, hidden: true }),
+    ).toBeInTheDocument()
     expect(screen.getByText(/사용처 \d+개/)).toBeInTheDocument()
     expect(unregisteredWords).not.toHaveBeenCalled()
     expect(unregisteredAbbreviations).not.toHaveBeenCalled()
@@ -370,7 +365,7 @@ describe('DictPanel', () => {
     loadModelWithDict()
     const { rerender } = renderPanelWithRerender(true)
     const before = Number(
-      /\((\d+)\)/.exec(screen.getByRole('tab', { name: /^미등록 항목/ }).textContent!)![1],
+      /\((\d+)\)/.exec(screen.getByRole('radio', { name: /^미등록 항목/ }).textContent!)![1],
     )
     expect(screen.queryByText('NO')).toBeNull()
     rerender(false)
@@ -393,7 +388,7 @@ describe('DictPanel', () => {
     })
     rerender(true)
     expect(before).toBeGreaterThan(2)
-    expect(screen.getByRole('tab', { name: /^미등록 항목/ })).toHaveTextContent(
+    expect(screen.getByRole('radio', { name: /^미등록 항목/ })).toHaveTextContent(
       `미등록 항목 (${before - 2})`,
     )
     const row = screen.getByText('NO').closest('li')!
@@ -405,9 +400,9 @@ describe('DictPanel', () => {
     vi.mocked(buildUsageIndex).mockClear()
     renderPanel()
     expect(buildUsageIndex).toHaveBeenCalledTimes(1)
-    await userEvent.click(screen.getByRole('tab', { name: /^용어/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^용어/ }))
     expect(screen.getByText('GRD_CD')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: /^단어/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^단어/ }))
     expect(screen.getByText('MBR')).toBeInTheDocument()
     expect(buildUsageIndex).toHaveBeenCalledTimes(1)
   })
@@ -419,7 +414,7 @@ describe('DictPanel', () => {
  * (논리명 '등급코드'인 테이블은 없으므로 대상은 컬럼 2개다.)
  */
 async function openTermEdit() {
-  await userEvent.click(screen.getByRole('tab', { name: /^용어/ }))
+  await userEvent.click(screen.getByRole('radio', { name: /^용어/ }))
   await userEvent.click(screen.getByRole('button', { name: '등급코드 편집' }))
 }
 
@@ -568,7 +563,7 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     grantEditPermission()
     renderPanel()
     // 탭 이름은 정확히 "용어"다 — 이름 없이 role="tab" 으로만 찾으면 이 파일 구조에서는 맞지 않는다.
-    await userEvent.click(screen.getByRole('tab', { name: /^용어/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^용어/ }))
     await userEvent.click(screen.getByRole('button', { name: /용어 추가/ }))
     const physical = screen.getByLabelText(/물리명/)
     const logical = screen.getByLabelText(/논리명/)
@@ -582,8 +577,8 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
-    await userEvent.click(screen.getByRole('button', { name: /물리명 → 논리명/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /물리명 → 논리명/ }))
     const input = screen.getByLabelText('GRD 논리명')
     await userEvent.type(input, '등급')
     await userEvent.click(screen.getByRole('button', { name: '일괄 등록' }))
@@ -598,8 +593,8 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
-    await userEvent.click(screen.getByRole('button', { name: /물리명 → 논리명/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /물리명 → 논리명/ }))
     await userEvent.type(screen.getByLabelText('GRD 논리명'), '등급')
     await userEvent.click(screen.getByRole('button', { name: '일괄 등록' }))
     await waitFor(() => {
@@ -621,14 +616,14 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
 
     // 기본 탭 — 논리명 → 약어
     expect(screen.getByLabelText('쿠폰 약어')).toBeInTheDocument()
     expect(screen.queryByLabelText('XXX 논리명')).not.toBeInTheDocument()
 
     // 반대 탭
-    await userEvent.click(screen.getByRole('button', { name: /물리명 → 논리명/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /물리명 → 논리명/ }))
     expect(screen.getByLabelText('XXX 논리명')).toBeInTheDocument()
     expect(screen.queryByLabelText('쿠폰 약어')).not.toBeInTheDocument()
   })
@@ -647,11 +642,11 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
     // 건수는 모델 전체 기준이라 픽스처의 다른 테이블·컬럼도 후보를 낸다 — 정확한 수가 아니라
     // "괄호 안에 수가 붙는다"를 본다.
-    expect(screen.getByRole('button', { name: /논리명 → 약어 \(\d+\)/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /물리명 → 논리명 \(\d+\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /논리명 → 약어 \(\d+\)/ })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /물리명 → 논리명 \(\d+\)/ })).toBeInTheDocument()
   })
   // ⚠️ 정방향은 rules 가 결과에 영향을 주지 않아 관측 차이가 0이지만, 역방향은 restoreLogicalName 이
   // rules.separator 로 분기하므로 store 규칙이 필수다 — 실측: 'MBRXXX' 가 '_' 규칙에서는 통째로
@@ -680,8 +675,8 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     })
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
-    await userEvent.click(screen.getByRole('button', { name: /물리명 → 논리명/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /물리명 → 논리명/ }))
     expect(screen.getByLabelText('XXX 논리명')).toBeInTheDocument()
     expect(screen.queryByLabelText('MBRXXX 논리명')).not.toBeInTheDocument()
   })
@@ -693,8 +688,8 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
-    await userEvent.click(screen.getByRole('button', { name: /물리명 → 논리명/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /물리명 → 논리명/ }))
     await userEvent.type(screen.getByLabelText('GRD 논리명'), '등급')
     await userEvent.type(screen.getByLabelText('CD 논리명'), '등급') // 같은 논리명
     expect(screen.getByText('위 항목과 겹칩니다')).toBeInTheDocument()
@@ -721,8 +716,8 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
     grantEditPermission()
     renderPanel()
-    await userEvent.click(screen.getByRole('tab', { name: /^미등록 항목/ }))
-    await userEvent.click(screen.getByRole('button', { name: /물리명 → 논리명/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /^미등록 항목/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /물리명 → 논리명/ }))
     await userEvent.type(screen.getByLabelText('GRD 논리명'), '등급')
     expect(screen.getByText('사전에 이미 있습니다')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '일괄 등록' }))

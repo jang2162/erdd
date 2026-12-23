@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
@@ -21,7 +22,7 @@ function renderPanel() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -115,7 +116,7 @@ describe('CustomFieldPanel', () => {
     loadModelWithFields()
     renderPanel()
     expect(screen.getByRole('button', { name: '암호화방식 위로' })).toBeEnabled()
-    await userEvent.type(screen.getByRole('textbox', { name: '커스텀 항목 검색' }), '암호')
+    await userEvent.type(screen.getByRole('searchbox', { name: '커스텀 항목 검색' }), '암호')
     expect(screen.queryByText('개인정보여부')).toBeNull()
     expect(screen.getByRole('button', { name: '암호화방식 위로' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '암호화방식 아래로' })).toBeDisabled()
@@ -156,7 +157,7 @@ function renderDialog(field: Parameters<typeof CustomFieldEditDialog>[0]['field'
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -178,15 +179,15 @@ describe('CustomFieldEditDialog', () => {
     loadModelWithFields()
     renderDialog(null)
     expect(screen.getByLabelText('타입')).toBeEnabled()
-    expect(screen.getByLabelText('필수')).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: /필수/ })).toBeEnabled()
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'boolean')
-    expect(screen.getByLabelText('필수')).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /필수/ })).toBeDisabled()
   })
 
   it('추가 모드에서 저장하면 모델에 항목이 생긴다', async () => {
     loadModelWithFields()
     renderDialog(null)
-    await userEvent.type(screen.getByLabelText('이름'), '보존기간')
+    await userEvent.type(screen.getByLabelText(/^이름/), '보존기간')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
     const names = Object.values(useEditorStore.getState().model.customFields).map((f) => f.name)
     expect(names).toContain('보존기간')
@@ -195,7 +196,7 @@ describe('CustomFieldEditDialog', () => {
   it('select 타입에 선택지가 없으면 저장 버튼이 비활성이고 안내 문구가 보인다', async () => {
     loadModelWithFields()
     renderDialog(null)
-    await userEvent.type(screen.getByLabelText('이름'), '보존기간')
+    await userEvent.type(screen.getByLabelText(/^이름/), '보존기간')
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'select')
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
     expect(screen.getByText('선택형은 선택지를 하나 이상 입력해야 합니다')).toBeInTheDocument()
@@ -204,18 +205,18 @@ describe('CustomFieldEditDialog', () => {
   it('select 타입에 선택지를 입력하면 저장 버튼이 활성화된다', async () => {
     loadModelWithFields()
     renderDialog(null)
-    await userEvent.type(screen.getByLabelText('이름'), '보존기간')
+    await userEvent.type(screen.getByLabelText(/^이름/), '보존기간')
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'select')
-    await userEvent.type(screen.getByLabelText('선택지 (쉼표로 구분)'), 'Y, N')
+    await userEvent.type(screen.getByLabelText(/^선택지/), 'Y, N')
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled()
   })
 
   it('select 타입의 기본값이 선택지에 없으면 저장 버튼이 비활성이다', async () => {
     loadModelWithFields()
     renderDialog(null)
-    await userEvent.type(screen.getByLabelText('이름'), '보존기간')
+    await userEvent.type(screen.getByLabelText(/^이름/), '보존기간')
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'select')
-    await userEvent.type(screen.getByLabelText('선택지 (쉼표로 구분)'), 'Y, N')
+    await userEvent.type(screen.getByLabelText(/^선택지/), 'Y, N')
     await userEvent.type(screen.getByLabelText('기본값'), 'Z')
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
     expect(screen.getByText('기본값은 선택지 중 하나여야 합니다')).toBeInTheDocument()
@@ -224,7 +225,7 @@ describe('CustomFieldEditDialog', () => {
   it('boolean 타입의 기본값이 true/false가 아니면 저장 버튼이 비활성이고, true면 활성이다', async () => {
     loadModelWithFields()
     renderDialog(null)
-    await userEvent.type(screen.getByLabelText('이름'), '삭제여부')
+    await userEvent.type(screen.getByLabelText(/^이름/), '삭제여부')
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'boolean')
     await userEvent.type(screen.getByLabelText('기본값'), 'yes')
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
@@ -237,9 +238,9 @@ describe('CustomFieldEditDialog', () => {
   it('중복 선택지를 저장하면 모델의 options에 중복이 제거된다', async () => {
     loadModelWithFields()
     renderDialog(null)
-    await userEvent.type(screen.getByLabelText('이름'), '등급')
+    await userEvent.type(screen.getByLabelText(/^이름/), '등급')
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'select')
-    await userEvent.type(screen.getByLabelText('선택지 (쉼표로 구분)'), 'Y, N, Y')
+    await userEvent.type(screen.getByLabelText(/^선택지/), 'Y, N, Y')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
     const created = Object.values(useEditorStore.getState().model.customFields).find(
       (f) => f.name === '등급',

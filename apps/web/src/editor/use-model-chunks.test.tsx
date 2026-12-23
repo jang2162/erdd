@@ -11,6 +11,7 @@ import {
   type Op,
   type ProjectModel,
 } from '@erdd/core'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -30,7 +31,7 @@ function wrapper() {
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )

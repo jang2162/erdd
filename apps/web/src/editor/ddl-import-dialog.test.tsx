@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { createEmptyModel } from '@erdd/core'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -24,7 +25,7 @@ function renderDialog(onOpenChange: (open: boolean) => void = () => {}) {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -255,7 +256,7 @@ describe('DdlImportDialog — DBML 형식', () => {
     useEditorStore.getState().setLoaded(createEmptyModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderDialog()
-    await userEvent.click(screen.getByRole('button', { name: 'DBML' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'DBML' }))
   }
 
   it('DBML 을 고르면 DBML 파서로 미리보기를 만든다', async () => {

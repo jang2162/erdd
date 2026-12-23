@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Badge, Button, Checkbox, Field, Heading, Radio, RadioGroup, Text } from '@develma/ui'
 import {
   applyResyncPlan,
   planResync,
@@ -25,9 +26,8 @@ import {
   type Decisions,
 } from './resource-decisions.js'
 import type { LibraryRow } from './resource-panel.js'
+import { Loading, LoadError } from '@/components/load-state'
 import { PagedSection } from '@/components/paged-section'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 
 const EMPTY_PLAN: ResyncPlan = {
   libraryId: '',
@@ -47,15 +47,19 @@ function EntryLabel({ entry }: { entry: ResyncEntry }) {
   const physical = resourceSecondaryName(entry.kind, entry.nextPayload)
   return (
     <span className="grid gap-0.5">
-      <span className="flex items-center gap-1 text-sm">
-        <span className="text-xs text-muted-foreground">{RESOURCE_KIND_LABEL[entry.kind]}</span>
+      <span className="flex flex-wrap items-baseline gap-1.5">
+        <span className="text-[length:var(--ui-text-sub)] text-ui-muted">
+          {RESOURCE_KIND_LABEL[entry.kind]}
+        </span>
         <span>{entry.name}</span>
         {physical !== null && (
-          <span className="font-mono text-xs text-muted-foreground">{physical}</span>
+          <span className="font-mono text-[length:var(--ui-text-sub)] text-ui-muted">
+            {physical}
+          </span>
         )}
       </span>
       {entry.status !== 'added' && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-[length:var(--ui-text-sub)] text-ui-muted">
           v{entry.fromVersion} → v{entry.version}
           {entry.changedFields.length > 0 && ` · ${entry.changedFields.join(', ')}`}
         </span>
@@ -94,10 +98,10 @@ function ConflictValueDiff({ entry, model }: { entry: ResyncEntry; model: Projec
   const current = currentProjectPayload(model, entry)
   if (!current || entry.changedFields.length === 0) return null
   return (
-    <ul className="grid gap-0.5 text-xs text-muted-foreground">
+    <ul className="grid gap-0.5 text-[length:var(--ui-text-sub)] text-ui-muted">
       {entry.changedFields.map((field) => (
         <li key={field}>
-          <span className="font-medium text-foreground">{field}</span>
+          <span className="font-medium text-ui-fg">{field}</span>
           {': 현재 '}
           <span>{formatConflictValue(current[field])}</span>
           {' → 원본 '}
@@ -181,72 +185,64 @@ export function ResourceResyncTab({
   const checkboxRow = (entry: ResyncEntry) => (
     <li
       key={entry.sourceId}
-      className="flex items-center justify-between gap-2 rounded border px-2 py-1"
+      className="flex items-center justify-between gap-2 rounded-ui border border-ui-border px-2 py-1"
     >
       {canEdit ? (
-        <label className="flex flex-1 items-center gap-2">
-          <input
-            type="checkbox"
-            aria-label={`${entry.name} 선택`}
-            checked={decisions[entry.sourceId] === 'apply'}
-            onChange={(e) => {
-              const next = e.target.checked ? 'apply' : 'defer'
-              setDecisions((prev) => ({ ...prev, [entry.sourceId]: next }))
-            }}
-          />
+        <Checkbox
+          className="flex-1"
+          isSelected={decisions[entry.sourceId] === 'apply'}
+          onChange={(isSelected) =>
+            setDecisions((prev) => ({ ...prev, [entry.sourceId]: isSelected ? 'apply' : 'defer' }))
+          }
+        >
           <EntryLabel entry={entry} />
-        </label>
+        </Checkbox>
       ) : (
-        <span className="flex flex-1 items-center gap-2">
-          <EntryLabel entry={entry} />
-        </span>
+        <EntryLabel entry={entry} />
       )}
-      {entry.nameClash && (
-        <Badge variant="outline" className="shrink-0">
-          이름 중복
-        </Badge>
-      )}
+      {entry.nameClash && <Badge color="warn">이름 중복</Badge>}
     </li>
   )
 
   const conflictRow = (entry: ResyncEntry) => (
-    <li key={entry.sourceId} className="grid gap-1 rounded border px-2 py-1.5">
+    <li key={entry.sourceId} className="grid gap-1 rounded-ui border border-ui-border px-2 py-1.5">
       <EntryLabel entry={entry} />
       <ConflictValueDiff entry={entry} model={model} />
       {canEdit && (
-        <div className="flex flex-wrap gap-3 text-sm">
-          {(
-            [
-              ['defer', '보류'],
-              ['keep', '프로젝트 유지'],
-              ['apply', '원본 반영'],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className="flex items-center gap-1">
-              <input
-                type="radio"
-                aria-label={`${entry.name} ${label}`}
-                name={`conflict-${entry.sourceId}`}
-                checked={(decisions[entry.sourceId] ?? 'defer') === value}
-                onChange={() => setDecisions((prev) => ({ ...prev, [entry.sourceId]: value }))}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
+        <Field label={<span className="sr-only">{entry.name} 처리</span>}>
+          <RadioGroup
+            orientation="horizontal"
+            className="flex-wrap"
+            value={decisions[entry.sourceId] ?? 'defer'}
+            onChange={(value) =>
+              setDecisions((prev) => ({ ...prev, [entry.sourceId]: value as ResyncDecision }))
+            }
+          >
+            <Radio value="defer">보류</Radio>
+            <Radio value="keep">프로젝트 유지</Radio>
+            <Radio value="apply">원본 반영</Radio>
+          </RadioGroup>
+        </Field>
       )}
     </li>
   )
 
+  /** 구역 머리의 일괄 단추. */
+  const bulk = (status: ResyncEntry['status'], label: string, decision: ResyncDecision) => (
+    <Button
+      size="sm"
+      color="neutral"
+      buttonStyle="plain"
+      label={label}
+      onClick={() => setAll(status, decision)}
+    />
+  )
+
   if (items.isError) {
-    return (
-      <p role="alert" className="text-destructive">
-        {items.error.message}
-      </p>
-    )
+    return <LoadError message={items.error.message} onRetry={() => void items.refetch()} />
   }
   // 아직 모르는 것을 「0건」 으로 보이지 않는다.
-  if (items.isPending) return <p className="text-muted-foreground">불러오는 중…</p>
+  if (items.isPending) return <Loading />
 
   return (
     <>
@@ -260,12 +256,8 @@ export function ResourceResyncTab({
         actions={
           canEdit ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setAll('added', 'apply')}>
-                모두 선택
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAll('added', 'defer')}>
-                모두 해제
-              </Button>
+              {bulk('added', '모두 선택', 'apply')}
+              {bulk('added', '모두 해제', 'defer')}
             </>
           ) : undefined
         }
@@ -280,12 +272,8 @@ export function ResourceResyncTab({
         actions={
           canEdit ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setAll('auto-update', 'apply')}>
-                모두 선택
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAll('auto-update', 'defer')}>
-                모두 해제
-              </Button>
+              {bulk('auto-update', '모두 선택', 'apply')}
+              {bulk('auto-update', '모두 해제', 'defer')}
             </>
           ) : undefined
         }
@@ -300,26 +288,22 @@ export function ResourceResyncTab({
         actions={
           canEdit ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setAll('conflict', 'apply')}>
-                모두 원본 반영
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setAll('conflict', 'keep')}>
-                모두 프로젝트 유지
-              </Button>
+              {bulk('conflict', '모두 원본 반영', 'apply')}
+              {bulk('conflict', '모두 프로젝트 유지', 'keep')}
             </>
           ) : undefined
         }
       >
         {canEdit && sections.conflicts.length > 0 && (
-          <p className="text-xs text-muted-foreground">
+          <Text as="p" size="xs" color="muted">
             "프로젝트 유지"는 내용을 그대로 두고 이 변경을 검토했다고 기록합니다(다음에 다시 뜨지
             않습니다). "보류"는 아무것도 기록하지 않아 다음에 다시 뜹니다.
-          </p>
+          </Text>
         )}
       </PagedSection>
 
-      <section className="grid gap-1 text-xs text-muted-foreground">
-        <h4 className="text-sm font-semibold text-foreground">유지</h4>
+      <section className="grid gap-1 text-ui-muted">
+        <Heading level={4}>유지</Heading>
         <span>
           최신 상태 {formatCount(plan.keptSynced)}건 · 프로젝트 자체 항목{' '}
           {formatCount(plan.keptLocal)}건
@@ -332,17 +316,17 @@ export function ResourceResyncTab({
       </section>
 
       {canEdit && (
-        <div className="flex items-center justify-end gap-2 border-t pt-2">
-          <span className="text-xs text-muted-foreground">처리 대상 {formatCount(active)}건</span>
+        <div className="flex items-center justify-end gap-2 border-t border-ui-border pt-2">
+          <Text size="xs" color="muted">
+            처리 대상 {formatCount(active)}건
+          </Text>
           <Button
-            type="button"
+            label={progress !== null ? formatProgress(progress.done, progress.total) : '적용'}
             disabled={active === 0 || progress !== null}
             onClick={() => {
               void onApply()
             }}
-          >
-            {progress !== null ? formatProgress(progress.done, progress.total) : '적용'}
-          </Button>
+          />
         </div>
       )}
     </>

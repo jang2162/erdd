@@ -1,16 +1,16 @@
 import { useMemo, useRef, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { Button, Dialog, Heading, List, ListItem, SearchInput, Text } from '@develma/ui'
 import { type Domain } from '@erdd/core'
 import { useEditorStore } from './store.js'
-import { useModelMutation } from './use-model.js'
+import { useDeleteWithUndo } from './use-delete-with-undo.js'
 import { removeDomain, usageOf } from './domain-edits.js'
 import { DomainEditDialog } from './domain-edit-dialog.js'
 import { formatCount } from '@/lib/format'
 import { useListPage } from '@/lib/use-list-page'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { icon } from '@/components/icon'
+import { DeleteButton, EditButton } from '@/components/icon-buttons'
 import { Pagination } from '@/components/pagination'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const UNCATEGORIZED = '미분류'
 /** 검색 칸 — 서버 `items.page` 의 도메인 검색과 같다(이름). */
@@ -44,7 +44,7 @@ export function DomainPanel({
 }) {
   const model = useEditorStore((s) => s.model)
   const canEdit = useEditorStore((s) => s.canEdit)
-  const mutate = useModelMutation(projectId)
+  const remove = useDeleteWithUndo(projectId)
   const [editing, setEditing] = useState<Domain | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
 
@@ -67,93 +67,80 @@ export function DomainPanel({
     setEditing(d)
     setEditorOpen(true)
   }
-  const onRemove = (id: string) => {
-    void mutate((m) => removeDomain(m, id), { summary: '도메인 삭제' })
+  const onRemove = (d: Domain) => {
+    void remove((m) => removeDomain(m, d.id), {
+      summary: '도메인 삭제',
+      title: `도메인 「${d.name}」을(를) 삭제했습니다`,
+    })
   }
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>도메인</DialogTitle>
-          </DialogHeader>
+      <Dialog title="도메인" size="xl" isOpen={open} onOpenChange={onOpenChange} isDismissable>
+        <div className="grid gap-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
+            <Text as="p" color="muted">
               공통 컬럼 타입·기본값·허용값을 재사용 단위로 관리합니다
-            </p>
-            {canEdit && (
-              <Button size="sm" onClick={onAdd}>
-                <Plus /> 도메인 추가
-              </Button>
-            )}
+            </Text>
+            {canEdit && <Button label="도메인 추가" startIcon={icon(Plus)} onClick={onAdd} />}
           </div>
           {ordered.length > 0 && (
-            <Input
+            <SearchInput
               aria-label="도메인 검색"
               placeholder="이름 검색"
               value={list.query}
               onChange={(e) => list.setQuery(e.target.value)}
+              onClear={() => list.setQuery('')}
             />
           )}
           <div ref={listRef} className="grid max-h-96 gap-4 overflow-y-auto">
             {ordered.length === 0 && (
-              <p className="text-sm text-muted-foreground">아직 도메인이 없습니다</p>
+              <Text as="p" color="muted">
+                아직 도메인이 없습니다
+              </Text>
             )}
             {ordered.length > 0 && list.view.total === 0 && (
-              <p className="text-sm text-muted-foreground">검색 결과가 없습니다</p>
+              <Text as="p" color="muted">
+                검색 결과가 없습니다
+              </Text>
             )}
             {groups.map(([category, items]) => (
-              <div key={category} className="grid gap-2">
-                <h4 className="text-xs font-semibold text-muted-foreground">{category}</h4>
-                <ul className="grid gap-2">
+              <div key={category}>
+                <Heading level={3} size="title">
+                  {category}
+                </Heading>
+                <List divider>
                   {items.map((d) => {
                     const usage = usageOf(model, d.id).length
                     return (
-                      <li
+                      <ListItem
                         key={d.id}
-                        className="flex items-center justify-between gap-2 rounded-md border p-2"
+                        title={d.name}
+                        action={
+                          <>
+                            {usage > 0 && (
+                              <Text size="xs" color="muted">
+                                사용처 {formatCount(usage)}개
+                              </Text>
+                            )}
+                            {canEdit && (
+                              <span className="flex">
+                                <EditButton label={`${d.name} 편집`} onClick={() => onEdit(d)} />
+                                <DeleteButton
+                                  label={`${d.name} 삭제`}
+                                  isDisabled={usage > 0}
+                                  onClick={() => onRemove(d)}
+                                />
+                              </span>
+                            )}
+                          </>
+                        }
                       >
-                        <div className="grid gap-0.5">
-                          <span className="font-medium">{d.name}</span>
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {d.logicalType}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          {usage > 0 && (
-                            <span className="text-xs text-muted-foreground">
-                              사용처 {formatCount(usage)}개
-                            </span>
-                          )}
-                          {canEdit && (
-                            <>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-7"
-                                aria-label={`${d.name} 편집`}
-                                onClick={() => onEdit(d)}
-                              >
-                                <Pencil className="size-4" />
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-7 text-destructive"
-                                aria-label={`${d.name} 삭제`}
-                                disabled={usage > 0}
-                                onClick={() => onRemove(d.id)}
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </li>
+                        <span className="font-mono">{d.logicalType}</span>
+                      </ListItem>
                     )
                   })}
-                </ul>
+                </List>
               </div>
             ))}
           </div>
@@ -165,7 +152,7 @@ export function DomainPanel({
             onPageChange={list.setPage}
             listRef={listRef}
           />
-        </DialogContent>
+        </div>
       </Dialog>
       {editorOpen && (
         <DomainEditDialog

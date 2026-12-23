@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import { MAX_LIBRARY_FILE_ITEMS, planPromote, type LibraryItem, type PromotePlan } from '@erdd/core'
+import { Button, Heading, List, ListItem, Text, TextInput } from '@develma/ui'
 import { useTRPC } from '@/lib/trpc'
 import { useEditorStore } from './store.js'
 import {
@@ -13,9 +14,8 @@ import {
 import { formatCount, formatProgress } from '@/lib/format'
 import { promoteFailureMessage, promoteInChunks, toPromoteRequest } from '@/lib/promote-chunks'
 import type { LibraryRow } from './resource-panel.js'
+import { Loading, LoadError } from '@/components/load-state'
 import { PromoteEntryList } from '@/components/promote-entry-list'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 
 const EMPTY_PLAN: PromotePlan = { libraryId: '', entries: [], syncedCount: 0, linkedItemIds: {} }
 
@@ -166,39 +166,36 @@ export function ResourcePromoteTab({
   }
 
   if (items.isError)
-    return (
-      <p role="alert" className="text-destructive">
-        {items.error.message}
-      </p>
-    )
+    return <LoadError message={items.error.message} onRetry={() => void items.refetch()} />
   // 아직 모르는 것을 「0건」 으로 보이지 않는다.
-  if (items.isPending) return <p className="text-muted-foreground">불러오는 중…</p>
+  if (items.isPending) return <Loading />
+
+  const pendingRequests = (requests.data ?? []).filter((row) => row.libraryId === library.id)
 
   return (
     <>
-      {(requests.data ?? []).filter((row) => row.libraryId === library.id).length > 0 && (
-        <section className="grid gap-1 rounded border bg-muted/40 p-2">
-          <h4 className="text-sm font-semibold">대기 중인 요청</h4>
-          <ul className="grid gap-1">
-            {(requests.data ?? [])
-              .filter((row) => row.libraryId === library.id)
-              .map((row) => (
-                <li key={row.id} className="flex items-center justify-between gap-2 text-xs">
-                  <span>
-                    {row.requesterName} · {formatCount(row.entityIds.length)}건
-                    {row.note !== '' && ` · ${row.note}`}
-                  </span>
+      {pendingRequests.length > 0 && (
+        <section className="grid gap-1 rounded-ui bg-ui-sunken p-2">
+          <Heading level={4}>대기 중인 요청</Heading>
+          <List wrap>
+            {pendingRequests.map((row) => (
+              <ListItem
+                key={row.id}
+                title={`${row.requesterName} · ${formatCount(row.entityIds.length)}건`}
+                action={
                   <Button
                     size="sm"
-                    variant="ghost"
+                    color="neutral"
+                    label="요청 취소"
                     disabled={cancel.isPending}
                     onClick={() => cancel.mutate({ requestId: row.id })}
-                  >
-                    요청 취소
-                  </Button>
-                </li>
-              ))}
-          </ul>
+                  />
+                }
+              >
+                {row.note !== '' && row.note}
+              </ListItem>
+            ))}
+          </List>
         </section>
       )}
 
@@ -222,9 +219,10 @@ export function ResourcePromoteTab({
         }
       />
 
-      <div className="grid gap-2 border-t pt-2">
+      <div className="grid gap-2 border-t border-ui-border pt-2">
         {!library.canWrite && (
-          <Input
+          <TextInput
+            aria-label="요청 메모"
             placeholder="요청 메모 (선택)"
             value={note}
             maxLength={500}
@@ -232,27 +230,24 @@ export function ResourcePromoteTab({
           />
         )}
         <div className="flex items-center justify-end gap-2">
-          <span className="text-xs text-muted-foreground">
+          <Text size="xs" color="muted">
             올릴 항목 {formatCount(selected.size)}건
-          </span>
+          </Text>
           {library.canWrite ? (
             <Button
-              type="button"
+              label={progress !== null ? formatProgress(progress.done, progress.total) : '승격'}
               disabled={selected.size === 0 || promoting}
               onClick={() => {
                 void onPromote()
               }}
-            >
-              {progress !== null ? formatProgress(progress.done, progress.total) : '승격'}
-            </Button>
+            />
           ) : (
             <Button
-              type="button"
-              disabled={selected.size === 0 || request.isPending}
+              label="승격 요청"
+              loading={request.isPending}
+              disabled={selected.size === 0}
               onClick={onRequest}
-            >
-              승격 요청
-            </Button>
+            />
           )}
         </div>
       </div>

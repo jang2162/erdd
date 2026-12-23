@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Dialog,
+  Field,
+  NativeSelect,
+  Segment,
+  SegmentedControl,
+  Text,
+  Textarea,
+} from '@develma/ui'
 import { toast } from '@/lib/toast'
 import {
   DIALECTS,
@@ -18,14 +30,6 @@ import { useModelMutation } from './use-model.js'
 import { applyDdlImport } from './ddl-import-edits.js'
 import { newId } from './uid.js'
 import { DIALECT_LABEL } from '@/lib/labels'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 
 /**
  * 헤더 「파일 ▾」의 "DDL·DBML 가져오기": DDL 또는 DBML 텍스트를 붙여넣으면 즉시 파싱해
@@ -139,54 +143,59 @@ export function DdlImportDialog({
   const indexCount = shown === null ? 0 : shown.tables.reduce((n, t) => n + t.indexes.length, 0)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>DDL·DBML 가져오기</DialogTitle>
-        </DialogHeader>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={format === 'ddl' ? 'default' : 'outline'}
-            onClick={() => {
-              setFormat('ddl')
+    <Dialog
+      title="DDL·DBML 가져오기"
+      size="xl"
+      isOpen={open}
+      onOpenChange={onOpenChange}
+      isDismissable
+      footer={
+        <Button
+          label={
+            applying?.progress
+              ? formatProgress(applying.progress.done, applying.progress.total)
+              : shown === null
+                ? '테이블 만들기'
+                : `${formatCount(shown.tables.length)}개 테이블 만들기`
+          }
+          disabled={shown === null || applying !== null}
+          onClick={() => {
+            void onApply()
+          }}
+        />
+      }
+    >
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <SegmentedControl
+            aria-label="형식"
+            value={format}
+            onChange={(value) => {
+              setFormat(value as Format)
               setManualDialect(null)
             }}
           >
-            DDL
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={format === 'dbml' ? 'default' : 'outline'}
-            onClick={() => {
-              setFormat('dbml')
-              setManualDialect(null)
-            }}
-          >
-            DBML
-          </Button>
+            <Segment value="ddl">DDL</Segment>
+            <Segment value="dbml">DBML</Segment>
+          </SegmentedControl>
+          <Field label="방언" className="min-w-48">
+            <NativeSelect
+              value={dialect}
+              onChange={(e) => setManualDialect(e.target.value as Dialect)}
+            >
+              {DIALECTS.map((d) => (
+                <option key={d} value={d}>
+                  {DIALECT_LABEL[d]}
+                  {d === detected ? ' (자동 감지)' : ''}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
         </div>
-        <div className="grid gap-2">
-          <span className="text-sm font-medium">방언</span>
-          <select
-            aria-label="방언"
-            className="h-8 w-fit rounded-md border bg-transparent px-2 text-sm"
-            value={dialect}
-            onChange={(e) => setManualDialect(e.target.value as Dialect)}
-          >
-            {DIALECTS.map((d) => (
-              <option key={d} value={d}>
-                {DIALECT_LABEL[d]}
-                {d === detected ? ' (자동 감지)' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-        <textarea
+        <Textarea
           aria-label={format === 'ddl' ? 'DDL' : 'DBML'}
-          className="min-h-40 rounded-md border bg-muted p-3 font-mono text-xs"
+          className="font-mono"
+          rows={10}
           placeholder={
             format === 'ddl'
               ? 'CREATE TABLE ... 형태의 DDL을 붙여넣으세요'
@@ -197,7 +206,7 @@ export function DdlImportDialog({
         />
         {shown !== null && (
           <>
-            <p className="text-sm">
+            <p>
               테이블 {formatCount(shown.tables.length)}개 · 컬럼 {formatCount(columnCount)}개 · 관계{' '}
               {formatCount(shown.relationships.length)}개 · 인덱스 {formatCount(indexCount)}개
               {shown.groups.length > 0 && ` · 그룹 ${formatCount(shown.groups.length)}개`}
@@ -209,29 +218,22 @@ export function DdlImportDialog({
                 ` · 건너뜀 ${formatCount(shown.skippedTables.length)}개 (이름이 겹침: ${shown.skippedTables.join(', ')})`}
             </p>
             {shown.warnings.length > 0 && (
-              <ul
-                aria-label="가져오기 경고"
-                className="grid max-h-48 gap-0.5 overflow-y-auto text-xs text-warning"
-              >
-                {shown.warnings.map((w, i) => (
-                  <li key={i}>
-                    ⚠ <span className="font-mono text-muted-foreground">{w.target}</span>{' '}
-                    {w.message}
-                  </li>
-                ))}
-              </ul>
+              <Alert color="warn">
+                <ul aria-label="가져오기 경고" className="grid max-h-48 gap-0.5 overflow-y-auto">
+                  {shown.warnings.map((w, i) => (
+                    <li key={i}>
+                      <span className="font-mono">{w.target}</span> {w.message}
+                    </li>
+                  ))}
+                </ul>
+              </Alert>
             )}
             {canApplyOption && (
               <div className="grid gap-1">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={applyOption}
-                    onChange={(e) => setApplyOption(e.target.checked)}
-                  />
+                <Checkbox isSelected={applyOption} onChange={setApplyOption}>
                   프로젝트의 테이블 옵션도 갱신
-                </label>
-                <p className="text-xs text-muted-foreground">
+                </Checkbox>
+                <Text as="p" size="xs" color="muted">
                   <span className="font-mono">{dialect}</span> 칸을
                   {currentOption.trim() === '' ? (
                     ' '
@@ -243,25 +245,12 @@ export function DdlImportDialog({
                   )}
                   <span className="font-mono">{planOption}</span> 로 바꿉니다. ⚠️ 테이블 생성은
                   되돌리기로 취소되지만 이 설정은 되돌아가지 않습니다.
-                </p>
+                </Text>
               </div>
             )}
-            <DialogFooter>
-              <Button
-                type="button"
-                disabled={applying !== null}
-                onClick={() => {
-                  void onApply()
-                }}
-              >
-                {applying?.progress
-                  ? formatProgress(applying.progress.done, applying.progress.total)
-                  : `${formatCount(shown.tables.length)}개 테이블 만들기`}
-              </Button>
-            </DialogFooter>
           </>
         )}
-      </DialogContent>
+      </div>
     </Dialog>
   )
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Field, TextInput, Textarea, useConfirm } from '@develma/ui'
 import { DIALECTS, type Dialect, type Domain } from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'
@@ -6,17 +7,7 @@ import { newId } from './uid.js'
 import { createDomain, updateDomain, usageOf } from './domain-edits.js'
 import { DIALECT_LABEL } from '@/lib/labels'
 import { formatCount } from '@/lib/format'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { FieldLabel } from '@/components/field-label'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { FormDialog } from '@/components/form-dialog'
 
 type DialectText = Record<Dialect, string>
 
@@ -52,6 +43,7 @@ export function DomainEditDialog({
 }) {
   const model = useEditorStore((s) => s.model)
   const mutate = useModelMutation(projectId)
+  const confirm = useConfirm()
 
   const [name, setName] = useState(domain?.name ?? '')
   const [category, setCategory] = useState(domain?.category ?? '')
@@ -64,7 +56,7 @@ export function DomainEditDialog({
   const nameInvalid = name.trim() === ''
   const logicalTypeInvalid = logicalType.trim() === ''
 
-  const onSave = () => {
+  const onSave = async () => {
     // producer 진입 전 즉시 캡처(state는 이미 각 onChange에서 캡처됐으므로, 여기서는 그 state를
     // 정규화한 const만 만든다 — producer 클로저 안에서 입력 상태를 다시 읽지 않는다).
     const trimmedName = name.trim()
@@ -110,7 +102,11 @@ export function DomainEditDialog({
     const affected = usageOf(model, domainId).length
     if (
       affected > 0 &&
-      !window.confirm(`${formatCount(affected)}개 컬럼에 영향을 줍니다. 계속할까요?`)
+      !(await confirm({
+        title: `${formatCount(affected)}개 컬럼에 영향을 줍니다`,
+        description: '이 도메인을 쓰는 컬럼의 타입·기본값·허용값이 함께 바뀝니다. 계속할까요?',
+        confirmLabel: '저장',
+      }))
     )
       return
     void mutate(
@@ -130,96 +126,60 @@ export function DomainEditDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{domain === null ? '도메인 추가' : '도메인 수정'}</DialogTitle>
-        </DialogHeader>
-        <div className="grid max-h-[70vh] gap-3 overflow-y-auto">
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="dom-name" required>
-              이름
-            </FieldLabel>
-            <Input id="dom-name" value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="dom-category">분류</FieldLabel>
-            <Input
-              id="dom-category"
-              value={category}
-              placeholder="예: 금액, 상태코드"
-              onChange={(e) => setCategory(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="dom-logical-type" required>
-              논리 타입
-            </FieldLabel>
-            <Input
-              id="dom-logical-type"
+    <FormDialog
+      title={domain === null ? '도메인 추가' : '도메인 수정'}
+      size="lg"
+      isOpen={open}
+      onOpenChange={onOpenChange}
+      submitLabel="저장"
+      isSubmitDisabled={nameInvalid || logicalTypeInvalid}
+      onSubmit={() => void onSave()}
+    >
+      <Field label="이름" isRequired>
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="분류">
+        <TextInput
+          value={category}
+          placeholder="예: 금액, 상태코드"
+          onChange={(e) => setCategory(e.target.value)}
+        />
+      </Field>
+      <Field label="논리 타입" isRequired>
+        <TextInput
+          className="font-mono"
+          value={logicalType}
+          placeholder="예: DECIMAL(15)"
+          onChange={(e) => setLogicalType(e.target.value)}
+        />
+      </Field>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {DIALECTS.map((d) => (
+          <Field key={d} label={`${DIALECT_LABEL[d]} 물리 타입`}>
+            <TextInput
               className="font-mono"
-              value={logicalType}
-              placeholder="예: DECIMAL(15)"
-              onChange={(e) => setLogicalType(e.target.value)}
+              value={dialectTypes[d]}
+              onChange={(e) => {
+                const v = e.target.value
+                setDialectTypes((prev) => ({ ...prev, [d]: v }))
+              }}
             />
-          </div>
-          <div className="grid gap-1.5">
-            <span className="text-sm font-medium">방언별 물리 타입</span>
-            <div className="grid grid-cols-2 gap-2">
-              {DIALECTS.map((d) => (
-                <div key={d} className="grid gap-1">
-                  <Label htmlFor={`dom-dialect-${d}`} className="text-xs text-muted-foreground">
-                    {DIALECT_LABEL[d]}
-                  </Label>
-                  <Input
-                    id={`dom-dialect-${d}`}
-                    className="font-mono"
-                    value={dialectTypes[d]}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      setDialectTypes((prev) => ({ ...prev, [d]: v }))
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="dom-default">기본값</FieldLabel>
-            <Input
-              id="dom-default"
-              value={defaultValue}
-              onChange={(e) => setDefaultValue(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="dom-allowed">허용값 (쉼표로 구분)</FieldLabel>
-            <Input
-              id="dom-allowed"
-              value={allowedValuesText}
-              placeholder="예: ACTIVE, INACTIVE"
-              onChange={(e) => setAllowedValuesText(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="dom-description">설명</FieldLabel>
-            <textarea
-              id="dom-description"
-              className="min-h-16 rounded-md border bg-background p-2 text-sm"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            취소
-          </Button>
-          <Button type="button" disabled={nameInvalid || logicalTypeInvalid} onClick={onSave}>
-            저장
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </Field>
+        ))}
+      </div>
+      <Field label="기본값">
+        <TextInput value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} />
+      </Field>
+      <Field label="허용값 (쉼표로 구분)">
+        <TextInput
+          value={allowedValuesText}
+          placeholder="예: ACTIVE, INACTIVE"
+          onChange={(e) => setAllowedValuesText(e.target.value)}
+        />
+      </Field>
+      <Field label="설명">
+        <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </Field>
+    </FormDialog>
   )
 }

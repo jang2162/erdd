@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { ReactFlowProvider } from '@xyflow/react'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { createEmptyModel } from '@erdd/core'
@@ -31,7 +32,9 @@ function wrapper() {
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <ReactFlowProvider>{children}</ReactFlowProvider>
+        <UIProvider>
+          <ReactFlowProvider>{children}</ReactFlowProvider>
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -193,9 +196,8 @@ describe('HeaderTools — 모델 검사 배지와 파일 메뉴의 권한', () =
     renderTools()
 
     const button = await screen.findByRole('button', { name: /모델 검사 \(\d+\)/ })
-    // 건수는 글자에 이어 붙이지 않고 warning 숫자 배지로 보인다.
+    // 건수는 글자에 이어 붙이지 않고 숫자 배지로 보인다.
     const badge = within(button).getByTestId('model-check-count')
-    expect(badge).toHaveClass('bg-warning', 'text-white', 'rounded-full', 'tabular-nums')
     expect(button.getAttribute('aria-label')).toBe(`모델 검사 (${badge.textContent})`)
     expect(button).not.toHaveTextContent('(')
   })
@@ -273,8 +275,8 @@ describe('HeaderTools 로컬 모드', () => {
     renderTools('local')
 
     await userEvent.click(await screen.findByRole('button', { name: /버전/ }))
-    expect(screen.queryByRole('button', { name: '이력' })).not.toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: '스냅샷' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '비교' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '이력' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: '스냅샷' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '비교' })).toBeInTheDocument()
   })
 })

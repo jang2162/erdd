@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -44,7 +45,7 @@ function renderDialog(handlers: Parameters<typeof mockTrpcFetch>[0] = {}) {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -99,10 +100,6 @@ describe('VersionDialog', () => {
 
   it('confirms and calls snapshot.restore when 복원 is clicked', async () => {
     grantEditPermission()
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => true),
-    )
     const fetchMock = renderDialog({
       'snapshot.list': () => ({ data: { items: [SNAPSHOT_ITEM] } }),
       'snapshot.restore': (input) => {
@@ -125,6 +122,11 @@ describe('VersionDialog', () => {
     })
     await screen.findByText('배포 전 백업')
     await userEvent.click(screen.getByRole('button', { name: '복원' }))
+    const confirm = await screen.findByRole('alertdialog', { name: /복원할까요/ })
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('snapshot.restore'))).toBe(
+      false,
+    )
+    await userEvent.click(within(confirm).getByRole('button', { name: '복원' }))
 
     await waitFor(() => {
       const calledPaths = fetchMock.mock.calls.map(([url]) => String(url))
@@ -139,7 +141,7 @@ describe('VersionDialog', () => {
       'snapshot.list': () => ({ data: { items: [] } }),
       'revision.list': () => ({ data: { items: [REVISION_ITEM], nextCursor: null } }),
     })
-    await userEvent.click(await screen.findByRole('button', { name: '이력' }))
+    await userEvent.click(await screen.findByRole('radio', { name: '이력' }))
     expect(await screen.findByText(/메모 생성/)).toBeInTheDocument()
     expect(screen.getByText(/오너/)).toBeInTheDocument()
   })
@@ -181,13 +183,13 @@ describe('VersionDialog', () => {
       }),
       'snapshot.list': () => ({ data: { items: [] } }),
     })
-    expect(await screen.findByRole('button', { name: '변경 기록' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '이력' })).toBeNull()
+    expect(await screen.findByRole('radio', { name: '변경 기록' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '이력' })).toBeNull()
   })
 
   it('서버 모드에는 「변경 기록」 탭이 없다', async () => {
     renderDialog({ 'snapshot.list': () => ({ data: { items: [] } }) })
-    expect(await screen.findByRole('button', { name: '이력' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '변경 기록' })).toBeNull()
+    expect(await screen.findByRole('radio', { name: '이력' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: '변경 기록' })).toBeNull()
   })
 })

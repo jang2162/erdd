@@ -1,5 +1,17 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Button,
+  Dialog,
+  Field,
+  List,
+  ListItem,
+  Segment,
+  SegmentedControl,
+  Text,
+  TextInput,
+  useConfirm,
+} from '@develma/ui'
 import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
 import { formatCount, formatCreatedAt } from '@/lib/format'
@@ -7,10 +19,7 @@ import { useEditorStore } from './store.js'
 import { HistoryView } from './history-view.js'
 import { SnapshotDiff } from './snapshot-diff.js'
 import { ChangesSection } from './changes-section.js'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Loading, LoadError } from '@/components/load-state'
 import { useIsLocal } from '@/components/require-auth'
 
 type Section = 'snapshot' | 'history' | 'diff' | 'changes'
@@ -35,6 +44,7 @@ function SnapshotRow({
   const queryClient = useQueryClient()
   const setLoaded = useEditorStore((s) => s.setLoaded)
   const canManage = useEditorStore((s) => s.canManage)
+  const confirm = useConfirm()
   const [expanded, setExpanded] = useState(false)
 
   const invalidateList = () =>
@@ -52,7 +62,6 @@ function SnapshotRow({
         toast.success('스냅샷을 복원했습니다')
         onRestored()
       },
-      onError: (err) => toast.error(err.message),
     }),
   )
 
@@ -62,82 +71,67 @@ function SnapshotRow({
         toast.success('스냅샷을 삭제했습니다')
         await invalidateList()
       },
-      onError: (err) => toast.error(err.message),
     }),
   )
 
-  const onRestore = () => {
-    if (!window.confirm(`"${item.name}" 스냅샷으로 복원할까요? 현재 편집 중인 내용이 대체됩니다.`))
-      return
-    restore.mutate({ projectId, snapshotId: item.id })
-  }
-  const onDelete = () => {
-    if (!window.confirm(`"${item.name}" 스냅샷을 삭제할까요?`)) return
-    del.mutate({ projectId, snapshotId: item.id })
-  }
+  const onRestore = () =>
+    void confirm({
+      tone: 'danger',
+      title: `"${item.name}" 스냅샷으로 복원할까요?`,
+      description:
+        '현재 편집 중인 내용이 스냅샷의 내용으로 대체되고, 실행 취소로 되돌릴 수 없습니다.',
+      confirmLabel: '복원',
+      onConfirm: () => restore.mutateAsync({ projectId, snapshotId: item.id }),
+    })
+  const onDelete = () =>
+    void confirm({
+      tone: 'danger',
+      title: `"${item.name}" 스냅샷을 삭제할까요?`,
+      description: '되돌릴 수 없습니다. 지금 모델은 그대로 남습니다.',
+      confirmLabel: '삭제',
+      onConfirm: () => del.mutateAsync({ projectId, snapshotId: item.id }),
+    })
 
   const tables = detail.data ? Object.values(detail.data.model.tables) : []
 
   return (
-    <div className="rounded-md border p-3">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          className="grid flex-1 gap-0.5 text-left"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((prev) => !prev)}
-        >
-          <span className="font-medium">{item.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {item.description || '설명 없음'} · rev {item.revisionSeq} ·{' '}
-            {formatCreatedAt(item.createdAt)}
-          </span>
-        </button>
-        {canManage && (
-          <div className="flex shrink-0 gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={restore.isPending}
-              onClick={onRestore}
-            >
-              복원
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="text-destructive"
-              disabled={del.isPending}
-              onClick={onDelete}
-            >
-              삭제
-            </Button>
+    <ListItem
+      title={item.name}
+      aria-expanded={expanded}
+      onClick={() => setExpanded((prev) => !prev)}
+      action={
+        canManage && (
+          <>
+            <Button size="sm" color="neutral" label="복원" onClick={onRestore} />
+            <Button size="sm" color="danger" label="삭제" onClick={onDelete} />
+          </>
+        )
+      }
+      footer={
+        expanded && (
+          <div className="rounded-ui bg-ui-sunken p-2">
+            {detail.isLoading && <Loading />}
+            {detail.isError && <LoadError message={detail.error.message} />}
+            {detail.data && (
+              <>
+                <p>테이블 {formatCount(tables.length)}개</p>
+                {tables.length > 0 && (
+                  <Text as="p" color="muted">
+                    {tables
+                      .slice(0, 5)
+                      .map((t) => t.physicalName)
+                      .join(', ')}
+                    {tables.length > 5 ? ' 외' : ''}
+                  </Text>
+                )}
+              </>
+            )}
           </div>
-        )}
-      </div>
-      {expanded && (
-        <div className="mt-2 rounded-md bg-muted p-2 text-xs">
-          {detail.isLoading && <p>불러오는 중…</p>}
-          {detail.isError && <p className="text-destructive">{detail.error.message}</p>}
-          {detail.data && (
-            <>
-              <p>테이블 {formatCount(tables.length)}개</p>
-              {tables.length > 0 && (
-                <p className="text-muted-foreground">
-                  {tables
-                    .slice(0, 5)
-                    .map((t) => t.physicalName)
-                    .join(', ')}
-                  {tables.length > 5 ? ' 외' : ''}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </div>
+        )
+      }
+    >
+      {item.description || '설명 없음'} · rev {item.revisionSeq} · {formatCreatedAt(item.createdAt)}
+    </ListItem>
   )
 }
 
@@ -171,38 +165,44 @@ function SnapshotSection({ projectId, onRestored }: { projectId: string; onResto
   return (
     <div className="grid gap-4">
       {canEdit && (
-        <div className="flex items-end gap-2">
-          <div className="grid flex-1 gap-2">
-            <Label htmlFor="snap-name">이름</Label>
-            <Input
-              id="snap-name"
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            onCreate()
+          }}
+        >
+          <Field label="이름" className="flex-1">
+            <TextInput
               value={name}
               placeholder="예: 배포 전 백업"
               onChange={(e) => setName(e.target.value)}
             />
-          </div>
+          </Field>
           <Button
-            type="button"
-            disabled={create.isPending || name.trim() === ''}
-            onClick={onCreate}
-          >
-            스냅샷 만들기
-          </Button>
-        </div>
+            type="submit"
+            label="스냅샷 만들기"
+            loading={create.isPending}
+            disabled={name.trim() === ''}
+          />
+        </form>
       )}
 
-      <div className="grid max-h-96 gap-2 overflow-y-auto">
-        {list.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {list.error.message}
-          </p>
-        )}
-        {list.data?.items.length === 0 && (
-          <p className="text-sm text-muted-foreground">아직 스냅샷이 없습니다</p>
-        )}
-        {list.data?.items.map((item) => (
-          <SnapshotRow key={item.id} projectId={projectId} item={item} onRestored={onRestored} />
-        ))}
+      {list.isError && (
+        <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
+      )}
+      {list.isPending && <Loading />}
+      {list.data?.items.length === 0 && (
+        <Text as="p" color="muted">
+          아직 스냅샷이 없습니다
+        </Text>
+      )}
+      <div className="max-h-96 overflow-y-auto">
+        <List divider>
+          {(list.data?.items ?? []).map((item) => (
+            <SnapshotRow key={item.id} projectId={projectId} item={item} onRestored={onRestored} />
+          ))}
+        </List>
       </div>
     </div>
   )
@@ -227,49 +227,18 @@ export function VersionDialog({
   const isLocal = useIsLocal()
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>버전</DialogTitle>
-        </DialogHeader>
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={section === 'snapshot' ? 'default' : 'outline'}
-            onClick={() => setSection('snapshot')}
-          >
-            스냅샷
-          </Button>
-          {!isLocal && (
-            <Button
-              type="button"
-              size="sm"
-              variant={section === 'history' ? 'default' : 'outline'}
-              onClick={() => setSection('history')}
-            >
-              이력
-            </Button>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant={section === 'diff' ? 'default' : 'outline'}
-            onClick={() => setSection('diff')}
-          >
-            비교
-          </Button>
-          {isLocal && (
-            <Button
-              type="button"
-              size="sm"
-              variant={section === 'changes' ? 'default' : 'outline'}
-              onClick={() => setSection('changes')}
-            >
-              변경 기록
-            </Button>
-          )}
-        </div>
+    <Dialog title="버전" size="xl" isOpen={open} onOpenChange={onOpenChange} isDismissable>
+      <div className="grid gap-3">
+        <SegmentedControl
+          aria-label="버전 구역"
+          value={section}
+          onChange={(value) => setSection(value as Section)}
+        >
+          <Segment value="snapshot">스냅샷</Segment>
+          {!isLocal && <Segment value="history">이력</Segment>}
+          <Segment value="diff">비교</Segment>
+          {isLocal && <Segment value="changes">변경 기록</Segment>}
+        </SegmentedControl>
         {section === 'snapshot' && (
           <SnapshotSection projectId={projectId} onRestored={() => onOpenChange(false)} />
         )}
@@ -278,7 +247,7 @@ export function VersionDialog({
           <SnapshotDiff projectId={projectId} onNavigate={() => onOpenChange(false)} />
         )}
         {isLocal && section === 'changes' && <ChangesSection />}
-      </DialogContent>
+      </div>
     </Dialog>
   )
 }

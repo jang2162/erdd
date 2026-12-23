@@ -33,24 +33,25 @@ function isTypingTarget(target: EventTarget | null): boolean {
  * DialogContent 자신처럼 입력란이 아닌 곳에 있을 수 있고, 그때 Delete가 모달 뒤의 선택
  * 테이블을 지우는 것이 이 가드가 막는 사고다.
  *
- * 표식으로 `[role="dialog"]`를 쓴다. 실측(Radix Dialog + components/ui/dialog.tsx):
- * - 닫혀 있을 때 Content는 **언마운트**된다 → `[role="dialog"]` 0개. 잔류 오탐이 없다.
- * - 열리면 DialogContent에 `role="dialog" data-state="open" data-slot="dialog-content"`가 붙는다.
- * - ⚠️ `[data-state="open"]`만으로는 안 된다 — 다이얼로그 하나가 열렸을 때 3개가 잡힌다.
- *   **트리거 버튼**도 `data-state="open"`을 달기 때문이다(드롭다운·셀렉트 트리거도 마찬가지).
- * `[data-state="open"]`을 AND로 묶지 않는 것은 fail-safe 쪽을 택한 것이다 — role만 보면
- * forceMount·닫힘 애니메이션 중에도 계속 막는다(막는 방향이 안전한 실패다).
+ * 표식으로 `role` 만 본다. 닫힌 창은 언마운트되어 잔류 오탐이 없고, 닫히는 애니메이션 동안에는 계속 막는다
+ * (막는 방향이 안전한 실패다).
+ *
+ * ⚠️ 토스트를 빼야 한다. `@develma/ui` 의 토스트는 `role="alertdialog"` 에 `aria-modal="false"` 다 — 빼지 않으면
+ * 「저장했습니다」가 떠 있는 동안 캔버스 단축키가 전부 조용히 죽는다.
  */
 function isDialogOpen(): boolean {
-  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+  return (
+    document.querySelector('[role="dialog"], [role="alertdialog"]:not([aria-modal="false"])') !==
+    null
+  )
 }
 
 /**
  * 메뉴가 열려 있는가 — 그렇다면 단축키를 전부 브라우저 기본 동작에 넘긴다.
  *
- * Radix 메뉴(`DropdownMenu`)는 `role="menu"` 라 `isDialogOpen` 에 걸리지 않는다. 이 가드가 없으면
+ * 메뉴는 `role="menu"` 라 `isDialogOpen` 에 걸리지 않는다. 이 가드가 없으면
  * 컬럼 더보기 메뉴를 연 채 Delete 를 누를 때 메뉴 뒤의 선택 테이블이 확인 없이 지워진다.
- * 다이얼로그 가드와 같이 문서 전체를 본다 — 닫힌 메뉴의 Content 는 언마운트되므로 잔류 오탐이 없다.
+ * 다이얼로그 가드와 같이 문서 전체를 본다 — 닫힌 메뉴는 언마운트되므로 잔류 오탐이 없다.
  */
 function isMenuOpen(): boolean {
   return document.querySelector('[role="menu"]') !== null

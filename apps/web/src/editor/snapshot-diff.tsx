@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
+import { Button, Field, NativeSelect, Text } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import {
   CHANGE_KIND_LABEL,
@@ -13,10 +14,10 @@ import {
 } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
 import { formatCreatedAt } from '@/lib/format'
+import { icon } from '@/components/icon'
+import { Loading, LoadError } from '@/components/load-state'
 import { useEditorStore } from './store.js'
 import { downloadExcelWorkbook } from './excel-file.js'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 
 /** 'current'는 편집 중인 모델, 그 외는 스냅샷 id. */
 type Side = 'current' | string
@@ -114,15 +115,17 @@ export function SnapshotDiff({
     )
   }
 
-  if (list.isPending) return <p className="text-sm text-muted-foreground">불러오는 중…</p>
+  if (list.isPending) return <Loading />
   if (list.isError) {
-    return <p className="text-sm text-destructive">스냅샷 목록을 불러오지 못했습니다</p>
+    return (
+      <LoadError message="스냅샷 목록을 불러오지 못했습니다" onRetry={() => void list.refetch()} />
+    )
   }
   if (items.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <Text as="p" color="muted">
         비교하려면 스냅샷이 하나 이상 필요합니다. 아직 스냅샷이 없습니다
-      </p>
+      </Text>
     )
   }
 
@@ -137,12 +140,9 @@ export function SnapshotDiff({
 
   return (
     <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="diff-base">기준</Label>
-          <select
-            id="diff-base"
-            className="h-9 rounded-md border bg-background px-2 text-sm"
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="기준">
+          <NativeSelect
             value={effectiveBase ?? 'current'}
             onChange={(e) => setBase(e.target.value)}
           >
@@ -151,70 +151,80 @@ export function SnapshotDiff({
                 {o.label}
               </option>
             ))}
-          </select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="diff-target">비교</Label>
-          <select
-            id="diff-target"
-            className="h-9 rounded-md border bg-background px-2 text-sm"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          >
+          </NativeSelect>
+        </Field>
+        <Field label="비교">
+          <NativeSelect value={target} onChange={(e) => setTarget(e.target.value)}>
             {options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </Field>
       </div>
 
       {effectiveBase === target && (
-        <p className="text-sm text-muted-foreground">같은 시점을 비교하고 있습니다</p>
+        <Text as="p" color="muted">
+          같은 시점을 비교하고 있습니다
+        </Text>
       )}
-      {loadFailed && <p className="text-sm text-destructive">스냅샷을 불러오지 못했습니다</p>}
-      {loading && !loadFailed && <p className="text-sm text-muted-foreground">불러오는 중…</p>}
+      {loadFailed && (
+        <LoadError
+          message="스냅샷을 불러오지 못했습니다"
+          onRetry={() => {
+            if (baseSnap.isError) void baseSnap.refetch()
+            if (targetSnap.isError) void targetSnap.refetch()
+          }}
+        />
+      )}
+      {loading && !loadFailed && <Loading />}
 
       {diff && !loadFailed && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm">
+            <p>
               추가 {diff.counts.added} · 삭제 {diff.counts.removed} · 변경 {diff.counts.changed}
             </p>
             <Button
-              type="button"
               size="sm"
-              variant="outline"
+              color="neutral"
+              label="변경분 정의서"
+              startIcon={icon(Download)}
               disabled={diff.entries.length === 0}
               onClick={onDownload}
-            >
-              <Download /> 변경분 정의서
-            </Button>
+            />
           </div>
           {diff.entries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">차이가 없습니다</p>
+            <Text as="p" color="muted">
+              차이가 없습니다
+            </Text>
           ) : (
-            <ul className="grid max-h-96 gap-1 overflow-y-auto">
+            <ul className="grid max-h-96 gap-1 overflow-y-auto text-[length:var(--ui-text-sub)]">
               {diff.entries.map((e) => (
-                <li key={`${e.kind}-${e.entityId}`} className="rounded border p-2 text-xs">
+                <li
+                  key={`${e.kind}-${e.entityId}`}
+                  className="rounded-ui border border-ui-border p-2"
+                >
                   <div className="flex items-center gap-1.5">
-                    <span className="text-muted-foreground">{DIFF_KIND_LABEL[e.kind]}</span>
+                    <span className="text-ui-muted">{DIFF_KIND_LABEL[e.kind]}</span>
                     {isNavigable(e, currentModel) ? (
-                      <button
-                        type="button"
-                        className="font-mono font-medium hover:underline"
+                      <Button
+                        size="sm"
+                        color="primary"
+                        buttonStyle="plain"
+                        sizing="compact"
+                        className="font-mono"
+                        label={e.label}
                         onClick={() => onClickEntry(e)}
-                      >
-                        {e.label}
-                      </button>
+                      />
                     ) : (
                       <span className="font-mono font-medium">{e.label}</span>
                     )}
                     <span className="ml-auto">{CHANGE_KIND_LABEL[e.changeKind]}</span>
                   </div>
                   {e.fields.length > 0 && (
-                    <ul className="mt-1 grid gap-0.5 text-muted-foreground">
+                    <ul className="mt-1 grid gap-0.5 text-ui-muted">
                       {e.fields.map((f) => (
                         <li key={f.field}>
                           {f.label}: {f.before || '(없음)'} → {f.after || '(없음)'}

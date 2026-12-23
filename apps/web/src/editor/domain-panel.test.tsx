@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
@@ -21,7 +22,7 @@ function renderPanel() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -96,8 +97,8 @@ describe('DomainPanel', () => {
     renderPanel()
     await userEvent.click(screen.getByRole('button', { name: '도메인 추가' }))
     const labelText = (text: string) => screen.getByText(text).closest('label')?.textContent
-    expect(labelText('이름')).toBe('이름*(필수)')
-    expect(labelText('논리 타입')).toBe('논리 타입*(필수)')
+    expect(labelText('이름')).toBe('이름*')
+    expect(labelText('논리 타입')).toBe('논리 타입*')
     expect(labelText('분류')).toBe('분류')
     expect(labelText('기본값')).toBe('기본값')
     expect(labelText('허용값 (쉼표로 구분)')).toBe('허용값 (쉼표로 구분)')
@@ -139,11 +140,11 @@ describe('DomainPanel', () => {
   it('이름으로 찾고, 없으면 알린다', async () => {
     loadManyDomains(55, 50)
     renderPanel()
-    await userEvent.type(screen.getByRole('textbox', { name: '도메인 검색' }), '도메인07')
+    await userEvent.type(screen.getByRole('searchbox', { name: '도메인 검색' }), '도메인07')
     expect(screen.getByText('도메인07')).toBeInTheDocument()
     expect(screen.queryByText('도메인08')).toBeNull()
-    await userEvent.clear(screen.getByRole('textbox', { name: '도메인 검색' }))
-    await userEvent.type(screen.getByRole('textbox', { name: '도메인 검색' }), '없는이름')
+    await userEvent.clear(screen.getByRole('searchbox', { name: '도메인 검색' }))
+    await userEvent.type(screen.getByRole('searchbox', { name: '도메인 검색' }), '없는이름')
     expect(screen.getByText('검색 결과가 없습니다')).toBeInTheDocument()
   })
 })

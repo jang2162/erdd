@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
  * 임의값 `[color:var(--key)]`)와 `.css` 파일, 테스트 파일은 보지 않는다 — 그 자리에 키 골드를 쓰면 이
  * 테스트는 통과한다. 통과가 「경고에 키 골드를 쓰지 않았다」는 보증은 아니다.
  */
-const KEY_ALLOWED = ['editor/history-view.tsx'] // 출처 배지(강조)
+const KEY_ALLOWED: string[] = []
 const KEY_STRONG_ALLOWED = ['editor/column-marks.tsx'] // PK 아이콘
 
 const SRC = resolve(import.meta.dirname, '..')
@@ -47,8 +47,6 @@ describe('키 골드 토큰의 사용처', () => {
 
   it('훑는 범위가 비어 있지 않다 — 경로가 틀리면 위 두 단언이 빈 목록끼리 통과한다', () => {
     expect(sources(SRC).length).toBeGreaterThan(100)
-    expect(usages(KEY)['editor/history-view.tsx']).toEqual(
-      expect.arrayContaining(['bg-key', 'border-key']),
-    )
+    expect(Object.keys(usages(/\btext-ui-muted\b/g)).length).toBeGreaterThan(3)
   })
 })

@@ -17,5 +17,8 @@ export const toast = {
   /** 진행 중. 같은 `id` 로 다시 부르면 글만 바뀐다. 끝나면 `dismiss(id)` 로 닫는다. */
   loading: (title: string, { id }: { id: string }) =>
     uiToast({ id, title, progress: 'indeterminate' }),
+  /** 되돌릴 수 있는 삭제. 삭제마다 하나씩 쌓인다 — 합치면 먼저 지운 것을 되살릴 길이 사라진다. */
+  undo: (title: string, options: { description?: string; onUndo: () => void }) =>
+    uiToast.undo({ title, ...options }),
   dismiss: (id: string) => uiToast.close(id),
 }

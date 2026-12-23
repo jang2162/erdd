@@ -6,7 +6,6 @@ import {
   Card,
   EmptyState,
   Field,
-  Icon,
   IconButton,
   List,
   ListItem,
@@ -18,6 +17,7 @@ import { LIBRARY_FILE_EXTENSION } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
 import { formatCount } from '@/lib/format'
 import { libraryDomainsQueryKey } from '@/lib/library-domains'
+import { icon } from '@/components/icon'
 import { FormDialog } from '@/components/form-dialog'
 import { LibraryImportDialog, type LibraryImportTarget } from '@/components/library-import-dialog'
 import { LibraryViewDialog } from '@/components/library-view-dialog'
@@ -116,22 +116,14 @@ export function ResourceLibraryManager({
               size="sm"
               color="neutral"
               label="라이브러리 만들기"
-              startIcon={
-                <Icon>
-                  <Plus />
-                </Icon>
-              }
+              startIcon={icon(Plus)}
               onClick={() => setCreateOpen(true)}
             />
             <Button
               size="sm"
               color="neutral"
               label="파일에서 만들기"
-              startIcon={
-                <Icon>
-                  <FileUp />
-                </Icon>
-              }
+              startIcon={icon(FileUp)}
               onClick={() =>
                 setImportTarget(
                   scope === 'global'
@@ -165,22 +157,14 @@ export function ResourceLibraryManager({
                     <IconButton
                       size="sm"
                       label={`${lib.name} 내보내기`}
-                      icon={
-                        <Icon>
-                          <Download />
-                        </Icon>
-                      }
+                      icon={icon(Download)}
                       onClick={() => void onExport(lib)}
                     />
                     {canManage && (
                       <IconButton
                         size="sm"
                         label={`${lib.name} 가져오기`}
-                        icon={
-                          <Icon>
-                            <Upload />
-                          </Icon>
-                        }
+                        icon={icon(Upload)}
                         onClick={() =>
                           setImportTarget({ kind: 'existing', libraryId: lib.id, name: lib.name })
                         }
@@ -192,11 +176,7 @@ export function ResourceLibraryManager({
                         color="danger"
                         buttonStyle="plain"
                         label={`${lib.name} 삭제`}
-                        icon={
-                          <Icon>
-                            <Trash2 />
-                          </Icon>
-                        }
+                        icon={icon(Trash2)}
                         onClick={() =>
                           void confirm({
                             tone: 'danger',

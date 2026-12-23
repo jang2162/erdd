@@ -1,11 +1,9 @@
 import { useMemo } from 'react'
-import { AlertCircle, AlertTriangle } from 'lucide-react'
+import { Dialog, Heading, List, ListItem, SystemIcon, Text } from '@develma/ui'
 import { type Warning } from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useWarnings } from './use-warnings.js'
-import { Button } from '@/components/ui/button'
 import { formatCount } from '@/lib/format'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const KIND_LABEL: Record<Warning['kind'], string> = {
   'unknown-word': '미등록 단어',
@@ -74,47 +72,39 @@ export function NamingCheck({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>모델 검사</DialogTitle>
-        </DialogHeader>
-        {warnings.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            경고가 없습니다. 명명이 규칙에 부합합니다.
-          </p>
-        )}
-        <div className="grid max-h-96 gap-4 overflow-y-auto">
-          {groups.map(([kind, items]) => (
-            <div key={kind} className="grid gap-1.5">
-              <h4 className="text-xs font-semibold text-muted-foreground">
-                {KIND_LABEL[kind]} ({formatCount(items.length)})
-              </h4>
-              <ul className="grid gap-1">
-                {items.map((w, i) => (
-                  <li key={`${w.entityId}-${i}`}>
-                    <button
-                      type="button"
-                      onClick={() => goTo(w)}
-                      className="flex w-full items-start gap-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-muted"
-                    >
-                      {w.severity === 'error' ? (
-                        <AlertCircle className="mt-0.5 size-3 shrink-0 text-destructive" />
-                      ) : (
-                        <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warning" />
-                      )}
-                      <span className="grid">
-                        <span className="font-mono font-medium">{entityLabel(model, w)}</span>
-                        <span className="text-muted-foreground">{w.message}</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </DialogContent>
+    <Dialog title="모델 검사" size="xl" isOpen={open} onOpenChange={onOpenChange} isDismissable>
+      {warnings.length === 0 && (
+        <Text as="p" color="muted">
+          경고가 없습니다. 명명이 규칙에 부합합니다.
+        </Text>
+      )}
+      <div className="grid gap-4">
+        {groups.map(([kind, items]) => (
+          <div key={kind}>
+            <Heading level={3} size="title">
+              {KIND_LABEL[kind]} ({formatCount(items.length)})
+            </Heading>
+            <List wrap>
+              {items.map((w, i) => (
+                <ListItem
+                  key={`${w.entityId}-${i}`}
+                  onClick={() => goTo(w)}
+                  icon={
+                    w.severity === 'error' ? (
+                      <SystemIcon name="error" className="text-ui-danger-text" />
+                    ) : (
+                      <SystemIcon name="warning" className="text-ui-warn-text" />
+                    )
+                  }
+                  title={<span className="font-mono">{entityLabel(model, w)}</span>}
+                >
+                  {w.message}
+                </ListItem>
+              ))}
+            </List>
+          </div>
+        ))}
+      </div>
     </Dialog>
   )
 }

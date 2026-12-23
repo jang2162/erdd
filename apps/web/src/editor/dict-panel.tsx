@@ -1,7 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import {
+  Button,
+  Dialog,
+  Field,
+  List,
+  ListItem,
+  NativeSelect,
+  SearchInput,
+  Segment,
+  SegmentedControl,
+  Text,
+  TextInput,
+  Textarea,
+} from '@develma/ui'
 import type { NamingRules, ProjectModel, Term, Word } from '@erdd/core'
 import { useEditorStore } from './store.js'
+import { useDeleteWithUndo } from './use-delete-with-undo.js'
 import { useModelMutation } from './use-model.js'
 import { newId } from './uid.js'
 import {
@@ -22,18 +37,10 @@ import {
 import { DictImportSection } from './dict-import-section.js'
 import { formatCount } from '@/lib/format'
 import { useListPage } from '@/lib/use-list-page'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { FormDialog } from '@/components/form-dialog'
+import { icon } from '@/components/icon'
+import { DeleteButton, EditButton } from '@/components/icon-buttons'
 import { Pagination } from '@/components/pagination'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { FieldLabel } from '@/components/field-label'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 
 type Section = 'words' | 'terms' | 'unregistered' | 'import'
 
@@ -54,7 +61,7 @@ export function DictPanel({
   const model = useEditorStore((s) => s.model)
   const canEdit = useEditorStore((s) => s.canEdit)
   const namingRules = useEditorStore((s) => s.namingRules)
-  const mutate = useModelMutation(projectId)
+  const remove = useDeleteWithUndo(projectId)
   const [section, setSection] = useState<Section>('words')
   const [direction, setDirection] = useState<'toAbbr' | 'toLogical'>('toAbbr')
   const [editingWord, setEditingWord] = useState<Word | null>(null)
@@ -72,11 +79,11 @@ export function DictPanel({
   )
   const wordList = useListPage(words, WORD_FIELDS)
   const termList = useListPage(terms, TERM_FIELDS)
-  const wordListRef = useRef<HTMLUListElement>(null)
-  const termListRef = useRef<HTMLUListElement>(null)
+  const wordListRef = useRef<HTMLDivElement>(null)
+  const termListRef = useRef<HTMLDivElement>(null)
   // 무거운 계산(사용처 색인·미등록)은 열려 있던 마지막 때의 입력으로 한다. 이 패널은 늘 마운트돼 있어 닫힌
   // 동안 편집마다 다시 계산하게 되므로 닫혀 있으면 입력을 바꾸지 않는다 — 한 번도 열리지 않았으면 계산하지 않는다.
-  // 닫힌 동안 값을 비우지 않는 것은 닫힘 애니메이션(Radix Presence 가 내용을 잠시 더 그린다) 동안 건수·사용처가
+  // 닫힌 동안 값을 비우지 않는 것은 닫힘 애니메이션(창이 내용을 잠시 더 그린다) 동안 건수·사용처가
   // 먼저 사라져 깜박이지 않게 하려는 것이다. 다시 열면 최신 모델로 바뀌어 다시 계산된다.
   // 렌더 중 상태 맞추기라 바뀐 입력으로 한 번 더 그리고, 옛 입력의 화면은 커밋되지 않는다.
   const [calcInput, setCalcInput] = useState<{
@@ -121,8 +128,11 @@ export function DictPanel({
     setEditingWord(w)
     setWordEditorOpen(true)
   }
-  const onRemoveWord = (id: string) => {
-    void mutate((m) => removeWord(m, id), { summary: '단어 삭제' })
+  const onRemoveWord = (w: Word) => {
+    void remove((m) => removeWord(m, w.id), {
+      summary: '단어 삭제',
+      title: `단어 「${w.logicalName}」을(를) 삭제했습니다`,
+    })
   }
 
   const onAddTerm = () => {
@@ -133,65 +143,76 @@ export function DictPanel({
     setEditingTerm(t)
     setTermEditorOpen(true)
   }
-  const onRemoveTerm = (id: string) => {
-    void mutate((m) => removeTerm(m, id), { summary: '용어 삭제' })
+  const onRemoveTerm = (t: Term) => {
+    void remove((m) => removeTerm(m, t.id), {
+      summary: '용어 삭제',
+      title: `용어 「${t.logicalName}」을(를) 삭제했습니다`,
+    })
   }
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>단어·용어 사전</DialogTitle>
-          </DialogHeader>
-          <Tabs value={section} onValueChange={(value) => setSection(value as Section)}>
-            <TabsList aria-label="사전 구역">
-              <TabsTrigger value="words">단어 ({formatCount(words.length)})</TabsTrigger>
-              <TabsTrigger value="terms">용어 ({formatCount(terms.length)})</TabsTrigger>
-              <TabsTrigger value="unregistered">
-                미등록 항목{unregisteredCount > 0 ? ` (${formatCount(unregisteredCount)})` : ''}
-              </TabsTrigger>
-              <TabsTrigger value="import">가져오기</TabsTrigger>
-            </TabsList>
+      <Dialog
+        title="단어·용어 사전"
+        size="xl"
+        isOpen={open}
+        onOpenChange={onOpenChange}
+        isDismissable
+      >
+        <div className="grid gap-3">
+          <SegmentedControl
+            aria-label="사전 구역"
+            value={section}
+            onChange={(value) => setSection(value as Section)}
+          >
+            <Segment value="words">{`단어 (${formatCount(words.length)})`}</Segment>
+            <Segment value="terms">{`용어 (${formatCount(terms.length)})`}</Segment>
+            <Segment value="unregistered">{`미등록 항목${unregisteredCount > 0 ? ` (${formatCount(unregisteredCount)})` : ''}`}</Segment>
+            <Segment value="import">가져오기</Segment>
+          </SegmentedControl>
 
-            <TabsContent value="words" className="grid gap-2">
+          {section === 'words' && (
+            <>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
+                <Text as="p" color="muted">
                   단어의 표준 약어를 등록해 물리명 자동 생성에 사용합니다
-                </p>
-                {canEdit && (
-                  <Button size="sm" onClick={onAddWord}>
-                    <Plus /> 단어 추가
-                  </Button>
-                )}
+                </Text>
+                {canEdit && <Button label="단어 추가" startIcon={icon(Plus)} onClick={onAddWord} />}
               </div>
               {words.length > 0 && (
-                <Input
+                <SearchInput
                   aria-label="단어 검색"
                   placeholder="논리명·약어·영문명 검색"
                   value={wordList.query}
                   onChange={(e) => wordList.setQuery(e.target.value)}
+                  onClear={() => wordList.setQuery('')}
                 />
               )}
-              <ul ref={wordListRef} className="grid max-h-96 gap-2 overflow-y-auto">
+              <div ref={wordListRef} className="max-h-96 overflow-y-auto">
                 {words.length === 0 && (
-                  <p className="text-sm text-muted-foreground">아직 단어가 없습니다</p>
+                  <Text as="p" color="muted">
+                    아직 단어가 없습니다
+                  </Text>
                 )}
                 {words.length > 0 && wordList.view.total === 0 && (
-                  <p className="text-sm text-muted-foreground">검색 결과가 없습니다</p>
+                  <Text as="p" color="muted">
+                    검색 결과가 없습니다
+                  </Text>
                 )}
-                {wordList.view.rows.map((w) => (
-                  <DictRow
-                    key={w.id}
-                    logical={w.logicalName}
-                    physical={w.abbreviation}
-                    usage={usage?.words.get(w.id)?.length ?? 0}
-                    canEdit={canEdit}
-                    onEdit={() => onEditWord(w)}
-                    onRemove={() => onRemoveWord(w.id)}
-                  />
-                ))}
-              </ul>
+                <List divider>
+                  {wordList.view.rows.map((w) => (
+                    <DictRow
+                      key={w.id}
+                      logical={w.logicalName}
+                      physical={w.abbreviation}
+                      usage={usage?.words.get(w.id)?.length ?? 0}
+                      canEdit={canEdit}
+                      onEdit={() => onEditWord(w)}
+                      onRemove={() => onRemoveWord(w)}
+                    />
+                  ))}
+                </List>
+              </div>
               <Pagination
                 label="단어"
                 page={wordList.view.page}
@@ -200,46 +221,51 @@ export function DictPanel({
                 onPageChange={wordList.setPage}
                 listRef={wordListRef}
               />
-            </TabsContent>
+            </>
+          )}
 
-            <TabsContent value="terms" className="grid gap-2">
+          {section === 'terms' && (
+            <>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
+                <Text as="p" color="muted">
                   논리명 전체가 완전일치할 때 우선 적용되는 표준 물리명을 관리합니다
-                </p>
-                {canEdit && (
-                  <Button size="sm" onClick={onAddTerm}>
-                    <Plus /> 용어 추가
-                  </Button>
-                )}
+                </Text>
+                {canEdit && <Button label="용어 추가" startIcon={icon(Plus)} onClick={onAddTerm} />}
               </div>
               {terms.length > 0 && (
-                <Input
+                <SearchInput
                   aria-label="용어 검색"
                   placeholder="논리명·물리명 검색"
                   value={termList.query}
                   onChange={(e) => termList.setQuery(e.target.value)}
+                  onClear={() => termList.setQuery('')}
                 />
               )}
-              <ul ref={termListRef} className="grid max-h-96 gap-2 overflow-y-auto">
+              <div ref={termListRef} className="max-h-96 overflow-y-auto">
                 {terms.length === 0 && (
-                  <p className="text-sm text-muted-foreground">아직 용어가 없습니다</p>
+                  <Text as="p" color="muted">
+                    아직 용어가 없습니다
+                  </Text>
                 )}
                 {terms.length > 0 && termList.view.total === 0 && (
-                  <p className="text-sm text-muted-foreground">검색 결과가 없습니다</p>
+                  <Text as="p" color="muted">
+                    검색 결과가 없습니다
+                  </Text>
                 )}
-                {termList.view.rows.map((t) => (
-                  <DictRow
-                    key={t.id}
-                    logical={t.logicalName}
-                    physical={t.physicalName}
-                    usage={usage?.terms.get(t.id)?.length ?? 0}
-                    canEdit={canEdit}
-                    onEdit={() => onEditTerm(t)}
-                    onRemove={() => onRemoveTerm(t.id)}
-                  />
-                ))}
-              </ul>
+                <List divider>
+                  {termList.view.rows.map((t) => (
+                    <DictRow
+                      key={t.id}
+                      logical={t.logicalName}
+                      physical={t.physicalName}
+                      usage={usage?.terms.get(t.id)?.length ?? 0}
+                      canEdit={canEdit}
+                      onEdit={() => onEditTerm(t)}
+                      onRemove={() => onRemoveTerm(t)}
+                    />
+                  ))}
+                </List>
+              </div>
               <Pagination
                 label="용어"
                 page={termList.view.page}
@@ -248,41 +274,31 @@ export function DictPanel({
                 onPageChange={termList.setPage}
                 listRef={termListRef}
               />
-            </TabsContent>
+            </>
+          )}
 
-            <TabsContent value="unregistered" className="grid gap-3">
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={direction === 'toAbbr' ? 'default' : 'outline'}
-                  onClick={() => setDirection('toAbbr')}
-                >
-                  논리명 → 약어{candidates.length > 0 ? ` (${formatCount(candidates.length)})` : ''}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={direction === 'toLogical' ? 'default' : 'outline'}
-                  onClick={() => setDirection('toLogical')}
-                >
-                  물리명 → 논리명
-                  {abbrCandidates.length > 0 ? ` (${formatCount(abbrCandidates.length)})` : ''}
-                </Button>
-              </div>
+          {section === 'unregistered' && (
+            <>
+              <SegmentedControl
+                size="sm"
+                aria-label="미등록 항목 방향"
+                value={direction}
+                onChange={(value) => setDirection(value as 'toAbbr' | 'toLogical')}
+              >
+                <Segment value="toAbbr">{`논리명 → 약어${candidates.length > 0 ? ` (${formatCount(candidates.length)})` : ''}`}</Segment>
+                <Segment value="toLogical">{`물리명 → 논리명${abbrCandidates.length > 0 ? ` (${formatCount(abbrCandidates.length)})` : ''}`}</Segment>
+              </SegmentedControl>
               <UnregisteredSection
                 projectId={projectId}
                 canEdit={canEdit}
                 direction={direction}
                 candidates={direction === 'toAbbr' ? candidates : abbrCandidates}
               />
-            </TabsContent>
+            </>
+          )}
 
-            <TabsContent value="import">
-              <DictImportSection projectId={projectId} />
-            </TabsContent>
-          </Tabs>
-        </DialogContent>
+          {section === 'import' && <DictImportSection projectId={projectId} />}
+        </div>
       </Dialog>
       {wordEditorOpen && (
         <WordEditDialog
@@ -383,48 +399,51 @@ function UnregisteredSection({
 
   return (
     <div className="grid gap-2">
-      <p className="text-sm text-muted-foreground">
+      <Text as="p" color="muted">
         {toAbbr
           ? '테이블·컬럼 논리명 분해 중 사전에 없는 단어입니다. 약어를 입력한 항목만 일괄 등록됩니다'
           : '테이블·컬럼 물리명 분해 중 사전에 없는 약어입니다. 논리명을 입력한 항목만 일괄 등록됩니다'}
-      </p>
+      </Text>
       {candidates.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <Text as="p" color="muted">
           {toAbbr ? '미등록 단어가 없습니다' : '미등록 약어가 없습니다'}
-        </p>
+        </Text>
       ) : (
         <>
-          <ul className="grid max-h-72 gap-2 overflow-y-auto">
-            {rows.map(({ candidate, reason }) => (
-              <li key={candidate} className="flex items-center gap-2 rounded-md border p-2">
-                <span className={`flex-1 font-medium ${toAbbr ? '' : 'font-mono'}`}>
-                  {candidate}
-                </span>
-                {reason && (
-                  <span className="shrink-0 text-[11px] text-destructive">
-                    {reason === 'duplicate' ? '사전에 이미 있습니다' : '위 항목과 겹칩니다'}
-                  </span>
-                )}
-                {canEdit && (
-                  <Input
-                    aria-label={`${candidate} ${toAbbr ? '약어' : '논리명'}`}
-                    placeholder={toAbbr ? '약어' : '논리명'}
-                    className={`w-32 ${toAbbr ? 'font-mono' : ''}`}
-                    value={valueByCandidate[candidate] ?? ''}
-                    onChange={(e) => {
-                      const value = e.target.value
-                      setValueByCandidate((prev) => ({ ...prev, [candidate]: value }))
-                    }}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="max-h-72 overflow-y-auto">
+            <List divider>
+              {rows.map(({ candidate, reason }) => (
+                <ListItem
+                  key={candidate}
+                  title={<span className={toAbbr ? undefined : 'font-mono'}>{candidate}</span>}
+                  action={
+                    <>
+                      {reason && (
+                        <Text size="xs" color="danger">
+                          {reason === 'duplicate' ? '사전에 이미 있습니다' : '위 항목과 겹칩니다'}
+                        </Text>
+                      )}
+                      {canEdit && (
+                        <TextInput
+                          aria-label={`${candidate} ${toAbbr ? '약어' : '논리명'}`}
+                          placeholder={toAbbr ? '약어' : '논리명'}
+                          className={toAbbr ? 'w-32 font-mono' : 'w-32'}
+                          value={valueByCandidate[candidate] ?? ''}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            setValueByCandidate((prev) => ({ ...prev, [candidate]: value }))
+                          }}
+                        />
+                      )}
+                    </>
+                  }
+                />
+              ))}
+            </List>
+          </div>
           {canEdit && (
             <div className="flex justify-end">
-              <Button size="sm" onClick={onBulkRegister}>
-                <Plus /> 일괄 등록
-              </Button>
+              <Button label="일괄 등록" startIcon={icon(Plus)} onClick={onBulkRegister} />
             </div>
           )}
         </>
@@ -500,66 +519,36 @@ function WordEditDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{word === null ? '단어 추가' : '단어 수정'}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="word-abbr" required>
-              약어
-            </FieldLabel>
-            <Input
-              id="word-abbr"
-              className="font-mono"
-              value={abbreviation}
-              onChange={(e) => setAbbreviation(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="word-logical" required>
-              논리명
-            </FieldLabel>
-            <Input
-              id="word-logical"
-              value={logicalName}
-              onChange={(e) => setLogicalName(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="word-english">영문명</FieldLabel>
-            <Input
-              id="word-english"
-              className="font-mono"
-              value={englishName}
-              onChange={(e) => setEnglishName(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="word-desc">설명</FieldLabel>
-            <textarea
-              id="word-desc"
-              className="min-h-16 rounded-md border bg-background p-2 text-sm"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            취소
-          </Button>
-          <Button
-            type="button"
-            disabled={logicalNameInvalid || abbreviationInvalid}
-            onClick={onSave}
-          >
-            저장
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      title={word === null ? '단어 추가' : '단어 수정'}
+      isOpen={open}
+      onOpenChange={onOpenChange}
+      submitLabel="저장"
+      isSubmitDisabled={logicalNameInvalid || abbreviationInvalid}
+      onSubmit={onSave}
+    >
+      <Field label="약어" isRequired>
+        <TextInput
+          autoFocus
+          className="font-mono"
+          value={abbreviation}
+          onChange={(e) => setAbbreviation(e.target.value)}
+        />
+      </Field>
+      <Field label="논리명" isRequired>
+        <TextInput value={logicalName} onChange={(e) => setLogicalName(e.target.value)} />
+      </Field>
+      <Field label="영문명">
+        <TextInput
+          className="font-mono"
+          value={englishName}
+          onChange={(e) => setEnglishName(e.target.value)}
+        />
+      </Field>
+      <Field label="설명">
+        <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+      </Field>
+    </FormDialog>
   )
 }
 
@@ -657,111 +646,71 @@ function TermEditDialog({
     onOpenChange(false)
   }
 
+  const count = formatCount(pending?.plan.entries.length ?? 0)
   return (
     <>
-      <Dialog open={open && pending === null} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{term === null ? '용어 추가' : '용어 수정'}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="term-physical" required>
-                물리명
-              </FieldLabel>
-              <Input
-                id="term-physical"
-                className="font-mono"
-                value={physicalName}
-                onChange={(e) => setPhysicalName(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="term-logical" required>
-                논리명
-              </FieldLabel>
-              <Input
-                id="term-logical"
-                value={logicalName}
-                onChange={(e) => setLogicalName(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="term-domain">도메인</FieldLabel>
-              <select
-                id="term-domain"
-                className="h-9 rounded-md border bg-background px-2 text-sm"
-                value={domainId}
-                onChange={(e) => setDomainId(e.target.value)}
-              >
-                <option value="">없음</option>
-                {domains.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="term-desc">설명</FieldLabel>
-              <textarea
-                id="term-desc"
-                className="min-h-16 rounded-md border bg-background p-2 text-sm"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              취소
-            </Button>
-            <Button
-              type="button"
-              disabled={logicalNameInvalid || physicalNameInvalid}
-              onClick={onSave}
-            >
-              저장
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FormDialog
+        title={term === null ? '용어 추가' : '용어 수정'}
+        isOpen={open && pending === null}
+        onOpenChange={onOpenChange}
+        submitLabel="저장"
+        isSubmitDisabled={logicalNameInvalid || physicalNameInvalid}
+        onSubmit={onSave}
+      >
+        <Field label="물리명" isRequired>
+          <TextInput
+            autoFocus
+            className="font-mono"
+            value={physicalName}
+            onChange={(e) => setPhysicalName(e.target.value)}
+          />
+        </Field>
+        <Field label="논리명" isRequired>
+          <TextInput value={logicalName} onChange={(e) => setLogicalName(e.target.value)} />
+        </Field>
+        <Field label="도메인">
+          <NativeSelect value={domainId} onChange={(e) => setDomainId(e.target.value)}>
+            <option value="">없음</option>
+            {domains.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label="설명">
+          <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+      </FormDialog>
 
+      {/* 하단 단추가 「취소」가 아니라 둘 다 저장이라 ConfirmDialog 를 쓰지 않는다. 닫기·Esc 는 폼으로 돌아간다. */}
       <Dialog
-        open={pending !== null}
+        title={`"${term?.logicalName}" 용어를 쓰는 ${count}곳을 함께 갱신할까요?`}
+        size="lg"
+        isOpen={pending !== null}
+        isDismissable
         onOpenChange={(o) => {
           if (!o) setPending(null)
         }}
+        footer={
+          <>
+            <Button color="neutral" label="유지" onClick={() => onResolve(false)} />
+            <Button label={`${count}곳에 반영`} onClick={() => onResolve(true)} />
+          </>
+        }
       >
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              &quot;{term?.logicalName}&quot; 용어를 쓰는{' '}
-              {formatCount(pending?.plan.entries.length ?? 0)}곳을 함께 갱신할까요?
-            </DialogTitle>
-          </DialogHeader>
-          <div className="max-h-72 overflow-y-auto text-sm">
-            {pending?.plan.entries.map((entry) => (
-              <div key={entry.entityId} className="border-b py-2 last:border-b-0">
-                <p className="font-mono text-xs font-semibold">{entry.label}</p>
-                {entry.changes.map((c) => (
-                  <p key={c.field} className="text-xs text-muted-foreground">
-                    {PROPAGATION_FIELD_LABEL[c.field]} {displayFieldValue(c.field, c.before, model)}{' '}
-                    → {displayFieldValue(c.field, c.after, model)}
-                  </p>
-                ))}
-              </div>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onResolve(false)}>
-              유지
-            </Button>
-            <Button type="button" onClick={() => onResolve(true)}>
-              {formatCount(pending?.plan.entries.length ?? 0)}곳에 반영
-            </Button>
-          </DialogFooter>
-        </DialogContent>
+        <List divider>
+          {pending?.plan.entries.map((entry) => (
+            <ListItem key={entry.entityId} title={<span className="font-mono">{entry.label}</span>}>
+              {entry.changes.map((c) => (
+                <span key={c.field} className="block">
+                  {PROPAGATION_FIELD_LABEL[c.field]} {displayFieldValue(c.field, c.before, model)} →{' '}
+                  {displayFieldValue(c.field, c.after, model)}
+                </span>
+              ))}
+            </ListItem>
+          ))}
+        </List>
       </Dialog>
     </>
   )
@@ -801,36 +750,28 @@ function DictRow({
   onRemove: () => void
 }) {
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-md border p-2">
-      <span className="truncate font-medium">{logical}</span>
-      <span className="truncate font-mono text-xs text-muted-foreground">{physical}</span>
-      <div className="flex shrink-0 items-center gap-2">
-        {usage > 0 && (
-          <span className="text-xs text-muted-foreground">사용처 {formatCount(usage)}개</span>
-        )}
-        {canEdit && (
-          <>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7"
-              aria-label={`${logical} 편집`}
-              onClick={onEdit}
-            >
-              <Pencil className="size-4" />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7 text-destructive"
-              aria-label={`${logical} 삭제`}
-              onClick={onRemove}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </>
-        )}
-      </div>
-    </li>
+    <ListItem
+      title={
+        <span className="grid grid-cols-2 items-baseline gap-2">
+          <span className="truncate">{logical}</span>
+          <span className="truncate font-mono font-normal text-ui-muted">{physical}</span>
+        </span>
+      }
+      action={
+        <>
+          {usage > 0 && (
+            <Text size="xs" color="muted">
+              사용처 {formatCount(usage)}개
+            </Text>
+          )}
+          {canEdit && (
+            <span className="flex">
+              <EditButton label={`${logical} 편집`} onClick={onEdit} />
+              <DeleteButton label={`${logical} 삭제`} onClick={onRemove} />
+            </span>
+          )}
+        </>
+      }
+    />
   )
 }

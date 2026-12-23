@@ -6,6 +6,7 @@ import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import type { Op, ProjectModel, ServerMessage } from '@erdd/core'
 import { applyOps, createEmptyModel } from '@erdd/core'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -73,7 +74,7 @@ function renderHook(projectId = PROJECT_ID) {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )

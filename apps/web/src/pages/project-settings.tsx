@@ -12,7 +12,6 @@ import {
   Column,
   EmptyState,
   Field,
-  Icon,
   Link,
   NativeSelect,
   Row,
@@ -36,6 +35,7 @@ import {
 } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
 import { useDraftInput } from '@/lib/use-draft'
+import { icon } from '@/components/icon'
 import { Loading, LoadError } from '@/components/load-state'
 import { PageHeading } from '@/components/page-heading'
 import { useIsLocal } from '@/components/require-auth'
@@ -411,9 +411,7 @@ export function ProjectSettingsPage() {
           underline="hover"
           className="inline-flex items-center gap-1 justify-self-start"
         >
-          <Icon>
-            <ArrowLeft />
-          </Icon>
+          {icon(ArrowLeft)}
           에디터로
         </Link>
         <PageHeading title={p.name} description={p.description || '설명 없음'} />

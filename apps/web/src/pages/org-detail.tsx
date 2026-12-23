@@ -12,7 +12,6 @@ import {
   Column,
   EmptyState,
   Field,
-  Icon,
   NativeSelect,
   Row,
   Table,
@@ -25,6 +24,7 @@ import {
 import { toast } from '@/lib/toast'
 import type { Dialect } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
+import { icon } from '@/components/icon'
 import { DialectPicker } from '@/components/dialect-picker'
 import { FormDialog } from '@/components/form-dialog'
 import { InvitationTable } from '@/components/invitation-table'
@@ -58,15 +58,7 @@ function CreateProjectDialog({ orgId }: { orgId: string }) {
   )
   return (
     <>
-      <Button
-        label="프로젝트 만들기"
-        startIcon={
-          <Icon>
-            <Plus />
-          </Icon>
-        }
-        onClick={() => setOpen(true)}
-      />
+      <Button label="프로젝트 만들기" startIcon={icon(Plus)} onClick={() => setOpen(true)} />
       <FormDialog
         title="프로젝트 만들기"
         isOpen={open}
@@ -368,15 +360,7 @@ export function OrgDetailPage() {
       ) : projects.isPending ? (
         <Loading />
       ) : projects.data.length === 0 ? (
-        <EmptyState
-          variant="outlined"
-          icon={
-            <Icon>
-              <Database />
-            </Icon>
-          }
-          title="첫 프로젝트를 만들어 보세요"
-        >
+        <EmptyState variant="outlined" icon={icon(Database)} title="첫 프로젝트를 만들어 보세요">
           프로젝트 하나가 DB 스키마 하나입니다.
         </EmptyState>
       ) : (

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { ReactFlowProvider, type Edge, type Node } from '@xyflow/react'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { DEFAULT_TABLE_OPTIONS, estimateTableSize } from '@erdd/core'
@@ -61,7 +62,9 @@ function renderCanvas() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <ReactFlowProvider>{children}</ReactFlowProvider>
+        <UIProvider>
+          <ReactFlowProvider>{children}</ReactFlowProvider>
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )

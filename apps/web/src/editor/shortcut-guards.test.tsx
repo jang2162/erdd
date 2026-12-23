@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { ReactFlowProvider } from '@xyflow/react'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -28,7 +29,9 @@ function renderEditor() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <ReactFlowProvider>{children}</ReactFlowProvider>
+        <UIProvider>
+          <ReactFlowProvider>{children}</ReactFlowProvider>
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
