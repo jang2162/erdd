@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { ArrowUp, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { updateGroup, deleteGroup, generatePhysicalName } from '@erdd/core'
@@ -8,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { formatCount } from '@/lib/format'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useDraft, useDraftInput } from '@/lib/use-draft'
 
 const ALIAS_RE = /[^A-Z0-9_]/g
 /** 별칭은 물리 식별자다 — 타이핑 중에 규칙을 강제한다. */
@@ -25,16 +25,17 @@ export function GroupPanel({ projectId }: { projectId: string }) {
   const mutate = useModelMutation(projectId)
   const group = model.tableGroups[groupId]
   // ⚠️ 훅은 조기 반환 앞에 와야 한다 — group 이 없을 수 있어 옵셔널로 읽는다.
-  const groupAlias = group?.alias ?? ''
-  const [alias, setAlias] = useState(groupAlias)
-  // 모델 값이 바뀌면(자동 생성·실시간·undo) 입력을 맞춘다.
-  // ⚠️ deps 의 groupId 를 빼지 마라 — 이 인풋은 타이핑 중 정규화 때문에 제어 인풋이라
-  // 다른 세 필드가 `key` 로 공짜로 얻는 리셋이 없다. 트리거가 alias 문자열 하나뿐이면
-  // **두 그룹의 별칭이 같을 때**(신설 필드라 실사용에서는 거의 전부 '') 그룹을 갈아타도
-  // effect 가 안 돌아 앞 그룹 값이 남고, 그 칸을 스쳐 지나가기만 해도 새 그룹에 커밋된다.
-  useEffect(() => {
-    setAlias(groupAlias)
-  }, [groupId, groupAlias])
+  const patch = (values: Parameters<typeof updateGroup>[2], summary?: string) =>
+    void mutate((m) => updateGroup(m, groupId, values), summary ? { summary } : undefined)
+  const nameInput = useDraftInput(group?.name ?? '', groupId, (name) => {
+    if (name.trim() !== '') patch({ name })
+  })
+  const alias = useDraft(group?.alias ?? '', groupId)
+  const colorInput = useDraftInput(group?.color ?? '', groupId, (color) => patch({ color }))
+  const commentInput = useDraftInput(group?.comment ?? '', groupId, (text) => {
+    const comment = text.trim() === '' ? null : text
+    if (comment !== group?.comment) patch({ comment })
+  })
   if (!group) return null
 
   const memberCount = Object.values(model.tables).filter((t) => t.groupId === groupId).length
@@ -70,17 +71,7 @@ export function GroupPanel({ projectId }: { projectId: string }) {
       <div className="grid gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="grp-name">이름</Label>
-          <Input
-            id="grp-name"
-            defaultValue={group.name}
-            key={group.name}
-            readOnly={!canEdit}
-            onBlur={(e) => {
-              const name = e.target.value
-              if (name !== group.name && name.trim() !== '')
-                void mutate((m) => updateGroup(m, groupId, { name }))
-            }}
-          />
+          <Input id="grp-name" {...nameInput} readOnly={!canEdit} />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="grp-alias">별칭</Label>
@@ -88,14 +79,12 @@ export function GroupPanel({ projectId }: { projectId: string }) {
             <Input
               id="grp-alias"
               className="pr-9 font-mono"
-              value={alias}
+              value={alias.draft}
               readOnly={!canEdit}
-              onChange={(e) => setAlias(normalizeAlias(e.target.value))}
+              onChange={(e) => alias.type(normalizeAlias(e.target.value))}
               onBlur={() => {
-                if (alias !== group.alias)
-                  void mutate((m) => updateGroup(m, groupId, { alias }), {
-                    summary: '그룹 별칭 변경',
-                  })
+                alias.settle()
+                if (alias.draft !== group.alias) patch({ alias: alias.draft }, '그룹 별칭 변경')
               }}
             />
             {canEdit && (
@@ -123,7 +112,7 @@ export function GroupPanel({ projectId }: { projectId: string }) {
                     return
                   }
                   const next = normalizeAlias(gen.physicalName)
-                  setAlias(next)
+                  alias.settle(next)
                   if (next !== group.alias)
                     void mutate((m) => updateGroup(m, groupId, { alias: next }), {
                       summary: '그룹 별칭 생성',
@@ -142,27 +131,13 @@ export function GroupPanel({ projectId }: { projectId: string }) {
             id="grp-color"
             type="color"
             className="h-9 w-16 rounded border bg-background"
-            defaultValue={group.color}
-            key={group.color}
+            {...colorInput}
             disabled={!canEdit}
-            onBlur={(e) => {
-              const color = e.target.value
-              if (color !== group.color) void mutate((m) => updateGroup(m, groupId, { color }))
-            }}
           />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="grp-comment">설명</Label>
-          <Input
-            id="grp-comment"
-            defaultValue={group.comment ?? ''}
-            key={group.comment ?? ''}
-            readOnly={!canEdit}
-            onBlur={(e) => {
-              const v = e.target.value.trim() === '' ? null : e.target.value
-              if (v !== group.comment) void mutate((m) => updateGroup(m, groupId, { comment: v }))
-            }}
-          />
+          <Input id="grp-comment" {...commentInput} readOnly={!canEdit} />
         </div>
       </div>
     </aside>

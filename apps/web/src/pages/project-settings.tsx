@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
@@ -33,6 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useDraftInput } from '@/lib/use-draft'
 
 function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string }) {
   const trpc = useTRPC()
@@ -222,17 +223,19 @@ function NamingRulesSection({
   )
   // 미리보기는 현재 모델의 테이블 하나로 만든다 — 에디터가 이미 쓰는 쿼리라 캐시를 탄다.
   const model = useQuery(trpc.model.get.queryOptions({ projectId }))
-  // 매 글자마다 mutate 하지 않는다 — 로컬 draft 로 받고 blur 에 커밋한다.
-  const [template, setTemplate] = useState(namingRules.tablePhysicalTemplate)
-  const [logicalTemplate, setLogicalTemplate] = useState(namingRules.tableLogicalTemplate)
-  // 서버 값이 바뀌면 draft 를 맞춘다. ⚠️ projectId 를 deps 에 함께 넣는다 — 값만 넣으면
-  // 「같은 값을 가진 다른 대상」으로 옮길 때 draft 가 남는다.
-  useEffect(() => {
-    setTemplate(namingRules.tablePhysicalTemplate)
-  }, [projectId, namingRules.tablePhysicalTemplate])
-  useEffect(() => {
-    setLogicalTemplate(namingRules.tableLogicalTemplate)
-  }, [projectId, namingRules.tableLogicalTemplate])
+  // 매 글자마다 mutate 하지 않는다 — 초안으로 받고 blur 에 커밋한다.
+  const patchRules = (patch: Partial<NamingRules>) =>
+    update.mutate({ projectId, namingRules: { ...namingRules, ...patch } })
+  const physicalInput = useDraftInput(
+    namingRules.tablePhysicalTemplate,
+    projectId,
+    (tablePhysicalTemplate) => patchRules({ tablePhysicalTemplate }),
+  )
+  const logicalInput = useDraftInput(
+    namingRules.tableLogicalTemplate,
+    projectId,
+    (tableLogicalTemplate) => patchRules({ tableLogicalTemplate }),
+  )
 
   return (
     <section className="grid gap-2">
@@ -261,16 +264,8 @@ function NamingRulesSection({
         <input
           id="tpl"
           className="h-9 rounded-md border bg-background px-2 font-mono text-sm"
-          value={template}
+          {...physicalInput}
           disabled={update.isPending}
-          onChange={(e) => setTemplate(e.target.value)}
-          onBlur={() => {
-            if (template === namingRules.tablePhysicalTemplate) return
-            update.mutate({
-              projectId,
-              namingRules: { ...namingRules, tablePhysicalTemplate: template },
-            })
-          }}
         />
         <p className="text-xs text-muted-foreground">
           비우면 입력한 물리명을 그대로 씁니다. 쓸 수 있는 변수:
@@ -279,7 +274,7 @@ function NamingRulesSection({
             {'{그룹별칭}'} {'{그룹명}'} {'{물리명}'} {'{논리명}'} {'{커스텀:항목이름}'}
           </code>
         </p>
-        <TemplatePreview kind="physical" template={template} model={model.data?.model} />
+        <TemplatePreview kind="physical" template={physicalInput.value} model={model.data?.model} />
       </div>
       <div className="grid gap-1">
         <Label htmlFor="ltpl" className="text-xs">
@@ -288,16 +283,8 @@ function NamingRulesSection({
         <input
           id="ltpl"
           className="h-9 rounded-md border bg-background px-2 font-mono text-sm"
-          value={logicalTemplate}
+          {...logicalInput}
           disabled={update.isPending}
-          onChange={(e) => setLogicalTemplate(e.target.value)}
-          onBlur={() => {
-            if (logicalTemplate === namingRules.tableLogicalTemplate) return
-            update.mutate({
-              projectId,
-              namingRules: { ...namingRules, tableLogicalTemplate: logicalTemplate },
-            })
-          }}
         />
         <p className="text-xs text-muted-foreground">
           비우면 입력한 논리명을 그대로 씁니다. 산출물(DDL 코멘트·DBML·Excel)에만 쓰이고 용어
@@ -307,7 +294,7 @@ function NamingRulesSection({
             {'{그룹별칭}'} {'{그룹명}'} {'{물리명}'} {'{논리명}'} {'{커스텀:항목이름}'}
           </code>
         </p>
-        <TemplatePreview kind="logical" template={logicalTemplate} model={model.data?.model} />
+        <TemplatePreview kind="logical" template={logicalInput.value} model={model.data?.model} />
       </div>
     </section>
   )
@@ -341,14 +328,6 @@ function TableOptionsSection({
       onError: (err) => toast.error(err.message),
     }),
   )
-  // 매 글자마다 mutate 하지 않는다 — 로컬 draft 로 받고 blur 에 커밋한다(템플릿 입력과 같은 관례).
-  const [draft, setDraft] = useState(tableOptions)
-  // ⚠️ projectId 를 deps 에 함께 넣는다 — 값만 넣으면 「같은 값을 가진 다른 프로젝트」로 옮길 때
-  // draft 가 남는다.
-  useEffect(() => {
-    setDraft(tableOptions)
-  }, [projectId, tableOptions])
-
   return (
     <section className="grid gap-2">
       <h2 className="text-lg font-semibold">테이블 옵션</h2>
@@ -366,21 +345,38 @@ function TableOptionsSection({
           <Label htmlFor={`topt-${d}`} className="text-xs">
             {d}
           </Label>
-          <input
+          <TableOptionInput
             id={`topt-${d}`}
-            className="h-9 rounded-md border bg-background px-2 font-mono text-sm"
-            value={draft[d]}
-            disabled={update.isPending}
-            onChange={(e) => setDraft((prev) => ({ ...prev, [d]: e.target.value }))}
-            onBlur={() => {
-              if (draft[d] === tableOptions[d]) return
-              // 네 키를 전부 보낸다(위 ⚠️).
-              update.mutate({ projectId, tableOptions: { ...tableOptions, [d]: draft[d] } })
-            }}
+            projectId={projectId}
+            value={tableOptions[d]}
+            isDisabled={update.isPending}
+            // 네 키를 전부 보낸다(위 ⚠️).
+            onCommit={(v) =>
+              update.mutate({ projectId, tableOptions: { ...tableOptions, [d]: v } })
+            }
           />
         </div>
       ))}
     </section>
+  )
+}
+
+/** 매 글자마다 보내지 않는다 — 초안으로 받고 blur 에 커밋한다(템플릿 입력과 같은 관례). */
+function TableOptionInput(props: {
+  id: string
+  projectId: string
+  value: string
+  isDisabled: boolean
+  onCommit: (value: string) => void
+}) {
+  const input = useDraftInput(props.value, props.projectId, props.onCommit)
+  return (
+    <input
+      {...input}
+      id={props.id}
+      className="h-9 rounded-md border bg-background px-2 font-mono text-sm"
+      disabled={props.isDisabled}
+    />
   )
 }
 

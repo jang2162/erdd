@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useDraft } from '@/lib/use-draft'
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -61,23 +62,21 @@ export function NamePair(props: {
   const words = useEditorStore((s) => s.model.words)
   const terms = useEditorStore((s) => s.model.terms)
   const mutate = useModelMutation(props.projectId)
-  const [draft, setDraft] = useState({ logicalName, physicalName })
-
-  /**
-   * 모델 값이 바뀌면 draft 를 맞춘다 — 낙관적 반영·undo·남의 편집이 전부 이 경로로 온다.
-   *
-   * ⚠️ **실제로 바뀐 쪽만 덮는다.** 두 값을 통째로 `setDraft` 하면 한쪽만 원격으로 바뀌어도
-   * 반대쪽의 **커밋되지 않은 타이핑이 모델 값으로 되돌아간다**(실시간 협업·undo·인라인 단어 등록의
-   * 반대편 채움이 전부 그 경로다). "값이 같으면 no-op" 은 두 필드가 **함께** 바뀔 때만 성립한다.
+  /*
+   * 두 칸의 초안은 따로다 — 한쪽이 원격으로 바뀌어도(실시간 협업·undo·인라인 단어 등록의 반대편 채움)
+   * 반대쪽의 커밋되지 않은 타이핑은 남는다. 모델과 맞추는 규칙은 use-draft.ts 가 갖는다.
    */
-  const prevNames = useRef({ logicalName, physicalName })
-  useEffect(() => {
-    setDraft((d) => ({
-      logicalName: logicalName !== prevNames.current.logicalName ? logicalName : d.logicalName,
-      physicalName: physicalName !== prevNames.current.physicalName ? physicalName : d.physicalName,
-    }))
-    prevNames.current = { logicalName, physicalName }
-  }, [logicalName, physicalName])
+  const logicalDraft = useDraft(logicalName, props.idPrefix)
+  const physicalDraft = useDraft(physicalName, props.idPrefix)
+  const draft: NameDraft = {
+    logicalName: logicalDraft.draft,
+    physicalName: physicalDraft.draft,
+  }
+  /** 커밋할 값을 두 칸에 보이고, 두 칸 다 치는 중이 아니게 한다. 커밋은 언제나 두 초안을 함께 싣는다. */
+  const settle = (patch: NamePatch) => {
+    logicalDraft.settle(patch.logicalName)
+    physicalDraft.settle(patch.physicalName)
+  }
 
   const commit = (patch: NamePatch, summary: string) => {
     if (Object.keys(patch).length === 0) return
@@ -128,8 +127,11 @@ export function NamePair(props: {
     // 뮤테이션」이 red 가 된다). 그래서 **상대 draft 가 커밋값과 다른가**를 함께 본다.
     const dirtyOther =
       side === 'logical' ? draft.physicalName !== physicalName : draft.logicalName !== logicalName
-    if (value === current && !dirtyOther) return
-    setDraft((d) => ({ ...d, ...patch }))
+    if (value === current && !dirtyOther) {
+      settle({})
+      return
+    }
+    settle(patch)
     commit(patch, side === 'logical' ? '논리명 변경' : '물리명 변경')
   }
 
@@ -164,7 +166,7 @@ export function NamePair(props: {
       if (r.logicalName !== logicalName) patch.logicalName = r.logicalName
       if (draft.physicalName !== physicalName) patch.physicalName = draft.physicalName
     }
-    setDraft((d) => ({ ...d, ...patch }))
+    settle(patch)
     commit(patch, side === 'logical' ? '물리명 채우기' : '논리명 채우기')
   }
 
@@ -177,10 +179,10 @@ export function NamePair(props: {
     if (value.trim() === '') return
     if (side === 'logical') {
       const gen = generatePhysicalName(value, words, terms, namingRules)
-      if (gen.physicalName) setDraft((d) => ({ ...d, physicalName: gen.physicalName }))
+      if (gen.physicalName) physicalDraft.type(gen.physicalName)
     } else {
       const r = restoreLogicalName(value, words, terms, namingRules)
-      if (r.ok) setDraft((d) => ({ ...d, logicalName: r.logicalName }))
+      if (r.ok) logicalDraft.type(r.logicalName)
     }
   }
 
@@ -226,7 +228,7 @@ export function NamePair(props: {
         value={draft.physicalName}
         committed={physicalName}
         canEdit={canEdit}
-        onChange={(v) => setDraft((d) => ({ ...d, physicalName: v }))}
+        onChange={physicalDraft.type}
         onCommit={(v, overwrite) => commitSide('physical', v, overwrite)}
         onFillOther={() => fillOther('physical')}
         onPreviewOther={(v) => previewOther('physical', v)}
@@ -239,7 +241,7 @@ export function NamePair(props: {
         value={draft.logicalName}
         committed={logicalName}
         canEdit={canEdit}
-        onChange={(v) => setDraft((d) => ({ ...d, logicalName: v }))}
+        onChange={logicalDraft.type}
         onCommit={(v, overwrite) => commitSide('logical', v, overwrite)}
         onFillOther={() => fillOther('logical')}
         onPreviewOther={(v) => previewOther('logical', v)}

@@ -29,14 +29,14 @@ async function flushPendingEdits(): Promise<boolean> {
 
 /**
  * blur 로 떠난 칸에 포커스를 되돌린다 — body 에 두면 단축키 가드가 풀려 이어 친 Backspace 가 선택
- * 테이블을 지운다. 커밋으로 리마운트된 칸(`key={value}`)은 **같은 id 의 새 요소**로 찾는다.
+ * 테이블을 지운다. 그사이 칸이 새로 만들어졌으면 **같은 id 의 새 요소**로 찾는다.
  */
 function restoreFocus(el: HTMLInputElement | HTMLTextAreaElement): void {
   if (document.activeElement !== document.body && document.activeElement !== null) return
   const target = el.isConnected ? el : el.id ? document.getElementById(el.id) : null
   if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return
   target.focus()
-  // 리마운트된 칸은 커서가 맨 앞에 선다 — 치던 자리(끝)로 옮긴다. color 등은 선택 API 가 없다.
+  // 새로 만들어진 칸은 커서가 맨 앞에 선다 — 치던 자리(끝)로 옮긴다. color 등은 선택 API 가 없다.
   try {
     target.setSelectionRange(target.value.length, target.value.length)
   } catch {

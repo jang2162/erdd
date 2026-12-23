@@ -50,9 +50,12 @@ import {
 import { FieldLabel } from '@/components/field-label'
 import { cn } from '@/lib/utils'
 import { formatCount } from '@/lib/format'
+import { useDraftInput } from '@/lib/use-draft'
 
 /** blur 시 값이 바뀌었으면 producer로 커밋하는 제어 인풋. */
 function CommitInput(props: {
+  /** 고치는 대상의 id. */
+  owner: string
   id?: string
   label?: string
   value: string
@@ -60,17 +63,14 @@ function CommitInput(props: {
   readOnly?: boolean
   onCommit: (value: string) => void
 }) {
+  const input = useDraftInput(props.value, props.owner, props.onCommit)
   return (
     <Input
+      {...input}
       id={props.id}
       aria-label={props.label ? props.label : undefined}
-      defaultValue={props.value}
-      key={props.value}
       className={props.mono ? 'font-mono' : undefined}
       readOnly={props.readOnly}
-      onBlur={(e) => {
-        if (e.target.value !== props.value) props.onCommit(e.target.value)
-      }}
     />
   )
 }
@@ -484,6 +484,7 @@ function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
       ) : (
         <CommitInput
           id={`col-${c.id}-type`}
+          owner={c.id}
           label="타입"
           value={c.type}
           mono

@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRoutesStub } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -116,6 +116,7 @@ function renderSettings(handlers: Parameters<typeof mockTrpcFetch>[0]) {
       </TRPCProvider>
     </QueryClientProvider>,
   )
+  return { queryClient }
 }
 
 afterEach(cleanup)
@@ -362,6 +363,19 @@ describe('ProjectSettingsPage — 테이블 옵션', () => {
       oracle: 'TABLESPACE users',
       mssql: '',
     })
+  })
+
+  it('치는 도중에 다른 칸의 값이 밖에서 바뀌어도 치던 글이 남는다', async () => {
+    let options: Partial<TableOptions> = {}
+    const { queryClient } = renderSettings({
+      'project.get': () => ({ data: projectFixture({ tableOptions: options }) }),
+    })
+    const mysql = await screen.findByLabelText('mysql')
+    await userEvent.type(mysql, 'ENGINE=InnoDB')
+    options = { oracle: 'TABLESPACE users', mysql: 'ENGINE=MyISAM' }
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() => expect(screen.getByLabelText('oracle')).toHaveValue('TABLESPACE users'))
+    expect(screen.getByLabelText('mysql')).toHaveValue('ENGINE=InnoDB')
   })
 
   it('값이 그대로면 보내지 않는다', async () => {

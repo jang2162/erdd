@@ -1,6 +1,7 @@
 import { resolveCustomValue, type CustomField, type Warning } from '@erdd/core'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useDraftInput } from '@/lib/use-draft'
 
 /**
  * 커스텀 항목 값 입력. 테이블 영역과 컬럼 행에서 함께 쓴다.
@@ -92,20 +93,28 @@ export function CustomFieldsSection(props: {
               {f.name}
               {f.required && <span className="text-destructive"> *</span>}
             </Label>
-            <Input
+            <TextValue
               id={id}
-              aria-label={f.name}
-              defaultValue={value}
-              key={value}
-              readOnly={!props.canEdit}
-              onBlur={(e) => {
-                const next = e.target.value
-                if (next !== value) props.onChange(f.id, next)
-              }}
+              label={f.name}
+              value={value}
+              canEdit={props.canEdit}
+              onCommit={(next) => props.onChange(f.id, next)}
             />
           </div>
         )
       })}
     </div>
   )
+}
+
+function TextValue(props: {
+  id: string
+  label: string
+  value: string
+  canEdit: boolean
+  onCommit: (value: string) => void
+}) {
+  // id 는 대상(테이블·컬럼)과 항목을 함께 담는다.
+  const input = useDraftInput(props.value, props.id, props.onCommit)
+  return <Input {...input} id={props.id} aria-label={props.label} readOnly={!props.canEdit} />
 }

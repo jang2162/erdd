@@ -670,12 +670,11 @@ describe('NamePair 원격 변경 동기화', () => {
     expect(logical.value).toBe('회원주문번호') // 내가 치던 값은 그대로다
   })
 
-  it('내 필드가 원격으로 바뀌면 그 값으로 맞춰진다', async () => {
+  // 치던 중이거나 커밋한 뒤의 갈래는 draft-inputs.test.tsx 가 잠근다.
+  it('치는 중이 아닌 필드가 원격으로 바뀌면 그 값으로 맞춰진다', async () => {
     loadModel()
     renderLivePair()
     const logical = screen.getByLabelText('논리명') as HTMLInputElement
-    await userEvent.clear(logical)
-    await userEvent.type(logical, '치던값')
     const m = useEditorStore.getState().model
     useEditorStore.setState({ model: updateTable(m, 't2', { logicalName: '남이바꾼값' }) })
     await waitFor(() => expect(logical.value).toBe('남이바꾼값'))

@@ -12,6 +12,9 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 ### Fixed
 
 - In `erdd serve`, a screen that asks for many things at once no longer gets a 404 response.
+- In the editor, a table or column name no longer comes back after you undo it, reload the files, or someone else
+  changes it. The name field kept the old text and saved it again when you moved through the field.
+- Text you are typing in the edit panel stays when someone else changes the same item.
 
 ## [0.8.1] - 2026-12-21
 

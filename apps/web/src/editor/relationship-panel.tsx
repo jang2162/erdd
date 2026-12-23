@@ -14,6 +14,7 @@ import { newId } from './uid.js'
 import { WarningBadge } from './warning-badge.js'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { useDraftInput } from '@/lib/use-draft'
 
 export function RelationshipPanel({ projectId }: { projectId: string }) {
   const model = useEditorStore((s) => s.model)
@@ -31,6 +32,15 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
     () => computeWarnings(model).filter((w) => w.scope === 'relationship' && w.entityId === relId),
     [model, relId],
   )
+  const nameInput = useDraftInput(rel?.name ?? '', relId, (text) => {
+    const name = text.trim() === '' ? null : text
+    if (name === rel?.name) return
+    void mutate((m) => {
+      const r = m.relationships[relId]
+      if (!r) return m
+      return { ...m, relationships: { ...m.relationships, [relId]: { ...r, name } } }
+    })
+  })
   if (!rel) return null
 
   const parent = model.tables[rel.parentTableId]
@@ -111,22 +121,12 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
         </label>
 
         <div className="grid gap-1.5">
-          <Label>관계명</Label>
+          <Label htmlFor={`rel-${relId}-name`}>관계명</Label>
           <input
             id={`rel-${relId}-name`}
             className="h-9 rounded-md border bg-background px-2 text-sm"
-            defaultValue={rel.name ?? ''}
-            key={rel.name ?? ''}
+            {...nameInput}
             readOnly={!canEdit}
-            onBlur={(e) => {
-              const v = e.target.value.trim() === '' ? null : e.target.value
-              if (v !== rel.name)
-                void mutate((m) => {
-                  const r = m.relationships[relId]
-                  if (!r) return m
-                  return { ...m, relationships: { ...m.relationships, [relId]: { ...r, name: v } } }
-                })
-            }}
           />
         </div>
 

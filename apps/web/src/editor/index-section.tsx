@@ -5,6 +5,7 @@ import { useModelMutation } from './use-model.js'
 import { newId } from './uid.js'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useDraftInput } from '@/lib/use-draft'
 
 type IndexColumns = IndexDef['columns']
 
@@ -98,20 +99,19 @@ function IndexRow(props: {
   const removeCol = (i: number) => setColumns(cols.filter((_, j) => j !== i))
   const addCol = (columnId: string) => setColumns([...cols, { columnId, direction: 'asc' }])
 
+  const nameInput = useDraftInput(ix.name, ix.id, (name) => {
+    if (name.trim() !== '') props.onPatch({ name })
+  })
+
   return (
     <li className="grid gap-2 rounded-md border p-2">
       <div className="flex items-center gap-2">
         <Input
           id={`ix-${ix.id}-name`}
           aria-label="인덱스명"
-          defaultValue={ix.name}
-          key={ix.name}
+          {...nameInput}
           className="h-8 font-mono"
           readOnly={!canEdit}
-          onBlur={(e) => {
-            const v = e.target.value
-            if (v !== ix.name && v.trim() !== '') props.onPatch({ name: v })
-          }}
         />
         {canEdit && (
           <Button

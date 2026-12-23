@@ -4,6 +4,7 @@ import { useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { useDraftInput } from '@/lib/use-draft'
 
 export function NotePanel({ projectId }: { projectId: string }) {
   const model = useEditorStore((s) => s.model)
@@ -12,6 +13,17 @@ export function NotePanel({ projectId }: { projectId: string }) {
   const selectNote = useEditorStore((s) => s.selectNote)
   const mutate = useModelMutation(projectId)
   const note = model.notes[noteId]
+  // ⚠️ 훅은 조기 반환 앞에 와야 한다.
+  const contentInput = useDraftInput(
+    note?.content ?? '',
+    noteId,
+    (content) => void mutate((m) => updateNote(m, noteId, { content })),
+  )
+  const colorInput = useDraftInput(
+    note?.color ?? '',
+    noteId,
+    (color) => void mutate((m) => updateNote(m, noteId, { color })),
+  )
   if (!note) return null
   return (
     <aside className="w-80 shrink-0 overflow-y-auto border-l bg-card p-4">
@@ -38,14 +50,8 @@ export function NotePanel({ projectId }: { projectId: string }) {
           <textarea
             id="note-content"
             className="min-h-24 rounded-md border bg-background p-2 text-sm"
-            defaultValue={note.content}
-            key={note.content}
+            {...contentInput}
             readOnly={!canEdit}
-            onBlur={(e) => {
-              // e.target 값은 호출 시점에 즉시 읽는다(직렬화 지연 실행 시 옛 DOM 값 방지).
-              const content = e.target.value
-              if (content !== note.content) void mutate((m) => updateNote(m, noteId, { content }))
-            }}
           />
         </div>
         <div className="grid gap-1.5">
@@ -55,13 +61,8 @@ export function NotePanel({ projectId }: { projectId: string }) {
             id="note-color"
             type="color"
             className="h-9 w-16 rounded border bg-background"
-            defaultValue={note.color}
-            key={note.color}
+            {...colorInput}
             disabled={!canEdit}
-            onBlur={(e) => {
-              const color = e.target.value
-              if (color !== note.color) void mutate((m) => updateNote(m, noteId, { color }))
-            }}
           />
         </div>
       </div>
