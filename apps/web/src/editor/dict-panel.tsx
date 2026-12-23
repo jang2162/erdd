@@ -759,11 +759,10 @@ function DictRow({
       }
       action={
         <>
-          {usage > 0 && (
-            <Text size="xs" color="muted">
-              사용처 {formatCount(usage)}개
-            </Text>
-          )}
+          {/* 쓰는 곳이 없어도 자리를 비운다 — 없애면 그 줄만 물리명 열이 밀린다. */}
+          <Text size="xs" color="muted" align="end" className="min-w-20">
+            {usage > 0 && `사용처 ${formatCount(usage)}개`}
+          </Text>
           {canEdit && (
             <span className="flex">
               <EditButton label={`${logical} 편집`} onClick={onEdit} />

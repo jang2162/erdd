@@ -3,12 +3,15 @@ import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const SRC = resolve(import.meta.dirname, '..')
-const CSS = readFileSync(join(import.meta.dirname, 'globals.css'), 'utf8')
+const read = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8')
+const CSS = read('brand.css') + read('globals.css')
 const WHITE = '#ffffff'
 
+/** 앱의 색. 앞 이름 없이 부르면 `--ui-*` 다. */
 function token(name: string): string {
-  const hit = CSS.match(new RegExp(`^\\s*--${name}: (#[0-9a-f]{6});`, 'm'))
-  if (!hit) throw new Error(`globals.css 에 --${name} 이 없다`)
+  const variable = name === 'key-strong' ? '--key-strong' : `--ui-${name}`
+  const hit = CSS.match(new RegExp(`^\\s*${variable}: (#[0-9a-f]{6});`, 'm'))
+  if (!hit) throw new Error(`brand.css·globals.css 에 ${variable} 이 없다`)
   return hit[1]!
 }
 
@@ -25,29 +28,29 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-/** [앞, 뒤]. 글자는 4.5:1, 초점 테두리·아이콘은 3:1 이상이어야 한다. */
+/**
+ * [앞, 뒤]. 글자는 4.5:1, 아이콘·선·초점은 3:1 이상이어야 한다. ui 부품 안의 조합은 ui 가 지킨다 — 여기는 앱이
+ * 직접 그리는 자리(캔버스 노드·관계선, 왼쪽 목록, 컬럼 행)의 조합이다.
+ */
+const SURFACES = ['card', 'bg', 'sunken', 'accent-soft']
 const TEXT: [string, string][] = [
-  ['primary-foreground', 'primary'],
-  ['primary-foreground', 'primary-hover'],
-  ['primary-foreground', 'primary-active'],
-  ...['card', 'background', 'secondary', 'selected'].flatMap((bg): [string, string][] => [
-    ['foreground', bg],
-    ['muted-foreground', bg],
-    ['primary-ink', bg],
+  ...SURFACES.flatMap((bg): [string, string][] => [
+    ['fg', bg],
+    ['muted', bg],
+    ['accent-text', bg],
   ]),
-  ['destructive', 'card'],
-  ['destructive', 'background'],
-  ['warning', 'card'],
-  ['warning', 'background'],
-  ['warning', 'warning-bg'],
-  ['muted-foreground', 'warning-bg'],
+  ['muted', 'warn-soft'],
+  ['warn-text', 'card'],
+  ['warn-text', 'warn-soft'],
 ]
 const GRAPHIC: [string, string][] = [
-  ...['card', 'background', 'secondary', 'selected'].map((bg): [string, string] => ['ring', bg]),
-  ['primary', 'background'],
-  ['key-strong', 'selected'],
-  ['key-strong', 'warning-bg'],
-  ['warning', 'selected'],
+  ...SURFACES.map((bg): [string, string] => ['focus', bg]),
+  ['control', 'card'],
+  ['control', 'bg'],
+  ['warn-text', 'accent-soft'],
+  ['key-strong', 'card'],
+  ['key-strong', 'warn-soft'],
+  ['key-strong', 'accent-soft'],
 ]
 
 function sources(dir: string): string[] {
@@ -78,20 +81,13 @@ describe('색 토큰의 대비', () => {
 })
 
 describe('색 토큰의 쓰임', () => {
-  it('로고 기본색과 짙은 색을 그대로 쓴다', () => {
+  it('강조색은 로고 기본색이다', () => {
     const logo = readFileSync(join(SRC, 'assets/logo-light.svg'), 'utf8').toLowerCase()
-    expect(logo).toContain(token('primary'))
-    expect(logo).toContain(token('primary-active'))
+    expect(logo).toContain(token('accent'))
   })
 
-  it('글자와 테두리에는 채움용 primary 를 쓰지 않는다 — 로고색은 얇으면 회색으로 읽힌다', () => {
-    expect(filesWith(/\b(text|ring)-primary(?![-\w])/)).toEqual([])
-    expect(filesWith(/var\(--(color-)?primary\)/)).toEqual([])
-    expect(filesWith(/\bborder-primary(?![-\w])/)).toEqual([])
-  })
-
-  it('초점 테두리에 투명도를 주지 않는다 — 3:1 밑으로 내려간다', () => {
-    expect(filesWith(/\b(ring|outline)-ring\//)).toEqual([])
+  it('고른 관계선은 안 고른 관계선과 밝기로도 갈린다', () => {
+    expect(contrast(token('accent-text'), token('control'))).toBeGreaterThan(1.8)
   })
 
   it('Tailwind 기본 팔레트 색을 직접 쓰지 않는다', () => {
@@ -100,7 +96,7 @@ describe('색 토큰의 쓰임', () => {
     expect(filesWith(new RegExp(`-(${palette})-\\d{2,3}\\b`))).toEqual([])
   })
 
-  it('`dark:` 는 OS 설정이 아니라 `.dark` 클래스를 따른다 — 어두운 테마가 없다', () => {
-    expect(CSS).toContain('@custom-variant dark (&:is(.dark *));')
+  it('`dark:` 를 쓰지 않는다 — 라이트로 고정한 앱에서 OS 가 어두운 사람에게만 색이 섞인다', () => {
+    expect(filesWith(/\bdark:/)).toEqual([])
   })
 })

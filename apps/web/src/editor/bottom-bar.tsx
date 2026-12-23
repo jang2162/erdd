@@ -15,7 +15,7 @@ export function BottomBar({ projectId }: { projectId: string }) {
   return (
     <div className="flex h-10 shrink-0 items-center gap-2 border-t border-ui-border bg-ui-card px-4">
       <Toolbar projectId={projectId} />
-      <Divider orientation="vertical" className="mx-1 h-5" />
+      <Divider orientation="vertical" className="mx-1 h-5 self-center" />
       <GroupViewSelect />
       <ViewModeToggle />
       <div className="ml-auto">

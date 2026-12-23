@@ -198,19 +198,22 @@ export function LibraryViewDialog({
         if (!open) onClose()
       }}
     >
-      <div className="grid gap-3">
-        <SegmentedControl
-          aria-label="항목 종류"
-          value={kind}
-          onChange={(value) => setKind(value as ResourceKind)}
-        >
-          {VIEW_KINDS.map((k) => (
-            <Segment
-              key={k}
-              value={k}
-            >{`${RESOURCE_KIND_LABEL[k]} (${formatCount(library.countsByKind[k])})`}</Segment>
-          ))}
-        </SegmentedControl>
+      {/* 열 폭을 창에 묶는다 — 안 묶으면 휴대폰에서 표와 전환 단추가 창 밖으로 나가 잘린다. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div className="-m-1 overflow-x-auto p-1">
+          <SegmentedControl
+            aria-label="항목 종류"
+            value={kind}
+            onChange={(value) => setKind(value as ResourceKind)}
+          >
+            {VIEW_KINDS.map((k) => (
+              <Segment
+                key={k}
+                value={k}
+              >{`${RESOURCE_KIND_LABEL[k]} (${formatCount(library.countsByKind[k])})`}</Segment>
+            ))}
+          </SegmentedControl>
+        </div>
         <KindTab
           key={kind}
           libraryId={library.id}
@@ -308,10 +311,10 @@ function KindTab({
     [],
   )
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <div className="flex items-center gap-2">
         <SearchInput
-          className="flex-1"
+          className="min-w-0 flex-1"
           aria-label={`${label} 검색`}
           placeholder="논리명·물리명 검색"
           value={state.query}

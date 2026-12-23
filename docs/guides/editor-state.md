@@ -136,16 +136,19 @@ blur 에 커밋하는 입력칸은 `lib/use-draft.ts` 의 `useDraft`·`useDraftI
 그리고 **편집 패널을 누른 뒤에는 `Delete`/`Backspace` 가 아무것도 지우지 않는다** — 편집 패널 밖(캔버스·왼쪽
 테이블 목록 등)을 누르면 다시 동작한다(복사·잘라내기·붙여넣기는 그대로다).
 
-⚠️ **다이얼로그 조건을 빼면 실제 버그다**: `project.tsx` 가 다이얼로그를 상시 마운트하고 Radix 는
+⚠️ **다이얼로그 조건을 빼면 실제 버그다**: `project.tsx` 가 다이얼로그를 상시 마운트하고 열린 창은
 임의 keydown 을 막지 않아, 다이얼로그를 열고 Cmd+C 하면 ERDD JSON 이 클립보드를 덮어쓰고
 Delete 가 **모달 뒤 테이블을 지웠다.**
-판정은 `document.querySelector('[role="dialog"], [role="alertdialog"]')` 다 —
-**`[data-state="open"]` 단독은 트리거 버튼도 그 속성을 달아 오탐한다.**
+판정은 문서 전체에서 `role` 로 한다(`use-shortcuts.ts` 의 `isDialogOpen`).
 
-⚠️ **메뉴 조건을 빼면 메뉴 뒤 테이블이 지워진다.** Radix 메뉴(`DropdownMenu`)는 `role="menu"` 라
+⚠️ **토스트를 창으로 세지 않는다.** `@develma/ui` 의 토스트는 `role="alertdialog"` 에 `aria-modal="false"` 다.
+빼지 않으면 토스트가 떠 있는 동안 캔버스 단축키가 전부 조용히 죽는다. `use-shortcuts.test.tsx` 의 「토스트가 떠
+있어도 단축키가 듣는다」가 잠근다.
+
+⚠️ **메뉴 조건을 빼면 메뉴 뒤 테이블이 지워진다.** 메뉴는 `role="menu"` 라
 다이얼로그 판정에 걸리지 않는다. 컬럼 더보기 메뉴를 연 채 `Delete` 를 누르면 메뉴가 아니라 그 뒤의
-선택 테이블이 확인 없이 지워진다. 판정은 `document.querySelector('[role="menu"]')` 다(닫힌 메뉴의
-Content 는 언마운트된다). `shortcut-guards.test.tsx` 가 잠근다.
+선택 테이블이 확인 없이 지워진다. 판정은 `document.querySelector('[role="menu"]')` 다(닫힌 메뉴는
+언마운트된다). `shortcut-guards.test.tsx` 가 잠근다.
 
 ⚠️ **편집 패널 조건을 빼면 패널에서 컬럼이 관계째 지워진다.** 패널에서 컬럼을 편집하려면 그 컬럼을
 선택(=펼침)해야 하므로, 패널을 누른 뒤 친 `Backspace` 가 선택 컬럼을 `deleteColumnCascade` 로 지운다.
@@ -214,7 +217,7 @@ WebKit 의 버튼 포커스 정책은 jsdom 이 재현하지 못한다 — 이 �
   (실제로 담기는 것은 늘 1건) — **나중에 넓힐 때 클립보드 포맷을 다시 바꾸지 않기 위해서다.**
 - **잘라내기의 `writeText` 는 fire-and-forget 이다**(쓰기가 거절돼도 삭제는 진행되고 undo 로 복구된다).
   메모 잘라내기도 같은 형태를 따른다(수용된 한계).
-- **삭제 확인 다이얼로그에서 Enter 가 취소로 동작한다**(Radix 기본 포커스). 파괴적 확인의 안전한
+- **삭제 확인 다이얼로그에서 Enter 가 취소로 동작한다**(ui 의 `ConfirmDialog` 가 취소 단추에 첫 포커스를 준다). 파괴적 확인의 안전한
   기본값이라 그대로 뒀다.
 
 ### 사이드바·캔버스

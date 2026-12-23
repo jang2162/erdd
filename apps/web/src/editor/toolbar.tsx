@@ -156,7 +156,7 @@ export function Toolbar({ projectId }: { projectId: string }) {
         open={confirmingBulk}
         onOpenChange={setConfirmingBulk}
       />
-      <Divider orientation="vertical" className="mx-1 h-5" />
+      <Divider orientation="vertical" className="mx-1 h-5 self-center" />
       <IconButton
         label="실행 취소"
         icon={icon(Undo2)}

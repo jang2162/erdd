@@ -58,7 +58,7 @@ export function ProjectPage() {
             {loaded && isLocal && <LocalSaveControls />}
             {loaded && <HeaderTools projectId={projectId} />}
             {/* 관리 도구와 계정 사이를 가른다. 설정은 아이콘만 보인다. */}
-            <Divider orientation="vertical" className="h-5" />
+            <Divider orientation="vertical" className="h-5 self-center" />
             <IconButton label="설정" icon={icon(Settings)} href={`/p/${projectId}/settings`} />
             {!isLocal && <UserMenu />}
           </div>
