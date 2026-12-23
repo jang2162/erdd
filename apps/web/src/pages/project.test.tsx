@@ -134,14 +134,12 @@ describe('ProjectPage 의 헤더', () => {
     expect(within(screen.getByRole('banner')).getByText(`v${CLI_VERSION}`)).toBeInTheDocument()
   })
 
-  it('설정은 아이콘 버튼이고 접근 이름·툴팁이 「설정」이다', async () => {
+  it('설정은 아이콘 버튼이고 접근 이름이 「설정」이다', async () => {
     renderProject('server')
     await screen.findByRole('button', { name: /버전/ })
     const settings = within(screen.getByRole('banner')).getByRole('link', { name: '설정' })
-    expect(settings).toHaveAttribute('title', '설정')
     expect(settings).toHaveAttribute('href', `/p/${PROJECT_ID}/settings`)
     // 글자 없이 아이콘만 — 접근 이름은 aria-label 이 갖는다.
     expect(settings).toHaveTextContent(/^$/)
-    expect(settings).toHaveAttribute('data-size', 'icon')
   })
 })

@@ -87,8 +87,7 @@ describe('색 토큰의 쓰임', () => {
   it('글자와 테두리에는 채움용 primary 를 쓰지 않는다 — 로고색은 얇으면 회색으로 읽힌다', () => {
     expect(filesWith(/\b(text|ring)-primary(?![-\w])/)).toEqual([])
     expect(filesWith(/var\(--(color-)?primary\)/)).toEqual([])
-    // 켜진 토글은 면을 채우므로 테두리도 같은 색이다.
-    expect(filesWith(/\bborder-primary(?![-\w])/)).toEqual(['editor/edit-panel.tsx'])
+    expect(filesWith(/\bborder-primary(?![-\w])/)).toEqual([])
   })
 
   it('초점 테두리에 투명도를 주지 않는다 — 3:1 밑으로 내려간다', () => {

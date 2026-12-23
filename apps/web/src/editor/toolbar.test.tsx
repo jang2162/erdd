@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { ReactFlowProvider } from '@xyflow/react'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -25,7 +26,9 @@ function renderToolbar() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <ReactFlowProvider>{children}</ReactFlowProvider>
+        <UIProvider>
+          <ReactFlowProvider>{children}</ReactFlowProvider>
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -149,7 +152,9 @@ describe('Toolbar', () => {
     renderToolbar()
 
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }))
+    await userEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' }),
+    )
     await waitFor(() => {
       expect(Object.keys(useEditorStore.getState().model.tables)).toHaveLength(0)
     })
@@ -168,7 +173,7 @@ describe('Toolbar', () => {
     renderToolbar()
 
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    const dialog = within(screen.getByRole('dialog'))
+    const dialog = within(screen.getByRole('alertdialog'))
     expect(dialog.queryByText(/한 번에 지우기에 너무 많습니다/)).toBeNull()
     await userEvent.click(dialog.getByRole('button', { name: '삭제' }))
     await waitFor(() => expect(Object.keys(useEditorStore.getState().model.tables)).toHaveLength(0))
@@ -186,7 +191,7 @@ describe('Toolbar', () => {
     renderToolbar()
 
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     await waitFor(() => {
       expect(useEditorStore.getState().model.tables['t2']).toBeUndefined()
     })
@@ -228,8 +233,6 @@ describe('Toolbar', () => {
     const redo = screen.getByRole('button', { name: '다시 실행' })
     const del = screen.getByRole('button', { name: '삭제' })
     expect(redo.compareDocumentPosition(del) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // destructive 글자는 selected 위에서 4.5:1 에 못 미쳐 흰 바탕을 깐다.
-    expect(del).toHaveClass('bg-card', 'text-destructive')
   })
 })
 

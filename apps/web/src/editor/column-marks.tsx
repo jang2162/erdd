@@ -43,9 +43,9 @@ export function ColumnMark({
   if (column.isPk) {
     icon = <KeyRound className="size-[13px] text-key-strong" aria-label="기본 키" />
   } else if (warnings.length > 0) {
-    icon = <AlertTriangle className="size-[13px] text-warning" />
+    icon = <AlertTriangle className="size-[13px] text-ui-warn-text" />
   } else if (isFk) {
-    icon = <Link className="size-[13px] text-primary-ink" aria-label="외래 키" />
+    icon = <Link className="size-[13px] text-ui-accent-text" aria-label="외래 키" />
   }
   if (warnings.length > 0) {
     const text = warnings.map((w) => w.message).join('\n')
@@ -81,7 +81,7 @@ export function ColumnLabel({
     return (
       <span className={cn('min-w-0 flex-1 truncate', className)}>
         <span className="font-mono">{c.physicalName}</span>{' '}
-        <span className="font-normal text-muted-foreground">{c.logicalName}</span>
+        <span className="font-normal text-ui-muted">{c.logicalName}</span>
       </span>
     )
   }

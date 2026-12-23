@@ -1,5 +1,20 @@
 import { useEffect, useMemo, useRef, type Ref } from 'react'
 import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Table2, Trash2 } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Field,
+  Heading,
+  IconButton,
+  Kbd,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  NativeSelect,
+  Text,
+  TextInput,
+  ToggleButton,
+} from '@develma/ui'
 import { toast } from '@/lib/toast'
 import {
   composeTableLogicalName,
@@ -14,7 +29,7 @@ import {
   type ProjectModel,
   type Warning,
 } from '@erdd/core'
-import { primaryTableId, useEditorStore, type ViewMode } from './store.js'
+import { useEditorStore, type ViewMode } from './store.js'
 import { useModelMutation } from './use-model.js'
 import { newId } from './uid.js'
 import { updateTable } from './model-edits.js'
@@ -38,41 +53,22 @@ import { WarningBadge } from './warning-badge.js'
 import { CustomFieldsSection } from './custom-fields-section.js'
 import { useAddTable } from './use-add-table.js'
 import { ColumnLabel, ColumnMark, columnDisplayName, foreignKeyColumnIds } from './column-marks.js'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { FieldLabel } from '@/components/field-label'
+import { icon } from '@/components/icon'
+import { Panel } from './panel.js'
 import { cn } from '@/lib/utils'
 import { formatCount } from '@/lib/format'
 import { useDraftInput } from '@/lib/use-draft'
 
-/** blur 시 값이 바뀌었으면 producer로 커밋하는 제어 인풋. */
+/** blur 시 값이 바뀌었으면 producer로 커밋하는 입력. */
 function CommitInput(props: {
   /** 고치는 대상의 id. */
   owner: string
-  id?: string
-  label?: string
   value: string
-  mono?: boolean
-  readOnly?: boolean
+  readOnly: boolean
   onCommit: (value: string) => void
 }) {
   const input = useDraftInput(props.value, props.owner, props.onCommit)
-  return (
-    <Input
-      {...input}
-      id={props.id}
-      aria-label={props.label ? props.label : undefined}
-      className={props.mono ? 'font-mono' : undefined}
-      readOnly={props.readOnly}
-    />
-  )
+  return <TextInput {...input} className="font-mono" readonly={props.readOnly} />
 }
 
 /**
@@ -97,7 +93,6 @@ export function EditPanel({ projectId }: { projectId: string }) {
 function EditPanelBody({ projectId }: { projectId: string }) {
   const model = useEditorStore((s) => s.model)
   const canEdit = useEditorStore((s) => s.canEdit)
-  const selectedTableId = useEditorStore(primaryTableId)
   const selectedTableIds = useEditorStore((s) => s.selectedTableIds)
   const selectedColumnIds = useEditorStore((s) => s.selectedColumnIds)
   const selectedRelationshipId = useEditorStore((s) => s.selectedRelationshipId)
@@ -142,7 +137,7 @@ function EditPanelBody({ projectId }: { projectId: string }) {
   const tid = table.id
 
   return (
-    <aside className="w-80 shrink-0 overflow-y-auto border-l bg-card p-4">
+    <Panel>
       <div className="grid gap-3">
         {/* key={tid} — 선택이 다른 테이블로 옮겨갈 때 draft 가 남지 않게 한다. */}
         <NamePair
@@ -158,24 +153,17 @@ function EditPanelBody({ projectId }: { projectId: string }) {
         {/* ⚠️ NamePair **밖**에 둔다 — NamePair 는 컬럼과 공유하는데 컬럼에는 템플릿이 없다.
             두 줄이 나란히 서므로 라벨로 구분한다(슬롯 prop 을 뚫는 것보다 싸다). */}
         {namingRules.tablePhysicalTemplate !== '' && (
-          <p className="-mt-1 text-xs text-muted-foreground">
-            <span className="font-mono">
-              물리 → {composeTablePhysicalName(table, model, namingRules)}
-            </span>
-          </p>
+          <Text as="p" size="sm" color="muted" className="-mt-1 font-mono">
+            물리 → {composeTablePhysicalName(table, model, namingRules)}
+          </Text>
         )}
         {namingRules.tableLogicalTemplate !== '' && (
-          <p className="-mt-1 text-xs text-muted-foreground">
-            <span className="font-mono">
-              논리 → {composeTableLogicalName(table, model, namingRules)}
-            </span>
-          </p>
+          <Text as="p" size="sm" color="muted" className="-mt-1 font-mono">
+            논리 → {composeTableLogicalName(table, model, namingRules)}
+          </Text>
         )}
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor="tbl-group">소속 그룹</FieldLabel>
-          <select
-            id="tbl-group"
-            className="h-9 rounded-md border bg-background px-2 text-sm"
+        <Field label="소속 그룹">
+          <NativeSelect
             value={table.groupId ?? ''}
             disabled={!canEdit}
             onChange={(e) => {
@@ -189,12 +177,12 @@ function EditPanelBody({ projectId }: { projectId: string }) {
                 {g.name}
               </option>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </Field>
         <CustomFieldsSection
+          owner={tid}
           fields={tableFields}
           values={table.custom}
-          idPrefix={`tbl-custom-${tid}`}
           warnings={warnings.filter((w) => w.scope === 'table' && w.entityId === tid)}
           canEdit={canEdit}
           onChange={(fieldId, value) => {
@@ -206,16 +194,18 @@ function EditPanelBody({ projectId }: { projectId: string }) {
       </div>
 
       <div className="mt-6 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">
+        <Heading level={3} size="title">
           컬럼{' '}
-          <span className="ml-1 text-xs font-normal text-muted-foreground">
+          <Text size="sm" color="muted" className="ml-1">
             {formatCount(columns.length)}
-          </span>
-        </h3>
+          </Text>
+        </Heading>
         {canEdit && (
           <Button
             size="sm"
-            variant="outline"
+            color="neutral"
+            startIcon={icon(Plus)}
+            label="컬럼 추가"
             onClick={() => {
               const id = newId()
               void mutate((m) => addColumn(m, tid, { id }), { summary: '컬럼 추가' })
@@ -223,9 +213,7 @@ function EditPanelBody({ projectId }: { projectId: string }) {
               // 같은 순서(낙관적 반영 직후)다.
               selectColumn(tid, id, 'replace')
             }}
-          >
-            <Plus /> 컬럼 추가
-          </Button>
+          />
         )}
       </div>
 
@@ -311,12 +299,16 @@ function EditPanelBody({ projectId }: { projectId: string }) {
           )
         })}
         {columns.length === 0 && (
-          <li className="text-xs text-muted-foreground">컬럼이 없습니다.</li>
+          <li>
+            <Text size="sm" color="muted">
+              컬럼이 없습니다.
+            </Text>
+          </li>
         )}
       </ul>
 
       <IndexSection projectId={projectId} tableId={tid} />
-    </aside>
+    </Panel>
   )
 }
 
@@ -350,14 +342,14 @@ function ColumnRow(props: {
       {/* 압축 행: [표시 칸] [이름] [타입] [더보기]. 펼침은 store 선택을 그대로 비춘다. */}
       <div
         className={cn(
-          'flex min-h-9 items-center gap-1.5 rounded-md px-1.5 hover:bg-secondary',
-          props.selected && 'rounded-b-none bg-selected hover:bg-selected',
+          'flex min-h-8 items-center gap-1.5 rounded-ui px-1.5 hover:bg-ui-hover',
+          props.selected && 'rounded-b-none bg-ui-accent-soft hover:bg-ui-accent-soft',
         )}
       >
         <button
           type="button"
           aria-expanded={props.selected}
-          className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 text-left text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded-ui-sm text-left text-[13px] focus-visible:outline-2 focus-visible:outline-ui-focus"
           onClick={(e) => {
             const mode = e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'replace'
             props.onSelect(mode)
@@ -369,34 +361,38 @@ function ColumnRow(props: {
             viewMode={props.viewMode}
             className={cn((c.isPk || props.selected) && 'font-semibold')}
           />
-          <span className="shrink-0 font-mono text-[11.5px] text-muted-foreground">{c.type}</span>
+          <span className="shrink-0 font-mono text-[11.5px] text-ui-muted">{c.type}</span>
         </button>
         {canEdit && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-7 shrink-0 text-muted-foreground"
-                aria-label={`${columnDisplayName(c, props.viewMode) || '이름 없는 컬럼'} 더보기`}
-                title="더보기"
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={props.isFirst} onSelect={() => props.onMove(-1)}>
-                <ChevronUp /> 위로
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={props.isLast} onSelect={() => props.onMove(1)}>
-                <ChevronDown /> 아래로
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={props.onRemove}>
-                <Trash2 /> 컬럼 삭제
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Menu
+            trigger={
+              <IconButton
+                size="sm"
+                label={`${columnDisplayName(c, props.viewMode) || '이름 없는 컬럼'} 더보기`}
+                tooltip="더보기"
+                icon={icon(MoreHorizontal)}
+              />
+            }
+          >
+            <MenuItem
+              icon={icon(ChevronUp)}
+              isDisabled={props.isFirst}
+              onAction={() => props.onMove(-1)}
+            >
+              위로
+            </MenuItem>
+            <MenuItem
+              icon={icon(ChevronDown)}
+              isDisabled={props.isLast}
+              onAction={() => props.onMove(1)}
+            >
+              아래로
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem icon={icon(Trash2)} color="danger" onAction={props.onRemove}>
+              컬럼 삭제
+            </MenuItem>
+          </Menu>
         )}
       </div>
       {props.selected && <ColumnDetail {...props} />}
@@ -413,7 +409,7 @@ function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
   const locked = c.domainId !== null
   const domain = locked ? props.domains.find((d) => d.id === c.domainId) : undefined
   return (
-    <div className="mb-1 grid gap-2 rounded-b-md border border-t-0 p-2.5">
+    <div className="mb-1 grid gap-2 rounded-b-ui border border-t-0 border-ui-border p-2.5">
       <WarningBadge warnings={props.warnings} className="w-fit" />
       <NamePair
         projectId={props.projectId}
@@ -432,8 +428,8 @@ function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
                   <div>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="h-6 px-1.5 text-[10px]"
+                      color="neutral"
+                      label="용어 등록"
                       disabled={!termCheck.ok}
                       title={
                         termCheck.reason === 'duplicate'
@@ -444,20 +440,15 @@ function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
                       }
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => props.onRegisterTerm(draft)}
-                    >
-                      용어 등록
-                    </Button>
+                    />
                   </div>
                 )
               }
             : undefined
         }
       />
-      <div className="grid gap-1.5">
-        <FieldLabel htmlFor={`col-domain-${c.id}`}>도메인</FieldLabel>
-        <select
-          id={`col-domain-${c.id}`}
-          className="h-9 rounded-md border bg-background px-2 text-sm"
+      <Field label="도메인">
+        <NativeSelect
           value={c.domainId ?? ''}
           disabled={!canEdit}
           onChange={(e) => {
@@ -471,73 +462,49 @@ function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
               {d.name}
             </option>
           ))}
-        </select>
-      </div>
-      {locked ? (
-        <Input
-          aria-label="타입"
-          className="font-mono"
-          disabled
-          readOnly
-          value={domain ? `${domain.logicalType} (도메인: ${domain.name})` : c.type}
-        />
-      ) : (
-        <CommitInput
-          id={`col-${c.id}-type`}
-          owner={c.id}
-          label="타입"
-          value={c.type}
-          mono
-          readOnly={!canEdit}
-          onCommit={(v) => props.onPatch({ type: v })}
-        />
-      )}
+        </NativeSelect>
+      </Field>
+      <Field label="타입">
+        {locked ? (
+          <TextInput
+            className="font-mono"
+            disabled
+            value={domain ? `${domain.logicalType} (도메인: ${domain.name})` : c.type}
+          />
+        ) : (
+          <CommitInput
+            owner={c.id}
+            value={c.type}
+            readOnly={!canEdit}
+            onCommit={(v) => props.onPatch({ type: v })}
+          />
+        )}
+      </Field>
       <div className="flex gap-1.5">
-        <KeyToggle
-          label="PK"
-          pressed={c.isPk}
-          disabled={!canEdit}
-          onToggle={(on) => props.onPatch({ isPk: on })}
-        />
-        <KeyToggle
-          label="NN"
-          pressed={!c.nullable}
-          disabled={!canEdit}
-          onToggle={(on) => props.onPatch({ nullable: !on })}
-        />
+        <ToggleButton
+          isSelected={c.isPk}
+          isDisabled={!canEdit}
+          onChange={(isPk) => props.onPatch({ isPk })}
+        >
+          PK
+        </ToggleButton>
+        <ToggleButton
+          isSelected={!c.nullable}
+          isDisabled={!canEdit}
+          onChange={(on) => props.onPatch({ nullable: !on })}
+        >
+          NN
+        </ToggleButton>
       </div>
       <CustomFieldsSection
+        owner={c.id}
         fields={props.customFields}
         values={c.custom}
-        idPrefix={`col-custom-${c.id}`}
         warnings={props.warnings.filter((w) => w.kind === 'custom-required')}
         canEdit={canEdit}
         onChange={props.onCustomChange}
       />
     </div>
-  )
-}
-
-/** PK·NN 토글(28px). 켜지면 primary 로 채운다. */
-function KeyToggle(props: {
-  label: string
-  pressed: boolean
-  disabled: boolean
-  onToggle: (on: boolean) => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={props.pressed}
-      disabled={props.disabled}
-      className={cn(
-        'inline-flex h-7 items-center rounded-md border px-2.5 font-mono text-xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-60',
-        props.pressed && 'border-primary bg-primary text-primary-foreground',
-      )}
-      onClick={() => props.onToggle(!props.pressed)}
-    >
-      {props.label}
-    </button>
   )
 }
 
@@ -557,42 +524,35 @@ const SHORTCUTS: ReadonlyArray<{ label: string; keys: string[]; edit: boolean }>
 /** 아무것도 고르지 않았을 때. 첫 동작(테이블 추가)과 단축키를 보인다. */
 function EmptyPanel({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   return (
-    <aside className="w-80 shrink-0 overflow-y-auto border-l bg-card p-4">
+    <Panel>
       <div className="grid gap-3.5">
-        {!canEdit && (
-          <p className="rounded-md bg-secondary px-2.5 py-1.5 text-xs font-semibold">
-            읽기 전용으로 열려 있습니다
-          </p>
-        )}
-        <span className="flex size-10 items-center justify-center rounded-[10px] bg-selected text-primary-ink">
+        {!canEdit && <Badge className="justify-self-start">읽기 전용으로 열려 있습니다</Badge>}
+        <span className="flex size-10 items-center justify-center rounded-ui-lg bg-ui-accent-soft text-ui-accent-text">
           <Table2 className="size-5" />
         </span>
         <div className="grid gap-1">
-          <h3 className="text-sm font-semibold">선택한 테이블이 없습니다</h3>
-          <p className="text-[13px] text-muted-foreground">
+          <Heading level={3} size="title">
+            선택한 테이블이 없습니다
+          </Heading>
+          <Text as="p" color="muted">
             캔버스나 왼쪽 목록에서 테이블을 고르면 이름·컬럼·그룹을 여기서 편집합니다.
-          </p>
+          </Text>
         </div>
         {canEdit && <AddTableButton projectId={projectId} />}
-        <dl aria-label="단축키" className="grid gap-1.5 text-[13px]">
+        <dl aria-label="단축키" className="grid gap-1.5">
           {SHORTCUTS.filter((k) => canEdit || !k.edit).map((k) => (
             <div key={k.label} className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">{k.label}</dt>
-              <dd className="flex items-center gap-1">
-                {k.keys.map((key, i) => (
-                  <span key={key} className="flex items-center gap-1">
-                    {i > 0 && <span className="text-muted-foreground">+</span>}
-                    <kbd className="rounded border bg-secondary px-1.5 font-mono text-[11px]">
-                      {key}
-                    </kbd>
-                  </span>
-                ))}
+              <dt>
+                <Text color="muted">{k.label}</Text>
+              </dt>
+              <dd>
+                <Kbd size="sm" keys={k.keys} />
               </dd>
             </div>
           ))}
         </dl>
       </div>
-    </aside>
+    </Panel>
   )
 }
 
@@ -600,8 +560,11 @@ function EmptyPanel({ projectId, canEdit }: { projectId: string; canEdit: boolea
 function AddTableButton({ projectId }: { projectId: string }) {
   const onAdd = useAddTable(projectId)
   return (
-    <Button size="sm" className="w-fit" onClick={onAdd}>
-      <Plus /> 테이블 추가
-    </Button>
+    <Button
+      className="justify-self-start"
+      startIcon={icon(Plus)}
+      label="테이블 추가"
+      onClick={onAdd}
+    />
   )
 }

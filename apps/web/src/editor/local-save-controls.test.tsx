@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LOCAL_DISCARD_PATH, LOCAL_KEEP_PATH } from '@erdd/core'
+import { UIProvider } from '@develma/ui'
 import { useEditorStore } from './store.js'
 import { LocalSaveBanner, LocalSaveControls } from './local-save-controls.js'
 
@@ -34,14 +35,14 @@ describe('LocalSaveControls', () => {
   it('미저장이면 표시가 뜨고 저장 버튼이 활성이다', () => {
     mockPost()
     setStatus(true, false)
-    render(<LocalSaveControls />)
+    render(<LocalSaveControls />, { wrapper: UIProvider })
     expect(screen.getByText('미저장')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /저장$/ })).toBeEnabled()
   })
 
   it('저장할 것이 없으면 표시도 없고 버튼도 비활성이다', () => {
     mockPost()
-    render(<LocalSaveControls />)
+    render(<LocalSaveControls />, { wrapper: UIProvider })
     expect(screen.queryByText('미저장')).toBeNull()
     expect(screen.getByRole('button', { name: /저장$/ })).toBeDisabled()
   })
@@ -54,7 +55,7 @@ describe('LocalSaveControls', () => {
     mockPost()
     setStatus(true, false)
     useEditorStore.getState().setBlocked([{ path: 'erdd/', message: '깨졌다' }])
-    render(<LocalSaveControls />)
+    render(<LocalSaveControls />, { wrapper: UIProvider })
     expect(screen.getByRole('button', { name: /저장$/ })).toBeDisabled()
   })
 
@@ -63,14 +64,14 @@ describe('LocalSaveControls', () => {
     const user = userEvent.setup()
     const calls = mockPost()
     setStatus(true, false)
-    render(<LocalSaveControls />)
+    render(<LocalSaveControls />, { wrapper: UIProvider })
 
     await user.click(screen.getByRole('button', { name: '저장 옵션' }))
     await user.click(await screen.findByRole('menuitem', { name: '변경 버리기' }))
     // 확인 전에는 아무것도 보내지 않는다.
     expect(calls).toEqual([])
 
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('저장하지 않은 변경을 버릴까요?')
     await user.click(within(dialog).getByRole('button', { name: '변경 버리기' }))
     expect(calls).toEqual([`POST ${LOCAL_DISCARD_PATH}`])
@@ -80,8 +81,8 @@ describe('LocalSaveControls', () => {
 describe('LocalSaveBanner', () => {
   it('external 이 아니면 아무것도 그리지 않는다', () => {
     mockPost()
-    const { container } = render(<LocalSaveBanner />)
-    expect(container).toBeEmptyDOMElement()
+    render(<LocalSaveBanner />, { wrapper: UIProvider })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   /**
@@ -91,7 +92,7 @@ describe('LocalSaveBanner', () => {
   it('external 이면 두 선택지와 그 대가를 보여 준다', () => {
     mockPost()
     setStatus(true, true)
-    render(<LocalSaveBanner />)
+    render(<LocalSaveBanner />, { wrapper: UIProvider })
     expect(screen.getByRole('alert')).toHaveTextContent('덮어씁니다')
     expect(screen.getByRole('button', { name: '내 편집 유지' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '파일 다시 읽기' })).toBeInTheDocument()
@@ -101,7 +102,7 @@ describe('LocalSaveBanner', () => {
     const user = userEvent.setup()
     const calls = mockPost()
     setStatus(true, true)
-    render(<LocalSaveBanner />)
+    render(<LocalSaveBanner />, { wrapper: UIProvider })
     await user.click(screen.getByRole('button', { name: '내 편집 유지' }))
     expect(calls).toEqual([`POST ${LOCAL_KEEP_PATH}`])
   })
@@ -110,12 +111,12 @@ describe('LocalSaveBanner', () => {
     const user = userEvent.setup()
     const calls = mockPost()
     setStatus(true, true)
-    render(<LocalSaveBanner />)
+    render(<LocalSaveBanner />, { wrapper: UIProvider })
 
     await user.click(screen.getByRole('button', { name: '파일 다시 읽기' }))
     expect(calls).toEqual([])
 
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: '파일 다시 읽기' }))
     expect(calls).toEqual([`POST ${LOCAL_DISCARD_PATH}`])
   })

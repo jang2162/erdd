@@ -18,7 +18,7 @@ export function WarningBadge({ warnings, className }: { warnings: Warning[]; cla
       title={title}
       aria-label={`경고 ${formatCount(warnings.length)}건: ${title}`}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-full border border-warning-border bg-warning-bg px-1.5 text-[11px] leading-[18px] font-semibold text-warning tabular-nums',
+        'inline-flex items-center gap-0.5 rounded-full border border-ui-warn-text/40 bg-ui-warn-soft px-1.5 text-[11px] leading-[18px] font-semibold text-ui-warn-text tabular-nums',
         className,
       )}
     >

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -64,7 +65,7 @@ function renderLivePair() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -91,7 +92,7 @@ function renderPair(canEdit = true) {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -147,7 +148,7 @@ describe('NamePair', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     loadModel()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원주문번호') // blur 하지 않는다
     await userEvent.click(screen.getByRole('button', { name: '물리명 채우기' }))
@@ -168,7 +169,7 @@ describe('NamePair', () => {
     })
     loadModel()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원주문번호')
     await userEvent.click(screen.getByRole('button', { name: '물리명 채우기' }))
@@ -228,7 +229,7 @@ describe('NamePair', () => {
     useEditorStore.setState({ canEdit: false })
     renderPair(false)
     expect(screen.queryByRole('button', { name: '물리명 채우기' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('논리명')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(/^논리명\*?$/)).toHaveAttribute('readonly')
   })
 })
 
@@ -240,7 +241,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주문')
     await userEvent.tab()
@@ -254,7 +255,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주문{Enter}')
     await waitFor(() =>
@@ -276,7 +277,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     logical.focus()
     await userEvent.keyboard('{Enter}')
     expect(useEditorStore.getState().model.tables['t2']!.physicalName).toBe('MBR_X')
@@ -287,7 +288,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주문') // blur 하지 않는다
     await userEvent.click(screen.getByRole('button', { name: '물리명 채우기' }))
@@ -306,7 +307,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     await userEvent.click(await screen.findByRole('option', { name: /주문/ }))
@@ -327,7 +328,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     await userEvent.click(await screen.findByRole('option', { name: /주문/ }))
@@ -347,7 +348,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     await userEvent.click(await screen.findByRole('option', { name: /주문/ }))
@@ -366,7 +367,7 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     logical.focus()
     await userEvent.click(screen.getByRole('button', { name: '물리명 채우기' }))
     expect(document.activeElement).toBe(logical)
@@ -377,12 +378,16 @@ describe('상대 필드 적용 — 덮어쓰기 4경로', () => {
   it('화살표는 채우는 대상의 반대 칸에 놓인다', () => {
     setup()
     renderPair()
-    const logical = screen.getByLabelText('논리명')
+    const logical = screen.getByLabelText(/^논리명\*?$/)
     const physical = screen.getByLabelText(/테이블 물리명/)
-    expect(logical.parentElement!.querySelector('[aria-label="물리명 채우기"]')).not.toBeNull()
-    expect(logical.parentElement!.querySelector('[aria-label="논리명 채우기"]')).toBeNull()
-    expect(physical.parentElement!.querySelector('[aria-label="논리명 채우기"]')).not.toBeNull()
-    expect(physical.parentElement!.querySelector('[aria-label="물리명 채우기"]')).toBeNull()
+    expect(
+      logical.closest('.relative')!.querySelector('[aria-label="물리명 채우기"]'),
+    ).not.toBeNull()
+    expect(logical.closest('.relative')!.querySelector('[aria-label="논리명 채우기"]')).toBeNull()
+    expect(
+      physical.closest('.relative')!.querySelector('[aria-label="논리명 채우기"]'),
+    ).not.toBeNull()
+    expect(physical.closest('.relative')!.querySelector('[aria-label="물리명 채우기"]')).toBeNull()
   })
 })
 
@@ -390,7 +395,7 @@ describe('NamePair 자동완성', () => {
   it('논리명 꼬리에 맞는 후보를 목록으로 낸다', async () => {
     loadModel()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     const list = await screen.findByRole('listbox')
@@ -401,7 +406,7 @@ describe('NamePair 자동완성', () => {
   it('사전 단어로 딱 떨어지면 목록이 없다', async () => {
     loadModel()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주문')
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
@@ -417,7 +422,7 @@ describe('NamePair 자동완성', () => {
     })
     loadModel()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     await userEvent.click(await screen.findByRole('option', { name: /주문/ }))
@@ -436,7 +441,7 @@ describe('NamePair 자동완성', () => {
     })
     loadModel()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     await screen.findByRole('listbox')
@@ -451,7 +456,7 @@ describe('NamePair 자동완성', () => {
   it('Esc 로 닫고, 한 글자 더 치면 다시 열린다', async () => {
     loadModel(undefined, [{ id: 'tm1', logicalName: '회원주문번호', physicalName: 'MBR_ORD_NO' }])
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     await screen.findByRole('listbox')
@@ -473,22 +478,24 @@ describe('NamePair 자동완성', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-          <div onKeyDown={onKeyDown}>
-            <NamePair
-              projectId={PROJECT}
-              logicalName={table.logicalName}
-              physicalName={table.physicalName}
-              idPrefix="tbl"
-              physicalLabel="테이블 물리명"
-              canEdit
-              applyNames={(m, patch) => updateTable(m, 't2', patch)}
-            />
-          </div>
+          <UIProvider>
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+            <div onKeyDown={onKeyDown}>
+              <NamePair
+                projectId={PROJECT}
+                logicalName={table.logicalName}
+                physicalName={table.physicalName}
+                idPrefix="tbl"
+                physicalLabel="테이블 물리명"
+                canEdit
+                applyNames={(m, patch) => updateTable(m, 't2', patch)}
+              />
+            </div>
+          </UIProvider>
         </TRPCProvider>
       </QueryClientProvider>,
     )
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원_주')
     await screen.findByRole('listbox')
@@ -512,7 +519,7 @@ describe('NamePair 자동완성', () => {
     loadModel({ logicalName: '회원_주', physicalName: 'MBR' })
     useEditorStore.setState({ canEdit: false })
     renderPair(false)
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.click(logical)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
@@ -520,7 +527,7 @@ describe('NamePair 자동완성', () => {
   it('편집 권한이 있으면 같은 값에서 목록이 열린다', async () => {
     loadModel({ logicalName: '회원_주', physicalName: 'MBR' })
     renderPair()
-    await userEvent.click(screen.getByLabelText('논리명'))
+    await userEvent.click(screen.getByLabelText(/^논리명\*?$/))
     expect(await screen.findByRole('listbox')).toBeInTheDocument()
   })
 })
@@ -535,7 +542,7 @@ describe('NamePair 미등록 칩', () => {
   it('타이핑 중에는 칩이 바뀌지 않는다(커밋된 값 기준)', async () => {
     loadModel({ logicalName: '회원', physicalName: 'MBR' })
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.type(logical, '쿠')
     expect(screen.queryByRole('button', { name: '쿠 등록' })).not.toBeInTheDocument()
   })
@@ -657,7 +664,7 @@ describe('NamePair 원격 변경 동기화', () => {
   it('반대편이 원격으로 바뀌어도 내가 치던 값은 남는다', async () => {
     loadModel()
     renderLivePair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원주문번호') // 커밋하지 않는다
     const m = useEditorStore.getState().model
@@ -674,7 +681,7 @@ describe('NamePair 원격 변경 동기화', () => {
   it('치는 중이 아닌 필드가 원격으로 바뀌면 그 값으로 맞춰진다', async () => {
     loadModel()
     renderLivePair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     const m = useEditorStore.getState().model
     useEditorStore.setState({ model: updateTable(m, 't2', { logicalName: '남이바꾼값' }) })
     await waitFor(() => expect(logical.value).toBe('남이바꾼값'))
@@ -687,7 +694,7 @@ describe('NamePair 접근성·목록 상태', () => {
     loadModel({ logicalName: '회원_주', physicalName: 'MBR' })
     useEditorStore.setState({ canEdit: false })
     renderPair(false)
-    const logical = screen.getByLabelText('논리명')
+    const logical = screen.getByLabelText(/^논리명\*?$/)
     expect(logical).not.toHaveAttribute('role', 'combobox')
     expect(logical).not.toHaveAttribute('aria-expanded')
   })
@@ -695,7 +702,7 @@ describe('NamePair 접근성·목록 상태', () => {
   it('편집 가능하면 combobox 로 노출된다', () => {
     loadModel({ logicalName: '회원_주', physicalName: 'MBR' })
     renderPair()
-    expect(screen.getByLabelText('논리명')).toHaveAttribute('role', 'combobox')
+    expect(screen.getByLabelText(/^논리명\*?$/)).toHaveAttribute('role', 'combobox')
   })
 
   // ⚠️ m5 의 부수 효과. 용어만 나오는 구간에서는 query 가 '' 로 고정되므로, 활성 인덱스를 query 로만
@@ -706,7 +713,7 @@ describe('NamePair 접근성·목록 상태', () => {
       { id: 'tm2', logicalName: '회원주문', physicalName: 'MBR_ORD' },
     ])
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.type(logical, '회원') // query '' · 용어 후보 2건
     await screen.findByRole('listbox')
     await userEvent.keyboard('{ArrowDown}') // 활성 인덱스 1
@@ -729,7 +736,7 @@ describe('NamePair 포커스 유지', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     loadModel()
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.clear(logical)
     await userEvent.type(logical, '회원주문번호')
     await userEvent.click(screen.getByRole('button', { name: '물리명 채우기' }))
@@ -739,7 +746,7 @@ describe('NamePair 포커스 유지', () => {
   it('미등록 칩을 눌러도 포커스가 이름 입력란에 남는다', async () => {
     loadModel({ logicalName: '회원쿠폰', physicalName: '' })
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.click(logical)
     await userEvent.click(screen.getByRole('button', { name: '쿠폰 등록' }))
     expect(screen.getByLabelText('쿠폰 약어')).toBeInTheDocument() // 폼은 펼쳐진다
@@ -750,7 +757,7 @@ describe('NamePair 포커스 유지', () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     loadModel({ logicalName: '회원쿠폰', physicalName: '' })
     renderPair()
-    const logical = screen.getByLabelText('논리명') as HTMLInputElement
+    const logical = screen.getByLabelText(/^논리명\*?$/) as HTMLInputElement
     await userEvent.click(logical)
     await userEvent.click(screen.getByRole('button', { name: '쿠폰 등록' }))
     // fireEvent 로 값을 넣어 포커스를 옮기지 않는다 — 「단어 등록」의 preventDefault 만 시험한다.

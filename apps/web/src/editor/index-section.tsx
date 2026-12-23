@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { Button, Checkbox, Heading, NativeSelect, Text, TextInput } from '@develma/ui'
 import { createIndex, updateIndex, removeIndex, type IndexDef } from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'
 import { newId } from './uid.js'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { icon } from '@/components/icon'
+import { DeleteButton, MoveButton } from '@/components/icon-buttons'
 import { useDraftInput } from '@/lib/use-draft'
 
 type IndexColumns = IndexDef['columns']
@@ -40,11 +41,17 @@ export function IndexSection({ projectId, tableId }: { projectId: string; tableI
   return (
     <>
       <div className="mt-6 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">인덱스</h3>
+        <Heading level={3} size="title">
+          인덱스
+        </Heading>
         {canEdit && (
-          <Button size="sm" variant="outline" onClick={onAdd}>
-            <Plus /> 인덱스 추가
-          </Button>
+          <Button
+            size="sm"
+            color="neutral"
+            startIcon={icon(Plus)}
+            label="인덱스 추가"
+            onClick={onAdd}
+          />
         )}
       </div>
       <ul className="mt-2 grid gap-3">
@@ -64,7 +71,11 @@ export function IndexSection({ projectId, tableId }: { projectId: string; tableI
           />
         ))}
         {indexes.length === 0 && (
-          <li className="text-xs text-muted-foreground">인덱스가 없습니다.</li>
+          <li>
+            <Text size="sm" color="muted">
+              인덱스가 없습니다.
+            </Text>
+          </li>
         )}
       </ul>
     </>
@@ -104,94 +115,69 @@ function IndexRow(props: {
   })
 
   return (
-    <li className="grid gap-2 rounded-md border p-2">
-      <div className="flex items-center gap-2">
-        <Input
-          id={`ix-${ix.id}-name`}
+    <li className="grid gap-2 rounded-ui border border-ui-border p-2">
+      <div className="flex items-center gap-1">
+        <TextInput
           aria-label="인덱스명"
           {...nameInput}
-          className="h-8 font-mono"
-          readOnly={!canEdit}
+          className="min-w-0 flex-1 font-mono"
+          readonly={!canEdit}
         />
-        {canEdit && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7 shrink-0 text-destructive"
-            aria-label="인덱스 삭제"
-            onClick={props.onRemove}
-          >
-            <Trash2 className="size-3" />
-          </Button>
-        )}
+        {canEdit && <DeleteButton label="인덱스 삭제" onClick={props.onRemove} />}
       </div>
-      <label className="flex items-center gap-1 text-xs">
-        <input
-          type="checkbox"
-          checked={ix.unique}
-          disabled={!canEdit}
-          onChange={(e) => {
-            const unique = e.target.checked
-            props.onPatch({ unique })
-          }}
-        />{' '}
+      <Checkbox
+        isSelected={ix.unique}
+        isDisabled={!canEdit}
+        onChange={(unique) => props.onPatch({ unique })}
+      >
         UNIQUE
-      </label>
+      </Checkbox>
       <ul className="grid gap-1">
         {cols.map((c, i) => (
-          <li key={c.columnId} className="flex items-center gap-1 text-xs">
-            <span className="flex-1 truncate font-mono">{props.columnName(c.columnId)}</span>
+          <li key={c.columnId} className="flex items-center gap-1">
+            <Text size="sm" truncate className="min-w-0 flex-1 font-mono">
+              {props.columnName(c.columnId)}
+            </Text>
             {/* 방향(ASC/DESC)은 값 표시를 겸하므로 숨기지 않고 disabled로만 잠근다. */}
             <Button
               size="sm"
-              variant="outline"
-              className="h-6 px-1.5 text-[10px]"
+              color="neutral"
+              sizing="compact"
+              label={c.direction.toUpperCase()}
               disabled={!canEdit}
               onClick={() => toggleDir(i)}
-            >
-              {c.direction.toUpperCase()}
-            </Button>
+            />
             {canEdit && (
               <>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6"
-                  disabled={i === 0}
-                  aria-label="위로"
+                <MoveButton
+                  direction="up"
+                  label="위로"
+                  isDisabled={i === 0}
                   onClick={() => move(i, -1)}
-                >
-                  <ChevronUp className="size-3" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6"
-                  disabled={i === cols.length - 1}
-                  aria-label="아래로"
+                />
+                <MoveButton
+                  direction="down"
+                  label="아래로"
+                  isDisabled={i === cols.length - 1}
                   onClick={() => move(i, 1)}
-                >
-                  <ChevronDown className="size-3" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="size-6 text-destructive"
-                  aria-label="인덱스 컬럼 제거"
-                  onClick={() => removeCol(i)}
-                >
-                  <Trash2 className="size-3" />
-                </Button>
+                />
+                <DeleteButton label="인덱스 컬럼 제거" onClick={() => removeCol(i)} />
               </>
             )}
           </li>
         ))}
-        {cols.length === 0 && <li className="text-[11px] text-muted-foreground">구성 컬럼 없음</li>}
+        {cols.length === 0 && (
+          <li>
+            <Text size="sm" color="muted">
+              구성 컬럼 없음
+            </Text>
+          </li>
+        )}
       </ul>
       {props.availableColumns.length > 0 && (
-        <select
+        <NativeSelect
+          size="sm"
           aria-label="인덱스 컬럼 추가"
-          className="h-8 rounded border bg-background px-1 text-xs"
           value=""
           disabled={!canEdit}
           onChange={(e) => {
@@ -205,7 +191,7 @@ function IndexRow(props: {
               {c.physicalName}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       )}
     </li>
   )

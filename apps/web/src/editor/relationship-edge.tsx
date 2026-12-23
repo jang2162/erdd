@@ -17,12 +17,7 @@ export function RelationshipMarkers() {
           orient="auto"
           markerUnits="userSpaceOnUse"
         >
-          <path
-            d="M16,2 L16,18"
-            stroke="var(--color-muted-foreground)"
-            strokeWidth="1.5"
-            fill="none"
-          />
+          <path d="M16,2 L16,18" stroke="var(--ui-control)" strokeWidth="1.5" fill="none" />
         </marker>
         {/* many: 까마귀발 */}
         <marker
@@ -37,7 +32,7 @@ export function RelationshipMarkers() {
         >
           <path
             d="M18,2 L2,10 L18,18 M2,10 L18,10"
-            stroke="var(--color-muted-foreground)"
+            stroke="var(--ui-control)"
             strokeWidth="1.5"
             fill="none"
           />
@@ -69,8 +64,8 @@ export function RelationshipEdge(props: EdgeProps) {
       markerEnd="url(#erd-one)"
       style={{
         stroke: selected
-          ? 'var(--color-primary-ink)'
-          : (data?.peers?.[0]?.color ?? 'var(--color-muted-foreground)'),
+          ? 'var(--ui-accent-text)'
+          : (data?.peers?.[0]?.color ?? 'var(--ui-control)'),
         strokeWidth: selected || data?.peers?.length ? 2 : 1.5,
         strokeDasharray: identifying ? undefined : '6 4',
       }}

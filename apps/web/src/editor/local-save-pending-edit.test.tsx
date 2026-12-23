@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { LOCAL_SAVE_PATH } from '@erdd/core'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { grantEditPermission } from '@/testing/editor-store'
@@ -76,7 +77,7 @@ function renderEditor() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -141,7 +142,7 @@ describe('저장은 편집 중인 입력을 먼저 반영한다', () => {
 
   it('물리명 입력란(NamePair — 커밋이 한 틱 늦다)에서 곧바로 Cmd+S', async () => {
     const saved = setup()
-    const input = screen.getByLabelText('테이블 물리명') as HTMLInputElement
+    const input = screen.getByLabelText(/^테이블 물리명\*?$/) as HTMLInputElement
     await userEvent.clear(input)
     await userEvent.type(input, 'GRADE_X')
     pressCmdS(input)
@@ -214,14 +215,14 @@ describe('Cmd+S 뒤 포커스는 원래 칸에 남는다', () => {
 
   it('테이블 물리명(NamePair) — 같은 요소로 돌아온다', async () => {
     const saved = setup()
-    const input = screen.getByLabelText('테이블 물리명') as HTMLInputElement
+    const input = screen.getByLabelText(/^테이블 물리명\*?$/) as HTMLInputElement
     await userEvent.clear(input)
     await userEvent.type(input, 'GRADE_X')
     pressCmdS(input)
     await waitFor(() => {
       expect(saved.length).toBe(1)
     })
-    expect(document.activeElement).toBe(screen.getByLabelText('테이블 물리명'))
+    expect(document.activeElement).toBe(screen.getByLabelText(/^테이블 물리명\*?$/))
     await userEvent.keyboard('{Backspace}')
     expect(useEditorStore.getState().model.tables['t1']).toBeDefined()
     // 컬럼 c1 이 선택돼 있으므로 body 로 떨어진 Backspace 는 테이블이 아니라 그 컬럼을 지운다.

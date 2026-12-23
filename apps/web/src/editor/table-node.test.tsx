@@ -100,24 +100,24 @@ describe('TableNode — 키·경고·NN·그룹 표시', () => {
     renderNode({ ...DATA, viewMode: 'physical' })
     const key = screen.getByLabelText('기본 키')
     expect(key).toHaveClass('text-key-strong')
-    expect(key).not.toHaveClass('text-warning')
+    expect(key).not.toHaveClass('text-ui-warn-text')
   })
 
   it('컬럼 경고가 있는 행은 warning 배경이고 경고 아이콘이 키 자리에 선다', () => {
     renderNode({ ...DATA, viewMode: 'physical', columnWarnings: { c2: [warn('c2')] } })
     const mark = screen.getByLabelText(/^컬럼 경고 1건/)
-    expect(mark.querySelector('svg')).toHaveClass('text-warning')
+    expect(mark.querySelector('svg')).toHaveClass('text-ui-warn-text')
     const row = screen.getByText('MBR_NM').closest('li')!
-    expect(row).toHaveClass('bg-warning-bg')
+    expect(row).toHaveClass('bg-ui-warn-soft')
     // 키 자리(행의 첫 칸) 안에 있다 — 행 끝이 아니다.
     expect(row.firstElementChild!.contains(mark)).toBe(true)
-    expect(screen.getByText('MBR_NO').closest('li')).not.toHaveClass('bg-warning-bg')
+    expect(screen.getByText('MBR_NO').closest('li')).not.toHaveClass('bg-ui-warn-soft')
   })
 
   it('PK 행에 경고가 있으면 키 아이콘을 지키고 경고는 행 배경과 칸 이름으로 전한다', () => {
     renderNode({ ...DATA, viewMode: 'physical', columnWarnings: { c1: [warn('c1')] } })
     const row = screen.getByText('MBR_NO').closest('li')!
-    expect(row).toHaveClass('bg-warning-bg')
+    expect(row).toHaveClass('bg-ui-warn-soft')
     expect(screen.getByLabelText('기본 키')).toHaveClass('text-key-strong')
     const mark = screen.getByLabelText(/^컬럼 경고 1건/)
     expect(mark.contains(screen.getByLabelText('기본 키'))).toBe(true)
@@ -131,16 +131,18 @@ describe('TableNode — 키·경고·NN·그룹 표시', () => {
       columnWarnings: { c2: [warn('c2')] },
     })
     expect(screen.queryByLabelText('외래 키')).toBeNull()
-    expect(screen.getByLabelText(/^컬럼 경고 1건/).querySelector('svg')).toHaveClass('text-warning')
+    expect(screen.getByLabelText(/^컬럼 경고 1건/).querySelector('svg')).toHaveClass(
+      'text-ui-warn-text',
+    )
   })
 
   it('테이블 경고 배지는 warning 알약이고 11px 이상이다', () => {
     renderNode({ ...DATA, viewMode: 'physical', tableWarnings: [warn('c2')] })
     const badge = screen.getByLabelText(/^경고 1건/)
     expect(badge).toHaveClass(
-      'bg-warning-bg',
-      'text-warning',
-      'border-warning-border',
+      'bg-ui-warn-soft',
+      'text-ui-warn-text',
+      'border-ui-warn-text/40',
       'rounded-full',
     )
     expect(badge.className).not.toMatch(/text-key\b/)
@@ -173,7 +175,7 @@ describe('TableNode — 키·경고·NN·그룹 표시', () => {
     renderNode({ ...DATA, viewMode: 'physical', fkColumnIds: ['c1', 'c2'] })
     const fk = screen.getByLabelText('외래 키')
     expect(fk.closest('li')).toHaveTextContent('MBR_NM')
-    expect(fk).toHaveClass('text-primary-ink')
+    expect(fk).toHaveClass('text-ui-accent-text')
     expect(screen.getAllByLabelText('외래 키')).toHaveLength(1)
     expect(screen.getByLabelText('기본 키').closest('li')).toHaveTextContent('MBR_NO')
   })
@@ -203,7 +205,7 @@ describe('TableNode — 키·경고·NN·그룹 표시', () => {
     const phys = screen.getByText('MBR')
     const logi = screen.getByText('회원')
     expect(phys).toHaveClass('font-mono', 'font-bold')
-    expect(logi).toHaveClass('text-[11px]', 'text-muted-foreground')
+    expect(logi).toHaveClass('text-[11px]', 'text-ui-muted')
     // 둘은 같은 줄(flex 행)이 아니다 — 논리명은 물리명 줄의 형제가 아니라 그 다음 줄이다.
     expect(phys.parentElement!.contains(logi)).toBe(false)
   })

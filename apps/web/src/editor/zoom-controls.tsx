@@ -1,6 +1,7 @@
 import { Maximize, Minus, Plus } from 'lucide-react'
 import { useReactFlow, useStore } from '@xyflow/react'
-import { Button } from '@/components/ui/button'
+import { Button, IconButton } from '@develma/ui'
+import { icon } from '@/components/icon'
 
 /**
  * 하단 바의 줌 컨트롤. React Flow 기본 `<Controls>`를 대신한다 — 전체 폭 하단 바를 깔면 캔버스
@@ -14,24 +15,18 @@ export function ZoomControls() {
 
   return (
     <div className="flex items-center gap-0.5">
-      <Button size="icon-sm" variant="ghost" aria-label="축소" onClick={() => zoomOut()}>
-        <Minus className="size-4" />
-      </Button>
+      <IconButton label="축소" icon={icon(Minus)} onClick={() => void zoomOut()} />
       <Button
-        size="sm"
-        variant="ghost"
-        className="w-14 px-0 text-xs tabular-nums"
+        color="neutral"
+        buttonStyle="plain"
+        sizing="compact"
+        className="w-14 tabular-nums"
         aria-label="배율 100%로"
-        onClick={() => zoomTo(1)}
-      >
-        {`${Math.round(zoom * 100)}%`}
-      </Button>
-      <Button size="icon-sm" variant="ghost" aria-label="확대" onClick={() => zoomIn()}>
-        <Plus className="size-4" />
-      </Button>
-      <Button size="icon-sm" variant="ghost" aria-label="화면에 맞춤" onClick={() => fitView()}>
-        <Maximize className="size-4" />
-      </Button>
+        label={`${Math.round(zoom * 100)}%`}
+        onClick={() => void zoomTo(1)}
+      />
+      <IconButton label="확대" icon={icon(Plus)} onClick={() => void zoomIn()} />
+      <IconButton label="화면에 맞춤" icon={icon(Maximize)} onClick={() => void fitView()} />
     </div>
   )
 }

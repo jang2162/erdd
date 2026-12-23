@@ -27,7 +27,7 @@ export function GhostNode({ data, isConnectable }: NodeProps) {
           go()
         }
       }}
-      className="relative min-w-40 cursor-pointer rounded-lg border border-dashed bg-card/50 px-3 py-2 text-left opacity-70 hover:opacity-100"
+      className="relative min-w-40 cursor-pointer rounded-lg border border-dashed border-ui-control bg-ui-card/50 px-3 py-2 text-left opacity-70 hover:opacity-100"
       title="외부 참조 — 클릭해 이동"
     >
       <Handle
@@ -35,14 +35,14 @@ export function GhostNode({ data, isConnectable }: NodeProps) {
         type="source"
         position={Position.Left}
         isConnectable={isConnectable}
-        className="!h-2 !w-2 !border !border-muted-foreground/40 !bg-background"
+        className="!h-2 !w-2 !border !border-ui-control !bg-ui-bg"
       />
       <Handle
         id="r"
         type="source"
         position={Position.Right}
         isConnectable={isConnectable}
-        className="!h-2 !w-2 !border !border-muted-foreground/40 !bg-background"
+        className="!h-2 !w-2 !border !border-ui-control !bg-ui-bg"
       />
       {/*
         컬럼 행이 없으므로 앵커 핸들이 전부 같은 자리(헤더 세로 중앙)에 겹친다. 그래도 렌더한다 —
@@ -52,9 +52,7 @@ export function GhostNode({ data, isConnectable }: NodeProps) {
       {anchors.map((a) => (
         <AnchorHandles key={a.key} anchorKey={a.key} />
       ))}
-      <span className="font-mono text-sm font-medium text-muted-foreground">
-        {table.physicalName}
-      </span>
+      <span className="font-mono text-sm font-medium text-ui-muted">{table.physicalName}</span>
     </div>
   )
 }

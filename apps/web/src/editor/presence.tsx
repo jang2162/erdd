@@ -23,14 +23,14 @@ export function PresenceBar({ selfUserId }: { selfUserId: string }) {
         <span
           key={p.userId}
           title={p.name}
-          className="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-white"
+          className="flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-ui-on-accent"
           style={{ background: peerColor(p.userId) }}
         >
           {initialOf(p.name)}
         </span>
       ))}
       {rest > 0 && (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ui-sunken text-[10px] font-semibold text-ui-muted">
           +{rest}
         </span>
       )}

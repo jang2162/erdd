@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { FolderPlus } from 'lucide-react'
+import { IconButton, SearchInput, Text } from '@develma/ui'
 import type { Table } from '@erdd/core'
 import { primaryTableId, useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'
@@ -7,13 +8,13 @@ import { createGroupWith } from './group-edits.js'
 import { applyGroupMove } from './bulk-panel.js'
 import { useDragStore } from './drag-store.js'
 import { dropAttrValue, dropTargetAt } from './drop-target.js'
-import { Input } from '@/components/ui/input'
 import { formatCount } from '@/lib/format'
-import { Button } from '@/components/ui/button'
+import { icon } from '@/components/icon'
 import { cn } from '@/lib/utils'
 
 /** 선택한 줄. 왼쪽 막대는 바탕색만으로는 올림과 구분이 약한 화면에서도 선택이 보이게 한다. */
-const SELECTED_ROW = 'bg-selected hover:bg-selected inset-shadow-[2px_0_0_var(--color-primary-ink)]'
+const SELECTED_ROW =
+  'bg-ui-accent-soft hover:bg-ui-accent-soft inset-shadow-[2px_0_0_var(--ui-accent-text)]'
 
 export function TableTree({ projectId }: { projectId: string }) {
   const model = useEditorStore((s) => s.model)
@@ -153,25 +154,17 @@ export function TableTree({ projectId }: { projectId: string }) {
   const totalTables = Object.keys(model.tables).length
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r bg-card">
-      <div className="flex items-center gap-1 border-b p-2">
-        <Input
+    <aside className="flex w-64 shrink-0 flex-col border-r border-ui-border bg-ui-card">
+      <div className="flex items-center gap-1 border-b border-ui-border p-2">
+        <SearchInput
+          aria-label="테이블 검색"
           placeholder="테이블 검색"
+          className="min-w-0 flex-1"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="h-8"
+          onClear={() => setQ('')}
         />
-        {canEdit && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-8 shrink-0"
-            aria-label="그룹 추가"
-            onClick={onAddGroup}
-          >
-            <FolderPlus className="size-4" />
-          </Button>
-        )}
+        {canEdit && <IconButton label="그룹 추가" icon={icon(FolderPlus)} onClick={onAddGroup} />}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-1">
         {visibleGroups.map((g) => {
@@ -183,24 +176,25 @@ export function TableTree({ projectId }: { projectId: string }) {
             <div
               key={g.id}
               data-drop-group={dropAttrValue(g.id)}
-              className={cn('mb-1 rounded', dragOverGroupId === g.id && 'ring-2 ring-primary-ink')}
+              className={cn(
+                'mb-1 rounded-ui',
+                dragOverGroupId === g.id && 'ring-2 ring-ui-accent-text',
+              )}
             >
               <button
                 type="button"
                 onClick={() => selectGroup(g.id)}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-accent',
+                  'flex w-full items-center gap-2 rounded-ui px-2 py-1 text-left hover:bg-ui-hover focus-visible:outline-2 focus-visible:outline-ui-focus',
                   g.id === selectedGroupId && SELECTED_ROW,
-                  g.id === scopedGroupId && 'ring-1 ring-inset ring-ring',
+                  g.id === scopedGroupId && 'ring-1 ring-inset ring-ui-focus',
                 )}
               >
                 <span className="size-2.5 shrink-0 rounded-sm" style={{ background: g.color }} />
                 <span className="flex-1 truncate text-xs font-semibold">{g.name}</span>
-                <span className="text-[10px] text-muted-foreground">
-                  {formatCount(members.length)}
-                </span>
+                <span className="text-[11px] text-ui-muted">{formatCount(members.length)}</span>
               </button>
-              <ul className="ml-3 border-l pl-1">
+              <ul className="ml-3 border-l border-ui-border pl-1">
                 {members.map((t) => (
                   <TableItem
                     key={t.id}
@@ -221,14 +215,14 @@ export function TableTree({ projectId }: { projectId: string }) {
           <div
             data-drop-group={dropAttrValue(null)}
             className={cn(
-              'mb-1 rounded',
-              dragging && dragOver?.groupId === null && 'ring-2 ring-primary-ink',
+              'mb-1 rounded-ui',
+              dragging && dragOver?.groupId === null && 'ring-2 ring-ui-accent-text',
             )}
           >
             {groups.length > 0 && (
-              <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">미분류</div>
+              <div className="px-2 py-1 text-xs font-semibold text-ui-muted">미분류</div>
             )}
-            <ul className={groups.length > 0 ? 'ml-3 border-l pl-1' : undefined}>
+            <ul className={groups.length > 0 ? 'ml-3 border-l border-ui-border pl-1' : undefined}>
               {unassigned.map((t) => (
                 <TableItem
                   key={t.id}
@@ -245,9 +239,9 @@ export function TableTree({ projectId }: { projectId: string }) {
         )}
 
         {allTables.length === 0 && (
-          <p className="p-3 text-center text-xs text-muted-foreground">
+          <Text as="p" size="sm" color="muted" align="center" className="p-3">
             {totalTables === 0 ? '테이블을 추가해 설계를 시작하세요.' : '검색 결과가 없습니다.'}
-          </p>
+          </Text>
         )}
       </div>
     </aside>
@@ -341,12 +335,12 @@ function TableItem({
           useDragStore.getState().end()
         }}
         className={cn(
-          'flex w-full flex-col items-start rounded px-2 py-1.5 text-left hover:bg-accent',
+          'flex w-full flex-col items-start rounded-ui px-2 py-1.5 text-left hover:bg-ui-hover focus-visible:outline-2 focus-visible:outline-ui-focus',
           selected && SELECTED_ROW,
         )}
       >
         <span className="font-mono text-xs font-medium">{t.physicalName}</span>
-        <span className="text-xs text-muted-foreground">{t.logicalName}</span>
+        <span className="text-xs text-ui-muted">{t.logicalName}</span>
       </button>
     </li>
   )

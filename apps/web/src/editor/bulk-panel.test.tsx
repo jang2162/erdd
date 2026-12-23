@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { toast } from '@/lib/toast'
 import { estimateTableSize, type ProjectModel } from '@erdd/core'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -24,7 +25,7 @@ function renderPanel() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -354,7 +355,7 @@ describe('BulkPanel', () => {
     renderPanel()
 
     await userEvent.click(screen.getByRole('button', { name: '선택 테이블 삭제' }))
-    const dialog = within(screen.getByRole('dialog'))
+    const dialog = within(screen.getByRole('alertdialog'))
     expect(dialog.queryByText(/한 번에 지우기에 너무 많습니다/)).toBeNull()
     await userEvent.click(dialog.getByRole('button', { name: '삭제' }))
     await waitFor(() => expect(calls).toHaveLength(2))

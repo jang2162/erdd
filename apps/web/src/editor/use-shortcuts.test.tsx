@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { Dialog, UIProvider } from '@develma/ui'
+import { toast } from '@/lib/toast'
 import { TRPCProvider } from '@/lib/trpc'
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
 import { grantEditPermission } from '@/testing/editor-store'
@@ -17,12 +18,13 @@ import { BulkDeleteDialog } from './bulk-panel.js'
 const PROJECT_ID = '018f6b0e-0000-7000-8000-0000000000aa'
 
 /**
- * 다이얼로그는 **실제 컴포넌트**(`@/components/ui/dialog`, Radix 기반)를 쓴다. `role="dialog"`를
+ * 다이얼로그는 **실제 컴포넌트**(`@develma/ui` 의 `Dialog`)를 쓴다. `role="dialog"`를
  * 손으로 붙인 가짜 div로 시험하면 "실제 다이얼로그가 그 표식을 내는가"가 검증되지 않는다.
  * `<pre>`는 ExportDialog의 DDL 미리보기를 흉내낸 것이다 — 그 텍스트를 골라 Cmd+C 하는 것이
  * 이 가드가 지키려는 시나리오다.
  */
 function Harness({ withDialog = false }: { withDialog?: boolean }) {
+  const [open, setOpen] = useState(false)
   // Canvas와 같은 구성이다 — 훅은 확인 대상만 돌려주고 다이얼로그는 호출부가 그린다.
   // 여기서 그리지 않으면 다중 삭제의 확인 경로가 테스트에서만 사라져 계약이 헐거워진다.
   const del = useEditorShortcuts({ projectId: PROJECT_ID })
@@ -38,13 +40,12 @@ function Harness({ withDialog = false }: { withDialog?: boolean }) {
       />
       <input aria-label="텍스트" />
       {withDialog && (
-        <Dialog>
-          <DialogTrigger>내보내기</DialogTrigger>
-          <DialogContent>
-            <DialogTitle>내보내기 설정</DialogTitle>
+        <>
+          <button onClick={() => setOpen(true)}>내보내기</button>
+          <Dialog title="내보내기 설정" isOpen={open} onOpenChange={setOpen} isDismissable>
             <pre>CREATE TABLE MBR (...)</pre>
-          </DialogContent>
-        </Dialog>
+          </Dialog>
+        </>
       )}
     </>
   )
@@ -58,7 +59,7 @@ function renderHarness(props: { withDialog?: boolean } = {}) {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {children}
+        <UIProvider>{children}</UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -274,7 +275,7 @@ describe('useEditorShortcuts', () => {
     renderHarness()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
-    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
     expect(screen.getByText(/테이블 2개와 관계 1개가 삭제됩니다/)).toBeInTheDocument()
     expect(calls).toHaveLength(0)
     expect(useEditorStore.getState().model.tables['t1']).toBeDefined()
@@ -285,9 +286,9 @@ describe('useEditorShortcuts', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderHarness()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
-    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
 
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' }))
 
     await waitFor(() => {
       expect(useEditorStore.getState().model.tables['t1']).toBeUndefined()
@@ -299,7 +300,7 @@ describe('useEditorShortcuts', () => {
 
   /*
    * 단축키로 연 다이얼로그는 **키보드만으로** 빠져나갈 수 있어야 한다. 마우스를 쓰지 않고 Delete를
-   * 누른 사용자가 확인 창에 갇히면 그 자체가 접근성 결함이다. Esc는 Radix Dialog가 처리하고,
+   * 누른 사용자가 확인 창에 갇히면 그 자체가 접근성 결함이다. Esc는 ui 의 창이 처리하고,
    * 확인은 Tab으로 버튼에 닿아 Enter/Space로 누른다(파괴적 동작이라 삭제 버튼에 autoFocus를
    * 주지 않는다 — Delete 연타가 곧바로 삭제로 이어지면 확인 다이얼로그를 둔 뜻이 없어진다).
    */
@@ -314,11 +315,11 @@ describe('useEditorShortcuts', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderHarness()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
-    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
 
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(calls).toHaveLength(0)
     expect(useEditorStore.getState().model.tables['t1']).toBeDefined()
     expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
@@ -329,9 +330,9 @@ describe('useEditorShortcuts', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderHarness()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
-    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
 
-    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' })
+    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' })
     confirm.focus()
     expect(confirm).toHaveFocus()
     // 네이티브 <button>은 포커스된 상태의 Enter를 click으로 바꾼다(jsdom은 그 변환을 하지 않아
@@ -416,6 +417,22 @@ describe('useEditorShortcuts', () => {
    * 테이블 선택이 비워지므로 「테이블과 메모가 동시에 선택된」 상태가 구조적으로 없고,
    * 그래서 분기는 우선순위를 정할 필요 없이 nothingSelected 가드 **앞**에 오면 된다.
    */
+  /*
+   * ui 의 토스트는 `role="alertdialog"` 다. 창으로 잘못 세면 토스트가 떠 있는 동안 단축키가 전부 죽는다.
+   */
+  it('토스트가 떠 있어도 단축키가 듣는다', async () => {
+    const fetchMock = mockModelMutate()
+    useEditorStore.getState().select('t2')
+    renderHarness()
+    toast.success('저장했습니다')
+    expect(await screen.findByRole('alertdialog')).toHaveAttribute('aria-modal', 'false')
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+
+    await waitFor(() => expect(useEditorStore.getState().model.tables['t2']).toBeUndefined())
+    expect(countModelMutate(fetchMock)).toBe(1)
+  })
+
   it('메모를 선택하고 Delete로 지운다', async () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     useEditorStore.getState().selectNote('n1')

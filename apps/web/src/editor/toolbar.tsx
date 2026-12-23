@@ -1,6 +1,7 @@
-import { ChevronDown, FileText, LayoutGrid, Plus, Redo2, Trash2, Undo2 } from 'lucide-react'
+import { FileText, LayoutGrid, Plus, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
+import { Badge, Button, Divider, IconButton, Menu, MenuItem, SystemIcon } from '@develma/ui'
 import { computeLayout, estimateTableSizes, strategyRequest, type LayoutStrategy } from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useModelMutation, useUndoRedo } from './use-model.js'
@@ -11,15 +12,8 @@ import { dagreLayered } from './auto-layout.js'
 import { sizeModeOf } from './group-nodes.js'
 import { useAddTable } from './use-add-table.js'
 import { BulkDeleteDialog } from './bulk-panel.js'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { icon } from '@/components/icon'
 import { formatCount } from '@/lib/format'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 
 /** 「자동 정렬」 메뉴 항목. 순서가 화면 순서다. */
 const LAYOUT_ITEMS: ReadonlyArray<{ strategy: LayoutStrategy; label: string }> = [
@@ -120,81 +114,67 @@ export function Toolbar({ projectId }: { projectId: string }) {
   }
 
   if (!canEdit) {
-    return (
-      <div className="flex items-center gap-2">
-        <Badge variant="secondary">읽기 전용</Badge>
-      </div>
-    )
+    return <Badge>읽기 전용</Badge>
   }
 
   return (
     <div className="flex items-center gap-2">
-      <Button size="sm" onClick={onAdd}>
-        <Plus /> 테이블 추가
-      </Button>
-      <Button size="sm" variant="outline" disabled={!!activeGroupView} onClick={onAddNote}>
-        <FileText /> 메모
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button size="sm" variant="outline" disabled={visibleTables.length < 2}>
-            <LayoutGrid /> 자동 정렬 <ChevronDown className="size-3" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {LAYOUT_ITEMS.map((item) => (
-            <DropdownMenuItem
-              key={item.strategy}
-              // 그룹 뷰는 한 그룹만 보이므로 「그룹별」 묶음이 하나뿐이라 의미가 없다.
-              disabled={item.strategy === 'groups' && !!activeGroupView}
-              onSelect={() => onAutoLayout(item.strategy)}
-            >
-              {item.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button startIcon={icon(Plus)} label="테이블 추가" onClick={onAdd} />
+      <Button
+        color="neutral"
+        startIcon={icon(FileText)}
+        label="메모"
+        disabled={!!activeGroupView}
+        onClick={onAddNote}
+      />
+      <Menu
+        placement="top"
+        trigger={
+          <Button
+            color="neutral"
+            startIcon={icon(LayoutGrid)}
+            endIcon={<SystemIcon name="chevronDown" />}
+            label="자동 정렬"
+            disabled={visibleTables.length < 2}
+          />
+        }
+      >
+        {LAYOUT_ITEMS.map((item) => (
+          <MenuItem
+            key={item.strategy}
+            // 그룹 뷰는 한 그룹만 보이므로 「그룹별」 묶음이 하나뿐이라 의미가 없다.
+            isDisabled={item.strategy === 'groups' && !!activeGroupView}
+            onAction={() => onAutoLayout(item.strategy)}
+          >
+            {item.label}
+          </MenuItem>
+        ))}
+      </Menu>
       <BulkDeleteDialog
         projectId={projectId}
         ids={selectedTableIds}
         open={confirmingBulk}
         onOpenChange={setConfirmingBulk}
       />
-      <div className="mx-1 h-5 w-px bg-border" />
-      <Button
-        size="icon"
-        variant="ghost"
-        className="size-8"
+      <Divider orientation="vertical" className="mx-1 h-5" />
+      <IconButton
+        label="실행 취소"
+        icon={icon(Undo2)}
         disabled={!canUndo}
-        aria-label="실행 취소"
         onClick={() => void undo()}
-      >
-        <Undo2 className="size-4" />
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="size-8"
+      />
+      <IconButton
+        label="다시 실행"
+        icon={icon(Redo2)}
         disabled={!canRedo}
-        aria-label="다시 실행"
         onClick={() => void redo()}
-      >
-        <Redo2 className="size-4" />
-      </Button>
+      />
       {/* 테이블이 1개 이상 선택됐을 때만 나타난다. 「삭제」는 선택한 테이블을 지운다(2개 이상이면 확인
-          다이얼로그) — 컬럼이 펼쳐져 있어도 지우는 것은 테이블이다. 삭제 버튼은 흰 바탕 위에 둔다:
-          destructive 글자가 selected 위에서는 3.90:1 이라 4.5:1 에 못 미친다(흰 바탕 4.93, 호버 4.64). */}
+          다이얼로그) — 컬럼이 펼쳐져 있어도 지우는 것은 테이블이다. */}
       {selectedTableIds.length >= 1 && (
-        <div className="flex h-8 items-center gap-1 rounded-md bg-selected pr-0.5 pl-2.5 text-xs font-semibold text-primary-ink">
-          <span>{formatCount(selectedTableIds.length)}개 선택됨</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 bg-card px-2 text-xs text-destructive hover:bg-background hover:text-destructive"
-            onClick={onDelete}
-          >
-            <Trash2 /> 삭제
-          </Button>
+        <div className="flex items-center gap-2">
+          <Badge color="primary">{formatCount(selectedTableIds.length)}개 선택됨</Badge>
+          <Button color="danger" startIcon={icon(Trash2)} label="삭제" onClick={onDelete} />
         </div>
       )}
     </div>

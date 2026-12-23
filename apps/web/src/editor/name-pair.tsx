@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDraft } from '@/lib/use-draft'
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
+import { Button, Field, IconButton, Text, TextInput } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import {
   generatePhysicalName,
@@ -13,9 +14,8 @@ import { useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'
 import { canRegisterWord, createWord } from './dict-edits.js'
 import { newId } from './uid.js'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { FieldLabel } from '@/components/field-label'
+import { cn } from '@/lib/utils'
+import { icon } from '@/components/icon'
 
 export type NamePatch = { logicalName?: string; physicalName?: string }
 /** 아직 커밋되지 않은 두 이름. `extra` 슬롯이 이 값으로 판정하고 이 값을 넘겨야 한다. */
@@ -343,146 +343,142 @@ function NameField(props: {
 
   return (
     <div className="grid gap-1.5">
-      <FieldLabel htmlFor={props.id} required>
-        {props.label}
-      </FieldLabel>
-      <div className="relative">
-        <Input
-          id={props.id}
-          aria-label={props.label}
-          // ⚠️ 읽기 전용에서는 combobox 로 노출하지 않는다 — 목록이 canEdit 로 막혀 있어
-          // 스크린리더가 "펼칠 수 있다"고 읽어도 절대 열리지 않는다.
-          role={props.canEdit ? 'combobox' : undefined}
-          aria-expanded={props.canEdit ? open : undefined}
-          aria-controls={open ? listId : undefined}
-          aria-activedescendant={open ? `${listId}-${active}` : undefined}
-          autoComplete="off"
-          value={props.value}
-          readOnly={!props.canEdit}
-          className={props.side === 'physical' ? 'pr-9 font-mono' : 'pr-9'}
-          onFocus={() => setFocused(true)}
-          onChange={(e) => {
-            setDismissed(false)
-            props.onChange(e.target.value)
-          }}
-          onBlur={(e) => {
-            const value = e.target.value
-            // 목록 항목을 누른 경우 mousedown 의 preventDefault 로 blur 가 오지 않는다.
-            // 그래도 방어로 한 틱 미뤄 확정이 먼저 반영되게 한다.
-            if (blurTimer.current) clearTimeout(blurTimer.current)
-            blurTimer.current = setTimeout(() => {
-              setFocused(false)
-              props.onCommit(value, false)
-            }, 0)
-          }}
-          onKeyDown={(e) => {
-            if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-              e.preventDefault()
-              const delta = e.key === 'ArrowDown' ? 1 : -1
-              setActive((i) => (i + delta + completions.items.length) % completions.items.length)
-              return
-            }
-            if (open && e.key === 'Enter') {
-              // 목록이 열려 있는 동안 Enter 는 확정 전용이다 — 커밋으로 내려가지 않는다.
-              e.preventDefault()
-              const item = completions.items[active]
-              if (item) apply(item)
-              return
-            }
-            if (open && e.key === 'Escape') {
-              e.preventDefault()
-              e.stopPropagation() // 상위(다이얼로그·캔버스)로 새면 안 된다
-              setDismissed(true)
-              return
-            }
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              props.onCommit(props.value, true)
-            }
-          }}
-        />
-        {props.canEdit && (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="absolute top-1/2 right-1 size-7 -translate-y-1/2"
-            aria-label={fillLabel}
-            // ⚠️ 포커스를 뺏지 않는다 — 커서가 입력란에 남아 이어서 칠 수 있다.
-            // 「화살표를 눌러도 포커스가 입력란에 남는다」가 이 줄을 잠근다(뮤테이션 수와는 무관하다).
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={props.onFillOther}
-          >
-            <FillIcon className="size-3.5" />
-          </Button>
-        )}
-        {open && (
-          <ul
-            id={listId}
-            role="listbox"
-            className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-md border bg-popover p-1 shadow-md"
-          >
-            {completions.items.map((item, i) => (
-              <li
-                key={`${item.kind}-${item.insert}`}
-                id={`${listId}-${i}`}
-                role="option"
-                aria-selected={i === active}
-                className={`flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1 text-sm ${
-                  i === active ? 'bg-accent' : ''
-                }`}
-                onMouseDown={(e) => e.preventDefault()} // blur 로 목록이 닫히기 전에 클릭이 온다
-                onClick={() => apply(item)}
-              >
-                <span className={props.side === 'physical' ? 'font-mono' : undefined}>
-                  {item.insert}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {item.kind === 'term' ? `용어 · ${item.hint}` : item.hint}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <Field label={props.label} isRequired>
+        <div className="relative flex items-center gap-1">
+          <TextInput
+            data-testid={props.id}
+            // ⚠️ 읽기 전용에서는 combobox 로 노출하지 않는다 — 목록이 canEdit 로 막혀 있어
+            // 스크린리더가 "펼칠 수 있다"고 읽어도 절대 열리지 않는다.
+            role={props.canEdit ? 'combobox' : undefined}
+            aria-expanded={props.canEdit ? open : undefined}
+            aria-controls={open ? listId : undefined}
+            aria-activedescendant={open ? `${listId}-${active}` : undefined}
+            autoComplete="off"
+            value={props.value}
+            readonly={!props.canEdit}
+            className={cn('min-w-0 flex-1', props.side === 'physical' && 'font-mono')}
+            onFocus={() => setFocused(true)}
+            onChange={(e) => {
+              setDismissed(false)
+              props.onChange(e.target.value)
+            }}
+            onBlur={(e) => {
+              const value = e.target.value
+              // 목록 항목을 누른 경우 mousedown 의 preventDefault 로 blur 가 오지 않는다.
+              // 그래도 방어로 한 틱 미뤄 확정이 먼저 반영되게 한다.
+              if (blurTimer.current) clearTimeout(blurTimer.current)
+              blurTimer.current = setTimeout(() => {
+                setFocused(false)
+                props.onCommit(value, false)
+              }, 0)
+            }}
+            onKeyDown={(e) => {
+              if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                e.preventDefault()
+                const delta = e.key === 'ArrowDown' ? 1 : -1
+                setActive((i) => (i + delta + completions.items.length) % completions.items.length)
+                return
+              }
+              if (open && e.key === 'Enter') {
+                // 목록이 열려 있는 동안 Enter 는 확정 전용이다 — 커밋으로 내려가지 않는다.
+                e.preventDefault()
+                const item = completions.items[active]
+                if (item) apply(item)
+                return
+              }
+              if (open && e.key === 'Escape') {
+                e.preventDefault()
+                e.stopPropagation() // 상위(다이얼로그·캔버스)로 새면 안 된다
+                setDismissed(true)
+                return
+              }
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                props.onCommit(props.value, true)
+              }
+            }}
+          />
+          {props.canEdit && (
+            <IconButton
+              label={fillLabel}
+              icon={icon(FillIcon)}
+              // ⚠️ 포커스를 뺏지 않는다 — 커서가 입력란에 남아 이어서 칠 수 있다.
+              // 「화살표를 눌러도 포커스가 입력란에 남는다」가 이 줄을 잠근다(뮤테이션 수와는 무관하다).
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={props.onFillOther}
+            />
+          )}
+          {open && (
+            <ul
+              id={listId}
+              role="listbox"
+              className="absolute top-full right-0 left-0 z-50 mt-1 max-h-56 overflow-y-auto rounded-ui border border-ui-border bg-ui-popover p-1 shadow-md"
+            >
+              {completions.items.map((item, i) => (
+                <li
+                  key={`${item.kind}-${item.insert}`}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  className={cn(
+                    'flex cursor-pointer items-center justify-between gap-2 rounded-ui-sm px-2 py-1',
+                    i === active && 'bg-ui-hover',
+                  )}
+                  onMouseDown={(e) => e.preventDefault()} // blur 로 목록이 닫히기 전에 클릭이 온다
+                  onClick={() => apply(item)}
+                >
+                  <Text className={props.side === 'physical' ? 'font-mono' : undefined}>
+                    {item.insert}
+                  </Text>
+                  <Text size="sm" color="muted" className="shrink-0">
+                    {item.kind === 'term' ? `용어 · ${item.hint}` : item.hint}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </Field>
       {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1 text-xs">
-          <span className="text-muted-foreground">미등록</span>
+        <div className="flex flex-wrap items-center gap-1">
+          <Text size="sm" color="muted">
+            미등록
+          </Text>
           {chips.map((chip) => (
             <Button
               key={chip}
-              type="button"
               size="sm"
-              variant="outline"
-              className="h-6 gap-0.5 px-1.5 text-[11px]"
+              color="neutral"
+              sizing="compact"
+              className={props.side === 'physical' ? 'font-mono' : undefined}
+              startIcon={icon(Plus)}
+              label={chip}
               aria-label={`${chip} 등록`}
+              aria-expanded={openChip === chip}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 setOpenChip((cur) => (cur === chip ? null : chip))
                 setChipValue('')
               }}
-            >
-              <Plus className="size-3" />
-              <span className={props.side === 'physical' ? 'font-mono' : undefined}>{chip}</span>
-            </Button>
+            />
           ))}
         </div>
       )}
       {openChip !== null && (
-        <div className="grid gap-1 rounded-md border p-2">
-          <span className="text-xs font-medium">{openChip}</span>
+        <div className="grid gap-1 rounded-ui border border-ui-border p-2">
+          <Text size="sm" weight="medium">
+            {openChip}
+          </Text>
           <div className="flex items-center gap-1">
-            <Input
+            <TextInput
               aria-label={`${openChip} ${props.side === 'logical' ? '약어' : '논리명'}`}
               placeholder={props.side === 'logical' ? '약어' : '논리명'}
-              className={props.side === 'logical' ? 'h-8 font-mono' : 'h-8'}
+              className={cn('min-w-0 flex-1', props.side === 'logical' && 'font-mono')}
               value={chipValue}
               onChange={(e) => setChipValue(e.target.value)}
             />
             <Button
-              type="button"
-              size="sm"
-              className="h-8 shrink-0"
+              label="단어 등록"
               disabled={!check?.ok}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
@@ -493,15 +489,17 @@ function NameField(props: {
                 if (props.side === 'logical') props.onRegisterWord(target, value)
                 else props.onRegisterWord(value, target)
               }}
-            >
-              단어 등록
-            </Button>
+            />
           </div>
           {check?.abbrClash && (
-            <span className="text-[11px] text-muted-foreground">이미 쓰는 약어입니다</span>
+            <Text size="sm" color="muted">
+              이미 쓰는 약어입니다
+            </Text>
           )}
           {check?.reason === 'duplicate' && (
-            <span className="text-[11px] text-destructive">사전에 이미 있는 이름입니다</span>
+            <Text size="sm" color="danger">
+              사전에 이미 있는 이름입니다
+            </Text>
           )}
         </div>
       )}

@@ -84,8 +84,8 @@ export function TableNode({
   return (
     <div
       className={cn(
-        'min-w-48 overflow-hidden rounded-lg border bg-card shadow-sm',
-        selected && 'ring-2 ring-primary-ink',
+        'min-w-48 overflow-hidden rounded-lg border border-ui-border bg-ui-card shadow-sm',
+        selected && 'ring-2 ring-ui-accent-text',
       )}
       // 로컬 선택(ring)과 구분되도록 peer는 바깥쪽 외곽선을 쓴다.
       style={
@@ -97,19 +97,19 @@ export function TableNode({
         type="source"
         position={Position.Left}
         isConnectable={isConnectable}
-        className="!h-3 !w-3 !border !border-muted-foreground/50 !bg-background"
+        className="!h-3 !w-3 !border !border-ui-control !bg-ui-bg"
       />
       <Handle
         id="r"
         type="source"
         position={Position.Right}
         isConnectable={isConnectable}
-        className="!h-3 !w-3 !border !border-muted-foreground/50 !bg-background"
+        className="!h-3 !w-3 !border !border-ui-control !bg-ui-bg"
       />
       {peers.length > 0 && (
         <div className="flex flex-wrap gap-1 px-2 py-0.5" style={{ background: peerColorHex }}>
           {peers.map((p) => (
-            <span key={p.userId} className="text-[11px] font-semibold text-white">
+            <span key={p.userId} className="text-[11px] font-semibold text-ui-on-accent">
               {p.name}
             </span>
           ))}
@@ -125,15 +125,15 @@ export function TableNode({
         />
       )}
       {mixed ? (
-        <div className="grid border-b bg-secondary/60 px-3 py-2">
+        <div className="grid border-b border-ui-border bg-ui-sunken/60 px-3 py-2">
           <div className="flex items-center justify-between gap-2">
             <span className="flex-1 font-mono text-sm font-bold">{table.physicalName}</span>
             <WarningBadge warnings={tableWarnings} className="shrink-0" />
           </div>
-          <span className="text-[11px] leading-4 text-muted-foreground">{table.logicalName}</span>
+          <span className="text-[11px] leading-4 text-ui-muted">{table.logicalName}</span>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-2 border-b bg-secondary/60 px-3 py-2">
+        <div className="flex items-center justify-between gap-2 border-b border-ui-border bg-ui-sunken/60 px-3 py-2">
           <span className={cn('flex-1 text-sm font-bold', viewMode === 'physical' && 'font-mono')}>
             {name(table.logicalName, table.physicalName, viewMode)}
           </span>
@@ -151,9 +151,9 @@ export function TableNode({
               aria-selected={selectedColumnIds.includes(c.id)}
               className={cn(
                 'relative flex items-center gap-2 px-3 py-1.5 text-xs',
-                c.id === lastPkId && 'border-b',
-                cWarnings.length > 0 && 'bg-warning-bg',
-                selectedColumnIds.includes(c.id) && 'bg-selected',
+                c.id === lastPkId && 'border-b border-ui-border',
+                cWarnings.length > 0 && 'bg-ui-warn-soft',
+                selectedColumnIds.includes(c.id) && 'bg-ui-accent-soft',
                 onColumnClick && 'cursor-pointer',
               )}
               onClick={(e) => {
@@ -172,12 +172,12 @@ export function TableNode({
                 viewMode={viewMode}
                 className={cn(c.isPk && 'font-semibold')}
               />
-              <span className="shrink-0 font-mono text-muted-foreground">{c.type}</span>
+              <span className="shrink-0 font-mono text-ui-muted">{c.type}</span>
               {/* NN 이 아닌 행도 같은 폭을 비워 둔다 — 타입 열이 줄 맞춤된다. 칩 높이는 줄(16px)을 넘지 않는다. */}
               <span
                 aria-hidden={c.nullable || undefined}
                 className={cn(
-                  'shrink-0 rounded border px-1 font-mono text-[11px] leading-[14px] text-muted-foreground',
+                  'shrink-0 rounded border border-ui-control px-1 font-mono text-[11px] leading-[14px] text-ui-muted',
                   c.nullable && 'invisible',
                 )}
               >
@@ -186,11 +186,9 @@ export function TableNode({
             </li>
           )
         })}
-        {sorted.length === 0 && (
-          <li className="px-3 py-1.5 text-xs text-muted-foreground">컬럼 없음</li>
-        )}
+        {sorted.length === 0 && <li className="px-3 py-1.5 text-xs text-ui-muted">컬럼 없음</li>}
         {composites.map((a) => (
-          <li key={a.key} className="relative bg-secondary/40 px-3 py-1.5 text-xs font-medium">
+          <li key={a.key} className="relative bg-ui-sunken/40 px-3 py-1.5 text-xs font-medium">
             <AnchorHandles anchorKey={a.key} />
             <span className={cn(viewMode !== 'logical' && 'font-mono')}>{compositeLabel(a)}</span>
           </li>

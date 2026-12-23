@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button, ConfirmDialog, Field, Heading, NativeSelect, Text } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import { deleteTableCascade, setTableGroup, type ProjectModel } from '@erdd/core'
 import { formatCount, formatProgress } from '@/lib/format'
@@ -8,16 +9,7 @@ import { clearTableGroupPosition, moveTable } from './model-edits.js'
 import { createGroupWith } from './group-edits.js'
 import { planGroupMove } from './group-move.js'
 import { sizeModeOf } from './group-nodes.js'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Panel } from './panel.js'
 
 /** 드롭다운에서 "미분류"를 뜻하는 값. 빈 문자열은 "여러 그룹에 걸쳐 있음"이 이미 쓴다. */
 const NO_GROUP = '__none__'
@@ -120,7 +112,6 @@ export function BulkDeleteDialog({
   const onDelete = () => {
     const doomed = [...ids]
     const progressToast = `bulk-delete-${Date.now()}`
-    onOpenChange(false)
     void mutate((m) => doomed.reduce((acc, id) => deleteTableCascade(acc, id), m), {
       summary: `테이블 삭제 (${formatCount(doomed.length)}개)`,
       onProgress: (done, total) => {
@@ -131,33 +122,25 @@ export function BulkDeleteDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>선택한 테이블을 삭제할까요?</DialogTitle>
-          <DialogDescription>
-            테이블 {formatCount(cascade.tables)}개와 관계 {formatCount(cascade.relationships)}개가
-            삭제됩니다. 컬럼 {formatCount(cascade.columns)}개와 인덱스{' '}
-            {formatCount(cascade.indexes)}개도 함께 사라집니다.
-          </DialogDescription>
-        </DialogHeader>
-        <ul className="max-h-40 overflow-y-auto rounded border p-2">
-          {tables.map((t) => (
-            <li key={t.id} className="font-mono text-xs">
+    <ConfirmDialog
+      isOpen={open}
+      onOpenChange={onOpenChange}
+      tone="danger"
+      title="선택한 테이블을 삭제할까요?"
+      description={`테이블 ${formatCount(cascade.tables)}개와 관계 ${formatCount(cascade.relationships)}개가 삭제됩니다. 컬럼 ${formatCount(cascade.columns)}개와 인덱스 ${formatCount(cascade.indexes)}개도 함께 사라집니다.`}
+      confirmLabel="삭제"
+      onConfirm={onDelete}
+    >
+      <ul className="max-h-40 overflow-y-auto rounded-ui border border-ui-border p-2">
+        {tables.map((t) => (
+          <li key={t.id}>
+            <Text size="sm" className="font-mono">
               {t.physicalName}
-            </li>
-          ))}
-        </ul>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            취소
-          </Button>
-          <Button variant="destructive" onClick={onDelete}>
-            삭제
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            </Text>
+          </li>
+        ))}
+      </ul>
+    </ConfirmDialog>
   )
 }
 
@@ -181,7 +164,7 @@ export function BulkPanel({ projectId }: { projectId: string }) {
   const commonGroup = groupIds.size === 1 ? [...groupIds][0] : undefined
 
   return (
-    <aside className="w-80 shrink-0 overflow-y-auto border-l bg-card p-4">
+    <Panel>
       {/*
         선택 **개수**를 읽어 주는 유일한 자리다. 사이드바 항목의 `aria-pressed`는 "이것이
         선택됐다"만 말하고 총합은 말하지 못한다. `role`을 덮어쓰지 않으려고 `aria-live`만 건다 —
@@ -189,24 +172,25 @@ export function BulkPanel({ projectId }: { projectId: string }) {
         ⚠️ 한계: 이 패널은 2개 이상일 때 새로 마운트되므로 1→2 전환은 "리전 안의 내용 변경"이
         아니라 리전 자체의 삽입이라 낭독이 보장되지 않는다. 2→3처럼 이미 떠 있는 동안의 변경은 읽힌다.
       */}
-      <h2 aria-live="polite" className="mb-3 text-sm font-semibold">
+      <Heading level={2} size="title" aria-live="polite" className="mb-3">
         {formatCount(ids.length)}개 테이블 선택됨
-      </h2>
+      </Heading>
 
-      <ul className="mb-4 max-h-48 overflow-y-auto rounded border">
+      <ul className="mb-4 max-h-48 overflow-y-auto rounded-ui border border-ui-border">
         {tables.map((t) => (
           <li key={t.id} className="flex items-baseline gap-2 px-2 py-1">
-            <span className="font-mono text-xs font-medium">{t.physicalName}</span>
-            <span className="truncate text-xs text-muted-foreground">{t.logicalName}</span>
+            <Text size="sm" weight="medium" className="font-mono">
+              {t.physicalName}
+            </Text>
+            <Text size="sm" color="muted" truncate>
+              {t.logicalName}
+            </Text>
           </li>
         ))}
       </ul>
 
-      <div className="mb-4 grid gap-1.5">
-        <Label htmlFor="bulk-group">선택 테이블의 그룹</Label>
-        <select
-          id="bulk-group"
-          className="h-9 rounded-md border bg-background px-2 text-sm"
+      <Field label="선택 테이블의 그룹" className="mb-4">
+        <NativeSelect
           value={commonGroup === undefined ? '' : (commonGroup ?? NO_GROUP)}
           disabled={!canEdit}
           onChange={(e) => {
@@ -222,34 +206,31 @@ export function BulkPanel({ projectId }: { projectId: string }) {
               {g.name}
             </option>
           ))}
-        </select>
-      </div>
+        </NativeSelect>
+      </Field>
 
       {/*
         드롭다운은 **있는 그룹으로 옮기고**, 이 버튼은 **새 그룹을 만들어** 선택 전원을 담는다.
         만든 직후 `selectGroup`이 우측을 그룹 패널로 바꾸므로 이름·색을 그 자리에서 고친다
         (그 액션이 선택을 비우는 것은 의도다 — 패널은 둘 중 하나만 그린다).
       */}
-      <Button
-        variant="outline"
-        className="mb-4 w-full"
-        disabled={!canEdit}
-        onClick={() => {
-          const id = createGroupWith(mutate, ids)
-          if (id !== null) selectGroup(id)
-        }}
-      >
-        선택 테이블로 새 그룹
-      </Button>
-
-      <Button
-        variant="destructive"
-        className="w-full"
-        disabled={!canEdit}
-        onClick={() => setConfirming(true)}
-      >
-        선택 테이블 삭제
-      </Button>
+      <div className="grid gap-2">
+        <Button
+          color="neutral"
+          label="선택 테이블로 새 그룹"
+          disabled={!canEdit}
+          onClick={() => {
+            const id = createGroupWith(mutate, ids)
+            if (id !== null) selectGroup(id)
+          }}
+        />
+        <Button
+          color="danger"
+          label="선택 테이블 삭제"
+          disabled={!canEdit}
+          onClick={() => setConfirming(true)}
+        />
+      </div>
 
       <BulkDeleteDialog
         projectId={projectId}
@@ -257,6 +238,6 @@ export function BulkPanel({ projectId }: { projectId: string }) {
         open={confirming}
         onOpenChange={setConfirming}
       />
-    </aside>
+    </Panel>
   )
 }

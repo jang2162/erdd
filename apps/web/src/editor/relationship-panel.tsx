@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Button, Checkbox, Field, NativeSelect, Text, TextInput } from '@develma/ui'
 import {
   computeWarnings,
   setRelationshipIdentifying,
@@ -12,8 +12,7 @@ import { useModelMutation } from './use-model.js'
 import { planJunction } from './edges.js'
 import { newId } from './uid.js'
 import { WarningBadge } from './warning-badge.js'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
+import { Panel, PanelHeader } from './panel.js'
 import { useDraftInput } from '@/lib/use-draft'
 
 export function RelationshipPanel({ projectId }: { projectId: string }) {
@@ -51,39 +50,27 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
   // hook 이 아니라 순수 계산이므로 조건문 아래여도 된다.
   const junctionPlan = planJunction(model, relId, newId, { namingRules, activeGroupView })
 
-  return (
-    <aside className="w-80 shrink-0 overflow-y-auto border-l bg-card p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="text-sm font-semibold">관계</h3>
-          <WarningBadge warnings={relWarnings} />
-        </div>
-        {canEdit && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7 text-destructive"
-            aria-label="관계 삭제"
-            onClick={() => {
-              selectRelationship(null)
-              void mutate((m) => deleteRelationship(m, relId), { summary: '관계 삭제' })
-            }}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        )}
-      </div>
+  const onDelete = () => {
+    selectRelationship(null)
+    void mutate((m) => deleteRelationship(m, relId), { summary: '관계 삭제' })
+  }
 
-      <p className="mb-4 text-xs text-muted-foreground">
+  return (
+    <Panel>
+      <PanelHeader
+        title="관계"
+        badge={<WarningBadge warnings={relWarnings} />}
+        onDelete={canEdit ? onDelete : undefined}
+      />
+
+      <Text as="p" size="sm" color="muted" className="mb-4">
         <span className="font-mono">{child?.physicalName}</span> →{' '}
         <span className="font-mono">{parent?.physicalName}</span>
-      </p>
+      </Text>
 
       <div className="grid gap-3">
-        <div className="grid gap-1.5">
-          <Label>카디널리티</Label>
-          <select
-            className="h-9 rounded-md border bg-background px-2 text-sm"
+        <Field label="카디널리티">
+          <NativeSelect
             value={rel.cardinality}
             disabled={!canEdit}
             onChange={(e) => {
@@ -100,48 +87,41 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
           >
             <option value="1:N">1 : N</option>
             <option value="1:1">1 : 1</option>
-          </select>
-        </div>
+          </NativeSelect>
+        </Field>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={rel.identifying}
-            disabled={!canEdit}
-            onChange={(e) => {
-              // e.target 값은 호출 시점에 즉시 읽는다. producer는 직렬화로 마이크로태스크에 지연
-              // 실행되는데, 그 사이 controlled input이 리셋되어 지연 읽기는 옛 값을 본다.
-              const identifying = e.target.checked
-              void mutate((m) => setRelationshipIdentifying(m, relId, identifying), {
-                summary: '식별 관계 전환',
-              })
-            }}
-          />
+        <Checkbox
+          isSelected={rel.identifying}
+          isDisabled={!canEdit}
+          onChange={(identifying) =>
+            void mutate((m) => setRelationshipIdentifying(m, relId, identifying), {
+              summary: '식별 관계 전환',
+            })
+          }
+        >
           식별 관계 (자식 기본 키 편입)
-        </label>
+        </Checkbox>
 
-        <div className="grid gap-1.5">
-          <Label htmlFor={`rel-${relId}-name`}>관계명</Label>
-          <input
-            id={`rel-${relId}-name`}
-            className="h-9 rounded-md border bg-background px-2 text-sm"
-            {...nameInput}
-            readOnly={!canEdit}
-          />
-        </div>
+        <Field label="관계명">
+          <TextInput {...nameInput} readonly={!canEdit} />
+        </Field>
 
-        <div className="grid gap-1.5">
-          <Label>컬럼 매핑</Label>
+        <div role="group" aria-label="컬럼 매핑" className="grid gap-1.5">
+          <Text aria-hidden weight="medium">
+            컬럼 매핑
+          </Text>
           <ul className="grid gap-2">
             {rel.columnMappings.map((mm) => {
               const p = model.columns[mm.parentColumnId]
               return (
                 <li
                   key={mm.parentColumnId}
-                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-xs"
+                  className="grid grid-cols-[1fr_auto_1fr] items-center gap-1"
                 >
-                  <select
-                    className="h-8 rounded border bg-background px-1 font-mono"
+                  <NativeSelect
+                    size="sm"
+                    className="min-w-0 font-mono"
+                    aria-label={`부모 ${p?.physicalName ?? '?'} 에 잇는 자식 컬럼`}
                     value={mm.childColumnId}
                     disabled={!canEdit}
                     onChange={(e) => {
@@ -162,25 +142,31 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
                         {c.physicalName}
                       </option>
                     ))}
-                  </select>
-                  <span className="text-muted-foreground">→</span>
-                  <span className="truncate font-mono text-muted-foreground">
+                  </NativeSelect>
+                  <Text size="sm" color="muted">
+                    →
+                  </Text>
+                  <Text size="sm" color="muted" truncate className="font-mono">
                     {p?.physicalName ?? '?'}
-                  </span>
+                  </Text>
                 </li>
               )
             })}
             {rel.columnMappings.length === 0 && (
-              <li className="text-xs text-muted-foreground">매핑 없음</li>
+              <li>
+                <Text size="sm" color="muted">
+                  매핑 없음
+                </Text>
+              </li>
             )}
           </ul>
         </div>
 
         {canEdit && (
-          <div className="grid gap-1.5 border-t pt-3">
+          <div className="grid gap-1.5 border-t border-ui-border pt-3">
             <Button
-              size="sm"
-              variant="outline"
+              color="neutral"
+              label="교차 테이블로 풀기"
               disabled={!junctionPlan.ok}
               onClick={() => {
                 if (!junctionPlan.ok) return
@@ -194,29 +180,27 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
                   { summary: '교차 테이블로 풀기' },
                 )
               }}
-            >
-              교차 테이블로 풀기
-            </Button>
+            />
             {!junctionPlan.ok && junctionPlan.reason === 'identifying' && (
-              <p className="text-xs text-muted-foreground">
+              <Text as="p" size="sm" color="muted">
                 식별 관계는 풀 수 없습니다 — 위 &quot;식별 관계&quot; 체크를 먼저 해제하세요
-              </p>
+              </Text>
             )}
             {!junctionPlan.ok && junctionPlan.reason === 'no-pk' && (
-              <p className="text-xs text-muted-foreground">
+              <Text as="p" size="sm" color="muted">
                 교차 테이블에 넘길 기본 키가 없습니다 — 부모에 기본 키가 있어야 하고, 자식에는 이
                 관계의 FK 를 뺀 기본 키가 남아야 합니다
-              </p>
+              </Text>
             )}
             {!junctionPlan.ok && junctionPlan.reason === 'downstream' && (
-              <p className="text-xs text-muted-foreground">
+              <Text as="p" size="sm" color="muted">
                 이 관계의 FK 컬럼을 다른 관계가 참조하고 있어 풀 수 없습니다 — 먼저 그 관계를
                 정리하세요
-              </p>
+              </Text>
             )}
           </div>
         )}
       </div>
-    </aside>
+    </Panel>
   )
 }

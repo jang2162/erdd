@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactFlowProvider } from '@xyflow/react'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -24,8 +25,10 @@ function renderPanel() {
   const w = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        {/* 빈 상태의 「테이블 추가」가 화면 중앙 좌표를 React Flow 로 구한다. */}
-        <ReactFlowProvider>{children}</ReactFlowProvider>
+        <UIProvider>
+          {/* 빈 상태의 「테이블 추가」가 화면 중앙 좌표를 React Flow 로 구한다. */}
+          <ReactFlowProvider>{children}</ReactFlowProvider>
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>
   )
@@ -542,7 +545,9 @@ describe('EditPanel', () => {
     grantEditPermission()
     useEditorStore.getState().selectColumn('t1', 'c1', 'replace')
     renderPanel()
-    const card = screen.getByLabelText('논리명', { selector: '#col-c1-logical' }).closest('li')!
+    const card = screen
+      .getByLabelText(/^논리명\*?$/, { selector: '[data-testid="col-c1-logical"]' })
+      .closest('li')!
     await userEvent.click(within(card).getByRole('button', { name: '논리명 채우기' }))
     await waitFor(() => {
       expect(useEditorStore.getState().model.columns['c1']!.logicalName).toBe('회원')
@@ -619,7 +624,9 @@ describe('EditPanel', () => {
     grantEditPermission()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
-    const card = screen.getByLabelText('논리명', { selector: '#col-c3-logical' }).closest('li')!
+    const card = screen
+      .getByLabelText(/^논리명\*?$/, { selector: '[data-testid="col-c3-logical"]' })
+      .closest('li')!
     expect(within(card).getByRole('button', { name: '용어 등록' })).toBeDisabled()
   })
 
@@ -633,7 +640,9 @@ describe('EditPanel', () => {
     grantEditPermission()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
-    const card = screen.getByLabelText('논리명', { selector: '#col-c3-logical' }).closest('li')!
+    const card = screen
+      .getByLabelText(/^논리명\*?$/, { selector: '[data-testid="col-c3-logical"]' })
+      .closest('li')!
     await userEvent.click(within(card).getByRole('button', { name: '용어 등록' }))
     await waitFor(() => expect(spy).toHaveBeenCalled())
   })
@@ -700,7 +709,9 @@ function loadForDomainRule(over: {
 describe('EditPanel 용어 등록', () => {
   /** t2 의 컬럼 c3(회원명/MBR_NM) 카드를 집는다. */
   function c3Card() {
-    return screen.getByLabelText('논리명', { selector: '#col-c3-logical' }).closest('li')!
+    return screen
+      .getByLabelText(/^논리명\*?$/, { selector: '[data-testid="col-c3-logical"]' })
+      .closest('li')!
   }
 
   // ⚠️ 카드의 버튼마다 「치고 blur 없이 누르기」에서 방금 친 값을 읽어야 한다 — 한 버튼만 고치면
@@ -711,7 +722,9 @@ describe('EditPanel 용어 등록', () => {
     grantEditPermission()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
-    const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
+    const input = screen.getByLabelText(/^논리명\*?$/, {
+      selector: '[data-testid="col-c3-logical"]',
+    })
     const card = input.closest('li')!
     await userEvent.clear(input)
     await userEvent.type(input, '주문번호') // blur 하지 않는다
@@ -734,7 +747,9 @@ describe('EditPanel 용어 등록', () => {
     grantEditPermission()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
-    const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
+    const input = screen.getByLabelText(/^논리명\*?$/, {
+      selector: '[data-testid="col-c3-logical"]',
+    })
     const card = input.closest('li')!
     await userEvent.clear(input)
     await userEvent.type(input, '주문번호')
@@ -761,7 +776,9 @@ describe('EditPanel 용어 등록', () => {
     grantEditPermission()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
-    const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
+    const input = screen.getByLabelText(/^논리명\*?$/, {
+      selector: '[data-testid="col-c3-logical"]',
+    })
     expect(within(c3Card()).getByRole('button', { name: '용어 등록' })).toBeEnabled()
     await userEvent.clear(input)
     await userEvent.type(input, '주문번호') // blur 없이 — 판정도 draft 기준이어야 한다
@@ -775,7 +792,9 @@ describe('EditPanel 용어 등록', () => {
     grantEditPermission()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
-    const input = screen.getByLabelText('논리명', { selector: '#col-c3-logical' })
+    const input = screen.getByLabelText(/^논리명\*?$/, {
+      selector: '[data-testid="col-c3-logical"]',
+    })
     await userEvent.click(input)
     await userEvent.click(within(c3Card()).getByRole('button', { name: '용어 등록' }))
     expect(input).toHaveFocus()
@@ -803,7 +822,8 @@ describe('EditPanel 용어 등록', () => {
 })
 
 describe('EditPanel 컬럼 도메인 자동 지정', () => {
-  const logicalInput = () => screen.getByLabelText('논리명', { selector: '#col-c1-logical' })
+  const logicalInput = () =>
+    screen.getByLabelText(/^논리명\*?$/, { selector: '[data-testid="col-c1-logical"]' })
 
   it('논리명이 용어와 일치하고 물리명이 비어 있으면 그 용어의 도메인이 채워진다', async () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
@@ -888,7 +908,7 @@ describe('EditPanel — 테이블 물리명 미리보기', () => {
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
     renderPanel()
     // 컬럼마다 NamePair 가 있어 '물리명' 라벨은 여럿이다 — 존재만 확인한다.
-    expect(await screen.findAllByLabelText(/^물리명$/)).not.toHaveLength(0)
+    expect(await screen.findAllByLabelText(/^물리명\*?$/)).not.toHaveLength(0)
     expect(screen.getAllByText(/^(물리|논리) → /)).toHaveLength(1) // 테이블 것 하나뿐
   })
 
@@ -949,9 +969,9 @@ describe('EditPanel — 컬럼 압축 행', () => {
 
     expect(rowButton('MBR_NM')).toHaveAttribute('aria-expanded', 'true')
     expect(rowButton('MBR_NO')).toHaveAttribute('aria-expanded', 'false')
-    expect(document.querySelector('#col-c3-logical')).not.toBeNull()
-    expect(document.querySelector('#col-c2-logical')).toBeNull()
-    expect(document.querySelector('#col-c4-logical')).toBeNull()
+    expect(document.querySelector('[data-testid="col-c3-logical"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="col-c2-logical"]')).toBeNull()
+    expect(document.querySelector('[data-testid="col-c4-logical"]')).toBeNull()
   })
 
   it('테이블만 고르면 컬럼이 전부 접힌 압축 행이다', () => {
@@ -999,7 +1019,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     const [id] = useEditorStore.getState().selectedColumnIds
     expect(id).toBeDefined()
     expect(useEditorStore.getState().model.columns[id!]?.tableId).toBe('t2')
-    expect(document.querySelector(`#col-${id}-logical`)).not.toBeNull()
+    expect(document.querySelector(`[data-testid="col-${id}-logical"]`)).not.toBeNull()
   })
 
   it('행 표시 칸 — PK 는 기본 키, 관계의 자식 쪽은 외래 키 아이콘이다', () => {
@@ -1028,7 +1048,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     renderPanel()
 
     expect(within(rowOf('MBR_NO')).getByLabelText('기본 키')).toHaveClass('text-key-strong')
-    expect(within(rowOf('GRD_CD')).getByLabelText('외래 키')).toHaveClass('text-primary-ink')
+    expect(within(rowOf('GRD_CD')).getByLabelText('외래 키')).toHaveClass('text-ui-accent-text')
     expect(within(rowOf('MBR_NM')).queryByLabelText(/기본 키|외래 키/)).toBeNull()
   })
 
@@ -1086,9 +1106,6 @@ describe('EditPanel — 컬럼 압축 행', () => {
       .getAllByRole('button', { name: /더보기$/ })
       .map((b) => b.getAttribute('aria-label'))
     expect(names).toEqual(['MBR_NO 더보기', 'MBR_NM 더보기', 'GRD_CD 더보기'])
-    // 화면에는 아이콘뿐이라 툴팁이 매뉴얼이 인용하는 「더보기」 다.
-    for (const b of screen.getAllByRole('button', { name: /더보기$/ }))
-      expect(b).toHaveAttribute('title', '더보기')
     cleanup()
     useEditorStore.getState().setViewMode('logical')
     renderPanel()
@@ -1103,7 +1120,6 @@ describe('EditPanel — 컬럼 압축 행', () => {
 
     await userEvent.click(within(rowOf('MBR_NM')).getByRole('button', { name: /더보기$/ }))
     const del = screen.getByRole('menuitem', { name: '컬럼 삭제' })
-    expect(del).toHaveAttribute('data-variant', 'destructive')
     await userEvent.click(del)
     await waitFor(() => expect(useEditorStore.getState().model.columns['c3']).toBeUndefined())
     expect(useEditorStore.getState().model.columns['c2']).toBeDefined()
@@ -1130,8 +1146,6 @@ describe('EditPanel — 컬럼 압축 행', () => {
     const nn = screen.getByRole('button', { name: 'NN' })
     expect(pk).toHaveAttribute('aria-pressed', 'false')
     expect(nn).toHaveAttribute('aria-pressed', 'true')
-    expect(nn).toHaveClass('bg-primary', 'text-primary-foreground')
-    expect(pk).not.toHaveClass('bg-primary')
 
     await userEvent.click(pk)
     await waitFor(() => expect(useEditorStore.getState().model.columns['c3']!.isPk).toBe(true))

@@ -1,3 +1,4 @@
+import { Divider } from '@develma/ui'
 import { Toolbar } from './toolbar.js'
 import { GroupViewSelect } from './group-view-select.js'
 import { ViewModeToggle } from './view-mode-toggle.js'
@@ -12,9 +13,9 @@ import { ZoomControls } from './zoom-controls.js'
  */
 export function BottomBar({ projectId }: { projectId: string }) {
   return (
-    <div className="flex h-10 shrink-0 items-center gap-2 border-t bg-card px-4">
+    <div className="flex h-10 shrink-0 items-center gap-2 border-t border-ui-border bg-ui-card px-4">
       <Toolbar projectId={projectId} />
-      <div className="mx-1 h-5 w-px bg-border" />
+      <Divider orientation="vertical" className="mx-1 h-5" />
       <GroupViewSelect />
       <ViewModeToggle />
       <div className="ml-auto">

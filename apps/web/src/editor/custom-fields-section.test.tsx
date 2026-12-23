@@ -25,9 +25,9 @@ describe('CustomFieldsSection', () => {
   it('정의가 없으면 아무것도 렌더하지 않는다', () => {
     const { container } = render(
       <CustomFieldsSection
+        owner="t1"
         fields={[]}
         values={{}}
-        idPrefix="x"
         warnings={[]}
         canEdit={true}
         onChange={() => {}}
@@ -40,9 +40,9 @@ describe('CustomFieldsSection', () => {
     const onChange = vi.fn()
     render(
       <CustomFieldsSection
+        owner="t1"
         fields={[field('f1', { name: '비고' })]}
         values={{}}
-        idPrefix="x"
         warnings={[]}
         canEdit={true}
         onChange={onChange}
@@ -57,9 +57,9 @@ describe('CustomFieldsSection', () => {
     const onChange = vi.fn()
     render(
       <CustomFieldsSection
+        owner="t1"
         fields={[field('f1', { name: '개인정보여부', type: 'boolean' })]}
         values={{}}
-        idPrefix="x"
         warnings={[]}
         canEdit={true}
         onChange={onChange}
@@ -73,9 +73,9 @@ describe('CustomFieldsSection', () => {
     const onChange = vi.fn()
     render(
       <CustomFieldsSection
+        owner="t1"
         fields={[field('f1', { name: '암호화방식', type: 'select', options: ['없음', 'AES256'] })]}
         values={{}}
-        idPrefix="x"
         warnings={[]}
         canEdit={true}
         onChange={onChange}
@@ -88,9 +88,9 @@ describe('CustomFieldsSection', () => {
   it('미입력이면 정의 기본값을 표시한다', () => {
     render(
       <CustomFieldsSection
+        owner="t1"
         fields={[field('f1', { name: '비고', defaultValue: '해당없음' })]}
         values={{}}
-        idPrefix="x"
         warnings={[]}
         canEdit={true}
         onChange={() => {}}
@@ -102,9 +102,9 @@ describe('CustomFieldsSection', () => {
   it('선택지에 없는 기존 값도 비활성 옵션으로 남겨 값이 사라지지 않게 한다', () => {
     render(
       <CustomFieldsSection
+        owner="t1"
         fields={[field('f1', { name: '암호화방식', type: 'select', options: ['없음', 'AES256'] })]}
         values={{ f1: 'SHA256' }}
-        idPrefix="x"
         warnings={[]}
         canEdit={true}
         onChange={() => {}}
@@ -117,9 +117,9 @@ describe('CustomFieldsSection', () => {
   it('필수 미입력 경고가 있으면 항목 옆에 표시한다', () => {
     render(
       <CustomFieldsSection
+        owner="t1"
         fields={[field('f1', { name: '개인정보여부', required: true })]}
         values={{}}
-        idPrefix="x"
         warnings={[
           {
             kind: 'custom-required',
@@ -139,13 +139,13 @@ describe('CustomFieldsSection', () => {
     const onChange = vi.fn()
     render(
       <CustomFieldsSection
+        owner="t1"
         fields={[
           field('f1', { name: '비고' }),
           field('f2', { name: '개인정보여부', type: 'boolean' }),
           field('f3', { name: '암호화방식', type: 'select', options: ['없음', 'AES256'] }),
         ]}
         values={{ f1: '메모', f2: 'true', f3: 'AES256' }}
-        idPrefix="x"
         warnings={[]}
         canEdit={false}
         onChange={onChange}

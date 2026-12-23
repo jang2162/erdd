@@ -21,7 +21,7 @@ export function GroupNode({ data }: NodeProps) {
           e.stopPropagation()
           selectGroup(group.id)
         }}
-        className="absolute left-0 -top-6 rounded px-1.5 py-0.5 text-xs font-semibold text-white"
+        className="absolute left-0 -top-6 rounded px-1.5 py-0.5 text-xs font-semibold text-ui-on-accent"
         style={{ background: group.color }}
       >
         {group.name}

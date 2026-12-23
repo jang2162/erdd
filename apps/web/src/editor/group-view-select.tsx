@@ -1,3 +1,4 @@
+import { NativeSelect } from '@develma/ui'
 import { useEditorStore } from './store.js'
 
 /** 헤더의 뷰 전환: 전체 뷰 ↔ 각 그룹 뷰. 그룹이 없으면 렌더 안 함. */
@@ -11,9 +12,8 @@ export function GroupViewSelect() {
   if (list.length === 0) return null
 
   return (
-    <select
+    <NativeSelect
       aria-label="뷰 전환"
-      className="h-8 rounded-md border bg-background px-2 text-sm"
       value={activeGroupView && groups[activeGroupView] ? activeGroupView : ''}
       onChange={(e) => {
         const v = e.target.value
@@ -27,6 +27,6 @@ export function GroupViewSelect() {
           {g.name} 뷰
         </option>
       ))}
-    </select>
+    </NativeSelect>
   )
 }

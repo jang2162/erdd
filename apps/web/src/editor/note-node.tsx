@@ -12,16 +12,16 @@ export function NoteNode({ data }: NodeProps) {
       className="min-h-16 min-w-40 max-w-64 rounded-md border p-2 text-xs shadow-sm"
       style={{
         background: note.color,
-        borderColor: selected ? 'var(--color-primary-ink)' : 'var(--color-border)',
+        borderColor: selected ? 'var(--ui-accent-text)' : 'var(--ui-border)',
         outline: selected
-          ? '2px solid var(--color-primary-ink)'
+          ? '2px solid var(--ui-accent-text)'
           : peerColorHex
             ? `2px solid ${peerColorHex}`
             : undefined,
         outlineOffset: selected ? undefined : '2px',
       }}
     >
-      <p className="whitespace-pre-wrap break-words text-foreground/90">{note.content}</p>
+      <p className="whitespace-pre-wrap break-words text-ui-fg/90">{note.content}</p>
     </div>
   )
 }
