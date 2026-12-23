@@ -349,6 +349,20 @@ describe('ResourcePanel', () => {
     expect(screen.queryByText(/최신 상태/)).toBeNull()
   })
 
+  it('항목을 불러오는 동안 0건으로 보이지 않는다', async () => {
+    renderPanel(
+      {
+        'resource.library.listForProject': () => ({ data: LIBS }),
+        'resource.items.list': () => new Promise(() => {}),
+      },
+      createEmptyModel(),
+    )
+    await openLibrary()
+    expect(await screen.findByText('불러오는 중…')).toBeInTheDocument()
+    expect(screen.queryByText(/신규 추가/)).toBeNull()
+    expect(screen.queryByText(/처리 대상/)).toBeNull()
+  })
+
   it('편집 권한이 없으면 공용 리소스를 열람만 할 수 있다', async () => {
     renderPanel(
       {

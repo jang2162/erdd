@@ -158,22 +158,25 @@ function ReviewDialog({
           {entries.length === 0 && !detail.isPending && !detail.isError && (
             <p className="text-sm text-muted-foreground">처리할 항목이 없습니다.</p>
           )}
-          <PromoteEntryList
-            audience="approve"
-            entries={entries}
-            selected={selected}
-            onToggle={(entityId, on) =>
-              setSelected((prev) => {
-                const next = new Set(prev)
-                if (on) next.add(entityId)
-                else next.delete(entityId)
-                return next
-              })
-            }
-            onSetAll={(status: PromoteStatus, on) =>
-              setSelected((prev) => setAllForStatus(prev, entries, status, on))
-            }
-          />
+          {/* 계획을 받기 전에는 구역의 「(0)」 도 보이지 않는다 — 결과처럼 읽힌다. */}
+          {detail.data && (
+            <PromoteEntryList
+              audience="approve"
+              entries={entries}
+              selected={selected}
+              onToggle={(entityId, on) =>
+                setSelected((prev) => {
+                  const next = new Set(prev)
+                  if (on) next.add(entityId)
+                  else next.delete(entityId)
+                  return next
+                })
+              }
+              onSetAll={(status: PromoteStatus, on) =>
+                setSelected((prev) => setAllForStatus(prev, entries, status, on))
+              }
+            />
+          )}
         </div>
         <div className="grid gap-2 border-t pt-2">
           <Input

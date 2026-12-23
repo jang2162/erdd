@@ -15,6 +15,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 - In the editor, a table or column name no longer comes back after you undo it, reload the files, or someone else
   changes it. The name field kept the old text and saved it again when you moved through the field.
 - Text you are typing in the edit panel stays when someone else changes the same item.
+- Shared resources and promotion requests no longer show zero items while the list is still loading or when it
+  could not be loaded.
 
 ## [0.8.1] - 2026-12-21
 

@@ -509,6 +509,8 @@ describe('PromotionRequestsSection', () => {
     expect(await screen.findByText(/계획을 계산하는 중입니다/)).toBeTruthy()
     // 로딩 중에 "처리할 항목이 없습니다"로 오인하게 두지 않는다.
     expect(screen.queryByText(/처리할 항목이 없습니다/)).toBeNull()
+    // 구역의 「(0)」도 결과처럼 읽힌다.
+    expect(screen.queryByText(/신규 추가/)).toBeNull()
     expect(screen.getByRole('button', { name: '반려' })).toHaveProperty('disabled', true)
   })
 
@@ -520,6 +522,8 @@ describe('PromotionRequestsSection', () => {
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', '승인 권한이 없습니다')
     expect(screen.queryByText(/처리할 항목이 없습니다/)).toBeNull()
+    // 구역의 「(0)」도 결과처럼 읽힌다.
+    expect(screen.queryByText(/신규 추가/)).toBeNull()
     expect(screen.getByRole('button', { name: '반려' })).toHaveProperty('disabled', true)
   })
 })

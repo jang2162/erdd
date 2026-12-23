@@ -245,6 +245,8 @@ export function ResourceResyncTab({
       </p>
     )
   }
+  // 아직 모르는 것을 「0건」 으로 보이지 않는다.
+  if (items.isPending) return <p className="text-muted-foreground">불러오는 중…</p>
 
   return (
     <>

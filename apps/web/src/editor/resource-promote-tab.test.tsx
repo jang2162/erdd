@@ -134,6 +134,20 @@ describe('ResourcePromoteTab', () => {
     expect(screen.getByRole('button', { name: /조직 표준/ })).toBeDefined()
   })
 
+  it('항목을 불러오는 동안 0건으로 보이지 않는다', async () => {
+    renderPanel(
+      {
+        'resource.library.listForProject': () => ({ data: LIBS }),
+        'resource.items.list': () => new Promise(() => {}),
+      },
+      { ...createEmptyModel(), words: { w1: word('w1', '회원', 'MBR') } },
+    )
+    await openPromoteTab()
+    expect(await screen.findByText('불러오는 중…')).toBeInTheDocument()
+    expect(screen.queryByText(/신규 추가/)).toBeNull()
+    expect(screen.queryByText(/올릴 항목/)).toBeNull()
+  })
+
   it('라이브러리를 바꾸면 구역의 검색어와 쪽이 처음으로 돌아간다', async () => {
     const words = Object.fromEntries(
       Array.from({ length: 60 }, (_, i) => {
