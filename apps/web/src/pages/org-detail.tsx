@@ -34,6 +34,7 @@ import { PageHeading } from '@/components/page-heading'
 import { PromotionRequestsSection } from '@/components/promotion-requests-section'
 import { ResourceLibraryManager } from '@/components/resource-library-manager'
 import { Section, useSectionHeading } from '@/components/section'
+import { TableSelect } from '@/components/table-select'
 
 function CreateProjectDialog({ orgId }: { orgId: string }) {
   const trpc = useTRPC()
@@ -175,7 +176,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
               <Cell className="font-mono">{m.email}</Cell>
               <Cell>
                 {canManage ? (
-                  <NativeSelect
+                  <TableSelect
                     size="sm"
                     className="w-28"
                     aria-label={`${m.name} 역할`}
@@ -191,7 +192,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
                     <option value="owner">Owner</option>
                     <option value="admin">Admin</option>
                     <option value="member">Member</option>
-                  </NativeSelect>
+                  </TableSelect>
                 ) : (
                   <Badge>{m.role}</Badge>
                 )}
