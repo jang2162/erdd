@@ -9,8 +9,16 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Changed
+
+- The editor in `erdd serve` uses a new set of interface components. Text, spacing, and buttons in the editor are more
+  compact, and icon buttons show a tooltip.
+- Deleting a word, term, domain, or custom field shows a message with **되돌리기** (Undo). Deleting a custom field no
+  longer asks first.
+
 ### Fixed
 
+- After you delete something in the panel on the right, pressing `Backspace` no longer deletes the selected table.
 - In `erdd serve`, a screen that asks for many things at once no longer gets a 404 response.
 - In the editor, a table or column name no longer comes back after you undo it, reload the files, or someone else
   changes it. The name field kept the old text and saved it again when you moved through the field.
