@@ -3,9 +3,9 @@ import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { createTRPCClient } from '@trpc/client'
 import { Toaster } from '@/components/ui/sonner'
-import { TRPCProvider } from '@/lib/trpc'
+import { TRPCProvider, trpcLink } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { router } from '@/routes'
 
@@ -16,9 +16,7 @@ function Root() {
         defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
       }),
   )
-  const [trpcClient] = useState(() =>
-    createTRPCClient<AppRouter>({ links: [httpBatchLink({ url: '/trpc' })] }),
-  )
+  const [trpcClient] = useState(() => createTRPCClient<AppRouter>({ links: [trpcLink()] }))
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>

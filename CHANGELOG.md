@@ -9,6 +9,10 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Fixed
+
+- In `erdd serve`, a screen that asks for many things at once no longer gets a 404 response.
+
 ## [0.8.1] - 2026-12-21
 
 ### Changed

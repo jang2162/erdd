@@ -33,7 +33,13 @@ export function buildServer({
 }: { databaseUrl?: string; port?: number } = {}): FastifyInstance {
   // 기본 본문 한도 1 MiB로는 op 5000건(MAX_OPS_PER_MUTATION) 배치가 들어오지 못한다.
   // op 하나가 넉넉히 3 KB라고 봐도 16 MiB면 한도까지 꽉 채운 사전 일괄 등록이 통과한다.
-  const app = Fastify({ logger: false, bodyLimit: 16 * 1024 * 1024 })
+  // tRPC 는 묶은 조회의 이름을 `/trpc/` 뒤에 쉼표로 잇는다. 기본 한도(100자)로는 여섯 개쯤에서 404 가 난다.
+  // 5000 은 tRPC 의 Fastify 어댑터 문서가 권하는 값이다. 웹의 묶음 상한(apps/web/src/lib/trpc.ts)보다 커야 한다.
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 16 * 1024 * 1024,
+    routerOptions: { maxParamLength: 5000 },
+  })
 
   let db: Db | null = null
   let pool: pg.Pool | null = null

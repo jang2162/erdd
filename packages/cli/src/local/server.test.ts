@@ -135,6 +135,16 @@ const createMbr = () => ({
 })
 
 describe('startLocalServer', () => {
+  // 웹은 같은 순간의 조회를 한 주소로 묶는다. Fastify 의 기본 한도(100자)로는 묶음이 길어지면 404 가 난다.
+  it('프로시저 이름이 100자를 넘게 묶여도 404 가 아니다', async () => {
+    const server = await start(await project())
+    const names = Array.from({ length: 20 }, () => 'auth.me').join(',')
+    expect(names.length).toBeGreaterThan(100)
+    const res = await fetch(`${server.url}/trpc/${names}?batch=1`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toHaveLength(20)
+  })
+
   it('tRPC 로 모델을 읽을 수 있다', async () => {
     const s = await start(await project())
     const url = `${s.url}/trpc/model.get?input=${encodeURIComponent(JSON.stringify({ projectId: LOCAL_PROJECT_ID }))}`

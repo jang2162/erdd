@@ -95,7 +95,12 @@ export async function startLocalServer(opts: {
     )
   }
 
-  const app = Fastify({ logger: false, bodyLimit: 16 * 1024 * 1024 })
+  // maxParamLength 의 근거는 apps/server 의 `buildServer` 와 같다 — 같은 웹이 붙는다.
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 16 * 1024 * 1024,
+    routerOptions: { maxParamLength: 5000 },
+  })
   const router = createLocalRouter()
 
   // ── Host 검사: DNS 리바인딩 차단 ──
