@@ -154,6 +154,8 @@ Delete 가 **모달 뒤 테이블을 지웠다.**
 선택(=펼침)해야 하므로, 패널을 누른 뒤 친 `Backspace` 가 선택 컬럼을 `deleteColumnCascade` 로 지운다.
 판정은 DOM 위치 하나다 — `edit-panel.tsx` 가 어떤 패널을 그리든 `data-editor-panel` 안에 두고, keydown 의
 `e.target.closest` 로 본다. 컴포넌트별 예외 목록을 만들지 마라(새 버튼을 더할 때마다 빠진다).
+누른 단추가 그 동작으로 사라지면(인덱스 컬럼 제거, 메뉴의 컬럼 삭제) 포커스가 body 로 떨어지므로, 대상이
+body 일 때는 **마지막으로 누르거나 포커스가 간 곳**이 패널인지를 본다(`useLastTouchedPanel`).
 막을 때는 `preventDefault` 도 한다 — WebKit 은 입력란 밖의 `Backspace` 를 「뒤로 가기」로 처리하는 설정이
 있어, 막지 않으면 패널을 누른 뒤의 `Backspace` 가 에디터를 떠난다.
 

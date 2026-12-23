@@ -18,6 +18,8 @@ export function useDeleteWithUndo(projectId: string) {
       producer: (model: ProjectModel) => ProjectModel,
       { summary, title, description }: { summary: string; title: string; description?: string },
     ) => {
+      // 지운 줄과 함께 누른 단추가 사라지면 포커스가 창 밖(body)으로 떨어져 Esc 로 창을 못 닫는다. 먼저 창으로 옮긴다.
+      document.activeElement?.closest<HTMLElement>('[role="dialog"]')?.focus()
       if ((await mutate(producer, { summary })) !== 'applied') return
       const lastEdit = () => useEditorStore.getState().undoStack.at(-1)
       const deletion = lastEdit()

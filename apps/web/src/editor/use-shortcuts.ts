@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { deleteColumnCascade, deleteRelationship, type ProjectModel } from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'
@@ -70,12 +70,36 @@ function isInEditPanel(target: EventTarget | null): boolean {
 }
 
 /**
+ * 마지막으로 누르거나 포커스가 간 곳이 편집 패널인가. 누른 단추가 그 동작으로 사라지면(인덱스 컬럼 제거, 컬럼
+ * 삭제) 포커스가 body 로 떨어져 `isInEditPanel` 만으로는 안 걸리고, 이어 친 Backspace 가 선택 테이블을 지운다.
+ *
+ * 패널에서 연 메뉴는 문서 끝에 그려지므로 세지 않고 넘긴다 — 그 앞의 판정이 이어진다.
+ */
+function useLastTouchedPanel() {
+  const touched = useRef(false)
+  useEffect(() => {
+    const onTouch = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('[role="menu"]')) return
+      touched.current = isInEditPanel(e.target)
+    }
+    document.addEventListener('pointerdown', onTouch, true)
+    document.addEventListener('focusin', onTouch, true)
+    return () => {
+      document.removeEventListener('pointerdown', onTouch, true)
+      document.removeEventListener('focusin', onTouch, true)
+    }
+  }, [])
+  return touched
+}
+
+/**
  * 캔버스 단축키. document에 걸되 입력 중에는 아무것도 하지 않는다.
  * 붙여넣기는 paste 이벤트로 받는다 — navigator.clipboard.readText()는 권한 프롬프트를 띄우는
  * 브라우저가 있어 Cmd+V 경로에 쓸 수 없다.
  */
 export function useEditorShortcuts({ projectId }: { projectId: string }) {
   const mutate = useModelMutation(projectId)
+  const lastTouchedPanel = useLastTouchedPanel()
   /*
    * Delete 키가 **테이블 2개 이상**을 겨눌 때 띄울 확인 대상. 빈 배열이면 다이얼로그가 없다.
    *
@@ -160,7 +184,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
       }
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (isInEditPanel(e.target)) {
+        if (isInEditPanel(e.target) || (e.target === document.body && lastTouchedPanel.current)) {
           // 지우지 않을 뿐 아니라 기본 동작도 막는다 — WebKit 은 입력란 밖의 Backspace 를 「뒤로 가기」로
           // 처리하는 설정이 있어, 막지 않으면 패널을 누른 뒤의 Backspace 가 에디터를 떠난다.
           e.preventDefault()

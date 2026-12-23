@@ -121,6 +121,35 @@ describe('단축키 가드 — 편집 패널 포커스', () => {
     expect(useEditorStore.getState().model.columns['c3']).toBeDefined()
   })
 
+  it('누른 단추가 사라져 포커스가 body 로 떨어져도 이어 친 Backspace 는 테이블을 지우지 않는다', async () => {
+    load()
+    useEditorStore.getState().select('t2')
+    renderEditor()
+
+    await userEvent.click(screen.getByRole('button', { name: '인덱스 컬럼 제거' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '인덱스 컬럼 제거' })).toBeNull(),
+    )
+    expect(document.activeElement).toBe(document.body)
+    await userEvent.keyboard('{Backspace}')
+    await settle()
+    expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
+  })
+
+  it('패널 메뉴로 컬럼을 지운 뒤에도 같다', async () => {
+    load()
+    useEditorStore.getState().select('t2')
+    renderEditor()
+
+    await userEvent.click(screen.getByRole('button', { name: 'MBR_NM 더보기' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: '컬럼 삭제' }))
+    await waitFor(() => expect(useEditorStore.getState().model.columns['c3']).toBeUndefined())
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await userEvent.keyboard('{Backspace}')
+    await settle()
+    expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
+  })
+
   it('패널 안의 Delete/Backspace 는 기본 동작도 막는다 — WebKit 의 Backspace 뒤로 가기', () => {
     load()
     useEditorStore.getState().selectColumn('t2', 'c3', 'replace')
