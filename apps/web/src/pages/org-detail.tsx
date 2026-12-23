@@ -234,6 +234,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
 function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: boolean }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const heading = useSectionHeading()
   const [email, setEmail] = useState('')
   const [orgRole, setOrgRole] = useState<'admin' | 'member'>('member')
   // 발급 결과는 관리자가 닫을 때까지 남긴다 — 평문 토큰은 생성 응답에서만 나오므로 마음대로
@@ -267,7 +268,6 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
         setIssued(null)
         await invalidate()
       },
-      onError: (err) => toast.error(err.message),
     }),
   )
 
@@ -276,6 +276,7 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
   return (
     <Section
       title="초대"
+      headingRef={heading}
       description="아직 계정이 없는 사람을 부릅니다. 이미 가입한 사람은 위 멤버 추가를 쓰세요."
     >
       <form
@@ -324,8 +325,8 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
         isPending={list.isPending}
         isError={list.isError}
         renderRole={(inv) => <Badge>{inv.orgRole}</Badge>}
-        revoking={revoke.isPending}
-        onRevoke={(inv) => revoke.mutate({ orgId, id: inv.id })}
+        headingRef={heading}
+        onRevoke={(inv) => revoke.mutateAsync({ orgId, id: inv.id })}
       />
     </Section>
   )

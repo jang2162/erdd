@@ -24,7 +24,7 @@ import { Loading, LoadError } from '@/components/load-state'
 import { OneTimeLink } from '@/components/one-time-link'
 import { PageHeading } from '@/components/page-heading'
 import { ResourceLibraryManager } from '@/components/resource-library-manager'
-import { Section } from '@/components/section'
+import { Section, useSectionHeading } from '@/components/section'
 
 /**
  * 계정을 만들지 않고 **초대 링크만** 만든다. 비밀번호 입력란이 없는 것이 이 화면의 성질이다
@@ -194,6 +194,7 @@ function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
 function InvitationsSection() {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const heading = useSectionHeading()
   const listOptions = trpc.admin.invitations.list.queryOptions()
   const list = useQuery(listOptions)
   const revoke = useMutation(
@@ -202,12 +203,11 @@ function InvitationsSection() {
         toast.success('초대를 취소했습니다')
         await queryClient.invalidateQueries({ queryKey: listOptions.queryKey })
       },
-      onError: (err) => toast.error(err.message),
     }),
   )
 
   return (
-    <Section title="초대">
+    <Section title="초대" headingRef={heading}>
       {list.isError && (
         <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
       )}
@@ -216,8 +216,8 @@ function InvitationsSection() {
         isPending={list.isPending}
         isError={list.isError}
         renderRole={(inv) => (inv.userRole === 'admin' ? '관리자' : '일반')}
-        revoking={revoke.isPending}
-        onRevoke={(inv) => revoke.mutate({ id: inv.id })}
+        headingRef={heading}
+        onRevoke={(inv) => revoke.mutateAsync({ id: inv.id })}
       />
     </Section>
   )

@@ -842,7 +842,7 @@ The account table shows email, name, role (**관리자** Admin / **일반** Regu
 
 ### Invite list and revocation
 
-The **초대** (Invites) section at the bottom of `/admin` shows **only invites created by admins** (organization invites are separate, on the organization screens). The table shows email, role, status, expiry, and actions, and the status is **대기 중** (Pending), **사용됨** (Used), or **만료됨** (Expired). Revoking is **취소** (Cancel). Clicking it shows **초대를 취소했습니다** ("Invite cancelled"), and the link dies immediately. Rows shown as **만료됨** still have the cancel button. Expiry is judged by your browser's clock, and if the clock runs ahead, an invite that is still alive can look expired. Only invites that were already used have no button. With no invites sent, **보낸 초대가 없습니다.** ("No invites sent.") appears.
+The **초대** (Invites) section at the bottom of `/admin` shows **only invites created by admins** (organization invites are separate, on the organization screens). The table shows email, role, status, expiry, and actions, and the status is **대기 중** (Pending), **사용됨** (Used), or **만료됨** (Expired). Revoking is **취소** (Cancel). It asks for confirmation in the window **〈이메일〉님의 초대를 취소할까요?** ("Cancel the invite for 〈email〉?"). Click **초대 취소** (Cancel invite) to go ahead: **초대를 취소했습니다** ("Invite cancelled") appears, and the link dies immediately and cannot be used again. **그대로 두기** (Keep it) or `Esc` leaves the invite as it is. Rows shown as **만료됨** still have the cancel button. Expiry is judged by your browser's clock, and if the clock runs ahead, an invite that is still alive can look expired. Only invites that were already used have no button. With no invites sent, **보낸 초대가 없습니다.** ("No invites sent.") appears.
 
 ### Organization invites (Org Owner/Admin)
 

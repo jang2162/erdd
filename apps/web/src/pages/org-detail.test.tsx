@@ -72,6 +72,13 @@ function renderOrg(
   )
 }
 
+/** 행의 「취소」 → 확인 창의 「초대 취소」. */
+async function cancelInvite(row: HTMLElement) {
+  await userEvent.click(within(row).getByRole('button', { name: '취소' }))
+  await userEvent.click(await screen.findByRole('button', { name: '초대 취소' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+}
+
 beforeEach(() => {
   vi.mocked(toast.success).mockClear()
   vi.mocked(toast.error).mockClear()
@@ -134,7 +141,7 @@ describe('OrgDetailPage 초대 섹션', () => {
     expect(await screen.findByText(/\/invite\/erdd_inv_org/)).toBeDefined()
 
     const pending = screen.getByText('pending@test.dev').closest('tr')!
-    await userEvent.click(within(pending).getByRole('button', { name: '취소' }))
+    await cancelInvite(pending)
     await waitFor(() => expect(revoke).toHaveBeenCalled())
     await waitFor(() => expect(screen.queryByText(/\/invite\/erdd_inv_org/)).toBeNull())
   })
@@ -163,13 +170,54 @@ describe('OrgDetailPage 초대 섹션', () => {
     // 보낸 usedAt이라 클라이언트 시계와 무관하다.
     expect(within(used).queryByRole('button', { name: '취소' })).toBeNull()
 
-    await userEvent.click(within(expired).getByRole('button', { name: '취소' }))
+    await cancelInvite(expired)
     await waitFor(() => expect(revoke).toHaveBeenCalled())
     expect(revoke.mock.calls[0]![0]).toEqual({ orgId: ORG_ID, id: 'inv3' })
 
-    await userEvent.click(within(pending).getByRole('button', { name: '취소' }))
+    await cancelInvite(pending)
     await waitFor(() => expect(revoke).toHaveBeenCalledTimes(2))
     expect(revoke.mock.calls[1]![0]).toEqual({ orgId: ORG_ID, id: 'inv1' })
+  })
+
+  /** 취소한 링크는 되살릴 수 없다 — 잘못 누른 한 번으로 죽으면 안 된다. */
+  it('초대 취소는 누구의 초대인지 묻고, 물러나면 그대로 둔다', async () => {
+    const revoke = vi.fn((_input: unknown) => ({ data: { ok: true } }))
+    renderOrg({
+      'invitation.listForOrg': () => ({ data: INVITATIONS }),
+      'invitation.revoke': revoke,
+    })
+    const row = (await screen.findByText('pending@test.dev')).closest('tr')!
+    const button = within(row).getByRole('button', { name: '취소' })
+
+    await userEvent.click(button)
+    const dialog = await screen.findByRole('alertdialog', { name: /pending@test\.dev/ })
+    expect(within(dialog).getByText(/링크.*다시 쓸 수 없습니다/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: '그대로 두기' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+
+    await userEvent.click(button)
+    await screen.findByRole('alertdialog')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+
+    expect(revoke).not.toHaveBeenCalled()
+    expect(screen.getByText('pending@test.dev')).toBeInTheDocument()
+
+    // 같은 단추로 끝까지 가면 나간다 — 위의 「안 나갔다」 가 고장 때문이 아니다.
+    await cancelInvite(row)
+    expect(revoke).toHaveBeenCalledTimes(1)
+  })
+
+  it('초대 취소가 실패하면 창에 까닭을 보이고 닫지 않는다', async () => {
+    renderOrg({
+      'invitation.listForOrg': () => ({ data: INVITATIONS }),
+      'invitation.revoke': () => ({ error: { code: -32600, message: '이미 사용된 초대입니다' } }),
+    })
+    const row = (await screen.findByText('pending@test.dev')).closest('tr')!
+    await userEvent.click(within(row).getByRole('button', { name: '취소' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '초대 취소' }))
+    expect(await within(dialog).findByText('이미 사용된 초대입니다')).toBeInTheDocument()
   })
 
   it('매니저가 아닌 멤버에게는 초대 섹션이 보이지도 조회되지도 않는다', async () => {

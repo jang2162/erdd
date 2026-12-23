@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import {
   Badge,
   Button,
@@ -9,6 +9,7 @@ import {
   Table,
   TableBody,
   TableHeader,
+  useConfirm,
 } from '@develma/ui'
 import {
   INVITATION_STATUS_LABEL,
@@ -30,16 +31,19 @@ export function InvitationTable<T extends InvitationRow>({
   isPending,
   isError,
   renderRole,
-  revoking,
+  headingRef,
   onRevoke,
 }: {
   rows: readonly T[]
   isPending: boolean
   isError: boolean
   renderRole: (row: T) => ReactNode
-  revoking: boolean
-  onRevoke: (row: T) => void
+  /** 취소한 줄이 사라지면 포커스가 갈 구역 제목. */
+  headingRef: RefObject<HTMLElement | null>
+  /** 서버가 거절하면 던진다 — 확인 창이 그 까닭을 보인다. */
+  onRevoke: (row: T) => Promise<unknown>
 }) {
+  const confirm = useConfirm()
   return (
     <Table aria-label="보낸 초대">
       <TableHeader>
@@ -83,8 +87,19 @@ export function InvitationTable<T extends InvitationRow>({
                     color="neutral"
                     size="sm"
                     label="취소"
-                    disabled={revoking}
-                    onClick={() => onRevoke(inv)}
+                    onClick={() =>
+                      void confirm({
+                        tone: 'danger',
+                        title: `${inv.email}님의 초대를 취소할까요?`,
+                        description:
+                          '이미 보낸 링크는 바로 막히고 다시 쓸 수 없습니다. 다시 부르려면 새 링크를 만들어 보내야 합니다.',
+                        confirmLabel: '초대 취소',
+                        // 「취소」 로 두면 초대를 취소한다는 뜻으로도 읽힌다.
+                        cancelLabel: '그대로 두기',
+                        fallbackFocusRef: headingRef,
+                        onConfirm: () => onRevoke(inv),
+                      })
+                    }
                   />
                 )}
               </Cell>
