@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { DIALECTS, type Dialect, type ResourceKind } from '@erdd/core'
+import { Checkbox, Field, NativeSelect, TextInput } from '@develma/ui'
+import { DIALECTS, RESOURCE_KIND_LABEL, type Dialect, type ResourceKind } from '@erdd/core'
 import { DIALECT_LABEL } from '@/lib/labels'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { FieldLabel } from '@/components/field-label'
+import { FormDialog } from '@/components/form-dialog'
 
 export type DomainOption = { id: string; name: string }
 
@@ -18,12 +17,9 @@ function nullable(value: string): string | null {
   const trimmed = value.trim()
   return trimmed === '' ? null : trimmed
 }
-function selectClass(): string {
-  return 'h-9 rounded-md border bg-background px-2 text-sm'
-}
 
 /**
- * 라이브러리 항목(단어·용어·도메인·커스텀 항목)의 추가/수정 폼.
+ * 라이브러리 항목(단어·용어·도메인·커스텀 항목)의 추가/수정 대화상자.
  * 제출 payload는 core RESOURCE_PAYLOAD_SCHEMAS[kind]를 통과하는 형태다(서버가 재검증).
  * 모든 입력은 컨트롤드 state로 즉시 캡처하고, 저장 시 그 state에서 뽑은 값만 넘긴다.
  */
@@ -31,12 +27,14 @@ export function ResourceItemForm({
   kind,
   payload,
   domainOptions,
+  isPending = false,
   onSubmit,
   onCancel,
 }: {
   kind: ResourceKind
   payload: Record<string, unknown> | null
   domainOptions: DomainOption[]
+  isPending?: boolean
   onSubmit: (payload: Record<string, unknown>) => void
   onCancel: () => void
 }) {
@@ -172,89 +170,78 @@ export function ResourceItemForm({
   const nameLabel = kind === 'domain' || kind === 'customField' ? '이름' : '논리명'
 
   return (
-    <div className="grid gap-3">
+    <FormDialog
+      title={`${RESOURCE_KIND_LABEL[kind]} ${payload === null ? '추가' : '수정'}`}
+      size="lg"
+      isOpen
+      onOpenChange={(open) => {
+        if (!open) onCancel()
+      }}
+      submitLabel="저장"
+      isPending={isPending}
+      isSubmitDisabled={saveDisabled}
+      onSubmit={onSave}
+    >
       {kind === 'word' && (
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor="ri-abbr" required>
-            물리 약어
-          </FieldLabel>
-          <Input
-            id="ri-abbr"
+        <Field label="물리 약어" isRequired>
+          <TextInput
             className="font-mono"
             value={abbreviation}
+            autoFocus
             onChange={(e) => setAbbreviation(e.target.value)}
           />
-        </div>
+        </Field>
       )}
 
       {kind === 'term' && (
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor="ri-physical" required>
-            물리명
-          </FieldLabel>
-          <Input
-            id="ri-physical"
+        <Field label="물리명" isRequired>
+          <TextInput
             className="font-mono"
             value={physicalName}
+            autoFocus
             onChange={(e) => setPhysicalName(e.target.value)}
           />
-        </div>
+        </Field>
       )}
 
-      <div className="grid gap-1.5">
-        <FieldLabel htmlFor="ri-name" required>
-          {nameLabel}
-        </FieldLabel>
-        <Input id="ri-name" value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
+      <Field label={nameLabel} isRequired>
+        <TextInput
+          autoFocus={kind === 'domain' || kind === 'customField'}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
 
       {kind === 'term' && (
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor="ri-domain">기본 도메인</FieldLabel>
-          <select
-            id="ri-domain"
-            className={selectClass()}
-            value={domainId}
-            onChange={(e) => setDomainId(e.target.value)}
-          >
+        <Field label="기본 도메인">
+          <NativeSelect value={domainId} onChange={(e) => setDomainId(e.target.value)}>
             <option value="">선택 안 함</option>
             {domainOptions.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
             ))}
-          </select>
-        </div>
+          </NativeSelect>
+        </Field>
       )}
 
       {kind === 'domain' && (
         <>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="ri-category">분류</FieldLabel>
-            <Input
-              id="ri-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="ri-logical-type" required>
-              논리 타입
-            </FieldLabel>
-            <Input
-              id="ri-logical-type"
+          <Field label="분류">
+            <TextInput value={category} onChange={(e) => setCategory(e.target.value)} />
+          </Field>
+          <Field label="논리 타입" isRequired>
+            <TextInput
               className="font-mono"
               value={logicalType}
               placeholder="예: VARCHAR(100)"
               onChange={(e) => setLogicalType(e.target.value)}
             />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+          </Field>
+          <div className="grid gap-2 sm:grid-cols-2">
             {DIALECTS.map((d) => (
-              <div key={d} className="grid gap-1.5">
-                <FieldLabel htmlFor={`ri-dialect-${d}`}>{DIALECT_LABEL[d]} 물리 타입</FieldLabel>
-                <Input
-                  id={`ri-dialect-${d}`}
+              <Field key={d} label={`${DIALECT_LABEL[d]} 물리 타입`}>
+                <TextInput
                   className="font-mono"
                   value={dialectTypes[d]}
                   onChange={(e) => {
@@ -262,30 +249,23 @@ export function ResourceItemForm({
                     setDialectTypes((prev) => ({ ...prev, [d]: value }))
                   }}
                 />
-              </div>
+              </Field>
             ))}
           </div>
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="ri-allowed">허용값 (쉼표로 구분)</FieldLabel>
-            <Input
-              id="ri-allowed"
+          <Field label="허용값 (쉼표로 구분)">
+            <TextInput
               value={allowedValuesText}
               onChange={(e) => setAllowedValuesText(e.target.value)}
             />
-          </div>
+          </Field>
         </>
       )}
 
       {kind === 'customField' && (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="ri-target" required>
-                적용 대상
-              </FieldLabel>
-              <select
-                id="ri-target"
-                className={selectClass()}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Field label="적용 대상" isRequired>
+              <NativeSelect
                 value={target}
                 onChange={(e) => setTarget(e.target.value as 'table' | 'column')}
               >
@@ -294,15 +274,10 @@ export function ResourceItemForm({
                     {TARGET_LABEL[t]}
                   </option>
                 ))}
-              </select>
-            </div>
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="ri-type" required>
-                타입
-              </FieldLabel>
-              <select
-                id="ri-type"
-                className={selectClass()}
+              </NativeSelect>
+            </Field>
+            <Field label="타입" isRequired>
+              <NativeSelect
                 value={type}
                 onChange={(e) => setType(e.target.value as 'text' | 'boolean' | 'select')}
               >
@@ -311,75 +286,48 @@ export function ResourceItemForm({
                     {TYPE_LABEL[t]}
                   </option>
                 ))}
-              </select>
-            </div>
+              </NativeSelect>
+            </Field>
           </div>
           {type === 'select' && (
-            <div className="grid gap-1.5">
-              <FieldLabel htmlFor="ri-options" required>
-                선택지 (쉼표로 구분)
-              </FieldLabel>
-              <Input
-                id="ri-options"
-                value={optionsText}
-                onChange={(e) => setOptionsText(e.target.value)}
-              />
-              {selectOptionsEmpty && (
-                <p className="text-xs text-destructive">
-                  선택형은 선택지를 하나 이상 입력해야 합니다
-                </p>
-              )}
-            </div>
+            <Field
+              label="선택지 (쉼표로 구분)"
+              isRequired
+              isInvalid={selectOptionsEmpty}
+              errorMessage="선택형은 선택지를 하나 이상 입력해야 합니다"
+            >
+              <TextInput value={optionsText} onChange={(e) => setOptionsText(e.target.value)} />
+            </Field>
           )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              aria-label="필수"
-              checked={required && !requiredLocked}
-              disabled={requiredLocked}
-              onChange={(e) => setRequired(e.target.checked)}
-            />
+          <Checkbox
+            isSelected={required && !requiredLocked}
+            isDisabled={requiredLocked}
+            onChange={setRequired}
+          >
             필수 (미입력 시 경고)
-          </label>
+          </Checkbox>
         </>
       )}
 
       {kind !== 'word' && kind !== 'term' && (
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor="ri-default">기본값</FieldLabel>
-          <Input
-            id="ri-default"
-            value={defaultValue}
-            onChange={(e) => setDefaultValue(e.target.value)}
-          />
-          {selectDefaultInvalid && (
-            <p className="text-xs text-destructive">기본값은 선택지 중 하나여야 합니다</p>
-          )}
-          {booleanDefaultInvalid && (
-            <p className="text-xs text-destructive">불리언 기본값은 true 또는 false여야 합니다</p>
-          )}
-        </div>
+        <Field
+          label="기본값"
+          isInvalid={selectDefaultInvalid || booleanDefaultInvalid}
+          errorMessage={
+            selectDefaultInvalid
+              ? '기본값은 선택지 중 하나여야 합니다'
+              : '불리언 기본값은 true 또는 false여야 합니다'
+          }
+        >
+          <TextInput value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} />
+        </Field>
       )}
 
       {kind !== 'customField' && (
-        <div className="grid gap-1.5">
-          <FieldLabel htmlFor="ri-description">설명</FieldLabel>
-          <Input
-            id="ri-description"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-        </div>
+        <Field label="설명">
+          <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
       )}
-
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
-          취소
-        </Button>
-        <Button type="button" disabled={saveDisabled} onClick={onSave}>
-          저장
-        </Button>
-      </div>
-    </div>
+    </FormDialog>
   )
 }

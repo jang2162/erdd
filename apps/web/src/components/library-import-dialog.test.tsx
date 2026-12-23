@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -23,11 +24,13 @@ function renderDialog(handlers: Parameters<typeof mockTrpcFetch>[0], onDone = vi
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <LibraryImportDialog
-          target={{ kind: 'existing', libraryId: 'l1', name: '표준' }}
-          onClose={() => {}}
-          onDone={onDone}
-        />
+        <UIProvider>
+          <LibraryImportDialog
+            target={{ kind: 'existing', libraryId: 'l1', name: '표준' }}
+            onClose={() => {}}
+            onDone={onDone}
+          />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )

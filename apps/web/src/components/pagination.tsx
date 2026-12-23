@@ -1,8 +1,7 @@
 import type { RefObject } from 'react'
-import { Button } from '@/components/ui/button'
-import { formatCount } from '@/lib/format'
+import { Pagination as UiPagination } from '@develma/ui'
 
-/** 「이전 · 3 / 263 · 다음」과 전체 건수. 한 쪽뿐이면 아무것도 그리지 않는다. */
+/** 「이전 · 3/263 · 다음」과 전체 건수. 한 쪽뿐이면 아무것도 그리지 않는다. */
 export function Pagination({
   page,
   pageCount,
@@ -29,35 +28,14 @@ export function Pagination({
     if (listRef?.current) showListStart(listRef.current)
   }
   return (
-    <nav
+    <UiPagination
+      variant="simple"
       aria-label={`${label} 페이지`}
-      className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
-    >
-      <span>전체 {formatCount(total)}건</span>
-      <span className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={page <= 1}
-          onClick={() => go(page - 1)}
-        >
-          이전
-        </Button>
-        <span>
-          {formatCount(page)} / {formatCount(pageCount)}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={page >= pageCount}
-          onClick={() => go(page + 1)}
-        >
-          다음
-        </Button>
-      </span>
-    </nav>
+      page={page}
+      count={pageCount}
+      total={total}
+      onChange={go}
+    />
   )
 }
 

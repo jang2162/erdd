@@ -624,7 +624,7 @@ describe('EditPanel', () => {
   })
 
   it('용어를 등록하면 토스트로 알린다', async () => {
-    const { toast } = await import('sonner')
+    const { toast } = await import('@/lib/toast')
     const spy = vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     useEditorStore
@@ -783,7 +783,7 @@ describe('EditPanel 용어 등록', () => {
 
   // ⚠️ m7. useModelMutation 의 계약이 "완료 토스트는 applied 일 때만"이라고 못 박고 있다.
   it('용어 등록이 거절되면 성공 토스트가 뜨지 않는다', async () => {
-    const { toast } = await import('sonner')
+    const { toast } = await import('@/lib/toast')
     const success = vi.spyOn(toast, 'success').mockImplementation(() => '' as never)
     const failure = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
     mockTrpcFetch({

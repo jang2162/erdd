@@ -1,8 +1,8 @@
 import { useRef, type ReactNode } from 'react'
+import { Heading, SearchInput, Text } from '@develma/ui'
 import { formatCount } from '@/lib/format'
 import { useListPage } from '@/lib/use-list-page'
-import { Input } from '@/components/ui/input'
-import { Pagination } from '@/components/ui/pagination'
+import { Pagination } from '@/components/pagination'
 
 /**
  * 재동기화·승격 화면의 한 구역 — 제목, 구역 일괄 버튼, 검색창, 50건 페이지.
@@ -36,15 +36,15 @@ export function PagedSection<T>({
   return (
     <section ref={sectionRef} aria-label={title} className="grid gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold">
+        <Heading level={4}>
           {title} ({formatCount(rows.length)})
-        </h4>
+        </Heading>
         {actions !== undefined && rows.length > 0 && (
           <span className="flex items-center gap-1">
             {(searching || view.pageCount > 1) && (
-              <span className="text-xs text-muted-foreground">
+              <Text size="xs" color="muted">
                 구역 전체 {formatCount(rows.length)}건에 적용
-              </span>
+              </Text>
             )}
             {actions}
           </span>
@@ -52,16 +52,19 @@ export function PagedSection<T>({
       </div>
       {children}
       {rows.length > 0 && (
-        <Input
+        <SearchInput
+          size="sm"
           aria-label={`${title} 검색`}
           placeholder="논리명·물리명 검색"
-          className="h-8"
           value={list.query}
           onChange={(e) => list.setQuery(e.target.value)}
+          onClear={() => list.setQuery('')}
         />
       )}
       {searching && view.total === 0 && (
-        <p className="text-xs text-muted-foreground">검색 결과가 없습니다</p>
+        <Text as="p" size="xs" color="muted">
+          검색 결과가 없습니다
+        </Text>
       )}
       <ul className="grid gap-1">{view.rows.map(renderRow)}</ul>
       <Pagination

@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { createRoutesStub } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { OrgDetailPage } from './org-detail.js'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const ORG_ID = 'o1'
 const FUTURE = '2099-06-15T00:00:00.000Z'
@@ -63,16 +64,12 @@ function renderOrg(
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <Stub initialEntries={[`/org/${ORG_ID}`]} />
+        <UIProvider>
+          <Stub initialEntries={[`/org/${ORG_ID}`]} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
-}
-
-/** Radix Select는 트리거를 눌러 열고 옵션을 눌러 고른다 — 네이티브 `select`가 아니다. */
-async function chooseOption(trigger: HTMLElement, option: string) {
-  await userEvent.click(trigger)
-  await userEvent.click(await screen.findByRole('option', { name: option }))
 }
 
 beforeEach(() => {
@@ -93,8 +90,8 @@ describe('OrgDetailPage 초대 섹션', () => {
     await userEvent.type(await screen.findByLabelText('초대할 이메일'), 'new@test.dev')
     // 조직 역할은 이 폼이 정한다 — 화면이 고른 값이 실제로 실려야 한다. 기본값만 단언하면
     // 이 Select가 죽어도 통과한다(실측: onValueChange를 비워도 통과했다).
-    expect(screen.getByLabelText('초대 역할')).toHaveTextContent('Member') // 기본은 Member다
-    await chooseOption(screen.getByLabelText('초대 역할'), 'Admin')
+    expect(screen.getByLabelText('초대 역할')).toHaveValue('member') // 기본은 Member다
+    await userEvent.selectOptions(screen.getByLabelText('초대 역할'), 'Admin')
     await userEvent.click(screen.getByRole('button', { name: '초대 링크 만들기' }))
     await waitFor(() => expect(create).toHaveBeenCalled())
     // 서비스 역할은 서버가 항상 'user'로 고정한다 — 조직 초대로 관리자가 되지 않는다.

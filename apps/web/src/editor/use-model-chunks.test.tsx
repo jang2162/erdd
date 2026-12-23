@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   MAX_OPS_PER_MUTATION,
   createEmptyModel,
@@ -18,7 +18,7 @@ import { grantEditPermission } from '@/testing/editor-store'
 import { useEditorStore } from './store.js'
 import { serializeMutation, useModelMutation, useUndoRedo } from './use-model.js'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 
 const MAX = MAX_OPS_PER_MUTATION
 const PID = '018f6b0e-0000-7000-8000-0000000000aa'

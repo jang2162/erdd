@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   DICT_SHEET_KEYS,
   EXCEL_SHEET_NAME,

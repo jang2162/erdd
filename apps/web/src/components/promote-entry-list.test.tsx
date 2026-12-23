@@ -87,9 +87,9 @@ describe('PromoteEntryList', () => {
     )
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
     expect(section.getByText('W000')).toBeInTheDocument()
-    expect(section.queryByRole('checkbox', { name: '단어055 선택' })).toBeNull()
+    expect(section.queryByRole('checkbox', { name: /단어055/ })).toBeNull()
     await userEvent.click(section.getByRole('button', { name: '다음' }))
-    expect(section.getByRole('checkbox', { name: '단어055 선택' })).toBeChecked()
+    expect(section.getByRole('checkbox', { name: /단어055/ })).toBeChecked()
   })
 
   it('검색 중 「모두 선택」도 구역 단위로 부른다 — 구역 전체 안내가 붙는다', async () => {
@@ -104,7 +104,7 @@ describe('PromoteEntryList', () => {
       />,
     )
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
-    await userEvent.type(section.getByRole('textbox', { name: '신규 추가 검색' }), 'w05')
+    await userEvent.type(section.getByRole('searchbox', { name: '신규 추가 검색' }), 'w05')
     expect(section.getByText('구역 전체 60건에 적용')).toBeInTheDocument()
     await userEvent.click(section.getByRole('button', { name: '모두 선택' }))
     expect(onSetAll).toHaveBeenCalledWith('new', true)

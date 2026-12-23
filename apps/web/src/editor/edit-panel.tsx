@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type Ref } from 'react'
 import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Table2, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   composeTableLogicalName,
   composeTablePhysicalName,

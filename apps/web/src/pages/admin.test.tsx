@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { createRoutesStub } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { AdminPage } from './admin.js'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const USERS = [
   {
@@ -74,7 +75,9 @@ function renderAdmin(handlers: Parameters<typeof mockTrpcFetch>[0]) {
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <Stub initialEntries={['/admin']} />
+        <UIProvider>
+          <Stub initialEntries={['/admin']} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
@@ -100,12 +103,6 @@ function expectNoPasswordField() {
     screen.queryAllByLabelText(/비밀번호|암호|password|pw/i, { selector: 'input, textarea' }),
   ).toHaveLength(0)
   expect(document.querySelectorAll('input[autocomplete$="-password"]')).toHaveLength(0)
-}
-
-/** Radix Select는 트리거를 눌러 열고 옵션을 눌러 고른다 — 네이티브 `select`가 아니다. */
-async function chooseOption(trigger: HTMLElement, option: string) {
-  await userEvent.click(trigger)
-  await userEvent.click(await screen.findByRole('option', { name: option }))
 }
 
 beforeEach(() => {
@@ -134,9 +131,9 @@ describe('AdminPage', () => {
     await userEvent.click(screen.getByRole('button', { name: '계정 초대' }))
     await userEvent.type(screen.getByLabelText('이메일'), 'new@test.dev')
     // 서비스 역할은 초대 행이 들고 간다 — 화면이 고른 값이 실제로 실려야 한다.
-    // 기본값만 단언하면 이 Select가 죽어도 통과한다(실측: onValueChange를 비워도 통과했다).
-    expect(screen.getByLabelText('역할')).toHaveTextContent('일반') // 기본은 일반 사용자다
-    await chooseOption(screen.getByLabelText('역할'), '관리자')
+    // 기본값만 단언하면 이 선택 상자가 죽어도 통과한다.
+    expect(screen.getByLabelText('역할')).toHaveValue('user') // 기본은 일반 사용자다
+    await userEvent.selectOptions(screen.getByLabelText('역할'), '관리자')
     await userEvent.click(screen.getByRole('button', { name: '초대 링크 만들기' }))
     await waitFor(() => expect(invite).toHaveBeenCalled())
     expect(invite.mock.calls[0]![0]).toEqual({ email: 'new@test.dev', role: 'admin' })

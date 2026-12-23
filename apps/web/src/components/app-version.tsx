@@ -7,8 +7,6 @@ import { cn } from '@/lib/utils'
  */
 export function AppVersion({ className }: { className?: string }) {
   return (
-    <span className={cn('font-mono text-xs text-muted-foreground', className)}>
-      v{__ERDD_VERSION__}
-    </span>
+    <span className={cn('font-mono text-xs text-ui-muted', className)}>v{__ERDD_VERSION__}</span>
   )
 }

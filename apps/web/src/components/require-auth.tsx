@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { Navigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTRPC } from '@/lib/trpc'
-import { Button } from '@/components/ui/button'
+import { Loading, LoadError } from '@/components/load-state'
 
 export type Me = {
   id: string
@@ -26,20 +26,17 @@ export function RequireAuth({ children, adminOnly }: { children: ReactNode; admi
   const me = useQuery(trpc.auth.me.queryOptions(undefined, { retry: false }))
 
   if (me.isPending) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center text-muted-foreground">
-        불러오는 중…
-      </div>
-    )
+    return <Loading className="flex min-h-dvh items-center justify-center" />
   }
   if (me.isError) {
     if (me.error.data?.code === 'UNAUTHORIZED') return <Navigate to="/login" replace />
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 text-center">
-        <p role="alert" className="text-destructive">
-          연결에 문제가 있습니다
-        </p>
-        <Button onClick={() => me.refetch()}>다시 시도</Button>
+      <div className="flex min-h-dvh items-center justify-center p-4">
+        <LoadError
+          className="w-full max-w-sm"
+          message="연결에 문제가 있습니다"
+          onRetry={() => void me.refetch()}
+        />
       </div>
     )
   }

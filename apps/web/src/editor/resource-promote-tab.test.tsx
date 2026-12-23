@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   createEmptyModel,
   MAX_LIBRARY_FILE_ITEMS,
@@ -85,7 +85,7 @@ function term(id: string, logicalName: string, domainId: string | null): Term {
 }
 
 vi.mock('./use-model.js', () => ({ useModelMutation: () => vi.fn() }))
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 function renderPanel(
   handlers: Parameters<typeof mockTrpcFetch>[0],
@@ -178,13 +178,13 @@ describe('ResourcePromoteTab', () => {
     await openPromoteTab()
     await screen.findByText('신규 추가 (60)')
     const section = () => within(screen.getByRole('region', { name: '신규 추가' }))
-    await userEvent.type(section().getByRole('textbox', { name: '신규 추가 검색' }), '단어')
+    await userEvent.type(section().getByRole('searchbox', { name: '신규 추가 검색' }), '단어')
     await userEvent.click(section().getByRole('button', { name: '다음' }))
-    expect(section().getByText('2 / 2')).toBeInTheDocument()
+    expect(section().getByText('2/2')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /부서 사전/ }))
     await screen.findByText('신규 추가 (60)')
-    expect(section().getByRole('textbox', { name: '신규 추가 검색' })).toHaveValue('')
-    expect(section().getByText('1 / 2')).toBeInTheDocument()
+    expect(section().getByRole('searchbox', { name: '신규 추가 검색' })).toHaveValue('')
+    expect(section().getByText('1/2')).toBeInTheDocument()
   })
 
   const manyWords = (n: number) =>
@@ -208,7 +208,7 @@ describe('ResourcePromoteTab', () => {
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
     await userEvent.click(section.getByRole('button', { name: '다음' }))
     await userEvent.click(section.getByRole('button', { name: '다음' }))
-    await userEvent.click(section.getByRole('checkbox', { name: '단어105 선택' }))
+    await userEvent.click(section.getByRole('checkbox', { name: /단어105/ }))
     expect(screen.getByText('올릴 항목 119건')).toBeInTheDocument()
     act(() => {
       useEditorStore.setState((s) => ({
@@ -216,8 +216,8 @@ describe('ResourcePromoteTab', () => {
       }))
     })
     expect(await screen.findByText('신규 추가 (121)')).toBeInTheDocument()
-    expect(section.getByRole('checkbox', { name: '단어105 선택' })).not.toBeChecked()
-    expect(section.getByRole('checkbox', { name: '단어106 선택' })).toBeChecked()
+    expect(section.getByRole('checkbox', { name: /단어105/ })).not.toBeChecked()
+    expect(section.getByRole('checkbox', { name: /단어106/ })).toBeChecked()
     expect(screen.getByText('올릴 항목 120건')).toBeInTheDocument()
   })
 
@@ -244,18 +244,16 @@ describe('ResourcePromoteTab', () => {
     )
     await openPromoteTab()
     await screen.findByText('신규 추가 (3)')
-    await userEvent.click(screen.getByRole('checkbox', { name: '단어000 선택' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /단어000/ }))
     await userEvent.click(screen.getByRole('button', { name: /부서 사전/ }))
-    await waitFor(() =>
-      expect(screen.getByRole('checkbox', { name: '단어000 선택' })).toBeChecked(),
-    )
-    await userEvent.click(screen.getByRole('checkbox', { name: '단어001 선택' }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /단어000/ })).toBeChecked())
+    await userEvent.click(screen.getByRole('checkbox', { name: /단어001/ }))
     expect(screen.getByText('올릴 항목 2건')).toBeInTheDocument()
     // 조직 표준의 항목은 이미 캐시에 있어 계획이 곧바로(빈 계획을 거치지 않고) 다시 계산된다.
     await userEvent.click(screen.getByRole('button', { name: /조직 표준/ }))
     await waitFor(() => expect(screen.getByText('올릴 항목 3건')).toBeInTheDocument())
-    expect(screen.getByRole('checkbox', { name: '단어000 선택' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: '단어001 선택' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /단어000/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /단어001/ })).toBeChecked()
   })
 
   it('프로젝트 자체 항목이 "신규 추가"로 뜨고 기본 선택된다', async () => {
@@ -268,7 +266,7 @@ describe('ResourcePromoteTab', () => {
     )
     await openPromoteTab()
     expect(await screen.findByText('신규 추가 (1)')).toBeDefined()
-    expect(screen.getByRole('checkbox', { name: '회원 선택' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('checkbox', { name: /회원/ })).toHaveProperty('checked', true)
   })
 
   it('동명 항목은 "동명 발견"으로 뜨고 기본 미선택이다', async () => {
@@ -295,7 +293,7 @@ describe('ResourcePromoteTab', () => {
     )
     await openPromoteTab()
     expect(await screen.findByText('동명 발견 (1)')).toBeDefined()
-    expect(screen.getByRole('checkbox', { name: '회원 선택' })).toHaveProperty('checked', false)
+    expect(screen.getByRole('checkbox', { name: /회원/ })).toHaveProperty('checked', false)
   })
 
   /**
@@ -347,13 +345,13 @@ describe('ResourcePromoteTab', () => {
     )
     await openPromoteTab()
     expect(await screen.findByText('원본 갱신 (2)')).toBeDefined()
-    expect(screen.getByRole('checkbox', { name: '고객 선택' })).toHaveProperty('checked', false)
-    expect(screen.getByRole('checkbox', { name: '거래처 선택' })).toHaveProperty('checked', true)
+    expect(screen.getByRole('checkbox', { name: /고객/ })).toHaveProperty('checked', false)
+    expect(screen.getByRole('checkbox', { name: /거래처/ })).toHaveProperty('checked', true)
     expect(screen.getAllByText(BEHIND)).toHaveLength(1)
     expect(screen.getByText(BEHIND).closest('li')!.textContent).toContain('고객')
     expect(screen.queryByText(/요청자가 받은 버전보다 새롭습니다/)).toBeNull()
-    await userEvent.click(screen.getByRole('checkbox', { name: '고객 선택' }))
-    expect(screen.getByRole('checkbox', { name: '고객 선택' })).toHaveProperty('checked', true)
+    await userEvent.click(screen.getByRole('checkbox', { name: /고객/ }))
+    expect(screen.getByRole('checkbox', { name: /고객/ })).toHaveProperty('checked', true)
   })
 
   it('도메인을 함께 선택하면 "도메인 연결 비움" 경고가 사라진다', async () => {
@@ -371,9 +369,9 @@ describe('ResourcePromoteTab', () => {
     await openPromoteTab()
     await screen.findByText('신규 추가 (2)')
     // 기본은 둘 다 선택 상태라 경고가 없다 → 도메인을 빼면 경고가 뜬다
-    await userEvent.click(screen.getByRole('checkbox', { name: '금액 선택' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /^도메인\s*금액/ }))
     expect(await screen.findByText('도메인 연결 비움')).toBeDefined()
-    await userEvent.click(screen.getByRole('checkbox', { name: '금액 선택' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /^도메인\s*금액/ }))
     await waitFor(() => expect(screen.queryByText('도메인 연결 비움')).toBeNull())
   })
 

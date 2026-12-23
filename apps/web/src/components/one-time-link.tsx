@@ -1,5 +1,4 @@
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Alert, CopyField } from '@develma/ui'
 
 /** 복사에 실패했을 때 화면이 알려 줄 다음 행동 — 링크는 여전히 상자 안에 있다. */
 const COPY_FAILED = '복사할 수 없습니다 — 링크를 직접 선택해 복사하세요'
@@ -36,56 +35,30 @@ export function OneTimeLink({
 }) {
   // 라우트는 앱과 같은 출처다(routes.tsx의 비보호 라우트 2개).
   const url = new URL(`/${kind}/${token}`, window.location.origin).toString()
-  // 클립보드는 secure context에서만 있다. 없거나 거절당했는데 "복사했습니다"라고 말하면
-  // 관리자는 붙여넣기가 될 것으로 믿고 상자를 닫는다 — 그러면 링크는 사라진다.
-  const copy = async () => {
-    // 타입은 항상 있다고 하지만 런타임에는 없을 수 있다(비-secure context).
-    const clipboard: Clipboard | undefined = navigator.clipboard
-    if (clipboard === undefined) {
-      toast.error(COPY_FAILED)
-      return
-    }
-    try {
-      await clipboard.writeText(url)
-      toast.success('복사했습니다')
-    } catch {
-      toast.error(COPY_FAILED)
-    }
-  }
   return (
-    <div className="grid gap-1.5 rounded-md border border-warning-border bg-warning-bg p-3">
-      {recipient !== undefined && (
-        <p className="text-sm">
-          <span className="text-muted-foreground">받는 사람 </span>
-          <span className="font-mono">{recipient}</span>
-        </p>
-      )}
-      <code className="font-mono text-sm break-all">{url}</code>
-      <p className="text-muted-foreground text-xs">
-        이 링크는 지금만 볼 수 있습니다 — 창을 닫으면 다시 볼 수 없습니다. 잃으면 새로 발급하세요.
-      </p>
-      {expiresAt != null && (
-        <p className="text-muted-foreground text-xs">
-          {new Date(expiresAt).toLocaleString('ko-KR')}까지 유효합니다.
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void copy()
-          }}
-        >
-          복사
-        </Button>
-        {onDismiss !== undefined && (
-          <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
-            닫기
-          </Button>
+    // 닫기는 있으면 상자 오른쪽 위에 나온다 — 다이얼로그 안에서는 다이얼로그가 닫을 자리다.
+    <Alert color="warn" onClose={onDismiss}>
+      <div className="grid gap-2">
+        {recipient !== undefined && (
+          <p>
+            받는 사람 <span className="font-mono font-semibold wrap-anywhere">{recipient}</span>
+          </p>
         )}
+        {/* 복사가 막히면(비-secure context·거절) 값을 골라 두고 그 까닭을 아래에 보인다. */}
+        <CopyField
+          value={url}
+          rows={3}
+          aria-label="링크"
+          className="font-mono"
+          copiedLabel="복사했습니다"
+          copiedDuration={Infinity}
+          failedLabel={COPY_FAILED}
+        />
+        <p>
+          이 링크는 지금만 볼 수 있습니다 — 창을 닫으면 다시 볼 수 없습니다. 잃으면 새로 발급하세요.
+        </p>
+        {expiresAt != null && <p>{new Date(expiresAt).toLocaleString('ko-KR')}까지 유효합니다.</p>}
       </div>
-    </div>
+    </Alert>
   )
 }

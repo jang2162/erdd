@@ -328,7 +328,7 @@ describe('ResourceItemForm', () => {
     expect(screen.getByLabelText(/적용 대상/)).toHaveProperty('value', 'table')
     expect(screen.getByLabelText(/타입/)).toHaveProperty('value', 'select')
     expect(screen.getByLabelText(/선택지 \(쉼표로 구분\)/)).toHaveProperty('value', 'A, B')
-    expect(screen.getByLabelText('필수')).toHaveProperty('checked', true)
+    expect(screen.getByRole('checkbox', { name: /필수/ })).toHaveProperty('checked', true)
     expect(screen.getByLabelText('기본값')).toHaveProperty('value', 'A')
   })
 
@@ -360,8 +360,8 @@ describe('ResourceItemForm', () => {
       />,
     )
     const labelText = (text: string) => screen.getByText(text).closest('label')?.textContent
-    expect(labelText('논리명')).toBe('논리명*(필수)')
-    expect(labelText('물리 약어')).toBe('물리 약어*(필수)')
+    expect(labelText('논리명')).toBe('논리명*')
+    expect(labelText('물리 약어')).toBe('물리 약어*')
     expect(labelText('설명')).toBe('설명')
   })
 
@@ -376,8 +376,8 @@ describe('ResourceItemForm', () => {
       />,
     )
     const labelText = (text: string) => screen.getByText(text).closest('label')?.textContent
-    expect(labelText('논리명')).toBe('논리명*(필수)')
-    expect(labelText('물리명')).toBe('물리명*(필수)')
+    expect(labelText('논리명')).toBe('논리명*')
+    expect(labelText('물리명')).toBe('물리명*')
     expect(labelText('기본 도메인')).toBe('기본 도메인')
     expect(labelText('설명')).toBe('설명')
   })
@@ -393,8 +393,8 @@ describe('ResourceItemForm', () => {
       />,
     )
     const labelText = (text: string) => screen.getByText(text).closest('label')?.textContent
-    expect(labelText('이름')).toBe('이름*(필수)')
-    expect(labelText('논리 타입')).toBe('논리 타입*(필수)')
+    expect(labelText('이름')).toBe('이름*')
+    expect(labelText('논리 타입')).toBe('논리 타입*')
     expect(labelText('분류')).toBe('분류')
     expect(labelText('PostgreSQL 물리 타입')).toBe('PostgreSQL 물리 타입')
     expect(labelText('허용값 (쉼표로 구분)')).toBe('허용값 (쉼표로 구분)')
@@ -414,10 +414,10 @@ describe('ResourceItemForm', () => {
     )
     await userEvent.selectOptions(screen.getByLabelText(/타입/), 'select')
     const labelText = (text: string) => screen.getByText(text).closest('label')?.textContent
-    expect(labelText('이름')).toBe('이름*(필수)')
-    expect(labelText('적용 대상')).toBe('적용 대상*(필수)')
-    expect(labelText('타입')).toBe('타입*(필수)')
-    expect(labelText('선택지 (쉼표로 구분)')).toBe('선택지 (쉼표로 구분)*(필수)')
+    expect(labelText('이름')).toBe('이름*')
+    expect(labelText('적용 대상')).toBe('적용 대상*')
+    expect(labelText('타입')).toBe('타입*')
+    expect(labelText('선택지 (쉼표로 구분)')).toBe('선택지 (쉼표로 구분)*')
     expect(labelText('기본값')).toBe('기본값')
   })
 })

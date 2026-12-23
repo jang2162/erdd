@@ -47,7 +47,7 @@ describe('PagedSection', () => {
   it('검색은 1쪽으로 돌아가고 논리명·물리명 칸 어느 쪽으로도 찾는다', async () => {
     const section = renderSection(rows(60))
     await userEvent.click(section.getByRole('button', { name: '다음' }))
-    await userEvent.type(section.getByRole('textbox', { name: '신규 추가 검색' }), 'c5')
+    await userEvent.type(section.getByRole('searchbox', { name: '신규 추가 검색' }), 'c5')
     expect(section.getByText('이름05')).toBeInTheDocument()
     expect(section.getByText('이름50')).toBeInTheDocument()
     expect(section.queryByRole('button', { name: '다음' })).toBeNull()
@@ -56,7 +56,7 @@ describe('PagedSection', () => {
   it('검색 중이거나 쪽이 여럿이면 일괄 버튼 옆에 「구역 전체 N건에 적용」을 보인다', async () => {
     const small = renderSection(rows(3))
     expect(small.queryByText(/구역 전체/)).toBeNull()
-    await userEvent.type(small.getByRole('textbox', { name: '신규 추가 검색' }), '이름0')
+    await userEvent.type(small.getByRole('searchbox', { name: '신규 추가 검색' }), '이름0')
     expect(small.getByText('구역 전체 3건에 적용')).toBeInTheDocument()
     cleanup()
     expect(renderSection(rows(60)).getByText('구역 전체 60건에 적용')).toBeInTheDocument()

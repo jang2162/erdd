@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
+import { Button, Field, PasswordInput } from '@develma/ui'
 import { useTRPC } from '@/lib/trpc'
 import { TRANSIENT_FAILURE_MESSAGE, terminalLinkFailure } from '@/lib/link-error'
-import { BrandWordmark } from '@/components/brand-mark'
+import { AuthCard } from '@/components/auth-card'
 import { LinkFailure } from '@/components/link-failure'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { LoadError } from '@/components/load-state'
 
 /**
  * 비밀번호 재설정 화면. **비보호 라우트다** — 비밀번호를 잊어 로그인하지 못하는 사람이
@@ -40,74 +38,58 @@ export function ResetPasswordPage() {
   const failure = terminalLinkFailure(reset.error)
 
   return (
-    <div className="bg-dotgrid flex min-h-dvh items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="items-center text-center">
-          <BrandWordmark className="mx-auto mb-2" />
-          <CardTitle>비밀번호 재설정</CardTitle>
-          {failure === null && (
-            <CardDescription>
-              새 비밀번호를 정하면 다른 기기의 로그인이 모두 해제됩니다.
-            </CardDescription>
-          )}
-        </CardHeader>
-        <CardContent>
-          {failure !== null ? (
-            <LinkFailure failure={failure} />
-          ) : (
-            <form
-              className="grid gap-4"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (password !== confirm) {
-                  setMismatch(true)
-                  return
-                }
-                setMismatch(false)
-                reset.mutate({ token, newPassword: password })
-              }}
-            >
-              <div className="grid gap-2">
-                <Label htmlFor="new">새 비밀번호</Label>
-                <Input
-                  id="new"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="confirm">새 비밀번호 확인</Label>
-                <Input
-                  id="confirm"
-                  type="password"
-                  required
-                  autoComplete="new-password"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                />
-              </div>
-              {mismatch && (
-                <p role="alert" className="text-sm text-destructive">
-                  비밀번호가 서로 다릅니다
-                </p>
-              )}
-              {/* 비종료성 오류. 재시도 수단은 아래 제출 버튼 그대로다 — 입력을 잃지 않는다. */}
-              {reset.error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {TRANSIENT_FAILURE_MESSAGE}
-                </p>
-              )}
-              <Button type="submit" disabled={reset.isPending}>
-                {reset.isPending ? '설정 중…' : '비밀번호 설정'}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard
+      title="비밀번호 재설정"
+      description={
+        failure === null ? '새 비밀번호를 정하면 다른 기기의 로그인이 모두 해제됩니다.' : undefined
+      }
+    >
+      {failure !== null ? (
+        <LinkFailure failure={failure} />
+      ) : (
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (password !== confirm) {
+              setMismatch(true)
+              return
+            }
+            setMismatch(false)
+            reset.mutate({ token, newPassword: password })
+          }}
+        >
+          <Field label="새 비밀번호">
+            <PasswordInput
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="새 비밀번호 확인"
+            isInvalid={mismatch}
+            errorMessage={mismatch && <span role="alert">비밀번호가 서로 다릅니다</span>}
+          >
+            <PasswordInput
+              required
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
+          </Field>
+          {/* 비종료성 오류. 재시도 수단은 아래 제출 버튼 그대로다 — 입력을 잃지 않는다. */}
+          {reset.error && <LoadError message={TRANSIENT_FAILURE_MESSAGE} />}
+          <Button
+            type="submit"
+            label="비밀번호 설정"
+            loading={reset.isPending}
+            disabledMode="aria"
+          />
+        </form>
+      )}
+    </AuthCard>
   )
 }

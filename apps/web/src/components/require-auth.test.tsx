@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { createRoutesStub } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -29,7 +30,9 @@ function renderProbe(handlers: Parameters<typeof mockTrpcFetch>[0]) {
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <Stub initialEntries={['/']} />
+        <UIProvider>
+          <Stub initialEntries={['/']} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )

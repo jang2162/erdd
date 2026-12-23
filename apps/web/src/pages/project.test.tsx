@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { createEmptyModel, DEFAULT_TABLE_OPTIONS } from '@erdd/core'
@@ -73,7 +74,7 @@ function renderProject(mode: 'server' | 'local') {
     <MemoryRouter initialEntries={[`/p/${PROJECT_ID}`]}>
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-          {children}
+          <UIProvider>{children}</UIProvider>
         </TRPCProvider>
       </QueryClientProvider>
     </MemoryRouter>

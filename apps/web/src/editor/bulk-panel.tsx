@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { deleteTableCascade, setTableGroup, type ProjectModel } from '@erdd/core'
 import { formatCount, formatProgress } from '@/lib/format'
 import { useEditorStore } from './store.js'

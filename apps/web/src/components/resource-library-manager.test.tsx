@@ -1,8 +1,9 @@
 import { describe, expect, it, afterEach, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -32,7 +33,9 @@ function renderManager(
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <ResourceLibraryManager scope="global" canManage={props.canManage ?? true} />
+        <UIProvider>
+          <ResourceLibraryManager scope="global" canManage={props.canManage ?? true} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
@@ -62,7 +65,7 @@ describe('ResourceLibraryManager', () => {
     expect(
       await screen.findByRole('dialog', { name: '라이브러리 조회 — 표준 사전(예시)' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '단어 (3,280)' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '단어 (3,280)' })).toBeInTheDocument()
     expect(list).not.toHaveBeenCalled()
   })
 
@@ -74,7 +77,7 @@ describe('ResourceLibraryManager', () => {
     })
     await screen.findByText('표준 사전(예시)')
     await userEvent.click(screen.getByRole('button', { name: '라이브러리 만들기' }))
-    await userEvent.type(screen.getByLabelText('이름'), '새 사전')
+    await userEvent.type(screen.getByLabelText(/^이름/), '새 사전')
     await userEvent.click(screen.getByRole('button', { name: '만들기' }))
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
@@ -90,12 +93,19 @@ describe('ResourceLibraryManager', () => {
   })
 
   it('라이브러리 삭제 확인 문구의 항목 수도 천 단위다', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
-    renderManager({ 'resource.library.list': () => ({ data: LIBS }) })
+    const remove = vi.fn(() => ({ data: { ok: true } }))
+    renderManager({
+      'resource.library.list': () => ({ data: LIBS }),
+      'resource.library.remove': remove,
+    })
     await userEvent.click(await screen.findByRole('button', { name: '표준 사전(예시) 삭제' }))
-    expect(confirm).toHaveBeenCalledWith(
-      '"표준 사전(예시)"을(를) 삭제하면 항목 16,565개도 함께 삭제됩니다. 계속할까요?',
-    )
+    const dialog = await screen.findByRole('alertdialog', {
+      name: '"표준 사전(예시)"을(를) 삭제할까요?',
+    })
+    expect(dialog).toHaveTextContent('항목 16,565개도 함께 삭제되고')
+    expect(remove).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: '삭제' }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith({ libraryId: LIBS[0]!.id }))
   })
 
   it('쓰기 권한이 없어도 내보내기 버튼이 보이고, 가져오기·파일에서 만들기는 관리자에게만 보인다', async () => {

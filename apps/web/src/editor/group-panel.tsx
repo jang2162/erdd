@@ -1,5 +1,5 @@
 import { ArrowUp, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { updateGroup, deleteGroup, generatePhysicalName } from '@erdd/core'
 import { useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'

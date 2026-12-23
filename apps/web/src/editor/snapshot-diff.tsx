@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   CHANGE_KIND_LABEL,
   DIFF_KIND_LABEL,

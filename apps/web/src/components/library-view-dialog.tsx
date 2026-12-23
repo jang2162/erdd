@@ -1,7 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import {
+  Button,
+  Cell,
+  Column,
+  Dialog,
+  Icon,
+  IconButton,
+  Row,
+  SearchInput,
+  Segment,
+  SegmentedControl,
+  Table,
+  TableBody,
+  TableHeader,
+  Text,
+  useConfirm,
+} from '@develma/ui'
+import { toast } from '@/lib/toast'
 import {
   RESOURCE_KIND_LABEL,
   resourceDisplayName,
@@ -13,20 +30,9 @@ import { formatCount } from '@/lib/format'
 import { PAGE_SIZE } from '@/lib/paginate'
 import { useDebouncedValue } from '@/lib/use-debounced-value'
 import { libraryDomainsQueryKey, useLibraryDomains } from '@/lib/library-domains'
+import { Loading, LoadError } from '@/components/load-state'
 import { ResourceItemForm } from '@/components/resource-item-form'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Pagination } from '@/components/ui/pagination'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Pagination } from '@/components/pagination'
 
 export type ItemRow = {
   id: string
@@ -121,6 +127,7 @@ export function LibraryViewDialog({
 }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
   const [kind, setKind] = useState<ResourceKind>('word')
   const [tabs, setTabs] = useState(INITIAL_TABS)
   const [editing, setEditing] = useState<{ kind: ResourceKind; item: ItemRow | null } | null>(null)
@@ -167,86 +174,73 @@ export function LibraryViewDialog({
       onSuccess: async () => {
         await invalidate()
       },
-      onError,
     }),
   )
 
   const onRemove = (item: ItemRow) => {
     const name = resourceDisplayName(item.kind, item.payload)
-    if (
-      !window.confirm(`"${name}"을(를) 삭제할까요? 이미 가져간 프로젝트의 사본은 그대로 남습니다.`)
-    )
-      return
-    removeItem.mutate({ itemId: item.id })
+    void confirm({
+      tone: 'danger',
+      title: `"${name}"을(를) 삭제할까요?`,
+      description: '되돌릴 수 없습니다. 이미 가져간 프로젝트의 사본은 그대로 남습니다.',
+      confirmLabel: '삭제',
+      onConfirm: () => removeItem.mutateAsync({ itemId: item.id }),
+    })
   }
 
   return (
     <Dialog
-      open
+      title={`라이브러리 조회 — ${library.name}`}
+      className="max-w-3xl"
+      isOpen
+      isDismissable
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
     >
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>라이브러리 조회 — {library.name}</DialogTitle>
-        </DialogHeader>
-        <Tabs value={kind} onValueChange={(v) => setKind(v as ResourceKind)}>
-          <TabsList aria-label="항목 종류">
-            {VIEW_KINDS.map((k) => (
-              <TabsTrigger key={k} value={k}>
-                {RESOURCE_KIND_LABEL[k]} ({formatCount(library.countsByKind[k])})
-              </TabsTrigger>
-            ))}
-          </TabsList>
+      <div className="grid gap-3">
+        <SegmentedControl
+          aria-label="항목 종류"
+          value={kind}
+          onChange={(value) => setKind(value as ResourceKind)}
+        >
           {VIEW_KINDS.map((k) => (
-            <TabsContent key={k} value={k}>
-              <KindTab
-                libraryId={library.id}
-                kind={k}
-                state={tabs[k]}
-                canManage={canManage}
-                domainName={domainName}
-                onQueryChange={(query) => patchTab(k, { query, page: 1 })}
-                onPageChange={(page) => patchTab(k, { page })}
-                onAdd={() => setEditing({ kind: k, item: null })}
-                onEdit={(item) => setEditing({ kind: k, item })}
-                onRemove={onRemove}
-              />
-            </TabsContent>
+            <Segment
+              key={k}
+              value={k}
+              label={`${RESOURCE_KIND_LABEL[k]} (${formatCount(library.countsByKind[k])})`}
+            />
           ))}
-        </Tabs>
+        </SegmentedControl>
+        <KindTab
+          key={kind}
+          libraryId={library.id}
+          kind={kind}
+          state={tabs[kind]}
+          canManage={canManage}
+          domainName={domainName}
+          onQueryChange={(query) => patchTab(kind, { query, page: 1 })}
+          onPageChange={(page) => patchTab(kind, { page })}
+          onAdd={() => setEditing({ kind, item: null })}
+          onEdit={(item) => setEditing({ kind, item })}
+          onRemove={onRemove}
+        />
+      </div>
 
-        {editing && (
-          <Dialog
-            open
-            onOpenChange={(open) => {
-              if (!open) setEditing(null)
-            }}
-          >
-            <DialogContent className="sm:max-w-lg">
-              <DialogHeader>
-                <DialogTitle>
-                  {RESOURCE_KIND_LABEL[editing.kind]} {editing.item ? '수정' : '추가'}
-                </DialogTitle>
-              </DialogHeader>
-              <div className="max-h-[70vh] overflow-y-auto">
-                <ResourceItemForm
-                  key={editing.item?.id ?? `new-${editing.kind}`}
-                  kind={editing.kind}
-                  payload={editing.item?.payload ?? null}
-                  domainOptions={domains.data ?? []}
-                  onCancel={() => setEditing(null)}
-                  onSubmit={(payload) => {
-                    if (editing.item) updateItem.mutate({ itemId: editing.item.id, payload })
-                    else createItem.mutate({ libraryId: library.id, kind: editing.kind, payload })
-                  }}
-                />
-              </div>
-            </DialogContent>
-          </Dialog>
-        )}
-      </DialogContent>
+      {editing && (
+        <ResourceItemForm
+          key={editing.item?.id ?? `new-${editing.kind}`}
+          kind={editing.kind}
+          payload={editing.item?.payload ?? null}
+          domainOptions={domains.data ?? []}
+          isPending={createItem.isPending || updateItem.isPending}
+          onCancel={() => setEditing(null)}
+          onSubmit={(payload) => {
+            if (editing.item) updateItem.mutate({ itemId: editing.item.id, payload })
+            else createItem.mutate({ libraryId: library.id, kind: editing.kind, payload })
+          }}
+        />
+      )}
     </Dialog>
   )
 }
@@ -304,48 +298,65 @@ function KindTab({
 
   const columns = columnsOf(kind)
   const label = RESOURCE_KIND_LABEL[kind]
-  const listRef = useRef<HTMLDivElement>(null)
+  // 스크롤하는 것은 `Table` 이 제 둘레에 만드는 상자다. `Table` 이 그 `ref` 를 주지 않아 감싼 곳에서 찾는다.
+  const tableRef = useRef<HTMLDivElement>(null)
+  const listRef = useMemo(
+    () => ({
+      get current() {
+        return (tableRef.current?.firstElementChild ?? null) as HTMLElement | null
+      },
+    }),
+    [],
+  )
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-2">
-        <Input
+        <SearchInput
+          className="flex-1"
           aria-label={`${label} 검색`}
           placeholder="논리명·물리명 검색"
           value={state.query}
           maxLength={SEARCH_MAX_LENGTH}
           onChange={(e) => onQueryChange(e.target.value)}
+          onClear={() => onQueryChange('')}
         />
         {canManage && (
-          <Button type="button" size="sm" variant="outline" onClick={onAdd}>
-            <Plus /> 추가
-          </Button>
+          <Button
+            color="neutral"
+            label="추가"
+            startIcon={
+              <Icon>
+                <Plus />
+              </Icon>
+            }
+            onClick={onAdd}
+          />
         )}
       </div>
       {result.isError && (
-        <p role="alert" className="text-destructive">
-          {result.error.message}
-        </p>
+        <LoadError message={result.error.message} onRetry={() => void result.refetch()} />
       )}
+      {result.isPending && <Loading />}
       {result.data && result.data.total === 0 && (
-        <p className="text-sm text-muted-foreground">
+        <Text as="p" color="muted">
           {query !== '' ? '검색 결과가 없습니다' : '항목이 없습니다'}
-        </p>
+        </Text>
       )}
       {result.data && result.data.items.length > 0 && (
-        <div ref={listRef} className="max-h-[50vh] overflow-y-auto">
-          <Table>
+        <div ref={tableRef}>
+          <Table aria-label={`${label} 목록`} className="max-h-[50vh]">
             <TableHeader>
-              <TableRow>
-                {columns.map((c) => (
-                  <TableHead key={c}>{c}</TableHead>
-                ))}
-                <TableHead>버전</TableHead>
-                {canManage && (
-                  <TableHead>
-                    <span className="sr-only">작업</span>
-                  </TableHead>
-                )}
-              </TableRow>
+              {columns.map((c, i) => (
+                <Column key={c} id={c} isRowHeader={i === 0}>
+                  {c}
+                </Column>
+              ))}
+              <Column id="version">버전</Column>
+              {canManage && (
+                <Column id="actions">
+                  <span className="sr-only">작업</span>
+                </Column>
+              )}
             </TableHeader>
             <TableBody>
               {result.data.items.map((raw) => {
@@ -353,45 +364,47 @@ function KindTab({
                 const cells = cellsOf(kind, item.payload, domainName)
                 const name = cells[0]!
                 return (
-                  <TableRow key={item.id}>
+                  <Row key={item.id} id={item.id}>
                     {cells.map((cell, i) => (
-                      <TableCell
+                      <Cell
                         key={columns[i]}
                         className={
-                          i === 1 && (kind === 'word' || kind === 'term')
-                            ? 'font-mono text-xs'
-                            : undefined
+                          i === 1 && (kind === 'word' || kind === 'term') ? 'font-mono' : undefined
                         }
                       >
                         {cell}
-                      </TableCell>
+                      </Cell>
                     ))}
-                    <TableCell className="text-xs text-muted-foreground">v{item.version}</TableCell>
+                    <Cell nowrap className="text-ui-muted">
+                      v{item.version}
+                    </Cell>
                     {canManage && (
-                      <TableCell>
-                        <span className="flex justify-end gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-6"
-                            aria-label={`${name} 편집`}
-                            onClick={() => onEdit(item)}
-                          >
-                            <Pencil className="size-3" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-6 text-destructive"
-                            aria-label={`${name} 삭제`}
-                            onClick={() => onRemove(item)}
-                          >
-                            <Trash2 className="size-3" />
-                          </Button>
-                        </span>
-                      </TableCell>
+                      <Cell align="end" nowrap>
+                        <IconButton
+                          size="sm"
+                          label={`${name} 편집`}
+                          icon={
+                            <Icon>
+                              <Pencil />
+                            </Icon>
+                          }
+                          onClick={() => onEdit(item)}
+                        />
+                        <IconButton
+                          size="sm"
+                          color="danger"
+                          buttonStyle="plain"
+                          label={`${name} 삭제`}
+                          icon={
+                            <Icon>
+                              <Trash2 />
+                            </Icon>
+                          }
+                          onClick={() => onRemove(item)}
+                        />
+                      </Cell>
                     )}
-                  </TableRow>
+                  </Row>
                 )
               })}
             </TableBody>

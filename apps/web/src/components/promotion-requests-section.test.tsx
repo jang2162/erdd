@@ -3,13 +3,14 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { PromotionRequestsSection } from './promotion-requests-section'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const ORG_ID = 'o1'
 const ROW = {
@@ -62,7 +63,9 @@ function renderSection(
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <PromotionRequestsSection orgId={ORG_ID} canManage={canManage} />
+        <UIProvider>
+          <PromotionRequestsSection orgId={ORG_ID} canManage={canManage} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
@@ -117,7 +120,7 @@ describe('PromotionRequestsSection', () => {
       }),
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    expect(await screen.findByLabelText('회원 선택')).toBeTruthy()
+    expect(await screen.findByRole('checkbox', { name: /회원/ })).toBeTruthy()
     expect(screen.getByText(/1건은 이미 반영됐거나 삭제되어 처리할 수 없습니다/)).toBeTruthy()
   })
 
@@ -166,8 +169,8 @@ describe('PromotionRequestsSection', () => {
       }),
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    expect(await screen.findByLabelText('고객 선택')).toHaveProperty('checked', false)
-    expect(screen.getByLabelText('회원 선택')).toHaveProperty('checked', true)
+    expect(await screen.findByRole('checkbox', { name: /고객/ })).toHaveProperty('checked', false)
+    expect(screen.getByRole('checkbox', { name: /회원/ })).toHaveProperty('checked', true)
     const badge = screen.getByText(
       '원본이 요청자가 받은 버전보다 새롭습니다 — 승인하면 최신 원본을 요청자의 값으로 되돌립니다',
     )
@@ -199,7 +202,7 @@ describe('PromotionRequestsSection', () => {
       'model.get': modelGet,
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    await screen.findByLabelText('회원 선택')
+    await screen.findByRole('checkbox', { name: /회원/ })
     await userEvent.click(screen.getByRole('button', { name: /1건 승격/ }))
     await waitFor(() => expect(resolve).toHaveBeenCalled())
     expect(resolve.mock.calls[0]![0]).toMatchObject({
@@ -274,16 +277,16 @@ describe('PromotionRequestsSection', () => {
       },
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    await userEvent.click(await screen.findByLabelText('회원 선택'))
-    await userEvent.click(screen.getByLabelText('고객 선택'))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /회원/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /고객/ }))
     expect(screen.getByRole('button', { name: '반려' })).toBeInTheDocument()
     await act(async () => {
       await queryClient.invalidateQueries()
     })
-    expect(await screen.findByLabelText('상품 선택')).toBeChecked()
-    expect(screen.getByLabelText('회원 선택')).not.toBeChecked()
+    expect(await screen.findByRole('checkbox', { name: /상품/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /회원/ })).not.toBeChecked()
     // new → update 로 상태가 바뀌었다 — 승인자가 본 선택지가 달라졌으므로 해제를 잇지 않는다.
-    expect(screen.getByLabelText('고객 선택')).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /고객/ })).toBeChecked()
     expect(screen.getByRole('button', { name: '2건 승격' })).toBeInTheDocument()
   })
 
@@ -313,7 +316,7 @@ describe('PromotionRequestsSection', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
 
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    await screen.findByLabelText('회원 선택')
+    await screen.findByRole('checkbox', { name: /회원/ })
     await userEvent.click(screen.getByRole('button', { name: /1건 승격/ }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
 
@@ -381,7 +384,7 @@ describe('PromotionRequestsSection', () => {
 
   /** 상태 필터에서 한 상태를 고른다. */
   async function pickStatus(label: string) {
-    await userEvent.click(screen.getByRole('button', { name: label }))
+    await userEvent.click(screen.getByRole('radio', { name: label }))
   }
 
   it('상태 필터로 승인 이력과 처리 메모를 읽을 수 있다', async () => {
@@ -479,7 +482,7 @@ describe('PromotionRequestsSection', () => {
       'promotion.resolve': resolve,
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    await userEvent.click(await screen.findByLabelText('회원 선택')) // 기본 선택을 해제
+    await userEvent.click(await screen.findByRole('checkbox', { name: /회원/ })) // 기본 선택을 해제
     await userEvent.click(screen.getByRole('button', { name: '반려' }))
     await waitFor(() => expect(resolve).toHaveBeenCalled())
     expect(resolve.mock.calls[0]![0]).toMatchObject({ requestId: 'r1', approve: [] })
@@ -520,7 +523,7 @@ describe('PromotionRequestsSection', () => {
       'promotion.get': () => ({ error: { code: -32001, message: '승인 권한이 없습니다' } }),
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', '승인 권한이 없습니다')
+    expect(await screen.findByRole('alert')).toHaveTextContent('승인 권한이 없습니다')
     expect(screen.queryByText(/처리할 항목이 없습니다/)).toBeNull()
     // 구역의 「(0)」도 결과처럼 읽힌다.
     expect(screen.queryByText(/신규 추가/)).toBeNull()

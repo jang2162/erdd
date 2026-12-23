@@ -9,7 +9,7 @@ import { formatCount } from '@/lib/format'
 import { useListPage } from '@/lib/use-list-page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Pagination } from '@/components/ui/pagination'
+import { Pagination } from '@/components/pagination'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const TARGET_TITLE = { table: '테이블 항목', column: '컬럼 항목' } as const

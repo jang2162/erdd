@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Alert, Link, Text } from '@develma/ui'
 import type { TerminalLinkFailure } from '@/lib/link-error'
 
 /**
@@ -19,20 +19,20 @@ import type { TerminalLinkFailure } from '@/lib/link-error'
  */
 export function LinkFailure({ failure }: { failure: TerminalLinkFailure }) {
   return (
-    <div className="grid gap-2 text-center">
-      <p role="alert" className="text-sm text-destructive">
+    <div className="grid gap-3">
+      <Alert color="danger" live="assertive">
         {failure.reason}
-      </p>
+      </Alert>
       {failure.kind === 'registered' ? (
-        <p className="text-sm text-muted-foreground">
+        <Text as="p" color="muted">
           이 이메일에는 이미 계정이 있습니다 — 새 링크를 받을 수는 없으니{' '}
-          <Link to="/login" className="underline underline-offset-4">
-            로그인
-          </Link>
+          <Link href="/login">로그인</Link>
           하세요. 비밀번호를 모르면 관리자에게 재설정 링크를 요청하세요.
-        </p>
+        </Text>
       ) : (
-        <p className="text-sm text-muted-foreground">관리자에게 문의해 새 링크를 받으세요.</p>
+        <Text as="p" color="muted">
+          관리자에게 문의해 새 링크를 받으세요.
+        </Text>
       )}
     </div>
   )

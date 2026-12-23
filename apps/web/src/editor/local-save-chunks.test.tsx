@@ -16,7 +16,7 @@ import { useEditorStore } from './store.js'
 import { useLocalSave } from './use-local-save.js'
 import { useModelMutation } from './use-model.js'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }))
 
 const PID = '018f6b0e-0000-7000-8000-0000000000aa'
 

@@ -6,10 +6,9 @@ import {
   type PromoteEntry,
   type PromoteStatus,
 } from '@erdd/core'
+import { Badge, Button, Checkbox, Heading, Text } from '@develma/ui'
 import { formatCount } from '@/lib/format'
 import { PagedSection } from '@/components/paged-section'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 
 const SECTIONS: { status: PromoteStatus; title: string }[] = [
   { status: 'new', title: '신규 추가' },
@@ -42,15 +41,13 @@ function EntryLabel({ entry }: { entry: PromoteEntry }) {
   const physical = resourceSecondaryName(entry.kind, entry.payload)
   return (
     <span className="grid gap-0.5">
-      <span className="flex items-center gap-1 text-sm">
-        <span className="text-xs text-muted-foreground">{RESOURCE_KIND_LABEL[entry.kind]}</span>
+      <span className="flex flex-wrap items-baseline gap-1.5">
+        <span className="text-xs text-ui-muted">{RESOURCE_KIND_LABEL[entry.kind]}</span>
         <span>{entry.name}</span>
-        {physical !== null && (
-          <span className="font-mono text-xs text-muted-foreground">{physical}</span>
-        )}
+        {physical !== null && <span className="font-mono text-xs text-ui-muted">{physical}</span>}
       </span>
       {entry.targetVersion !== null && (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-ui-muted">
           v{entry.targetVersion} → v{entry.targetVersion + 1}
           {entry.changedFields.length > 0 && ` · ${entry.changedFields.join(', ')}`}
         </span>
@@ -93,27 +90,23 @@ export function PromoteEntryList({
   const row = (entry: PromoteEntry) => (
     <li
       key={entry.entityId}
-      className="flex items-center justify-between gap-2 rounded border px-2 py-1"
+      className="flex items-center justify-between gap-2 rounded-ui border border-ui-border px-2 py-1"
     >
-      <label className="flex flex-1 items-center gap-2">
-        <input
-          type="checkbox"
-          aria-label={`${entry.name} 선택`}
-          checked={selected.has(entry.entityId)}
-          onChange={(e) => onToggle(entry.entityId, e.target.checked)}
-        />
+      <Checkbox
+        className="flex-1"
+        isSelected={selected.has(entry.entityId)}
+        onChange={(isSelected) => onToggle(entry.entityId, isSelected)}
+      >
         <EntryLabel entry={entry} />
-      </label>
-      {/* 문장이 길어 좁은 패널에서 잘리지 않게 줄바꿈을 허용한다. */}
+      </Checkbox>
+      {/* 문장이 길어 좁은 패널에서 잘리지 않게 줄바꿈하는 글로 둔다 — 배지는 한 줄이다. */}
       {entry.sourceBehind && (
-        <Badge variant="outline" className="max-w-[60%] shrink whitespace-normal">
+        <Text size="xs" color="warn" className="max-w-[60%]">
           {SOURCE_BEHIND_NOTICE[audience]}
-        </Badge>
+        </Text>
       )}
       {selected.has(entry.entityId) && danglingDomain(entry, selected) && (
-        <Badge variant="outline" className="shrink-0">
-          도메인 연결 비움
-        </Badge>
+        <Badge color="warn">도메인 연결 비움</Badge>
       )}
     </li>
   )
@@ -131,17 +124,25 @@ export function PromoteEntryList({
             renderRow={row}
             actions={
               <>
-                <Button size="sm" variant="ghost" onClick={() => onSetAll(status, true)}>
-                  모두 선택
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => onSetAll(status, false)}>
-                  모두 해제
-                </Button>
+                <Button
+                  size="sm"
+                  color="neutral"
+                  buttonStyle="plain"
+                  label="모두 선택"
+                  onClick={() => onSetAll(status, true)}
+                />
+                <Button
+                  size="sm"
+                  color="neutral"
+                  buttonStyle="plain"
+                  label="모두 해제"
+                  onClick={() => onSetAll(status, false)}
+                />
               </>
             }
           >
             {status === 'name-match' && rows.length > 0 && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-ui-muted">
                 대상 라이브러리에 같은 이름의 항목이 있습니다. 선택하면 그 항목을 이 프로젝트의
                 값으로 갱신하고 연결합니다.
               </p>
@@ -151,8 +152,8 @@ export function PromoteEntryList({
       })}
 
       {syncedCount !== undefined && (
-        <section className="grid gap-1 text-xs text-muted-foreground">
-          <h4 className="text-sm font-semibold text-foreground">유지</h4>
+        <section className="grid gap-1 text-xs text-ui-muted">
+          <Heading level={4}>유지</Heading>
           <span>이미 이 라이브러리와 같은 항목 {formatCount(syncedCount)}건</span>
         </section>
       )}

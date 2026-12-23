@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
+import { Button, Field, PasswordInput, TextInput } from '@develma/ui'
 import { useTRPC } from '@/lib/trpc'
 import { TRANSIENT_FAILURE_MESSAGE, terminalLinkFailure } from '@/lib/link-error'
-import { BrandWordmark } from '@/components/brand-mark'
+import { AuthCard } from '@/components/auth-card'
 import { LinkFailure } from '@/components/link-failure'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Loading, LoadError } from '@/components/load-state'
 
 const ORG_ROLE_LABEL = { admin: '관리자', member: '멤버' } as const
 
@@ -76,120 +74,93 @@ export function InviteAcceptPage() {
   const peekStalled = failure === null && peekError !== null
 
   return (
-    <div className="bg-dotgrid flex min-h-dvh items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="items-center text-center">
-          <BrandWordmark className="mx-auto mb-2" />
-          <CardTitle>초대 수락</CardTitle>
-          {invitation && failure === null && !peekStalled && (
-            <CardDescription>이름과 비밀번호를 정하면 계정이 만들어집니다.</CardDescription>
-          )}
-        </CardHeader>
-        <CardContent>
-          {failure !== null ? (
-            <LinkFailure failure={failure} />
-          ) : peekStalled ? (
-            <div className="grid gap-3 text-center">
-              <p role="alert" className="text-sm text-destructive">
-                {TRANSIENT_FAILURE_MESSAGE}
+    <AuthCard
+      title="초대 수락"
+      description={
+        invitation && failure === null && !peekStalled
+          ? '이름과 비밀번호를 정하면 계정이 만들어집니다.'
+          : undefined
+      }
+    >
+      {failure !== null ? (
+        <LinkFailure failure={failure} />
+      ) : peekStalled ? (
+        <LoadError
+          message={TRANSIENT_FAILURE_MESSAGE}
+          onRetry={() => {
+            setPeekError(null)
+            setPeekAttempt((n) => n + 1)
+          }}
+        />
+      ) : !invitation ? (
+        <Loading className="text-center" />
+      ) : (
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (password !== confirm) {
+              setMismatch(true)
+              return
+            }
+            setMismatch(false)
+            accept.mutate({ token, name, password })
+          }}
+        >
+          <div className="grid gap-1 rounded-ui bg-ui-sunken p-3">
+            <p className="font-mono wrap-anywhere">{invitation.email}</p>
+            {invitation.orgName !== null && (
+              <p className="text-ui-muted">
+                조직 <span className="font-medium text-ui-fg">{invitation.orgName}</span>에{' '}
+                {ORG_ROLE_LABEL[invitation.orgRole ?? 'member']}(으)로 참여합니다
               </p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setPeekError(null)
-                  setPeekAttempt((n) => n + 1)
-                }}
-              >
-                다시 시도
-              </Button>
-            </div>
-          ) : !invitation ? (
-            <p className="text-center text-sm text-muted-foreground">불러오는 중…</p>
-          ) : (
-            <form
-              className="grid gap-4"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (password !== confirm) {
-                  setMismatch(true)
-                  return
-                }
-                setMismatch(false)
-                accept.mutate({ token, name, password })
-              }}
-            >
-              <div className="grid gap-1 rounded-md border bg-muted/40 p-3 text-sm">
-                <p className="font-mono">{invitation.email}</p>
-                {invitation.orgName !== null && (
-                  <p className="text-muted-foreground">
-                    조직 <span className="font-medium text-foreground">{invitation.orgName}</span>에{' '}
-                    {ORG_ROLE_LABEL[invitation.orgRole ?? 'member']}(으)로 참여합니다
-                  </p>
-                )}
-              </div>
-              {/*
-                브라우저 비밀번호 관리자는 새 비밀번호를 어느 계정에 묶을지 폼의 username 필드로
-                판단한다. 없으면 다음 로그인에서 자동완성이 나오지 않는다. 이메일은 바로 위에
-                이미 보이므로 이 입력은 숨긴다.
-              */}
-              <input
-                type="email"
-                autoComplete="username"
-                value={invitation.email}
-                readOnly
-                hidden
-              />
-              <div className="grid gap-2">
-                <Label htmlFor="name">이름</Label>
-                <Input
-                  id="name"
-                  required
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="password">비밀번호</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="confirm">비밀번호 확인</Label>
-                <Input
-                  id="confirm"
-                  type="password"
-                  required
-                  autoComplete="new-password"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                />
-              </div>
-              {mismatch && (
-                <p role="alert" className="text-sm text-destructive">
-                  비밀번호가 서로 다릅니다
-                </p>
-              )}
-              {/* 비종료성 오류. 재시도 수단은 아래 제출 버튼 그대로다 — 입력한 이름을 잃지 않는다. */}
-              {accept.error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {TRANSIENT_FAILURE_MESSAGE}
-                </p>
-              )}
-              <Button type="submit" disabled={accept.isPending}>
-                {accept.isPending ? '만드는 중…' : '계정 만들기'}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+            )}
+          </div>
+          {/*
+            브라우저 비밀번호 관리자는 새 비밀번호를 어느 계정에 묶을지 폼의 username 필드로
+            판단한다. 없으면 다음 로그인에서 자동완성이 나오지 않는다. 이메일은 바로 위에
+            이미 보이므로 이 입력은 숨긴다.
+          */}
+          <input type="email" autoComplete="username" value={invitation.email} readOnly hidden />
+          <Field label="이름">
+            <TextInput
+              required
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field label="비밀번호">
+            <PasswordInput
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="비밀번호 확인"
+            isInvalid={mismatch}
+            errorMessage={mismatch && <span role="alert">비밀번호가 서로 다릅니다</span>}
+          >
+            <PasswordInput
+              required
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
+          </Field>
+          {/* 비종료성 오류. 재시도 수단은 아래 제출 버튼 그대로다 — 입력한 이름을 잃지 않는다. */}
+          {accept.error && <LoadError message={TRANSIENT_FAILURE_MESSAGE} />}
+          <Button
+            type="submit"
+            label="계정 만들기"
+            loading={accept.isPending}
+            disabledMode="aria"
+          />
+        </form>
+      )}
+    </AuthCard>
   )
 }

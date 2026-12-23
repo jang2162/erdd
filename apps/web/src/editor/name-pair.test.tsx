@@ -189,7 +189,7 @@ describe('NamePair', () => {
   })
 
   it('복원할 수 없으면 사유를 토스트로 알린다', async () => {
-    const { toast } = await import('sonner')
+    const { toast } = await import('@/lib/toast')
     const spy = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
     loadModel({ logicalName: '', physicalName: 'MBR_XXX' })
     renderPair()

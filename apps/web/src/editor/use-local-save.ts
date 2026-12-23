@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   LOCAL_DISCARD_PATH,
   LOCAL_KEEP_PATH,

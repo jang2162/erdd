@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
-import { createBrowserRouter, Link, type RouteObject } from 'react-router'
+import { createBrowserRouter, type RouteObject } from 'react-router'
+import { Button, Result } from '@develma/ui'
 import { LoginPage } from '@/pages/login'
 import { AdminPage } from '@/pages/admin'
 import { HomePage } from '@/pages/home'
@@ -13,7 +14,6 @@ import { RequireAuth, useIsLocal } from '@/components/require-auth'
 import { AppShell } from '@/components/app-shell'
 import { UserMenu } from '@/components/user-menu'
 import { BrandWordmark } from '@/components/brand-mark'
-import { Button } from '@/components/ui/button'
 import { assignLocation } from '@/lib/browser-nav'
 
 /**
@@ -79,13 +79,13 @@ function HomeOrEditor() {
 function NotFoundPage() {
   return (
     <div className="bg-dotgrid flex min-h-dvh items-center justify-center p-4">
-      <div className="grid justify-items-center gap-3 rounded-lg border bg-card p-8 text-center shadow-sm">
-        <BrandWordmark className="mb-2" />
-        <p className="font-medium">페이지를 찾을 수 없습니다</p>
-        <Button asChild>
-          <Link to="/">홈으로</Link>
-        </Button>
-      </div>
+      <Result
+        variant="outlined"
+        status="404"
+        icon={<BrandWordmark />}
+        title={<h1>페이지를 찾을 수 없습니다</h1>}
+        action={<Button href="/" label="홈으로" />}
+      />
     </div>
   )
 }

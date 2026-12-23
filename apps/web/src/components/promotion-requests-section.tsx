@@ -1,23 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import {
+  Button,
+  Cell,
+  Column,
+  Dialog,
+  Row,
+  Segment,
+  SegmentedControl,
+  Table,
+  TableBody,
+  TableHeader,
+  Text,
+  TextInput,
+} from '@develma/ui'
+import { toast } from '@/lib/toast'
 import type { PromoteEntry, PromoteStatus } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
 import { carrySelection, promoteSummary, setAllForStatus } from '@/lib/promote-selection'
 import { formatCount } from '@/lib/format'
 import { libraryDomainsQueryKey } from '@/lib/library-domains'
+import { Loading, LoadError } from '@/components/load-state'
 import { PromoteEntryList } from '@/components/promote-entry-list'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Section } from '@/components/section'
 
 type RequestStatus = 'pending' | 'resolved' | 'rejected' | 'cancelled'
 
@@ -127,80 +132,79 @@ function ReviewDialog({
 
   return (
     <Dialog
-      open
+      // 프로젝트명은 목록 행이 이미 갖고 있다 — 계획 조회 전에도 어느 요청인지 보인다.
+      title={`승격 요청 검토 — ${projectName}`}
+      size="xl"
+      isOpen
+      isDismissable
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-    >
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          {/* 프로젝트명은 목록 행이 이미 갖고 있다 — 계획 조회 전에도 어느 요청인지 보인다. */}
-          <DialogTitle>승격 요청 검토 — {projectName}</DialogTitle>
-        </DialogHeader>
-        {detail.isError && (
-          <p role="alert" className="text-destructive">
-            {detail.error.message}
-          </p>
-        )}
-        <div className="grid max-h-[60vh] content-start gap-4 overflow-y-auto">
-          {(detail.data?.request.note ?? '') !== '' && (
-            <p className="text-sm text-muted-foreground">요청 메모: {detail.data!.request.note}</p>
-          )}
-          {unavailable.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {formatCount(unavailable.length)}건은 이미 반영됐거나 삭제되어 처리할 수 없습니다.
-            </p>
-          )}
-          {detail.isPending && (
-            <p className="text-sm text-muted-foreground">계획을 계산하는 중입니다…</p>
-          )}
-          {/* 목록의 빈 상태와 같은 규율 — 로딩·오류 중에는 "없다"고 말하지 않는다. */}
-          {entries.length === 0 && !detail.isPending && !detail.isError && (
-            <p className="text-sm text-muted-foreground">처리할 항목이 없습니다.</p>
-          )}
-          {/* 계획을 받기 전에는 구역의 「(0)」 도 보이지 않는다 — 결과처럼 읽힌다. */}
-          {detail.data && (
-            <PromoteEntryList
-              audience="approve"
-              entries={entries}
-              selected={selected}
-              onToggle={(entityId, on) =>
-                setSelected((prev) => {
-                  const next = new Set(prev)
-                  if (on) next.add(entityId)
-                  else next.delete(entityId)
-                  return next
-                })
-              }
-              onSetAll={(status: PromoteStatus, on) =>
-                setSelected((prev) => setAllForStatus(prev, entries, status, on))
-              }
-            />
-          )}
-        </div>
-        <div className="grid gap-2 border-t pt-2">
-          <Input
+      footer={
+        <>
+          <TextInput
+            className="min-w-48 flex-1"
+            aria-label="처리 메모"
             placeholder="처리 메모 (선택)"
             value={note}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
           />
-          <div className="flex justify-end">
-            {/*
-              계획을 아직 못 봤거나 조회가 실패한 상태에서는 누를 수 없다. 그때는 selected가
-              비어 라벨이 "반려"인데, 그대로 누르면 빈 approve가 나가 서버가 요청을 rejected로
-              닫아 버린다 — 승인자가 내용을 한 번도 보지 못한 채 되돌릴 수 없게 닫는 셈이다.
-            */}
-            <Button
-              type="button"
-              disabled={resolve.isPending || detail.isPending || detail.isError}
-              onClick={submit}
-            >
-              {selected.size === 0 ? '반려' : `${formatCount(selected.size)}건 승격`}
-            </Button>
-          </div>
-        </div>
-      </DialogContent>
+          {/*
+            계획을 아직 못 봤거나 조회가 실패한 상태에서는 누를 수 없다. 그때는 selected가
+            비어 라벨이 "반려"인데, 그대로 누르면 빈 approve가 나가 서버가 요청을 rejected로
+            닫아 버린다 — 승인자가 내용을 한 번도 보지 못한 채 되돌릴 수 없게 닫는 셈이다.
+          */}
+          <Button
+            label={selected.size === 0 ? '반려' : `${formatCount(selected.size)}건 승격`}
+            loading={resolve.isPending}
+            disabled={detail.isPending || detail.isError}
+            onClick={submit}
+          />
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        {detail.isError && (
+          <LoadError message={detail.error.message} onRetry={() => void detail.refetch()} />
+        )}
+        {(detail.data?.request.note ?? '') !== '' && (
+          <Text as="p" color="muted">
+            요청 메모: {detail.data!.request.note}
+          </Text>
+        )}
+        {unavailable.length > 0 && (
+          <Text as="p" color="muted">
+            {formatCount(unavailable.length)}건은 이미 반영됐거나 삭제되어 처리할 수 없습니다.
+          </Text>
+        )}
+        {detail.isPending && <Loading>계획을 계산하는 중입니다…</Loading>}
+        {/* 목록의 빈 상태와 같은 규율 — 로딩·오류 중에는 "없다"고 말하지 않는다. */}
+        {entries.length === 0 && !detail.isPending && !detail.isError && (
+          <Text as="p" color="muted">
+            처리할 항목이 없습니다.
+          </Text>
+        )}
+        {/* 계획을 받기 전에는 구역의 「(0)」 도 보이지 않는다 — 결과처럼 읽힌다. */}
+        {detail.data && (
+          <PromoteEntryList
+            audience="approve"
+            entries={entries}
+            selected={selected}
+            onToggle={(entityId, on) =>
+              setSelected((prev) => {
+                const next = new Set(prev)
+                if (on) next.add(entityId)
+                else next.delete(entityId)
+                return next
+              })
+            }
+            onSetAll={(status: PromoteStatus, on) =>
+              setSelected((prev) => setAllForStatus(prev, entries, status, on))
+            }
+          />
+        )}
+      </div>
     </Dialog>
   )
 }
@@ -229,73 +233,65 @@ export function PromotionRequestsSection({
   if (!canManage) return null
 
   return (
-    <section className="grid gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">승격 요청</h2>
-        <div className="flex gap-1" role="group" aria-label="상태 필터">
+    <Section
+      title="승격 요청"
+      action={
+        <SegmentedControl
+          size="sm"
+          aria-label="상태 필터"
+          value={status}
+          onChange={(value) => setStatus(value as RequestStatus)}
+        >
           {STATUS_OPTIONS.map(({ value, label }) => (
-            <Button
-              key={value}
-              size="sm"
-              aria-pressed={status === value}
-              variant={status === value ? 'secondary' : 'ghost'}
-              onClick={() => setStatus(value)}
-            >
-              {label}
-            </Button>
+            <Segment key={value} value={value} label={label} />
           ))}
-        </div>
-      </div>
+        </SegmentedControl>
+      }
+    >
       {list.isError && (
-        <p role="alert" className="text-destructive">
-          {list.error.message}
-        </p>
+        <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
       )}
+      {list.isPending && <Loading />}
       {!list.isError && !list.isPending && (list.data ?? []).length === 0 && (
-        <p className="text-sm text-muted-foreground">
+        <Text as="p" color="muted">
           {STATUS_OPTIONS.find((o) => o.value === status)!.empty}
-        </p>
+        </Text>
       )}
       {(list.data ?? []).length > 0 && (
-        <div className="rounded-lg border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>프로젝트</TableHead>
-                <TableHead>라이브러리</TableHead>
-                <TableHead>요청자</TableHead>
-                <TableHead>항목</TableHead>
-                <TableHead>{isPendingView ? '메모' : '처리 메모'}</TableHead>
-                <TableHead className="text-right">동작</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(list.data ?? []).map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>{row.projectName}</TableCell>
-                  <TableCell>{row.libraryName}</TableCell>
-                  <TableCell>{row.requesterName}</TableCell>
-                  <TableCell>{itemCountLabel(status, row)}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {isPendingView ? row.note : row.resolutionNote}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {/* 검토는 아직 열려 있는 요청에만 — 처리된 행은 읽기 전용 이력이다. */}
-                    {isPendingView && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setReviewing({ id: row.id, projectName: row.projectName })}
-                      >
-                        검토
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Table aria-label="승격 요청">
+          <TableHeader>
+            <Column isRowHeader>프로젝트</Column>
+            <Column>라이브러리</Column>
+            <Column>요청자</Column>
+            <Column>항목</Column>
+            <Column>{isPendingView ? '메모' : '처리 메모'}</Column>
+            <Column align="end">동작</Column>
+          </TableHeader>
+          <TableBody>
+            {(list.data ?? []).map((row) => (
+              <Row key={row.id} id={row.id}>
+                <Cell>{row.projectName}</Cell>
+                <Cell>{row.libraryName}</Cell>
+                <Cell nowrap>{row.requesterName}</Cell>
+                <Cell nowrap>{itemCountLabel(status, row)}</Cell>
+                <Cell wide className="text-ui-muted">
+                  {isPendingView ? row.note : row.resolutionNote}
+                </Cell>
+                <Cell align="end">
+                  {/* 검토는 아직 열려 있는 요청에만 — 처리된 행은 읽기 전용 이력이다. */}
+                  {isPendingView && (
+                    <Button
+                      color="neutral"
+                      size="sm"
+                      label="검토"
+                      onClick={() => setReviewing({ id: row.id, projectName: row.projectName })}
+                    />
+                  )}
+                </Cell>
+              </Row>
+            ))}
+          </TableBody>
+        </Table>
       )}
       {reviewing !== null && (
         <ReviewDialog
@@ -305,6 +301,6 @@ export function PromotionRequestsSection({
           onClose={() => setReviewing(null)}
         />
       )}
-    </section>
+    </Section>
   )
 }

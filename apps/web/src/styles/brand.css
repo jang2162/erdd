@@ -1,0 +1,43 @@
+@layer properties, theme, base, legacy, ui, components, utilities;
+@layer ui.tokens, ui.theme, ui.reset, ui.components, ui.utilities;
+
+@layer ui.theme {
+  :root,
+  [data-ui-theme] {
+    color-scheme: light;
+    --ui-bg: #f7f8fa;
+    --ui-sunken: #eef0f4;
+    --ui-card: #ffffff;
+    --ui-popover: #ffffff;
+    --ui-track: #dbdee2;
+    --ui-border: #d5d8dc;
+    --ui-hover: rgb(30 31 34 / 0.07);
+    --ui-press: rgb(30 31 34 / 0.12);
+    --ui-accent: #475569;
+    --ui-on-accent: #ffffff;
+    --ui-accent-hover: #3c4a5e;
+    --ui-accent-press: #323f52;
+    --ui-accent-soft: #c9cfd7;
+    --ui-fg: #1e1f22;
+    --ui-muted: #55585d;
+    --ui-control: #7d8086;
+    --ui-accent-text: #475569;
+    --ui-focus: #475569;
+    --ui-danger-soft: #ffebe9;
+    --ui-danger-text: #9d3432;
+    --ui-warn-soft: #fbeeda;
+    --ui-warn-text: #755200;
+    --ui-success-soft: #e3f6e6;
+    --ui-success-text: #00662b;
+    --ui-info-soft: #e2f3ff;
+    --ui-info-text: #005d8c;
+    --ui-danger-fill: #c92f33;
+    --ui-danger-fill-hover: #ba1d27;
+    --ui-danger-fill-press: #ac011a;
+    --ui-on-danger: #ffffff;
+    --ui-disabled-bg: #e3e5e7;
+    --ui-disabled-fg: #727579;
+    --ui-scrim: rgb(0 0 0 / 0.4);
+    --ui-shadow-overlay: 0 8px 28px rgb(0 0 0 / 0.16);
+  }
+}

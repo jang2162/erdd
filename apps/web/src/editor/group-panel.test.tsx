@@ -127,7 +127,7 @@ describe('GroupPanel', () => {
   })
 
   it('사전에 없으면 토스트를 내고 별칭을 바꾸지 않는다', async () => {
-    const { toast } = await import('sonner')
+    const { toast } = await import('@/lib/toast')
     const spy = vi.spyOn(toast, 'error').mockImplementation(() => '' as never)
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID) // 사전 비어 있음
     grantEditPermission()

@@ -24,7 +24,7 @@ import { formatCount } from '@/lib/format'
 import { useListPage } from '@/lib/use-list-page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Pagination } from '@/components/ui/pagination'
+import { Pagination } from '@/components/pagination'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { FieldLabel } from '@/components/field-label'
 import {

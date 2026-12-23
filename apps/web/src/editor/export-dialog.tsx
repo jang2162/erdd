@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Copy, Download } from 'lucide-react'
 import { useReactFlow } from '@xyflow/react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   DIALECTS,
   EXCEL_SHEET_KEYS,

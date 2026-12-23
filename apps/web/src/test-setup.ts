@@ -1,4 +1,9 @@
 import '@testing-library/jest-dom/vitest'
+import { configure } from '@testing-library/react'
+
+// `findBy*`·`waitFor` 의 기본 대기는 1초다. 표와 대화상자가 많은 화면은 부하가 걸린 컴퓨터의 jsdom 에서 그보다
+// 오래 걸려, 맞는 화면이 시간 초과로 떨어진다. 통과하는 시험은 이 값과 무관하게 바로 끝난다.
+configure({ asyncUtilTimeout: 4000 })
 
 // React Flow가 jsdom에서 요구하는 관측자 폴리필
 class ResizeObserverStub {

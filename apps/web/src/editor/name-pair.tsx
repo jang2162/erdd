@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDraft } from '@/lib/use-draft'
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import {
   generatePhysicalName,
   restoreLogicalName,

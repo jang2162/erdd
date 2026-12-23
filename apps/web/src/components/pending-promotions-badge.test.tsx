@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { MemoryRouter } from 'react-router'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -16,7 +17,9 @@ function renderBadge(handlers: Parameters<typeof mockTrpcFetch>[0]) {
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-          <PendingPromotionsBadge />
+          <UIProvider>
+            <PendingPromotionsBadge />
+          </UIProvider>
         </TRPCProvider>
       </QueryClientProvider>
     </MemoryRouter>,

@@ -1,8 +1,29 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
-import { toast } from 'sonner'
+import {
+  Alert,
+  Badge,
+  Button,
+  Cell,
+  Checkbox,
+  Code,
+  Column,
+  EmptyState,
+  Field,
+  Icon,
+  Link,
+  NativeSelect,
+  Row,
+  Table,
+  TableBody,
+  TableHeader,
+  Text,
+  TextInput,
+  useConfirm,
+} from '@develma/ui'
+import { toast } from '@/lib/toast'
 import {
   DEFAULT_NAMING_RULES,
   DIALECTS,
@@ -14,30 +35,17 @@ import {
   type TableOptions,
 } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
-import { useIsLocal } from '@/components/require-auth'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { useDraftInput } from '@/lib/use-draft'
+import { Loading, LoadError } from '@/components/load-state'
+import { PageHeading } from '@/components/page-heading'
+import { useIsLocal } from '@/components/require-auth'
+import { Section, useSectionHeading } from '@/components/section'
 
 function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const heading = useSectionHeading()
   const projectMembers = useQuery(trpc.project.members.list.queryOptions({ projectId }))
   const orgMembers = useQuery(trpc.org.members.list.queryOptions({ orgId }))
   const [memberId, setMemberId] = useState('')
@@ -54,19 +62,13 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
       onError: (err) => toast.error(err.message),
     }),
   )
-  const remove = useMutation(
-    trpc.project.members.remove.mutationOptions({
-      onSuccess: invalidate,
-      onError: (err) => toast.error(err.message),
-    }),
-  )
+  const remove = useMutation(trpc.project.members.remove.mutationOptions({ onSuccess: invalidate }))
   const candidates = orgMembers.data?.filter(
     (om) => !projectMembers.data?.some((pm) => pm.memberId === om.id),
   )
 
   return (
-    <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">프로젝트 멤버</h2>
+    <Section title="프로젝트 멤버" headingRef={heading}>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
@@ -74,71 +76,76 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
           if (memberId) add.mutate({ projectId, memberId, role })
         }}
       >
-        <div className="grid gap-1">
-          <Label htmlFor="add-member" className="text-xs">
-            조직 멤버 추가
-          </Label>
-          <Select value={memberId} onValueChange={setMemberId}>
-            <SelectTrigger id="add-member" className="w-64">
-              <SelectValue placeholder="멤버 선택" />
-            </SelectTrigger>
-            <SelectContent>
-              {candidates?.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.name} ({m.email})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Select value={role} onValueChange={(v) => setRole(v as typeof role)}>
-          <SelectTrigger className="w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="admin">Admin</SelectItem>
-            <SelectItem value="editor">Editor</SelectItem>
-            <SelectItem value="viewer">Viewer</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button type="submit" disabled={add.isPending || !memberId}>
-          추가
-        </Button>
-      </form>
-      <div className="rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>이름</TableHead>
-              <TableHead>이메일</TableHead>
-              <TableHead>역할</TableHead>
-              <TableHead className="text-right">동작</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {projectMembers.data?.map((pm) => (
-              <TableRow key={pm.id}>
-                <TableCell>{pm.name}</TableCell>
-                <TableCell className="font-mono">{pm.email}</TableCell>
-                <TableCell>
-                  <Badge variant="secondary">{pm.role}</Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate({ projectId, projectMemberId: pm.id })}
-                  >
-                    제거
-                  </Button>
-                </TableCell>
-              </TableRow>
+        <Field label="조직 멤버 추가" className="w-64 max-w-full">
+          <NativeSelect value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+            <option value="">멤버 선택</option>
+            {candidates?.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name} ({m.email})
+              </option>
             ))}
-          </TableBody>
-        </Table>
-      </div>
-    </section>
+          </NativeSelect>
+        </Field>
+        <Field label="역할" className="w-28">
+          <NativeSelect value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
+            <option value="admin">Admin</option>
+            <option value="editor">Editor</option>
+            <option value="viewer">Viewer</option>
+          </NativeSelect>
+        </Field>
+        <Button type="submit" label="추가" loading={add.isPending} disabled={!memberId} />
+      </form>
+      {projectMembers.isError && (
+        <LoadError
+          message={projectMembers.error.message}
+          onRetry={() => void projectMembers.refetch()}
+        />
+      )}
+      <Table aria-label="프로젝트 멤버">
+        <TableHeader>
+          <Column isRowHeader>이름</Column>
+          <Column>이메일</Column>
+          <Column>역할</Column>
+          <Column align="end">동작</Column>
+        </TableHeader>
+        <TableBody
+          renderEmptyState={() =>
+            projectMembers.isPending ? (
+              <Loading className="py-8 text-center" />
+            ) : projectMembers.isError ? null : (
+              <EmptyState size="sm" title="프로젝트 멤버가 없습니다." />
+            )
+          }
+        >
+          {(projectMembers.data ?? []).map((pm) => (
+            <Row key={pm.id} id={pm.id}>
+              <Cell nowrap>{pm.name}</Cell>
+              <Cell className="font-mono">{pm.email}</Cell>
+              <Cell>
+                <Badge>{pm.role}</Badge>
+              </Cell>
+              <Cell align="end">
+                <Button
+                  color="danger"
+                  size="sm"
+                  label="제거"
+                  onClick={() =>
+                    void confirm({
+                      tone: 'danger',
+                      title: `${pm.name}님을 프로젝트에서 제거할까요?`,
+                      description: '프로젝트에서 받은 역할이 사라집니다. 조직에는 그대로 남습니다.',
+                      confirmLabel: '제거',
+                      fallbackFocusRef: heading,
+                      onConfirm: () => remove.mutateAsync({ projectId, projectMemberId: pm.id }),
+                    })
+                  }
+                />
+              </Cell>
+            </Row>
+          ))}
+        </TableBody>
+      </Table>
+    </Section>
   )
 }
 
@@ -193,9 +200,9 @@ function TemplatePreview({
           tableLogicalTemplate: template,
         })
   return (
-    <p className="text-xs text-muted-foreground">
-      미리보기: <span className="font-mono text-foreground">{composed}</span>
-    </p>
+    <span className="block">
+      미리보기: <span className="font-mono text-ui-fg">{composed}</span>
+    </span>
   )
 }
 
@@ -238,65 +245,72 @@ function NamingRulesSection({
   )
 
   return (
-    <section className="grid gap-2">
-      <h2 className="text-lg font-semibold">명명 규칙</h2>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={namingRules.logicalSeparator === '_'}
-          disabled={update.isPending}
-          onChange={(e) => {
-            // ⚠️ 이벤트 값은 producer 진입 전에 캡처한다(editor-state.md 「이벤트 값은 producer 진입 전에 캡처한다」).
-            const logicalSeparator = e.target.checked ? ('_' as const) : ('' as const)
-            update.mutate({ projectId, namingRules: { ...namingRules, logicalSeparator } })
-          }}
-        />
-        논리명을 밑줄로 구분
-      </label>
-      <p className="text-xs text-muted-foreground">
-        켜면 논리명을 「회원_주문_번호」처럼 단어마다 밑줄로 나눠 적습니다. 끄더라도 이미 저장된
-        논리명의 밑줄은 그대로 남습니다.
-      </p>
+    <Section title="명명 규칙">
       <div className="grid gap-1">
-        <Label htmlFor="tpl" className="text-xs">
-          테이블 물리명 형식
-        </Label>
-        <input
-          id="tpl"
-          className="h-9 rounded-md border bg-background px-2 font-mono text-sm"
-          {...physicalInput}
-          disabled={update.isPending}
-        />
-        <p className="text-xs text-muted-foreground">
-          비우면 입력한 물리명을 그대로 씁니다. 쓸 수 있는 변수:
-          <code className="font-mono">
-            {' '}
-            {'{그룹별칭}'} {'{그룹명}'} {'{물리명}'} {'{논리명}'} {'{커스텀:항목이름}'}
-          </code>
-        </p>
-        <TemplatePreview kind="physical" template={physicalInput.value} model={model.data?.model} />
+        <Checkbox
+          isSelected={namingRules.logicalSeparator === '_'}
+          isDisabled={update.isPending}
+          onChange={(isSelected) =>
+            update.mutate({
+              projectId,
+              namingRules: { ...namingRules, logicalSeparator: isSelected ? '_' : '' },
+            })
+          }
+        >
+          논리명을 밑줄로 구분
+        </Checkbox>
+        <Text as="p" size="xs" color="muted">
+          켜면 논리명을 「회원_주문_번호」처럼 단어마다 밑줄로 나눠 적습니다. 끄더라도 이미 저장된
+          논리명의 밑줄은 그대로 남습니다.
+        </Text>
       </div>
-      <div className="grid gap-1">
-        <Label htmlFor="ltpl" className="text-xs">
-          테이블 논리명 형식
-        </Label>
-        <input
-          id="ltpl"
-          className="h-9 rounded-md border bg-background px-2 font-mono text-sm"
-          {...logicalInput}
-          disabled={update.isPending}
-        />
-        <p className="text-xs text-muted-foreground">
-          비우면 입력한 논리명을 그대로 씁니다. 산출물(DDL 코멘트·DBML·Excel)에만 쓰이고 용어
-          사전·단어 검사·물리명 재생성은 입력한 논리명을 그대로 봅니다. 쓸 수 있는 변수:
-          <code className="font-mono">
-            {' '}
-            {'{그룹별칭}'} {'{그룹명}'} {'{물리명}'} {'{논리명}'} {'{커스텀:항목이름}'}
-          </code>
-        </p>
-        <TemplatePreview kind="logical" template={logicalInput.value} model={model.data?.model} />
-      </div>
-    </section>
+      <Field
+        label="테이블 물리명 형식"
+        description={
+          <>
+            비우면 입력한 물리명을 그대로 씁니다. 쓸 수 있는 변수: <TemplateVariables />
+            <TemplatePreview
+              kind="physical"
+              template={physicalInput.value}
+              model={model.data?.model}
+            />
+          </>
+        }
+      >
+        <TextInput className="font-mono" {...physicalInput} disabled={update.isPending} />
+      </Field>
+      <Field
+        label="테이블 논리명 형식"
+        description={
+          <>
+            비우면 입력한 논리명을 그대로 씁니다. 산출물(DDL 코멘트·DBML·Excel)에만 쓰이고 용어
+            사전·단어 검사·물리명 재생성은 입력한 논리명을 그대로 봅니다. 쓸 수 있는 변수:{' '}
+            <TemplateVariables />
+            <TemplatePreview
+              kind="logical"
+              template={logicalInput.value}
+              model={model.data?.model}
+            />
+          </>
+        }
+      >
+        <TextInput className="font-mono" {...logicalInput} disabled={update.isPending} />
+      </Field>
+    </Section>
+  )
+}
+
+const TEMPLATE_VARIABLES = ['{그룹별칭}', '{그룹명}', '{물리명}', '{논리명}', '{커스텀:항목이름}']
+
+function TemplateVariables() {
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {TEMPLATE_VARIABLES.map((v) => (
+        <Code key={v} size="sm">
+          {v}
+        </Code>
+      ))}
+    </span>
   )
 }
 
@@ -328,25 +342,25 @@ function TableOptionsSection({
       onError: (err) => toast.error(err.message),
     }),
   )
+
   return (
-    <section className="grid gap-2">
-      <h2 className="text-lg font-semibold">테이블 옵션</h2>
-      <p className="text-xs text-muted-foreground">
-        DDL 로 내보낼 때 <code className="font-mono">CREATE TABLE</code> 의 닫는 괄호 뒤에 그대로
-        붙습니다. 모든 테이블에 같은 값이 붙습니다. 예:
-        <code className="font-mono"> ENGINE=InnoDB DEFAULT CHARSET=utf8mb4</code>
-        <span className="block">
-          ⚠️ 여기에 <code className="font-mono">COMMENT=</code> 를 적지 마세요 — 되읽을 때 테이블
-          코멘트로 잘못 읽힙니다.
-        </span>
-      </p>
+    <Section
+      title="테이블 옵션"
+      description={
+        <>
+          DDL 로 내보낼 때 <Code size="sm">CREATE TABLE</Code> 의 닫는 괄호 뒤에 그대로 붙습니다.
+          모든 테이블에 같은 값이 붙습니다. 예:{' '}
+          <Code size="sm">ENGINE=InnoDB DEFAULT CHARSET=utf8mb4</Code>
+        </>
+      }
+    >
+      <Alert color="warn">
+        여기에 <Code size="sm">COMMENT=</Code> 를 적지 마세요 — 되읽을 때 테이블 코멘트로 잘못
+        읽힙니다.
+      </Alert>
       {DIALECTS.map((d) => (
-        <div key={d} className="grid gap-1">
-          <Label htmlFor={`topt-${d}`} className="text-xs">
-            {d}
-          </Label>
+        <Field key={d} label={d}>
           <TableOptionInput
-            id={`topt-${d}`}
             projectId={projectId}
             value={tableOptions[d]}
             isDisabled={update.isPending}
@@ -355,29 +369,21 @@ function TableOptionsSection({
               update.mutate({ projectId, tableOptions: { ...tableOptions, [d]: v } })
             }
           />
-        </div>
+        </Field>
       ))}
-    </section>
+    </Section>
   )
 }
 
 /** 매 글자마다 보내지 않는다 — 초안으로 받고 blur 에 커밋한다(템플릿 입력과 같은 관례). */
 function TableOptionInput(props: {
-  id: string
   projectId: string
   value: string
   isDisabled: boolean
   onCommit: (value: string) => void
 }) {
   const input = useDraftInput(props.value, props.projectId, props.onCommit)
-  return (
-    <input
-      {...input}
-      id={props.id}
-      className="h-9 rounded-md border bg-background px-2 font-mono text-sm"
-      disabled={props.isDisabled}
-    />
-  )
+  return <TextInput {...input} className="font-mono" disabled={props.isDisabled} />
 }
 
 export function ProjectSettingsPage() {
@@ -387,13 +393,9 @@ export function ProjectSettingsPage() {
   // 프로젝트 멤버는 org.members.list 를 부른다 — 로컬 서버에는 조직이 없다.
   const isLocal = useIsLocal()
 
-  if (project.isPending) return <p className="text-muted-foreground">불러오는 중…</p>
+  if (project.isPending) return <Loading />
   if (project.isError)
-    return (
-      <p role="alert" className="text-destructive">
-        {project.error.message}
-      </p>
-    )
+    return <LoadError message={project.error.message} onRetry={() => void project.refetch()} />
 
   const p = project.data
   // 판정은 서버가 한다. 역할 조합식을 여기서 재현하면 perm.ts 가 바뀔 때 조용히 어긋난다
@@ -402,23 +404,26 @@ export function ProjectSettingsPage() {
 
   return (
     <div className="grid gap-8">
-      <Link
-        to={`/p/${projectId}`}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" /> 에디터로
-      </Link>
-
-      <div>
-        <h1 className="text-xl font-semibold">{p.name}</h1>
-        <p className="text-sm text-muted-foreground">{p.description || '설명 없음'}</p>
-        <div className="flex flex-wrap gap-1 pt-2">
+      <div className="grid gap-3">
+        <Link
+          href={`/p/${projectId}`}
+          color="muted"
+          underline="hover"
+          className="inline-flex items-center gap-1 justify-self-start"
+        >
+          <Icon>
+            <ArrowLeft />
+          </Icon>
+          에디터로
+        </Link>
+        <PageHeading title={p.name} description={p.description || '설명 없음'} />
+        <div className="flex flex-wrap gap-1">
           {p.dialects.map((d) => (
-            <Badge key={d} variant="outline" className="font-mono text-xs">
+            <Badge key={d} variant="outline" className="font-mono">
               {d}
             </Badge>
           ))}
-          {p.myRole && <Badge variant="secondary">내 역할: {p.myRole}</Badge>}
+          {p.myRole && <Badge>내 역할: {p.myRole}</Badge>}
         </div>
       </div>
 

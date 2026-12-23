@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { MemoryRouter } from 'react-router'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -17,9 +18,11 @@ function renderShell(handlers: Parameters<typeof mockTrpcFetch>[0]) {
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-          <AppShell userMenu={<span>내 메뉴</span>} isLocal={false}>
-            <p>본문</p>
-          </AppShell>
+          <UIProvider>
+            <AppShell userMenu={<span>내 메뉴</span>} isLocal={false}>
+              <p>본문</p>
+            </AppShell>
+          </UIProvider>
         </TRPCProvider>
       </QueryClientProvider>
     </MemoryRouter>,

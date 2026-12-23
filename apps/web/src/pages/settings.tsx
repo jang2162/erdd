@@ -1,11 +1,8 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { Button, Card, CardBody, Field, Heading, PasswordInput, Text } from '@develma/ui'
+import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { AccessTokensCard } from './settings-tokens.js'
 
 export function SettingsPage() {
@@ -29,67 +26,66 @@ export function SettingsPage() {
   return (
     <div className="mx-auto grid w-full max-w-md gap-6">
       <Card>
-        <CardHeader>
-          <CardTitle>비밀번호 변경</CardTitle>
-          <CardDescription>변경하면 다른 기기의 로그인이 해제됩니다.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="grid gap-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (newPassword !== confirm) {
-                setMismatch(true)
-                return
-              }
-              setMismatch(false)
-              change.mutate({ currentPassword, newPassword })
-            }}
-          >
-            <div className="grid gap-2">
-              <Label htmlFor="cur">현재 비밀번호</Label>
-              <Input
-                id="cur"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-              />
+        <CardBody>
+          <section className="grid gap-4">
+            <div>
+              <Heading level={2} size="title">
+                비밀번호 변경
+              </Heading>
+              <Text as="p" color="muted">
+                변경하면 다른 기기의 로그인이 해제됩니다.
+              </Text>
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="new">새 비밀번호</Label>
-              <Input
-                id="new"
-                type="password"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+            <form
+              className="grid gap-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (newPassword !== confirm) {
+                  setMismatch(true)
+                  return
+                }
+                setMismatch(false)
+                change.mutate({ currentPassword, newPassword })
+              }}
+            >
+              <Field label="현재 비밀번호">
+                <PasswordInput
+                  required
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              </Field>
+              <Field label="새 비밀번호">
+                <PasswordInput
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </Field>
+              <Field
+                label="새 비밀번호 확인"
+                isInvalid={mismatch}
+                errorMessage={mismatch && <span role="alert">새 비밀번호가 서로 다릅니다</span>}
+              >
+                <PasswordInput
+                  required
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                />
+              </Field>
+              <Button
+                type="submit"
+                label="변경 사항 저장"
+                loading={change.isPending}
+                disabledMode="aria"
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="confirm">새 비밀번호 확인</Label>
-              <Input
-                id="confirm"
-                type="password"
-                required
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-              />
-            </div>
-            {mismatch && (
-              <p role="alert" className="text-sm text-destructive">
-                새 비밀번호가 서로 다릅니다
-              </p>
-            )}
-            <Button type="submit" disabled={change.isPending}>
-              변경 사항 저장
-            </Button>
-          </form>
-        </CardContent>
+            </form>
+          </section>
+        </CardBody>
       </Card>
       <AccessTokensCard />
     </div>

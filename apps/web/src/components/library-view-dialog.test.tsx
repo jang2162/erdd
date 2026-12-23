@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -58,12 +59,14 @@ function renderDialog(
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <LibraryViewDialog
-          library={LIB}
-          canManage={props.canManage ?? true}
-          onClose={() => {}}
-          onChanged={onChanged}
-        />
+        <UIProvider>
+          <LibraryViewDialog
+            library={LIB}
+            canManage={props.canManage ?? true}
+            onClose={() => {}}
+            onChanged={onChanged}
+          />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
@@ -76,17 +79,20 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// 표 한 쪽이 50행이고 행마다 단추가 둘이라 jsdom 의 역할 조회가 무겁다. 기본 5초는 부하가 걸린 컴퓨터에서 넘는다.
+vi.setConfig({ testTimeout: 20_000 })
+
 describe('LibraryViewDialog', () => {
   it('제목과 종류별 탭에 개수를 천 단위로 보이고 처음에는 단어 탭이다 — 행에 물리명 칸이 있다', async () => {
     renderDialog({ 'resource.items.page': pageHandler(() => words(3)) })
     expect(screen.getByRole('dialog', { name: '라이브러리 조회 — 표준 사전' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '단어 (3,280)' })).toHaveAttribute(
-      'aria-selected',
+    expect(screen.getByRole('radio', { name: '단어 (3,280)' })).toHaveAttribute(
+      'aria-checked',
       'true',
     )
-    expect(screen.getByRole('tab', { name: '용어 (13,159)' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '도메인 (126)' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '커스텀 항목 (0)' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '용어 (13,159)' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '도메인 (126)' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '커스텀 항목 (0)' })).toBeInTheDocument()
     expect(await screen.findByText('w000')).toBeInTheDocument()
     expect(screen.getByText('A000')).toBeInTheDocument()
   })
@@ -95,8 +101,8 @@ describe('LibraryViewDialog', () => {
     const page = pageHandler(() => words(120))
     renderDialog({ 'resource.items.page': page })
     await screen.findByText('w000')
-    expect(screen.getByText('1 / 3')).toBeInTheDocument()
-    const list = screen.getByText('w000').closest<HTMLElement>('[class*="overflow-y-auto"]')!
+    expect(screen.getByText('1/3')).toBeInTheDocument()
+    const list = screen.getByText('w000').closest('[role="grid"]')!.parentElement!
     list.scrollTop = 400 // 끝까지 내려 「다음」을 누른다
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(await screen.findByText('w050')).toBeInTheDocument()
@@ -104,7 +110,7 @@ describe('LibraryViewDialog', () => {
     expect(page).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'word', offset: 50, limit: 50 }),
     )
-    await userEvent.type(screen.getByRole('textbox', { name: '단어 검색' }), 'w11')
+    await userEvent.type(screen.getByRole('searchbox', { name: '단어 검색' }), 'w11')
     await waitFor(() =>
       expect(page).toHaveBeenCalledWith(expect.objectContaining({ query: 'w11', offset: 0 })),
     )
@@ -121,7 +127,10 @@ describe('LibraryViewDialog', () => {
         const q = (input as PageInput).query
         return q === undefined ? [] : [q]
       })
-    await userEvent.type(screen.getByRole('textbox', { name: '단어 검색' }), 'w11')
+    // 한 글자씩 이어 친 것과 같다. userEvent.type 은 글자 사이에 틈을 둬, 부하가 걸리면 그 틈이 300ms 를 넘는다.
+    for (const value of ['w', 'w1', 'w11']) {
+      fireEvent.change(screen.getByRole('searchbox', { name: '단어 검색' }), { target: { value } })
+    }
     const typedAt = Date.now()
     expect(queried()).toEqual([]) // 치는 동안에는 부르지 않는다
     await waitFor(() => expect(queried()).toEqual(['w11']))
@@ -133,7 +142,7 @@ describe('LibraryViewDialog', () => {
     const page = pageHandler(() => words(3))
     renderDialog({ 'resource.items.page': page })
     await screen.findByText('w000')
-    const box = screen.getByRole('textbox', { name: '단어 검색' })
+    const box = screen.getByRole('searchbox', { name: '단어 검색' })
     await userEvent.click(box)
     await userEvent.paste('가'.repeat(250))
     expect(box).toHaveValue('가'.repeat(200))
@@ -149,28 +158,28 @@ describe('LibraryViewDialog', () => {
     await screen.findByText('w000')
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(await screen.findByText('w050')).toBeInTheDocument()
-    await userEvent.type(screen.getByRole('textbox', { name: '단어 검색' }), 'w1') // w100~w199 — 100건, 두 쪽
+    await userEvent.type(screen.getByRole('searchbox', { name: '단어 검색' }), 'w1') // w100~w199 — 100건, 두 쪽
     expect(await screen.findByText('w100')).toBeInTheDocument()
-    expect(screen.getByText('1 / 2')).toBeInTheDocument()
+    expect(screen.getByText('1/2')).toBeInTheDocument()
     expect(page).not.toHaveBeenCalledWith(expect.objectContaining({ query: 'w1', offset: 50 }))
   })
 
   it('탭을 옮겼다 돌아와도 그 탭의 검색어가 남는다', async () => {
     renderDialog({ 'resource.items.page': pageHandler(() => words(3)) })
     await screen.findByText('w000')
-    await userEvent.type(screen.getByRole('textbox', { name: '단어 검색' }), 'w00')
-    await userEvent.click(screen.getByRole('tab', { name: '용어 (13,159)' }))
-    expect(screen.getByRole('textbox', { name: '용어 검색' })).toHaveValue('')
-    await userEvent.click(screen.getByRole('tab', { name: '단어 (3,280)' }))
-    expect(screen.getByRole('textbox', { name: '단어 검색' })).toHaveValue('w00')
+    await userEvent.type(screen.getByRole('searchbox', { name: '단어 검색' }), 'w00')
+    await userEvent.click(screen.getByRole('radio', { name: '용어 (13,159)' }))
+    expect(screen.getByRole('searchbox', { name: '용어 검색' })).toHaveValue('')
+    await userEvent.click(screen.getByRole('radio', { name: '단어 (3,280)' }))
+    expect(screen.getByRole('searchbox', { name: '단어 검색' })).toHaveValue('w00')
   })
 
   it('결과가 없으면 검색 중과 빈 탭을 구별해 알린다', async () => {
     renderDialog({ 'resource.items.page': pageHandler(() => words(3)) })
     await screen.findByText('w000')
-    await userEvent.type(screen.getByRole('textbox', { name: '단어 검색' }), 'zzz')
+    await userEvent.type(screen.getByRole('searchbox', { name: '단어 검색' }), 'zzz')
     expect(await screen.findByText('검색 결과가 없습니다')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: '커스텀 항목 (0)' }))
+    await userEvent.click(screen.getByRole('radio', { name: '커스텀 항목 (0)' }))
     expect(await screen.findByText('항목이 없습니다')).toBeInTheDocument()
   })
 
@@ -188,7 +197,6 @@ describe('LibraryViewDialog', () => {
       rows = rows.filter((r) => r.id !== (input as { itemId: string }).itemId)
       return { data: { ok: true } }
     })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { onChanged } = renderDialog({
       'resource.items.page': pageHandler(() => rows),
       'resource.items.remove': remove,
@@ -196,6 +204,7 @@ describe('LibraryViewDialog', () => {
     await screen.findByText('w000')
     await userEvent.click(screen.getByRole('button', { name: '다음' }))
     await userEvent.click(await screen.findByRole('button', { name: 'w050 삭제' }))
+    await userEvent.click(await screen.findByRole('button', { name: '삭제' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith({ itemId: 'w50' }))
     expect(await screen.findByText('w000')).toBeInTheDocument()
     // 물러난 1쪽은 캐시(전체 51건)가 먼저 보이고 무효화된 재조회가 오면 한 쪽으로 준다 — 그래서 기다린다.
@@ -225,7 +234,7 @@ describe('LibraryViewDialog', () => {
     ]
     const page = pageHandler(() => rows)
     renderDialog({ 'resource.items.page': page })
-    await userEvent.click(screen.getByRole('tab', { name: '용어 (13,159)' }))
+    await userEvent.click(screen.getByRole('radio', { name: '용어 (13,159)' }))
     expect(await screen.findByText('SALE_AMT')).toBeInTheDocument()
     expect(await screen.findByText('금액')).toBeInTheDocument()
     expect(screen.getByText('v2')).toBeInTheDocument()

@@ -13,7 +13,7 @@ import {
   type NodeChange,
   type XYPosition,
 } from '@xyflow/react'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { useEditorStore } from './store.js'
 import { buildNodes } from './nodes.js'
 import { buildPeerMarks } from './peer-marks.js'

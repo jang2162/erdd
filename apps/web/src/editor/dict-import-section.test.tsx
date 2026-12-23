@@ -29,7 +29,9 @@ const { toastSuccess, toastError, toastInfo } = vi.hoisted(() => ({
   toastError: vi.fn(),
   toastInfo: vi.fn(),
 }))
-vi.mock('sonner', () => ({ toast: { success: toastSuccess, error: toastError, info: toastInfo } }))
+vi.mock('@/lib/toast', () => ({
+  toast: { success: toastSuccess, error: toastError, info: toastInfo },
+}))
 
 /** 손으로 결정하는 mutation. 시간 기반 대기 없이 "제출 중" 상태를 붙잡아 둔다. */
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {

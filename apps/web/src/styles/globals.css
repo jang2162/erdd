@@ -1,4 +1,8 @@
+/* 순서가 규칙이다 — `@develma/ui` 가 앞이어야 앱의 유틸리티가 부품을 이긴다(develma-ui 스택 01-setup-upgrade.md). */
+@import '@develma/ui/styles.css';
+@import './brand.css';
 @import 'tailwindcss';
+@import '@develma/ui/tailwind.css';
 @import 'tw-animate-css';
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 @import '@fontsource-variable/jetbrains-mono';
@@ -11,6 +15,9 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --ui-font: 'Pretendard Variable', system-ui, sans-serif;
+  --ui-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
   /*
    * 강조색은 로고에서 온다(밝은 쪽 #7a8ba3, 기본 #475569, 짙은 쪽 #2b3646 — OKLCH 색조 257).
    * 로고색은 채도가 낮아 얇은 글자나 선으로 쓰면 중립 회색과 구분되지 않는다. 그래서 둘로 나눈다.
@@ -110,6 +117,6 @@
 
 /* 시그니처: 모눈(도면) 배경 — 로그인·빈 상태 전용 */
 .bg-dotgrid {
-  background-image: radial-gradient(circle, #d3d8e0 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--ui-border) 1px, transparent 1px);
   background-size: 20px 20px;
 }

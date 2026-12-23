@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { Alert, Button, Checkbox, Dialog, Field, Text, TextInput } from '@develma/ui'
+import { toast } from '@/lib/toast'
 import {
   RESOURCE_KIND_LABEL,
   dictIssueText,
@@ -12,16 +13,7 @@ import {
 import { useTRPC } from '@/lib/trpc'
 import { formatCount } from '@/lib/format'
 import { readDictSheets } from '@/editor/excel-file'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FileField } from '@/components/file-field'
 
 export type LibraryImportTarget =
   | { kind: 'existing'; libraryId: string; name: string }
@@ -50,6 +42,7 @@ export function LibraryImportDialog({
   type ImportSummary = Awaited<ReturnType<typeof importLibrary.mutateAsync>>['summary']
   type Preview = { stateHash: string; summary: ImportSummary }
   const [fileText, setFileText] = useState<string | null>(null)
+  const [fileName, setFileName] = useState<string | null>(null)
   const [issues, setIssues] = useState<string[]>([])
   const [preview, setPreview] = useState<Preview | null>(null)
   const [conflict, setConflict] = useState(false)
@@ -91,9 +84,9 @@ export function LibraryImportDialog({
     }
   }
 
-  const onFile = async (file: File | undefined) => {
-    if (!file) return
+  const onFile = async (file: File) => {
     const gen = ++genRef.current
+    setFileName(file.name)
     setPreview(null)
     setIssues([])
     setFileText(null)
@@ -173,10 +166,10 @@ export function LibraryImportDialog({
     if (rows.length === 0) return null
     return (
       <div className="grid gap-1">
-        <p className="text-sm font-medium">
+        <p className="font-semibold">
           {title} {formatCount(rows.length)}건
         </p>
-        <ul className="grid gap-0.5 text-xs">
+        <ul className="grid gap-0.5 text-[length:var(--ui-text-sub)]">
           {rows.slice(0, SHOWN).map((e, i) => (
             <li key={`${e.kind}:${e.name}:${i}`}>
               {RESOURCE_KIND_LABEL[e.kind]} {e.name}
@@ -185,14 +178,14 @@ export function LibraryImportDialog({
                 e.referencedBy > 0 &&
                 ` — 용어 ${formatCount(e.referencedBy)}건이 가리켜 지우지 않음`}
               {e.changes.map((c) => (
-                <span key={c.field} className="ml-2 text-muted-foreground">
+                <span key={c.field} className="ml-2 text-ui-muted">
                   {c.field}: {text(c.from)} → {text(c.to)}
                 </span>
               ))}
             </li>
           ))}
           {rows.length > SHOWN && (
-            <li className="text-muted-foreground">외 {formatCount(rows.length - SHOWN)}건</li>
+            <li className="text-ui-muted">외 {formatCount(rows.length - SHOWN)}건</li>
           )}
         </ul>
       </div>
@@ -201,126 +194,108 @@ export function LibraryImportDialog({
 
   return (
     <Dialog
-      open
+      title={
+        target.kind === 'existing' ? `라이브러리 가져오기 — ${target.name}` : '파일에서 만들기'
+      }
+      size="xl"
+      isOpen
+      isDismissable
+      onRequestClose={() => !busy}
       onOpenChange={(open) => {
-        if (!open && !busy) onClose()
+        if (!open) onClose()
       }}
+      footer={({ close }) => (
+        <>
+          <Button color="neutral" label="취소" disabled={busy} onClick={close} />
+          <Button
+            label="가져오기 실행"
+            loading={busy}
+            disabled={previewing || preview === null || changes === 0 || conflict}
+            onClick={() => void onApply()}
+          />
+        </>
+      )}
     >
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {target.kind === 'existing'
-              ? `라이브러리 가져오기 — ${target.name}`
-              : '파일에서 만들기'}
-          </DialogTitle>
-        </DialogHeader>
-        <div className="grid max-h-[60vh] gap-3 overflow-y-auto">
-          {target.kind === 'create' && (
-            <div className="grid gap-2">
-              <Label htmlFor="lib-import-name">이름</Label>
-              <Input
-                id="lib-import-name"
-                value={name}
-                disabled={busy}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <Label htmlFor="lib-import-desc">설명 (선택)</Label>
-              <Input
-                id="lib-import-desc"
+      <div className="grid gap-3">
+        {target.kind === 'create' && (
+          <>
+            <Field label="이름">
+              <TextInput value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Field label="설명">
+              <TextInput
                 value={description}
                 disabled={busy}
                 onChange={(e) => setDescription(e.target.value)}
               />
-            </div>
-          )}
-          <div className="grid gap-1.5">
-            <label htmlFor="lib-import-file" className="text-sm font-medium">
-              파일 선택
-            </label>
-            <input
-              id="lib-import-file"
-              type="file"
-              accept=".yaml,.yml,.xlsx"
-              disabled={busy}
-              className="text-sm file:mr-3 file:rounded-md file:border file:bg-muted file:px-3 file:py-1.5 file:text-sm disabled:opacity-50"
-              onChange={(e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                void onFile(f)
-              }}
-            />
-          </div>
-          {issues.length > 0 && (
-            <ul role="alert" className="grid gap-0.5 text-xs text-destructive">
+            </Field>
+          </>
+        )}
+        <FileField
+          accept=".yaml,.yml,.xlsx"
+          isDisabled={busy}
+          fileName={fileName}
+          onFile={(file) => void onFile(file)}
+        />
+        {issues.length > 0 && (
+          <Alert color="danger" live="assertive">
+            <ul className="grid gap-0.5">
               {issues.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
-          )}
-          {s && (
-            <>
-              {s.warnings.map((w) => (
-                <p key={w} className="text-xs text-warning">
-                  {w}
-                </p>
-              ))}
-              {section('추가', 'add')}
-              {section('갱신', 'update')}
-              <p className="text-sm">그대로 {formatCount(s.counts.unchanged)}건</p>
-              {section('오래된 파일', 'stale')}
-              {section('파일에 없음', 'remove')}
-              {removable > 0 && (
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={prune}
-                    disabled={busy}
-                    onChange={(e) => setPrune(e.target.checked)}
-                  />
-                  <span>
-                    파일에 없는 항목 {formatCount(removable)}건 삭제
-                    {prune && (
-                      <span className="block text-xs text-muted-foreground">
-                        이미 가져간 프로젝트의 사본은 그대로 남습니다
-                      </span>
-                    )}
-                  </span>
-                </label>
-              )}
-              {s.counts.stale > 0 && (
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={includeStale}
-                    disabled={busy}
-                    onChange={(e) => setIncludeStale(e.target.checked)}
-                  />
-                  <span>
-                    오래된 파일 항목 {formatCount(s.counts.stale)}건 덮어쓰기
-                    {includeStale && (
-                      <span className="block text-xs text-muted-foreground">
-                        서버의 더 새 값을 파일의 옛 값으로 되돌립니다
-                      </span>
-                    )}
-                  </span>
-                </label>
-              )}
-              {changes === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  파일 내용이 라이브러리와 같아 바뀐 항목이 없습니다
-                </p>
-              )}
-            </>
-          )}
-          {conflict && (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-2 text-sm text-destructive"
-            >
-              미리보기 이후 라이브러리가 바뀌었습니다
+          </Alert>
+        )}
+        {s && (
+          <>
+            {s.warnings.length > 0 && (
+              <Alert color="warn">
+                {s.warnings.map((w) => (
+                  <p key={w}>{w}</p>
+                ))}
+              </Alert>
+            )}
+            {section('추가', 'add')}
+            {section('갱신', 'update')}
+            <p>그대로 {formatCount(s.counts.unchanged)}건</p>
+            {section('오래된 파일', 'stale')}
+            {section('파일에 없음', 'remove')}
+            {removable > 0 && (
+              <Checkbox isSelected={prune} isDisabled={busy} onChange={setPrune}>
+                파일에 없는 항목 {formatCount(removable)}건 삭제
+                {prune && (
+                  <Text size="xs" color="muted" className="block">
+                    이미 가져간 프로젝트의 사본은 그대로 남습니다
+                  </Text>
+                )}
+              </Checkbox>
+            )}
+            {s.counts.stale > 0 && (
+              <Checkbox isSelected={includeStale} isDisabled={busy} onChange={setIncludeStale}>
+                오래된 파일 항목 {formatCount(s.counts.stale)}건 덮어쓰기
+                {includeStale && (
+                  <Text size="xs" color="muted" className="block">
+                    서버의 더 새 값을 파일의 옛 값으로 되돌립니다
+                  </Text>
+                )}
+              </Checkbox>
+            )}
+            {changes === 0 && (
+              <Text as="p" color="muted">
+                파일 내용이 라이브러리와 같아 바뀐 항목이 없습니다
+              </Text>
+            )}
+          </>
+        )}
+        {conflict && (
+          <Alert
+            color="danger"
+            live="assertive"
+            action={
               <Button
                 size="sm"
-                variant="outline"
+                color="neutral"
+                label="다시 미리보기"
                 disabled={busy || previewing}
                 onClick={() => {
                   if (fileText !== null) {
@@ -328,22 +303,13 @@ export function LibraryImportDialog({
                     void runPreview(fileText, gen)
                   }
                 }}
-              >
-                다시 미리보기
-              </Button>
-            </div>
-          )}
-        </div>
-        <DialogFooter>
-          <Button
-            type="button"
-            disabled={busy || previewing || preview === null || changes === 0 || conflict}
-            onClick={() => void onApply()}
+              />
+            }
           >
-            가져오기 실행
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+            미리보기 이후 라이브러리가 바뀌었습니다
+          </Alert>
+        )}
+      </div>
     </Dialog>
   )
 }

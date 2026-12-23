@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { AppHeader } from '@develma/ui'
 import { AppVersion } from '@/components/app-version'
 import { BrandWordmark } from '@/components/brand-mark'
 import { PendingPromotionsBadge } from '@/components/pending-promotions-badge'
@@ -23,21 +23,21 @@ export function AppShell({
 }) {
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 border-b bg-card">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <Link to="/">
-              <BrandWordmark />
-            </Link>
-            <AppVersion />
-          </div>
-          <div className="flex items-center gap-3">
+      <AppHeader
+        // 줄은 화면 끝까지 가고, 안의 것은 본문(max-w-6xl)과 나란히 맞춘다.
+        className="sticky top-0 z-10 px-[max(1rem,calc((100%-72rem)/2+1rem))]"
+        brand={<BrandWordmark />}
+        brandHref="/"
+        end={
+          <>
             {/* 승격 배지는 promotion.pendingCount 를 60초마다 폴링한다 — 로컬 라우터에 없는 프로시저다. */}
             {!isLocal && <PendingPromotionsBadge />}
             {userMenu}
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      >
+        <AppVersion />
+      </AppHeader>
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
     </div>
   )

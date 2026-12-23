@@ -11,13 +11,14 @@ import {
   type NamingRules,
   type TableOptions,
 } from '@erdd/core'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { RequireAuth } from '@/components/require-auth'
 import { ProjectSettingsPage } from './project-settings.js'
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const PROJECT_ID = 'p1'
 const ORG_ID = 'o1'
@@ -112,7 +113,9 @@ function renderSettings(handlers: Parameters<typeof mockTrpcFetch>[0]) {
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <Stub initialEntries={[`/p/${PROJECT_ID}/settings`]} />
+        <UIProvider>
+          <Stub initialEntries={[`/p/${PROJECT_ID}/settings`]} />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )

@@ -1,23 +1,28 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FileUp, Plus, Trash2, Upload } from 'lucide-react'
-import { toast } from 'sonner'
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Icon,
+  IconButton,
+  List,
+  ListItem,
+  TextInput,
+  useConfirm,
+} from '@develma/ui'
+import { toast } from '@/lib/toast'
 import { LIBRARY_FILE_EXTENSION } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
 import { formatCount } from '@/lib/format'
 import { libraryDomainsQueryKey } from '@/lib/library-domains'
+import { FormDialog } from '@/components/form-dialog'
 import { LibraryImportDialog, type LibraryImportTarget } from '@/components/library-import-dialog'
 import { LibraryViewDialog } from '@/components/library-view-dialog'
-import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Loading, LoadError } from '@/components/load-state'
+import { Section, useSectionHeading } from '@/components/section'
 
 /**
  * 전역(/admin)·조직(/org/:orgId) 공용 리소스 라이브러리 관리 화면.
@@ -35,6 +40,8 @@ export function ResourceLibraryManager({
 }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const heading = useSectionHeading()
   const listInput = scope === 'global' ? { scope } : { scope, orgId: orgId! }
   const libraries = useQuery(trpc.resource.library.list.queryOptions(listInput))
   const [viewingId, setViewingId] = useState<string | null>(null)
@@ -92,26 +99,39 @@ export function ResourceLibraryManager({
         if (viewingId === variables.libraryId) setViewingId(null)
         await invalidateLibraries()
       },
-      onError,
     }),
   )
 
   const viewing = libraries.data?.find((lib) => lib.id === viewingId) ?? null
 
   return (
-    <section className="grid gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">
-          {scope === 'global' ? '전역 공용 리소스' : '조직 공용 리소스'}
-        </h2>
-        {canManage && (
-          <div className="flex gap-2">
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus /> 라이브러리 만들기
-            </Button>
+    <Section
+      headingRef={heading}
+      title={scope === 'global' ? '전역 공용 리소스' : '조직 공용 리소스'}
+      description='프로젝트에서 "공용 리소스" 화면으로 가져가 쓰는 표준 단어·용어·도메인·커스텀 항목입니다.'
+      action={
+        canManage && (
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
-              variant="outline"
+              color="neutral"
+              label="라이브러리 만들기"
+              startIcon={
+                <Icon>
+                  <Plus />
+                </Icon>
+              }
+              onClick={() => setCreateOpen(true)}
+            />
+            <Button
+              size="sm"
+              color="neutral"
+              label="파일에서 만들기"
+              startIcon={
+                <Icon>
+                  <FileUp />
+                </Icon>
+              }
               onClick={() =>
                 setImportTarget(
                   scope === 'global'
@@ -119,127 +139,113 @@ export function ResourceLibraryManager({
                     : { kind: 'create', scope, orgId: orgId! },
                 )
               }
-            >
-              <FileUp /> 파일에서 만들기
-            </Button>
+            />
           </div>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        프로젝트에서 "공용 리소스" 화면으로 가져가 쓰는 표준 단어·용어·도메인·커스텀 항목입니다.
-      </p>
-
-      {libraries.isError && (
-        <p role="alert" className="text-destructive">
-          {libraries.error.message}
-        </p>
-      )}
-      {libraries.data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">아직 라이브러리가 없습니다</p>
-      )}
-
-      <ul className="grid gap-2">
-        {libraries.data?.map((lib) => (
-          <li
-            key={lib.id}
-            className="flex items-center justify-between gap-2 rounded-md border p-3"
+        )
+      }
+    >
+      {libraries.isError ? (
+        <LoadError message={libraries.error.message} onRetry={() => void libraries.refetch()} />
+      ) : libraries.isPending ? (
+        <Loading />
+      ) : (
+        <Card>
+          <List
+            divider
+            wrap
+            emptyState={<EmptyState size="sm" title="아직 라이브러리가 없습니다" />}
           >
-            <button
-              type="button"
-              className="grid flex-1 gap-0.5 text-left"
-              onClick={() => setViewingId(lib.id)}
-            >
-              <span className="font-medium">{lib.name}</span>
-              <span className="text-xs text-muted-foreground">
-                {lib.description || '설명 없음'} · 항목 {formatCount(lib.itemCount)}개
-              </span>
-            </button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7"
-              aria-label={`${lib.name} 내보내기`}
-              onClick={() => void onExport(lib)}
-            >
-              <Download className="size-4" />
-            </Button>
-            {canManage && (
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-7"
-                aria-label={`${lib.name} 가져오기`}
-                onClick={() =>
-                  setImportTarget({ kind: 'existing', libraryId: lib.id, name: lib.name })
+            {libraries.data.map((lib) => (
+              <ListItem
+                key={lib.id}
+                title={lib.name}
+                onClick={() => setViewingId(lib.id)}
+                action={
+                  <>
+                    <IconButton
+                      size="sm"
+                      label={`${lib.name} 내보내기`}
+                      icon={
+                        <Icon>
+                          <Download />
+                        </Icon>
+                      }
+                      onClick={() => void onExport(lib)}
+                    />
+                    {canManage && (
+                      <IconButton
+                        size="sm"
+                        label={`${lib.name} 가져오기`}
+                        icon={
+                          <Icon>
+                            <Upload />
+                          </Icon>
+                        }
+                        onClick={() =>
+                          setImportTarget({ kind: 'existing', libraryId: lib.id, name: lib.name })
+                        }
+                      />
+                    )}
+                    {canManage && (
+                      <IconButton
+                        size="sm"
+                        color="danger"
+                        buttonStyle="plain"
+                        label={`${lib.name} 삭제`}
+                        icon={
+                          <Icon>
+                            <Trash2 />
+                          </Icon>
+                        }
+                        onClick={() =>
+                          void confirm({
+                            tone: 'danger',
+                            title: `"${lib.name}"을(를) 삭제할까요?`,
+                            description: `항목 ${formatCount(lib.itemCount)}개도 함께 삭제되고 되돌릴 수 없습니다. 이미 가져간 프로젝트의 사본은 그대로 남습니다.`,
+                            confirmLabel: '삭제',
+                            fallbackFocusRef: heading,
+                            onConfirm: () => removeLibrary.mutateAsync({ libraryId: lib.id }),
+                          })
+                        }
+                      />
+                    )}
+                  </>
                 }
               >
-                <Upload className="size-4" />
-              </Button>
-            )}
-            {canManage && (
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-7 text-destructive"
-                aria-label={`${lib.name} 삭제`}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      `"${lib.name}"을(를) 삭제하면 항목 ${formatCount(lib.itemCount)}개도 함께 삭제됩니다. 계속할까요?`,
-                    )
-                  )
-                    return
-                  removeLibrary.mutate({ libraryId: lib.id })
-                }}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
+                {lib.description || '설명 없음'} · 항목 {formatCount(lib.itemCount)}개
+              </ListItem>
+            ))}
+          </List>
+        </Card>
+      )}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>라이브러리 만들기</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="rl-name">이름</Label>
-              <Input id="rl-name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="rl-desc">설명 (선택)</Label>
-              <Input
-                id="rl-desc"
-                value={newDescription}
-                onChange={(e) => setNewDescription(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              disabled={newName.trim() === '' || createLibrary.isPending}
-              onClick={() =>
-                createLibrary.mutate(
-                  scope === 'global'
-                    ? { scope, name: newName.trim(), description: newDescription.trim() }
-                    : {
-                        scope,
-                        orgId: orgId!,
-                        name: newName.trim(),
-                        description: newDescription.trim(),
-                      },
-                )
-              }
-            >
-              만들기
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <FormDialog
+        title="라이브러리 만들기"
+        isOpen={createOpen}
+        onOpenChange={setCreateOpen}
+        submitLabel="만들기"
+        isPending={createLibrary.isPending}
+        isSubmitDisabled={newName.trim() === ''}
+        onSubmit={() =>
+          createLibrary.mutate(
+            scope === 'global'
+              ? { scope, name: newName.trim(), description: newDescription.trim() }
+              : {
+                  scope,
+                  orgId: orgId!,
+                  name: newName.trim(),
+                  description: newDescription.trim(),
+                },
+          )
+        }
+      >
+        <Field label="이름" isRequired>
+          <TextInput autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} />
+        </Field>
+        <Field label="설명">
+          <TextInput value={newDescription} onChange={(e) => setNewDescription(e.target.value)} />
+        </Field>
+      </FormDialog>
 
       {viewing && (
         <LibraryViewDialog
@@ -261,6 +267,6 @@ export function ResourceLibraryManager({
           }}
         />
       )}
-    </section>
+    </Section>
   )
 }

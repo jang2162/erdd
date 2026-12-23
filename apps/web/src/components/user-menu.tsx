@@ -1,17 +1,9 @@
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LogOut, Settings, ShieldCheck } from 'lucide-react'
+import { Button, Icon, Menu, MenuItem, MenuSection, MenuSeparator } from '@develma/ui'
 import { useTRPC } from '@/lib/trpc'
 import { useMe } from '@/components/require-auth'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 
 export function UserMenu() {
   const me = useMe()
@@ -28,30 +20,42 @@ export function UserMenu() {
   )
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost">{me.name}</Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="font-mono text-xs">{me.email}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
+    <Menu trigger={<Button color="neutral" buttonStyle="plain" label={me.name} />}>
+      <MenuSection label={<span className="font-mono">{me.email}</span>}>
         {me.role === 'admin' && (
-          <DropdownMenuItem asChild>
-            <Link to="/admin">
-              <ShieldCheck /> 관리자
-            </Link>
-          </DropdownMenuItem>
+          <MenuItem
+            href="/admin"
+            icon={
+              <Icon>
+                <ShieldCheck />
+              </Icon>
+            }
+          >
+            관리자
+          </MenuItem>
         )}
-        <DropdownMenuItem asChild>
-          <Link to="/settings">
-            <Settings /> 설정
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => logout.mutate()}>
-          <LogOut /> 로그아웃
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <MenuItem
+          href="/settings"
+          icon={
+            <Icon>
+              <Settings />
+            </Icon>
+          }
+        >
+          설정
+        </MenuItem>
+      </MenuSection>
+      <MenuSeparator />
+      <MenuItem
+        onAction={() => logout.mutate()}
+        icon={
+          <Icon>
+            <LogOut />
+          </Icon>
+        }
+      >
+        로그아웃
+      </MenuItem>
+    </Menu>
   )
 }

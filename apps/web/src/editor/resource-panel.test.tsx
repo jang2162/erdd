@@ -3,7 +3,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { createEmptyModel, type ProjectModel, type Word } from '@erdd/core'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
@@ -42,7 +42,7 @@ const ITEMS = [
 
 const mutate = vi.fn()
 vi.mock('./use-model.js', () => ({ useModelMutation: () => mutate }))
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 function renderPanel(
   handlers: Parameters<typeof mockTrpcFetch>[0],
@@ -543,13 +543,13 @@ describe('ResourcePanel', () => {
     await openLibrary()
     await screen.findByText('신규 추가 (60)')
     const section = () => within(screen.getByRole('region', { name: '신규 추가' }))
-    await userEvent.type(section().getByRole('textbox', { name: '신규 추가 검색' }), '단어')
+    await userEvent.type(section().getByRole('searchbox', { name: '신규 추가 검색' }), '단어')
     await userEvent.click(section().getByRole('button', { name: '다음' }))
-    expect(section().getByText('2 / 2')).toBeInTheDocument()
+    expect(section().getByText('2/2')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /부서 사전/ }))
     await screen.findByText('신규 추가 (60)')
-    expect(section().getByRole('textbox', { name: '신규 추가 검색' })).toHaveValue('')
-    expect(section().getByText('1 / 2')).toBeInTheDocument()
+    expect(section().getByRole('searchbox', { name: '신규 추가 검색' })).toHaveValue('')
+    expect(section().getByText('1/2')).toBeInTheDocument()
   })
 
   it('모델이 바뀌어 계획이 다시 계산돼도 3쪽에서 해제한 체크가 유지된다', async () => {
@@ -598,7 +598,7 @@ describe('ResourcePanel', () => {
     await openLibrary()
     await screen.findByText('신규 추가 (60)')
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
-    await userEvent.type(section.getByRole('textbox', { name: '신규 추가 검색' }), '단어05')
+    await userEvent.type(section.getByRole('searchbox', { name: '신규 추가 검색' }), '단어05')
     expect(section.getAllByRole('checkbox')).toHaveLength(10)
     expect(section.getByText('구역 전체 60건에 적용')).toBeInTheDocument()
     await userEvent.click(section.getByRole('button', { name: '모두 해제' }))

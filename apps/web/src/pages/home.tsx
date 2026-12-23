@@ -1,24 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, ChevronRight } from 'lucide-react'
-import { toast } from 'sonner'
+import { Badge, Button, Card, CardHeader, Field, Icon, TextInput } from '@develma/ui'
+import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
 import { formatCount } from '@/lib/format'
 import { useMe } from '@/components/require-auth'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FormDialog } from '@/components/form-dialog'
+import { Loading, LoadError } from '@/components/load-state'
+import { PageHeading } from '@/components/page-heading'
 
 function CreateOrgDialog() {
   const trpc = useTRPC()
@@ -37,33 +27,21 @@ function CreateOrgDialog() {
     }),
   )
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">팀 조직 만들기</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>팀 조직 만들기</DialogTitle>
-        </DialogHeader>
-        <form
-          className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            create.mutate({ name })
-          }}
-        >
-          <div className="grid gap-2">
-            <Label htmlFor="org-name">조직 이름</Label>
-            <Input id="org-name" required value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <DialogFooter>
-            <Button type="submit" disabled={create.isPending}>
-              만들기
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Button color="neutral" label="팀 조직 만들기" onClick={() => setOpen(true)} />
+      <FormDialog
+        title="팀 조직 만들기"
+        isOpen={open}
+        onOpenChange={setOpen}
+        submitLabel="만들기"
+        isPending={create.isPending}
+        onSubmit={() => create.mutate({ name })}
+      >
+        <Field label="조직 이름">
+          <TextInput autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+      </FormDialog>
+    </>
   )
 }
 
@@ -82,30 +60,34 @@ export function HomePage() {
 
   return (
     <div className="grid gap-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">{me.name}님의 작업 공간</h1>
-          <p className="text-sm text-muted-foreground">조직을 선택해 프로젝트로 이동하세요.</p>
-        </div>
-        <CreateOrgDialog />
-      </div>
+      <PageHeading
+        title={`${me.name}님의 작업 공간`}
+        description="조직을 선택해 프로젝트로 이동하세요."
+        action={<CreateOrgDialog />}
+      />
+      {orgs.isPending && <Loading />}
+      {orgs.isError && (
+        <LoadError message={orgs.error.message} onRetry={() => void orgs.refetch()} />
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {sorted.map((org) => {
           const pendingCount = pendingByOrg.get(org.id) ?? 0
           return (
-            <Link key={org.id} to={`/org/${org.id}`}>
-              <Card className="transition-colors hover:border-primary-ink">
-                <CardHeader className="flex flex-row items-center gap-3">
-                  <Building2 className="size-5 text-muted-foreground" />
-                  <CardTitle className="flex-1 text-base">{org.name}</CardTitle>
-                  {org.kind === 'personal' && <Badge variant="secondary">개인 공간</Badge>}
-                  {pendingCount > 0 && (
-                    <Badge variant="outline">승격 요청 {formatCount(pendingCount)}건</Badge>
-                  )}
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </CardHeader>
-              </Card>
-            </Link>
+            <Card key={org.id} href={`/org/${org.id}`}>
+              <CardHeader>
+                <Icon className="text-ui-muted">
+                  <Building2 />
+                </Icon>
+                <span className="min-w-0 flex-1 wrap-anywhere">{org.name}</span>
+                {org.kind === 'personal' && <Badge>개인 공간</Badge>}
+                {pendingCount > 0 && (
+                  <Badge color="info">승격 요청 {formatCount(pendingCount)}건</Badge>
+                )}
+                <Icon className="text-ui-muted">
+                  <ChevronRight />
+                </Icon>
+              </CardHeader>
+            </Card>
           )
         })}
       </div>

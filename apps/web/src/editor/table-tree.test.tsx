@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { DEFAULT_TABLE_OPTIONS } from '@erdd/core'
@@ -20,7 +20,7 @@ import { DragGhost } from './drag-ghost.js'
 import { TableTree } from './table-tree.js'
 
 // 권한 회수 레이스에서 "엉뚱한 에러 토스트를 띄우지 않는다"를 단언하려면 토스트가 스파이여야 한다.
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
 
 const PROJECT_ID = '018f6b0e-0000-7000-8000-0000000000aa'
 

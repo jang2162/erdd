@@ -13,7 +13,7 @@ import { useEditorStore } from './store.js'
 import { selectionImpact, useRealtime, wsUrl } from './use-realtime.js'
 
 const { toastInfo, toastError } = vi.hoisted(() => ({ toastInfo: vi.fn(), toastError: vi.fn() }))
-vi.mock('sonner', () => ({ toast: { info: toastInfo, error: toastError, success: vi.fn() } }))
+vi.mock('@/lib/toast', () => ({ toast: { info: toastInfo, error: toastError, success: vi.fn() } }))
 
 const PROJECT_ID = '018f6b0e-0000-7000-8000-0000000000aa'
 const NOTE_A = '018f6b0e-0000-7000-8000-0000000000b1'

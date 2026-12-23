@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
+import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
@@ -15,7 +16,9 @@ function renderCard(handlers: Parameters<typeof mockTrpcFetch>[0]) {
   render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <AccessTokensCard />
+        <UIProvider>
+          <AccessTokensCard />
+        </UIProvider>
       </TRPCProvider>
     </QueryClientProvider>,
   )
@@ -55,7 +58,7 @@ describe('AccessTokensCard', () => {
     expect((btn as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('폐기는 두 번 눌러야 실행된다', async () => {
+  it('폐기는 확인 창에서 한 번 더 눌러야 실행된다', async () => {
     const revoke = vi.fn(() => ({ data: { ok: true } }))
     renderCard({
       'auth.tokens.list': () => ({
@@ -65,10 +68,10 @@ describe('AccessTokensCard', () => {
       }),
       'auth.tokens.revoke': revoke,
     })
-    await userEvent.click(await screen.findByRole('button', { name: '폐기' }))
+    await userEvent.click(await screen.findByRole('button', { name: '노트북 폐기' }))
     // 첫 클릭은 확인 단계일 뿐 — 아직 호출되면 안 된다.
     expect(revoke).not.toHaveBeenCalled()
-    await userEvent.click(await screen.findByRole('button', { name: '정말 폐기' }))
+    await userEvent.click(await screen.findByRole('button', { name: '폐기' }))
     expect(revoke).toHaveBeenCalled()
   })
 })

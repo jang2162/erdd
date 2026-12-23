@@ -1,47 +1,39 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Database, Plus } from 'lucide-react'
-import { toast } from 'sonner'
-import { DIALECTS, type Dialect } from '@erdd/core'
-import { useTRPC } from '@/lib/trpc'
-import { DIALECT_LABEL } from '@/lib/labels'
 import {
-  INVITATION_STATUS_LABEL,
-  canRevokeInvitation,
-  invitationStatus,
-} from '@/lib/invitation-status'
-import { OneTimeLink } from '@/components/one-time-link'
-import { PromotionRequestsSection } from '@/components/promotion-requests-section'
-import { ResourceLibraryManager } from '@/components/resource-library-manager'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+  Cell,
+  Column,
+  EmptyState,
+  Field,
+  Icon,
+  NativeSelect,
+  Row,
   Table,
   TableBody,
-  TableCell,
-  TableHead,
   TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+  Text,
+  TextInput,
+  useConfirm,
+} from '@develma/ui'
+import { toast } from '@/lib/toast'
+import type { Dialect } from '@erdd/core'
+import { useTRPC } from '@/lib/trpc'
+import { DialectPicker } from '@/components/dialect-picker'
+import { FormDialog } from '@/components/form-dialog'
+import { InvitationTable } from '@/components/invitation-table'
+import { Loading, LoadError } from '@/components/load-state'
+import { OneTimeLink } from '@/components/one-time-link'
+import { PageHeading } from '@/components/page-heading'
+import { PromotionRequestsSection } from '@/components/promotion-requests-section'
+import { ResourceLibraryManager } from '@/components/resource-library-manager'
+import { Section, useSectionHeading } from '@/components/section'
 
 function CreateProjectDialog({ orgId }: { orgId: string }) {
   const trpc = useTRPC()
@@ -50,6 +42,7 @@ function CreateProjectDialog({ orgId }: { orgId: string }) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [dialects, setDialects] = useState<Dialect[]>(['postgresql'])
+  const [noDialect, setNoDialect] = useState(false)
   const create = useMutation(
     trpc.project.create.mutationOptions({
       onSuccess: async () => {
@@ -63,73 +56,56 @@ function CreateProjectDialog({ orgId }: { orgId: string }) {
       onError: (err) => toast.error(err.message),
     }),
   )
-  const toggleDialect = (d: Dialect) =>
-    setDialects((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]))
-
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus /> 프로젝트 만들기
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>프로젝트 만들기</DialogTitle>
-        </DialogHeader>
-        <form
-          className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (dialects.length === 0) {
-              toast.error('대상 DB를 하나 이상 선택하세요')
-              return
-            }
-            create.mutate({ orgId, name, description, dialects })
+    <>
+      <Button
+        label="프로젝트 만들기"
+        startIcon={
+          <Icon>
+            <Plus />
+          </Icon>
+        }
+        onClick={() => setOpen(true)}
+      />
+      <FormDialog
+        title="프로젝트 만들기"
+        isOpen={open}
+        onOpenChange={setOpen}
+        submitLabel="만들기"
+        isPending={create.isPending}
+        onSubmit={() => {
+          if (dialects.length === 0) {
+            setNoDialect(true)
+            return
+          }
+          create.mutate({ orgId, name, description, dialects })
+        }}
+      >
+        <Field label="이름" isRequired>
+          <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="설명">
+          <TextInput value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <DialectPicker
+          label="대상 DB 방언"
+          value={dialects}
+          onChange={(next) => {
+            setDialects(next)
+            setNoDialect(false)
           }}
-        >
-          <div className="grid gap-2">
-            <Label htmlFor="prj-name">이름</Label>
-            <Input id="prj-name" required value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="prj-desc">설명 (선택)</Label>
-            <Input
-              id="prj-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label>대상 DB 방언</Label>
-            <div className="flex flex-wrap gap-2">
-              {DIALECTS.map((d) => (
-                <Button
-                  key={d}
-                  type="button"
-                  size="sm"
-                  variant={dialects.includes(d) ? 'default' : 'outline'}
-                  onClick={() => toggleDialect(d)}
-                >
-                  {DIALECT_LABEL[d]}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="submit" disabled={create.isPending}>
-              만들기
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          errorMessage={noDialect ? '대상 DB를 하나 이상 선택하세요' : undefined}
+        />
+      </FormDialog>
+    </>
   )
 }
 
 function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
+  const heading = useSectionHeading()
   const members = useQuery(trpc.org.members.list.queryOptions({ orgId }))
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<'admin' | 'member'>('member')
@@ -152,16 +128,10 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
       onError: (err) => toast.error(err.message),
     }),
   )
-  const remove = useMutation(
-    trpc.org.members.remove.mutationOptions({
-      onSuccess: invalidate,
-      onError: (err) => toast.error(err.message),
-    }),
-  )
+  const remove = useMutation(trpc.org.members.remove.mutationOptions({ onSuccess: invalidate }))
 
   return (
-    <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">멤버</h2>
+    <Section title="멤버" headingRef={heading}>
       {canManage && (
         <form
           className="flex flex-wrap items-end gap-2"
@@ -170,92 +140,94 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
             add.mutate({ orgId, email, role })
           }}
         >
-          <div className="grid gap-1">
-            <Label htmlFor="member-email" className="text-xs">
-              이메일로 추가
-            </Label>
-            <Input
-              id="member-email"
+          <Field label="이메일로 추가" className="w-64">
+            <TextInput
               type="email"
               required
               placeholder="user@example.com"
-              className="w-64 font-mono"
+              className="font-mono"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-          </div>
-          <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'member')}>
-            <SelectTrigger className="w-28">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="member">Member</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button type="submit" disabled={add.isPending}>
-            추가
-          </Button>
+          </Field>
+          <Field label="역할" className="w-28">
+            <NativeSelect
+              value={role}
+              onChange={(e) => setRole(e.target.value as 'admin' | 'member')}
+            >
+              <option value="member">Member</option>
+              <option value="admin">Admin</option>
+            </NativeSelect>
+          </Field>
+          <Button type="submit" label="추가" loading={add.isPending} />
         </form>
       )}
-      <div className="rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>이름</TableHead>
-              <TableHead>이메일</TableHead>
-              <TableHead>역할</TableHead>
-              {canManage && <TableHead className="text-right">동작</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.data?.map((m) => (
-              <TableRow key={m.id}>
-                <TableCell>{m.name}</TableCell>
-                <TableCell className="font-mono">{m.email}</TableCell>
-                <TableCell>
-                  {canManage ? (
-                    <Select
-                      value={m.role}
-                      onValueChange={(v) =>
-                        setMemberRole.mutate({
-                          orgId,
-                          memberId: m.id,
-                          role: v as 'owner' | 'admin' | 'member',
-                        })
-                      }
-                    >
-                      <SelectTrigger className="w-28">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="owner">Owner</SelectItem>
-                        <SelectItem value="admin">Admin</SelectItem>
-                        <SelectItem value="member">Member</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Badge variant="secondary">{m.role}</Badge>
-                  )}
-                </TableCell>
-                {canManage && (
-                  <TableCell className="text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate({ orgId, memberId: m.id })}
-                    >
-                      제거
-                    </Button>
-                  </TableCell>
+      {members.isError && (
+        <LoadError message={members.error.message} onRetry={() => void members.refetch()} />
+      )}
+      <Table aria-label="멤버">
+        <TableHeader>
+          <Column isRowHeader>이름</Column>
+          <Column>이메일</Column>
+          <Column>역할</Column>
+          {canManage && <Column align="end">동작</Column>}
+        </TableHeader>
+        <TableBody
+          renderEmptyState={() =>
+            members.isPending ? <Loading className="py-8 text-center" /> : null
+          }
+        >
+          {(members.data ?? []).map((m) => (
+            <Row key={m.id} id={m.id}>
+              <Cell nowrap>{m.name}</Cell>
+              <Cell className="font-mono">{m.email}</Cell>
+              <Cell>
+                {canManage ? (
+                  <NativeSelect
+                    size="sm"
+                    className="w-28"
+                    aria-label={`${m.name} 역할`}
+                    value={m.role}
+                    onChange={(e) =>
+                      setMemberRole.mutate({
+                        orgId,
+                        memberId: m.id,
+                        role: e.target.value as 'owner' | 'admin' | 'member',
+                      })
+                    }
+                  >
+                    <option value="owner">Owner</option>
+                    <option value="admin">Admin</option>
+                    <option value="member">Member</option>
+                  </NativeSelect>
+                ) : (
+                  <Badge>{m.role}</Badge>
                 )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </section>
+              </Cell>
+              {canManage && (
+                <Cell align="end">
+                  <Button
+                    color="danger"
+                    size="sm"
+                    label="제거"
+                    onClick={() =>
+                      void confirm({
+                        tone: 'danger',
+                        title: `${m.name}님을 조직에서 제거할까요?`,
+                        description: '이 조직의 프로젝트와 공용 리소스에 들어올 수 없게 됩니다.',
+                        confirmLabel: '제거',
+                        fallbackFocusRef: heading,
+                        onConfirm: () => remove.mutateAsync({ orgId, memberId: m.id }),
+                      })
+                    }
+                  />
+                </Cell>
+              )}
+            </Row>
+          ))}
+        </TableBody>
+      </Table>
+    </Section>
   )
 }
 
@@ -309,11 +281,10 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
   if (!canManage) return null
 
   return (
-    <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">초대</h2>
-      <p className="text-sm text-muted-foreground">
-        아직 계정이 없는 사람을 부릅니다. 이미 가입한 사람은 위 멤버 추가를 쓰세요.
-      </p>
+    <Section
+      title="초대"
+      description="아직 계정이 없는 사람을 부릅니다. 이미 가입한 사람은 위 멤버 추가를 쓰세요."
+    >
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
@@ -321,32 +292,26 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
           create.mutate({ orgId, email, orgRole })
         }}
       >
-        <div className="grid gap-1">
-          <Label htmlFor="invite-email" className="text-xs">
-            초대할 이메일
-          </Label>
-          <Input
-            id="invite-email"
+        <Field label="초대할 이메일" className="w-64">
+          <TextInput
             type="email"
             required
             placeholder="user@example.com"
-            className="w-64 font-mono"
+            className="font-mono"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-        </div>
-        <Select value={orgRole} onValueChange={(v) => setOrgRole(v as 'admin' | 'member')}>
-          <SelectTrigger className="w-28" aria-label="초대 역할">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="member">Member</SelectItem>
-            <SelectItem value="admin">Admin</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button type="submit" disabled={create.isPending}>
-          초대 링크 만들기
-        </Button>
+        </Field>
+        <Field label="초대 역할" className="w-28">
+          <NativeSelect
+            value={orgRole}
+            onChange={(e) => setOrgRole(e.target.value as 'admin' | 'member')}
+          >
+            <option value="member">Member</option>
+            <option value="admin">Admin</option>
+          </NativeSelect>
+        </Field>
+        <Button type="submit" label="초대 링크 만들기" loading={create.isPending} />
       </form>
       {/* 관리자 화면과 달리 다이얼로그가 아니라 섹션 안이라 닫을 자리가 따로 없다 — 상자가 낸다. */}
       {issued !== null && (
@@ -359,67 +324,17 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
         />
       )}
       {list.isError && (
-        <p role="alert" className="text-destructive">
-          {list.error.message}
-        </p>
+        <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
       )}
-      <div className="rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>이메일</TableHead>
-              <TableHead>역할</TableHead>
-              <TableHead>상태</TableHead>
-              <TableHead>만료</TableHead>
-              <TableHead className="text-right">동작</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(list.data ?? []).map((inv) => {
-              const status = invitationStatus(inv)
-              return (
-                <TableRow key={inv.id}>
-                  <TableCell className="font-mono">{inv.email}</TableCell>
-                  <TableCell>
-                    <Badge variant="secondary">{inv.orgRole}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    {status === 'pending' ? (
-                      <Badge variant="outline">{INVITATION_STATUS_LABEL[status]}</Badge>
-                    ) : (
-                      <Badge variant="secondary">{INVITATION_STATUS_LABEL[status]}</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {new Date(inv.expiresAt).toLocaleString('ko-KR')}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {/*
-                      만료로 보여도 취소를 남긴다 — 만료 판정은 클라이언트 시계 기준이고, 시계가
-                      앞서 있으면 살아 있는 초대에서 취소 버튼이 사라져 죽일 방법이 없어진다.
-                      이미 사용된 것에만 내지 않는다. 서버도 조건부 UPDATE로 나머지를 거절한다.
-                    */}
-                    {canRevokeInvitation(inv) && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={revoke.isPending}
-                        onClick={() => revoke.mutate({ orgId, id: inv.id })}
-                      >
-                        취소
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-        {!list.isPending && !list.isError && (list.data ?? []).length === 0 && (
-          <p className="p-8 text-center text-muted-foreground">보낸 초대가 없습니다.</p>
-        )}
-      </div>
-    </section>
+      <InvitationTable
+        rows={list.data ?? []}
+        isPending={list.isPending}
+        isError={list.isError}
+        renderRole={(inv) => <Badge>{inv.orgRole}</Badge>}
+        revoking={revoke.isPending}
+        onRevoke={(inv) => revoke.mutate({ orgId, id: inv.id })}
+      />
+    </Section>
   )
 }
 
@@ -432,59 +347,56 @@ export function OrgDetailPage() {
 
   if (orgs.isSuccess && !org) {
     return (
-      <div className="bg-dotgrid grid place-items-center rounded-lg border py-16 text-center">
-        <div className="grid gap-3">
-          <p className="font-medium">조직을 찾을 수 없습니다</p>
-          <Button asChild variant="outline">
-            <Link to="/">홈으로</Link>
-          </Button>
-        </div>
-      </div>
+      <EmptyState
+        variant="outlined"
+        title="조직을 찾을 수 없습니다"
+        action={<Button color="neutral" href="/" label="홈으로" />}
+      />
     )
   }
 
   return (
     <div className="grid gap-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">{org?.name ?? '조직'}</h1>
-          <p className="text-sm text-muted-foreground">
-            {org?.kind === 'personal' ? '개인 공간' : '팀 조직'}
-          </p>
-        </div>
-        <CreateProjectDialog orgId={orgId} />
-      </div>
+      <PageHeading
+        title={org?.name ?? '조직'}
+        description={org?.kind === 'personal' ? '개인 공간' : '팀 조직'}
+        action={<CreateProjectDialog orgId={orgId} />}
+      />
 
       {projects.isError ? (
-        <p role="alert" className="text-destructive">
-          {projects.error.message}
-        </p>
-      ) : projects.data?.length === 0 ? (
-        <div className="bg-dotgrid grid place-items-center rounded-lg border py-16 text-center">
-          <div className="grid gap-3">
-            <Database className="mx-auto size-8 text-muted-foreground" />
-            <p className="font-medium">첫 프로젝트를 만들어 보세요</p>
-            <p className="text-sm text-muted-foreground">프로젝트 하나가 DB 스키마 하나입니다.</p>
-          </div>
-        </div>
+        <LoadError message={projects.error.message} onRetry={() => void projects.refetch()} />
+      ) : projects.isPending ? (
+        <Loading />
+      ) : projects.data.length === 0 ? (
+        <EmptyState
+          variant="outlined"
+          icon={
+            <Icon>
+              <Database />
+            </Icon>
+          }
+          title="첫 프로젝트를 만들어 보세요"
+        >
+          프로젝트 하나가 DB 스키마 하나입니다.
+        </EmptyState>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.data?.map((p) => (
-            <Link key={p.id} to={`/p/${p.id}`}>
-              <Card className="h-full transition-colors hover:border-primary-ink">
-                <CardHeader>
-                  <CardTitle className="text-base">{p.name}</CardTitle>
-                  <CardDescription>{p.description || '설명 없음'}</CardDescription>
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {p.dialects.map((d) => (
-                      <Badge key={d} variant="outline" className="font-mono text-xs">
-                        {d}
-                      </Badge>
-                    ))}
-                  </div>
-                </CardHeader>
-              </Card>
-            </Link>
+          {projects.data.map((p) => (
+            <Card key={p.id} href={`/p/${p.id}`}>
+              <CardHeader className="wrap-anywhere">{p.name}</CardHeader>
+              <CardBody className="grid gap-2">
+                <Text as="p" color="muted">
+                  {p.description || '설명 없음'}
+                </Text>
+                <span className="flex flex-wrap gap-1">
+                  {p.dialects.map((d) => (
+                    <Badge key={d} variant="outline" className="font-mono">
+                      {d}
+                    </Badge>
+                  ))}
+                </span>
+              </CardBody>
+            </Card>
           ))}
         </div>
       )}

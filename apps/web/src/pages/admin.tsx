@@ -1,42 +1,30 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import { useTRPC } from '@/lib/trpc'
 import {
-  INVITATION_STATUS_LABEL,
-  canRevokeInvitation,
-  invitationStatus,
-} from '@/lib/invitation-status'
-import { OneTimeLink } from '@/components/one-time-link'
-import { ResourceLibraryManager } from '@/components/resource-library-manager'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import {
+  Badge,
+  Button,
+  Cell,
+  Column,
   Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
+  EmptyState,
+  Field,
+  NativeSelect,
+  Row,
   Table,
   TableBody,
-  TableCell,
-  TableHead,
   TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+  Text,
+  TextInput,
+} from '@develma/ui'
+import { toast } from '@/lib/toast'
+import { useTRPC } from '@/lib/trpc'
+import { FormDialog } from '@/components/form-dialog'
+import { InvitationTable } from '@/components/invitation-table'
+import { Loading, LoadError } from '@/components/load-state'
+import { OneTimeLink } from '@/components/one-time-link'
+import { PageHeading } from '@/components/page-heading'
+import { ResourceLibraryManager } from '@/components/resource-library-manager'
+import { Section } from '@/components/section'
 
 /**
  * 계정을 만들지 않고 **초대 링크만** 만든다. 비밀번호 입력란이 없는 것이 이 화면의 성질이다
@@ -69,78 +57,62 @@ function InviteAccountDialog() {
     }),
   )
 
+  const close = (next: boolean) => {
+    setOpen(next)
+    if (!next) setIssued(null)
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) setIssued(null)
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button>계정 초대</Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>계정 초대</DialogTitle>
-          <DialogDescription>
-            계정을 만들지 않고 초대 링크만 만듭니다. 이름과 비밀번호는 본인이 정합니다.
-          </DialogDescription>
-        </DialogHeader>
-        {issued !== null ? (
-          <div className="grid gap-4">
-            <OneTimeLink
-              kind="invite"
-              token={issued.token}
-              recipient={issued.email}
-              expiresAt={issued.expiresAt}
+    <>
+      <Button label="계정 초대" onClick={() => setOpen(true)} />
+      {/* 발급하면 창을 바꾸지 않고 내용만 링크로 바꾼다 — 폼 대화상자와 하단 단추가 달라 둘로 나눠 그린다. */}
+      {issued === null ? (
+        <FormDialog
+          title="계정 초대"
+          description="계정을 만들지 않고 초대 링크만 만듭니다. 이름과 비밀번호는 본인이 정합니다."
+          isOpen={open}
+          onOpenChange={close}
+          submitLabel="초대 링크 만들기"
+          isPending={invite.isPending}
+          onSubmit={() => invite.mutate({ email, role })}
+        >
+          <Field label="이메일">
+            <TextInput
+              autoFocus
+              type="email"
+              required
+              className="font-mono"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                닫기
-              </Button>
-            </DialogFooter>
-          </div>
-        ) : (
-          <form
-            className="grid gap-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              invite.mutate({ email, role })
-            }}
-          >
-            <div className="grid gap-2">
-              <Label htmlFor="invite-email">이메일</Label>
-              <Input
-                id="invite-email"
-                type="email"
-                required
-                className="font-mono"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="invite-role">역할</Label>
-              <Select value={role} onValueChange={(v) => setRole(v as 'admin' | 'user')}>
-                <SelectTrigger id="invite-role">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="user">일반</SelectItem>
-                  <SelectItem value="admin">관리자</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <DialogFooter>
-              <Button type="submit" disabled={invite.isPending}>
-                초대 링크 만들기
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+          </Field>
+          <Field label="역할">
+            <NativeSelect
+              value={role}
+              onChange={(e) => setRole(e.target.value as 'admin' | 'user')}
+            >
+              <option value="user">일반</option>
+              <option value="admin">관리자</option>
+            </NativeSelect>
+          </Field>
+        </FormDialog>
+      ) : (
+        <Dialog
+          title="계정 초대"
+          isOpen={open}
+          onOpenChange={close}
+          isDismissable
+          footer={<Button color="neutral" label="닫기" onClick={() => close(false)} />}
+        >
+          <OneTimeLink
+            kind="invite"
+            token={issued.token}
+            recipient={issued.email}
+            expiresAt={issued.expiresAt}
+          />
+        </Dialog>
+      )}
+    </>
   )
 }
 
@@ -161,56 +133,57 @@ function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
       onError: (err) => toast.error(err.message),
     }),
   )
+  const close = (next: boolean) => {
+    setOpen(next)
+    if (!next) setIssued(null)
+  }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next)
-        if (!next) setIssued(null)
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          비밀번호 재설정 링크
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>비밀번호 재설정 링크</DialogTitle>
-          <DialogDescription className="font-mono">{email}</DialogDescription>
-        </DialogHeader>
-        {issued !== null ? (
-          <div className="grid gap-4">
-            <OneTimeLink kind="reset" token={issued.token} expiresAt={issued.expiresAt} />
-            <p className="text-sm text-muted-foreground">
-              이 링크를 사용자에게 전달하세요. 사용자가 링크를 열어 새 비밀번호를 정해야 비밀번호가
-              바뀝니다.
-            </p>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                닫기
-              </Button>
-            </DialogFooter>
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            <p className="text-sm text-muted-foreground">
+    <>
+      <Button
+        color="neutral"
+        size="sm"
+        label="비밀번호 재설정 링크"
+        onClick={() => setOpen(true)}
+      />
+      <Dialog
+        title="비밀번호 재설정 링크"
+        isOpen={open}
+        onOpenChange={close}
+        isDismissable
+        footer={
+          issued !== null ? (
+            <Button color="neutral" label="닫기" onClick={() => close(false)} />
+          ) : (
+            <>
+              <Button color="neutral" label="취소" onClick={() => close(false)} />
+              <Button
+                label="링크 만들기"
+                loading={resetLink.isPending}
+                onClick={() => resetLink.mutate({ userId })}
+              />
+            </>
+          )
+        }
+      >
+        <div className="grid gap-3">
+          <p className="font-mono wrap-anywhere">{email}</p>
+          {issued !== null ? (
+            <>
+              <OneTimeLink kind="reset" token={issued.token} expiresAt={issued.expiresAt} />
+              <Text as="p" color="muted">
+                이 링크를 사용자에게 전달하세요. 사용자가 링크를 열어 새 비밀번호를 정해야
+                비밀번호가 바뀝니다.
+              </Text>
+            </>
+          ) : (
+            <Text as="p" color="muted">
               링크를 만들어 사용자에게 전달합니다. 발급만으로는 비밀번호가 바뀌지 않고 로그인 세션도
               유지됩니다.
-            </p>
-            <DialogFooter>
-              <Button
-                type="button"
-                disabled={resetLink.isPending}
-                onClick={() => resetLink.mutate({ userId })}
-              >
-                링크 만들기
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
+            </Text>
+          )}
+        </div>
+      </Dialog>
+    </>
   )
 }
 
@@ -234,68 +207,19 @@ function InvitationsSection() {
   )
 
   return (
-    <section className="grid gap-3">
-      <h2 className="text-lg font-semibold">초대</h2>
+    <Section title="초대">
       {list.isError && (
-        <p role="alert" className="text-destructive">
-          {list.error.message}
-        </p>
+        <LoadError message={list.error.message} onRetry={() => void list.refetch()} />
       )}
-      <div className="rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>이메일</TableHead>
-              <TableHead>역할</TableHead>
-              <TableHead>상태</TableHead>
-              <TableHead>만료</TableHead>
-              <TableHead className="text-right">동작</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(list.data ?? []).map((inv) => {
-              const status = invitationStatus(inv)
-              return (
-                <TableRow key={inv.id}>
-                  <TableCell className="font-mono">{inv.email}</TableCell>
-                  <TableCell>{inv.userRole === 'admin' ? '관리자' : '일반'}</TableCell>
-                  <TableCell>
-                    {status === 'pending' ? (
-                      <Badge variant="outline">{INVITATION_STATUS_LABEL[status]}</Badge>
-                    ) : (
-                      <Badge variant="secondary">{INVITATION_STATUS_LABEL[status]}</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {new Date(inv.expiresAt).toLocaleString('ko-KR')}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {/*
-                      만료로 보여도 취소를 남긴다 — 만료 판정은 클라이언트 시계 기준이고, 시계가
-                      앞서 있으면 살아 있는 초대에서 취소 버튼이 사라져 죽일 방법이 없어진다.
-                      이미 사용된 것에만 내지 않는다. 서버도 조건부 UPDATE로 나머지를 거절한다.
-                    */}
-                    {canRevokeInvitation(inv) && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={revoke.isPending}
-                        onClick={() => revoke.mutate({ id: inv.id })}
-                      >
-                        취소
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-        {!list.isPending && !list.isError && (list.data ?? []).length === 0 && (
-          <p className="p-8 text-center text-muted-foreground">보낸 초대가 없습니다.</p>
-        )}
-      </div>
-    </section>
+      <InvitationTable
+        rows={list.data ?? []}
+        isPending={list.isPending}
+        isError={list.isError}
+        renderRole={(inv) => (inv.userRole === 'admin' ? '관리자' : '일반')}
+        revoking={revoke.isPending}
+        onRevoke={(inv) => revoke.mutate({ id: inv.id })}
+      />
+    </Section>
   )
 }
 
@@ -313,69 +237,63 @@ export function AdminPage() {
   )
 
   return (
-    <div className="grid gap-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">계정 관리</h1>
-          {/* 초대는 계정을 만들지 않는다 — 수락자가 만든다(같은 화면의 다이얼로그 설명과 같은 말). */}
-          <p className="text-sm text-muted-foreground">
-            초대 링크를 만들어 사람을 부르고, 만들어진 계정의 사용 상태를 관리합니다. 계정은 초대를
-            수락한 본인이 만들고 비밀번호도 본인만 정합니다.
-          </p>
-        </div>
-        <InviteAccountDialog />
-      </div>
-      <div className="rounded-lg border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>이메일</TableHead>
-              <TableHead>이름</TableHead>
-              <TableHead>역할</TableHead>
-              <TableHead>상태</TableHead>
-              <TableHead className="text-right">동작</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {users.data?.map((u) => (
-              <TableRow key={u.id}>
-                <TableCell className="font-mono">{u.email}</TableCell>
-                <TableCell>{u.name}</TableCell>
-                <TableCell>
-                  {u.role === 'admin' ? (
-                    <Badge className="bg-key/15 border-key/30" variant="outline">
-                      관리자
-                    </Badge>
-                  ) : (
-                    <Badge variant="secondary">일반</Badge>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {u.isActive ? (
-                    <Badge variant="outline">활성</Badge>
-                  ) : (
-                    <Badge variant="destructive">비활성</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="flex justify-end gap-2">
+    <div className="grid gap-8">
+      <PageHeading
+        title="계정 관리"
+        // 초대는 계정을 만들지 않는다 — 수락자가 만든다(같은 화면의 다이얼로그 설명과 같은 말).
+        description="초대 링크를 만들어 사람을 부르고, 만들어진 계정의 사용 상태를 관리합니다. 계정은 초대를 수락한 본인이 만들고 비밀번호도 본인만 정합니다."
+        action={<InviteAccountDialog />}
+      />
+      {users.isError && (
+        <LoadError message={users.error.message} onRetry={() => void users.refetch()} />
+      )}
+      <Table aria-label="계정">
+        <TableHeader>
+          <Column isRowHeader>이메일</Column>
+          <Column>이름</Column>
+          <Column>역할</Column>
+          <Column>상태</Column>
+          <Column align="end">동작</Column>
+        </TableHeader>
+        <TableBody
+          renderEmptyState={() =>
+            users.isPending ? (
+              <Loading className="py-8 text-center" />
+            ) : users.isError ? null : (
+              <EmptyState size="sm" title="아직 계정이 없습니다." />
+            )
+          }
+        >
+          {(users.data ?? []).map((u) => (
+            <Row key={u.id} id={u.id}>
+              <Cell className="font-mono">{u.email}</Cell>
+              <Cell nowrap>{u.name}</Cell>
+              <Cell nowrap>
+                {u.role === 'admin' ? <Badge color="primary">관리자</Badge> : <Badge>일반</Badge>}
+              </Cell>
+              <Cell nowrap>
+                {u.isActive ? (
+                  <Badge color="success">활성</Badge>
+                ) : (
+                  <Badge color="danger">비활성</Badge>
+                )}
+              </Cell>
+              <Cell align="end">
+                <span className="inline-flex gap-2">
                   <ResetLinkDialog userId={u.id} email={u.email} />
                   <Button
-                    variant="outline"
+                    color="neutral"
                     size="sm"
+                    label={u.isActive ? '비활성화' : '활성화'}
                     disabled={setActive.isPending}
                     onClick={() => setActive.mutate({ userId: u.id, isActive: !u.isActive })}
-                  >
-                    {u.isActive ? '비활성화' : '활성화'}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        {users.data?.length === 0 && (
-          <p className="p-8 text-center text-muted-foreground">아직 계정이 없습니다.</p>
-        )}
-      </div>
+                  />
+                </span>
+              </Cell>
+            </Row>
+          ))}
+        </TableBody>
+      </Table>
       <InvitationsSection />
       <ResourceLibraryManager scope="global" canManage />
     </div>
