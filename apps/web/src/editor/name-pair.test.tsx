@@ -143,7 +143,7 @@ describe('NamePair', () => {
     )
   })
 
-  // ⚠️ 이 트랙의 핵심 회귀. onMouseDown 의 preventDefault 를 지우면 빨개진다.
+  // ⚠️ 이 트랙의 핵심 회귀. `preventFocusOnPress` 를 지우면 빨개진다.
   it('치고 blur 없이 화살표를 누르면 방금 친 값을 기준으로 돈다', async () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     loadModel()
@@ -727,7 +727,7 @@ describe('NamePair 접근성·목록 상태', () => {
 })
 
 /**
- * ⚠️ 버튼 4개의 `onMouseDown preventDefault` 는 **뮤테이션 수와 무관하다** — 지워도 839건이 전부
+ * ⚠️ 버튼 4개의 `preventFocusOnPress` 는 **뮤테이션 수와 무관하다** — 지워도 839건이 전부
  * 통과했다(실측). 실제 효용은 **포커스 유지** 하나뿐이므로 그것을 직접 본다.
  * `fillOther` 가 draft 를 읽는 것은 별개로 「방금 친 값」·「뮤테이션 한 건」이 잠근다.
  */

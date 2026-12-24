@@ -160,7 +160,8 @@ describe('ResourceLibraryManager', () => {
       ['format: erdd-library\nformatVersion: 1\nlibrary: { name: 표준 }\n'],
       'std.erdd-lib.yaml',
     )
-    await userEvent.upload(await screen.findByLabelText('파일 선택'), file)
+    await screen.findByRole('button', { name: '파일 선택' })
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, file)
     await userEvent.click(await screen.findByRole('button', { name: '가져오기 실행' }))
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalled())
     const invalidatedPage = (libraryId: string) =>

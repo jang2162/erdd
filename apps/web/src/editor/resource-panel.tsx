@@ -61,13 +61,7 @@ export function ResourcePanel({
   }
 
   return (
-    <Dialog
-      title="공용 리소스"
-      className="max-w-3xl"
-      isOpen={open}
-      onOpenChange={onOpenChange}
-      isDismissable
-    >
+    <Dialog title="공용 리소스" size="2xl" isOpen={open} onOpenChange={onOpenChange} isDismissable>
       <div className="grid gap-3">
         {canPromote && (
           <SegmentedControl

@@ -24,9 +24,8 @@ export function AppShell({
   return (
     <div className="min-h-dvh">
       <AppHeader
-        // 줄은 화면 끝까지 가고, 안의 것은 본문(max-w-6xl)과 나란히 맞춘다. `Table` 의 머리칸이 z-10 이라 그보다
-        // 위여야 한다 — 같으면 스크롤할 때 표 머리가 이 줄을 덮는다.
-        className="sticky top-0 z-20 px-[max(1rem,calc((100%-72rem)/2+1rem))]"
+        // 줄은 화면 끝까지 가고, 안의 것은 본문(max-w-6xl)과 나란히 맞춘다.
+        className="sticky top-0 z-10 px-[max(1rem,calc((100%-72rem)/2+1rem))]"
         brand={<BrandWordmark />}
         brandHref="/"
         end={

@@ -260,7 +260,7 @@ export function PromotionRequestsSection({
         </Text>
       )}
       {(list.data ?? []).length > 0 && (
-        <Table aria-label="승격 요청">
+        <Table aria-label="승격 요청" narrow="stack">
           <TableHeader>
             <Column isRowHeader>프로젝트</Column>
             <Column>라이브러리</Column>
@@ -279,7 +279,7 @@ export function PromotionRequestsSection({
                 <Cell wide className="text-ui-muted">
                   {isPendingView ? row.note : row.resolutionNote}
                 </Cell>
-                <Cell align="end">
+                <Cell align="end" label="">
                   {/* 검토는 아직 열려 있는 요청에만 — 처리된 행은 읽기 전용 이력이다. */}
                   {isPendingView && (
                     <Button

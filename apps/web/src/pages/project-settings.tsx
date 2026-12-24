@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
@@ -21,6 +21,7 @@ import {
   Text,
   TextInput,
   useConfirm,
+  PageHeader,
 } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import {
@@ -37,15 +38,14 @@ import { useTRPC } from '@/lib/trpc'
 import { useDraftInput } from '@/lib/use-draft'
 import { icon } from '@/components/icon'
 import { Loading, LoadError } from '@/components/load-state'
-import { PageHeading } from '@/components/page-heading'
 import { useIsLocal } from '@/components/require-auth'
-import { Section, useSectionHeading } from '@/components/section'
+import { Section } from '@/components/section'
 
 function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
-  const heading = useSectionHeading()
+  const heading = useRef<HTMLHeadingElement>(null)
   const projectMembers = useQuery(trpc.project.members.list.queryOptions({ projectId }))
   const orgMembers = useQuery(trpc.org.members.list.queryOptions({ orgId }))
   const [memberId, setMemberId] = useState('')
@@ -101,7 +101,7 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
           onRetry={() => void projectMembers.refetch()}
         />
       )}
-      <Table aria-label="프로젝트 멤버">
+      <Table aria-label="프로젝트 멤버" narrow="stack">
         <TableHeader>
           <Column isRowHeader>이름</Column>
           <Column>이메일</Column>
@@ -124,7 +124,7 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
               <Cell>
                 <Badge>{pm.role}</Badge>
               </Cell>
-              <Cell align="end">
+              <Cell align="end" label="">
                 <Button
                   color="danger"
                   size="sm"
@@ -414,7 +414,11 @@ export function ProjectSettingsPage() {
           {icon(ArrowLeft)}
           에디터로
         </Link>
-        <PageHeading title={p.name} description={p.description || '설명 없음'} />
+        <PageHeader size="md" title={p.name}>
+          <Text as="p" color="muted">
+            {p.description || '설명 없음'}
+          </Text>
+        </PageHeader>
         <div className="flex flex-wrap gap-1">
           {p.dialects.map((d) => (
             <Badge key={d} variant="outline" className="font-mono">

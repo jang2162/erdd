@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
@@ -17,13 +17,12 @@ import {
 } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
-import { useSectionHeading } from '@/components/section'
 
 export function AccessTokensCard() {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
-  const heading = useSectionHeading()
+  const heading = useRef<HTMLHeadingElement>(null)
   const [name, setName] = useState('')
   const [issued, setIssued] = useState<string | null>(null)
 
@@ -53,9 +52,9 @@ export function AccessTokensCard() {
   return (
     <Card>
       <CardBody>
-        <section ref={heading.section} className="grid gap-4">
+        <section className="grid gap-4">
           <div>
-            <Heading level={2} size="title" tabIndex={-1}>
+            <Heading ref={heading} level={2} size="title" tabIndex={-1}>
               액세스 토큰
             </Heading>
             <Text as="p" color="muted">

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Badge,
@@ -15,6 +15,7 @@ import {
   TableHeader,
   Text,
   TextInput,
+  PageHeader,
 } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
@@ -22,9 +23,8 @@ import { FormDialog } from '@/components/form-dialog'
 import { InvitationTable } from '@/components/invitation-table'
 import { Loading, LoadError } from '@/components/load-state'
 import { OneTimeLink } from '@/components/one-time-link'
-import { PageHeading } from '@/components/page-heading'
 import { ResourceLibraryManager } from '@/components/resource-library-manager'
-import { Section, useSectionHeading } from '@/components/section'
+import { Section } from '@/components/section'
 
 /**
  * 계정을 만들지 않고 **초대 링크만** 만든다. 비밀번호 입력란이 없는 것이 이 화면의 성질이다
@@ -194,7 +194,7 @@ function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
 function InvitationsSection() {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const heading = useSectionHeading()
+  const heading = useRef<HTMLHeadingElement>(null)
   const listOptions = trpc.admin.invitations.list.queryOptions()
   const list = useQuery(listOptions)
   const revoke = useMutation(
@@ -238,16 +238,17 @@ export function AdminPage() {
 
   return (
     <div className="grid gap-8">
-      <PageHeading
-        title="계정 관리"
-        // 초대는 계정을 만들지 않는다 — 수락자가 만든다(같은 화면의 다이얼로그 설명과 같은 말).
-        description="초대 링크를 만들어 사람을 부르고, 만들어진 계정의 사용 상태를 관리합니다. 계정은 초대를 수락한 본인이 만들고 비밀번호도 본인만 정합니다."
-        action={<InviteAccountDialog />}
-      />
+      <PageHeader size="md" title="계정 관리" end={<InviteAccountDialog />}>
+        {/* 초대는 계정을 만들지 않는다 — 수락자가 만든다(같은 화면의 다이얼로그 설명과 같은 말). */}
+        <Text as="p" color="muted">
+          초대 링크를 만들어 사람을 부르고, 만들어진 계정의 사용 상태를 관리합니다. 계정은 초대를
+          수락한 본인이 만들고 비밀번호도 본인만 정합니다.
+        </Text>
+      </PageHeader>
       {users.isError && (
         <LoadError message={users.error.message} onRetry={() => void users.refetch()} />
       )}
-      <Table aria-label="계정">
+      <Table aria-label="계정" narrow="stack">
         <TableHeader>
           <Column isRowHeader>이메일</Column>
           <Column>이름</Column>
@@ -278,7 +279,7 @@ export function AdminPage() {
                   <Badge color="danger">비활성</Badge>
                 )}
               </Cell>
-              <Cell align="end">
+              <Cell align="end" label="">
                 <span className="inline-flex gap-2">
                   <ResetLinkDialog userId={u.id} email={u.email} />
                   <Button

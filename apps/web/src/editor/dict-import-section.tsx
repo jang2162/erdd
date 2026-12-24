@@ -120,7 +120,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
         <>
           <FileField
             label="Excel 파일 선택"
-            accept=".xlsx"
+            accept={['.xlsx']}
             isDisabled={importing}
             fileName={fileName === '' ? null : fileName}
             onFile={(file) => void onFile(file)}

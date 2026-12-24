@@ -57,9 +57,7 @@ export function LocalSaveControls() {
         // 포커스를 가져가지 않는다 — 입력란에 남겨야 저장이 Cmd+S 와 같은 길(blur → 대기 → 포커스 복원)을
         // 탄다. 가져가면 저장 중 disabled 가 그 포커스를 body 로 떨궈, 이어 친 Backspace 가 선택
         // 테이블을 지운다(docs/guides/editor-state.md 「저장은 편집 중인 입력을 먼저 반영한다(로컬 모드)」).
-        // ⚠️ `preventFocusOnPress` 로 바꾸지 마라 — 누른 뒤 한 프레임 동안 blur 를 삼켜, 빠른 클릭이면 저장이
-        // 일으키는 blur 까지 사라지고 치던 값이 빠진 채 저장된다.
-        onMouseDown={(e) => e.preventDefault()}
+        preventFocusOnPress
         onClick={() => void save()}
       />
 

@@ -232,7 +232,7 @@ export function LibraryImportDialog({
           </>
         )}
         <FileField
-          accept=".yaml,.yml,.xlsx"
+          accept={['.yaml', '.yml', '.xlsx']}
           isDisabled={busy}
           fileName={fileName}
           onFile={(file) => void onFile(file)}

@@ -233,7 +233,7 @@ describe('useEditorShortcuts', () => {
   })
 
   // ⚠️ 다이얼로그가 열려 있으면 단축키는 전부 브라우저 기본 동작에 넘긴다.
-  // project.tsx는 Canvas와 다이얼로그 8개를 상시 마운트하고 Radix Dialog는 임의 keydown을
+  // project.tsx는 Canvas와 다이얼로그 8개를 상시 마운트하고 열린 Dialog는 임의 keydown을
   // 막지 않으므로, 이 가드가 없으면 아래 두 사고가 실제로 난다.
   it('다이얼로그가 열려 있으면 Cmd+C가 클립보드를 건드리지 않는다', async () => {
     useEditorStore.getState().select('t2')

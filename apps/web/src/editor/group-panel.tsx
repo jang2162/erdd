@@ -93,7 +93,7 @@ export function GroupPanel({ projectId }: { projectId: string }) {
                 label="이름으로 별칭 채우기"
                 icon={icon(ArrowUp)}
                 // 포커스를 뺏지 않는다(막는 것은 포커스 이탈뿐이다 — name-pair.tsx 의 주석).
-                onMouseDown={(e) => e.preventDefault()}
+                preventFocusOnPress
                 onClick={onFillAlias}
               />
             )}

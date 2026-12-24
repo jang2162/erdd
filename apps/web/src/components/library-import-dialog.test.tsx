@@ -37,7 +37,10 @@ function renderDialog(handlers: Parameters<typeof mockTrpcFetch>[0], onDone = vi
   return onDone
 }
 const pick = async (text = FILE, name = 'std.erdd-lib.yaml') =>
-  userEvent.upload(screen.getByLabelText('파일 선택'), new File([text], name))
+  userEvent.upload(
+    document.querySelector<HTMLInputElement>('input[type="file"]')!,
+    new File([text], name),
+  )
 
 afterEach(() => {
   cleanup()

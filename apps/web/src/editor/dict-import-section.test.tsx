@@ -72,7 +72,9 @@ const wordsSheet = (
 })
 
 const importButton = () => screen.getByRole('button', { name: '가져오기 실행' })
-const fileInput = () => screen.getByLabelText('Excel 파일 선택')
+const fileButton = () => screen.queryByRole('button', { name: 'Excel 파일 선택' })
+/** 파일 입력은 숨어 있어 이름이 없다. 사람이 누르는 것은 `fileButton` 이다. */
+const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!
 
 /** 단어 1건짜리 파일을 올려 미리보기가 뜬 상태까지 만든다. */
 async function uploadOneWord(): Promise<void> {
@@ -104,7 +106,7 @@ describe('DictImportSection', () => {
         ['', '', '', 'x'],
       ]),
     ])
-    await userEvent.upload(screen.getByLabelText('Excel 파일 선택'), file)
+    await userEvent.upload(fileInput(), file)
     await waitFor(() => {
       expect(screen.getByText(/신규 1건/)).toBeInTheDocument()
     })
@@ -147,7 +149,7 @@ describe('DictImportSection', () => {
     grantEditPermission()
     renderSection()
     const file = await xlsxFile([wordsSheet([['', 'ORD', '', 'x']])])
-    await userEvent.upload(screen.getByLabelText('Excel 파일 선택'), file)
+    await userEvent.upload(fileInput(), file)
     await waitFor(() => {
       expect(screen.getByText(/단어사전 · 1행 · 논리명이 비어 있습니다/)).toBeInTheDocument()
     })
@@ -158,18 +160,20 @@ describe('DictImportSection', () => {
     grantEditPermission()
     renderSection()
     const file = await xlsxFile([wordsSheet([['주문', 'ORD']], ['논리명', '약어'])])
-    await userEvent.upload(screen.getByLabelText('Excel 파일 선택'), file)
+    await userEvent.upload(fileInput(), file)
     await waitFor(() => expect(screen.getByLabelText('인식한 컬럼')).toBeInTheDocument())
     expect(screen.getByLabelText('인식한 컬럼').textContent).toBe('단어사전: 논리명, 약어')
   })
 
-  it('파일을 읽은 뒤 input 값을 비워 같은 파일 재선택이 동작한다', async () => {
+  it('단추를 다시 누르면 앞의 파일을 비워 같은 파일을 다시 고를 수 있다', async () => {
     useEditorStore.getState().setLoaded(createEmptyModel(), 1, PROJECT_ID)
     grantEditPermission()
     renderSection()
-    const input = screen.getByLabelText('Excel 파일 선택') as HTMLInputElement
+    const input = fileInput()
     await userEvent.upload(input, await xlsxFile([wordsSheet([['주문', 'ORD', '', '']])]))
     await waitFor(() => expect(screen.getByText(/신규 1건/)).toBeInTheDocument())
+    expect(input.value).not.toBe('')
+    await userEvent.click(fileButton()!)
     expect(input.value).toBe('')
   })
 
@@ -178,7 +182,7 @@ describe('DictImportSection', () => {
     grantEditPermission()
     renderSection()
     const file = await xlsxFile([wordsSheet([['주문', 'ORD', '', '']])])
-    await userEvent.upload(screen.getByLabelText('Excel 파일 선택'), file)
+    await userEvent.upload(fileInput(), file)
     await waitFor(() => expect(importButton()).toBeEnabled())
     await userEvent.click(importButton())
     expect(mutate).toHaveBeenCalledTimes(1)
@@ -189,7 +193,7 @@ describe('DictImportSection', () => {
     grantEditPermission()
     renderSection()
     const file = await xlsxFile([wordsSheet([['주문', 'ORD', '', '']])])
-    await userEvent.upload(screen.getByLabelText('Excel 파일 선택'), file)
+    await userEvent.upload(fileInput(), file)
     await waitFor(() => expect(importButton()).toBeEnabled())
     await userEvent.click(importButton())
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1))
@@ -202,7 +206,7 @@ describe('DictImportSection', () => {
     grantEditPermission()
     renderSection()
     const file = await xlsxFile([wordsSheet([['주문', 'ORD', '', '']])])
-    await userEvent.upload(screen.getByLabelText('Excel 파일 선택'), file)
+    await userEvent.upload(fileInput(), file)
     await waitFor(() => expect(importButton()).toBeEnabled())
     mutate.mockReturnValueOnce(Promise.resolve('error'))
     await userEvent.click(importButton())
@@ -222,7 +226,7 @@ describe('DictImportSection', () => {
     // 왕복이 끝날 때까지 잠긴다. 열려 있으면 같은 계획이 한 번 더 전송돼 사전 전체가
     // 새 id로 중복 등록되고(Revision 2건) undo도 두 번 해야 한다.
     expect(importButton()).toBeDisabled()
-    expect(fileInput()).toBeDisabled()
+    expect(fileButton()).toBeDisabled()
 
     await userEvent.click(importButton())
     expect(mutate).toHaveBeenCalledTimes(1)
@@ -293,10 +297,7 @@ describe('DictImportSection', () => {
       '',
       '',
     ])
-    await userEvent.upload(
-      screen.getByLabelText('Excel 파일 선택'),
-      await xlsxFile([wordsSheet(rows)]),
-    )
+    await userEvent.upload(fileInput(), await xlsxFile([wordsSheet(rows)]))
     await waitFor(
       () =>
         expect(
@@ -348,7 +349,7 @@ describe('DictImportSection', () => {
     grantEditPermission()
     renderSection()
     const file = await xlsxFile([wordsSheet([['주문', 'ORD', '', '']])])
-    await userEvent.upload(screen.getByLabelText('Excel 파일 선택'), file)
+    await userEvent.upload(fileInput(), file)
     await waitFor(() => expect(screen.getByRole('radio', { name: '덮어쓰기' })).toBeInTheDocument())
     await userEvent.click(screen.getByRole('radio', { name: '덮어쓰기' }))
     expect(screen.getByRole('radio', { name: '덮어쓰기' })).toBeChecked()
@@ -366,7 +367,7 @@ describe('DictImportSection', () => {
     // grantEditPermission을 부르지 않는다 — Viewer 상태.
     renderSection()
     expect(screen.getByRole('button', { name: /양식 다운로드/ })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Excel 파일 선택')).toBeNull()
+    expect(fileButton()).toBeNull()
     expect(screen.queryByRole('button', { name: '가져오기 실행' })).toBeNull()
   })
 })

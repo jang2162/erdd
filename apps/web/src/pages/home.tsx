@@ -1,14 +1,23 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, ChevronRight } from 'lucide-react'
-import { Badge, Button, Card, CardHeader, Field, Icon, TextInput } from '@develma/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  Field,
+  Icon,
+  TextInput,
+  PageHeader,
+  Text,
+} from '@develma/ui'
 import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
 import { formatCount } from '@/lib/format'
 import { useMe } from '@/components/require-auth'
 import { FormDialog } from '@/components/form-dialog'
 import { Loading, LoadError } from '@/components/load-state'
-import { PageHeading } from '@/components/page-heading'
 
 function CreateOrgDialog() {
   const trpc = useTRPC()
@@ -60,11 +69,11 @@ export function HomePage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeading
-        title={`${me.name}님의 작업 공간`}
-        description="조직을 선택해 프로젝트로 이동하세요."
-        action={<CreateOrgDialog />}
-      />
+      <PageHeader size="md" title={`${me.name}님의 작업 공간`} end={<CreateOrgDialog />}>
+        <Text as="p" color="muted">
+          조직을 선택해 프로젝트로 이동하세요.
+        </Text>
+      </PageHeader>
       {orgs.isPending && <Loading />}
       {orgs.isError && (
         <LoadError message={orgs.error.message} onRetry={() => void orgs.refetch()} />

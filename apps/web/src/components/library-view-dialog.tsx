@@ -191,7 +191,7 @@ export function LibraryViewDialog({
   return (
     <Dialog
       title={`라이브러리 조회 — ${library.name}`}
-      className="max-w-3xl"
+      size="2xl"
       isOpen
       isDismissable
       onOpenChange={(open) => {
@@ -337,7 +337,7 @@ function KindTab({
       )}
       {result.data && result.data.items.length > 0 && (
         <div ref={tableRef}>
-          <Table aria-label={`${label} 목록`} className="max-h-[50vh]">
+          <Table aria-label={`${label} 목록`} narrow="stack" className="max-h-[50vh]">
             <TableHeader>
               {columns.map((c, i) => (
                 <Column key={c} id={c} isRowHeader={i === 0}>
@@ -372,7 +372,7 @@ function KindTab({
                       v{item.version}
                     </Cell>
                     {canManage && (
-                      <Cell align="end" nowrap>
+                      <Cell align="end" nowrap label="">
                         <IconButton
                           size="sm"
                           label={`${name} 편집`}

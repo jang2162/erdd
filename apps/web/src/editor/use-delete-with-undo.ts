@@ -20,6 +20,7 @@ export function useDeleteWithUndo(projectId: string) {
       { summary, title, description }: { summary: string; title: string; description?: string },
     ) => {
       // 지운 줄과 함께 누른 단추가 사라지면 포커스가 창 밖(body)으로 떨어져 Esc 로 창을 못 닫는다. 먼저 창으로 옮긴다.
+      // jsdom 과 Chromium 에서는 없어도 창으로 돌아간다. WebKit 과 Firefox 가 돌려주지 않는다(@develma/ui 0.10.0).
       document.activeElement?.closest<HTMLElement>('[role="dialog"]')?.focus()
       if ((await mutate(producer, { summary })) !== 'applied') return
       const lastEdit = () => useEditorStore.getState().undoStack.at(-1)

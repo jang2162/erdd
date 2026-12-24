@@ -45,7 +45,7 @@ export function InvitationTable<T extends InvitationRow>({
 }) {
   const confirm = useConfirm()
   return (
-    <Table aria-label="보낸 초대">
+    <Table aria-label="보낸 초대" narrow="stack">
       <TableHeader>
         <Column isRowHeader>이메일</Column>
         <Column>역할</Column>
@@ -76,7 +76,7 @@ export function InvitationTable<T extends InvitationRow>({
               <Cell nowrap className="text-ui-muted">
                 {new Date(inv.expiresAt).toLocaleString('ko-KR')}
               </Cell>
-              <Cell align="end">
+              <Cell align="end" label="">
                 {/*
                   만료로 보여도 취소를 남긴다 — 만료 판정은 클라이언트 시계 기준이고, 시계가
                   앞서 있으면 살아 있는 초대에서 취소 버튼이 사라져 죽일 방법이 없어진다.

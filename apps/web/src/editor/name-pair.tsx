@@ -31,7 +31,7 @@ export type NameDraft = { logicalName: string; physicalName: string }
  * 인풋이면 친 값이 React 상태 어디에도 없어 버튼이 모델의 커밋된 값밖에 못 본다.
  * 실증: fillOther 가 draft 대신 props 의 커밋된 값을 읽게 바꾸면 「방금 친 값」이 빨개진다.
  *
- * ⚠️ 버튼의 onMouseDown preventDefault 가 막는 것은 **포커스 이탈뿐이다. 뮤테이션 수와 무관하다.**
+ * ⚠️ 버튼의 `preventFocusOnPress` 가 막는 것은 **포커스 이탈뿐이다. 뮤테이션 수와 무관하다.**
  * blur 는 실제로 발화하고 `commitSide` 까지 도달한다 — **값-동일 조기 반환은 걸리지 않는다.**
  * `onBlur` 콜백은 자기가 만들어진 렌더의 props 를 쥐고 있어 `current` 가 옛 값이기 때문이다
  * (계측: `commitSide side=logical value="회원주문번호" current="회원" skip=false`).
@@ -404,7 +404,7 @@ function NameField(props: {
               icon={icon(FillIcon)}
               // ⚠️ 포커스를 뺏지 않는다 — 커서가 입력란에 남아 이어서 칠 수 있다.
               // 「화살표를 눌러도 포커스가 입력란에 남는다」가 이 줄을 잠근다(뮤테이션 수와는 무관하다).
-              onMouseDown={(e) => e.preventDefault()}
+              preventFocusOnPress
               onClick={props.onFillOther}
             />
           )}
@@ -455,7 +455,7 @@ function NameField(props: {
               label={chip}
               aria-label={`${chip} 등록`}
               aria-expanded={openChip === chip}
-              onMouseDown={(e) => e.preventDefault()}
+              preventFocusOnPress
               onClick={() => {
                 setOpenChip((cur) => (cur === chip ? null : chip))
                 setChipValue('')
@@ -480,7 +480,7 @@ function NameField(props: {
             <Button
               label="단어 등록"
               disabled={!check?.ok}
-              onMouseDown={(e) => e.preventDefault()}
+              preventFocusOnPress
               onClick={() => {
                 const target = openChip
                 const value = chipValue

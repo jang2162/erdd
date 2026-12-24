@@ -138,7 +138,7 @@ describe('DictPanel', () => {
     renderPanel()
     await userEvent.click(screen.getByRole('radio', { name: '가져오기' }))
     expect(screen.getByRole('button', { name: /양식 다운로드/ })).toBeInTheDocument()
-    expect(screen.getByLabelText('Excel 파일 선택')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Excel 파일 선택' })).toBeInTheDocument()
   })
 
   it('단어 편집 폼에 영문명 입력란이 있다', async () => {
@@ -177,7 +177,7 @@ describe('DictPanel', () => {
     // 가져오기 탭은 양식 다운로드만 남고 업로드는 숨는다.
     await userEvent.click(screen.getByRole('radio', { name: '가져오기' }))
     expect(screen.getByRole('button', { name: /양식 다운로드/ })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Excel 파일 선택')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Excel 파일 선택' })).toBeNull()
   })
   it('사용 수는 모델을 한 번 훑은 색인에서 읽는다 — 행마다 wordUsage·termUsage 를 부르지 않는다', async () => {
     loadModelWithDict()

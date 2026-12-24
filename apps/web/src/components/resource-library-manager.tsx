@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FileUp, Plus, Trash2, Upload } from 'lucide-react'
 import {
@@ -22,7 +22,7 @@ import { FormDialog } from '@/components/form-dialog'
 import { LibraryImportDialog, type LibraryImportTarget } from '@/components/library-import-dialog'
 import { LibraryViewDialog } from '@/components/library-view-dialog'
 import { Loading, LoadError } from '@/components/load-state'
-import { Section, useSectionHeading } from '@/components/section'
+import { Section } from '@/components/section'
 
 /**
  * 전역(/admin)·조직(/org/:orgId) 공용 리소스 라이브러리 관리 화면.
@@ -41,7 +41,7 @@ export function ResourceLibraryManager({
   const trpc = useTRPC()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
-  const heading = useSectionHeading()
+  const heading = useRef<HTMLHeadingElement>(null)
   const listInput = scope === 'global' ? { scope } : { scope, orgId: orgId! }
   const libraries = useQuery(trpc.resource.library.list.queryOptions(listInput))
   const [viewingId, setViewingId] = useState<string | null>(null)

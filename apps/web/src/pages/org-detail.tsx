@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Database, Plus } from 'lucide-react'
@@ -20,6 +20,7 @@ import {
   Text,
   TextInput,
   useConfirm,
+  PageHeader,
 } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import type { Dialect } from '@erdd/core'
@@ -30,11 +31,9 @@ import { FormDialog } from '@/components/form-dialog'
 import { InvitationTable } from '@/components/invitation-table'
 import { Loading, LoadError } from '@/components/load-state'
 import { OneTimeLink } from '@/components/one-time-link'
-import { PageHeading } from '@/components/page-heading'
 import { PromotionRequestsSection } from '@/components/promotion-requests-section'
 import { ResourceLibraryManager } from '@/components/resource-library-manager'
-import { Section, useSectionHeading } from '@/components/section'
-import { TableSelect } from '@/components/table-select'
+import { Section } from '@/components/section'
 
 function CreateProjectDialog({ orgId }: { orgId: string }) {
   const trpc = useTRPC()
@@ -98,7 +97,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
   const confirm = useConfirm()
-  const heading = useSectionHeading()
+  const heading = useRef<HTMLHeadingElement>(null)
   const members = useQuery(trpc.org.members.list.queryOptions({ orgId }))
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<'admin' | 'member'>('member')
@@ -158,7 +157,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
       {members.isError && (
         <LoadError message={members.error.message} onRetry={() => void members.refetch()} />
       )}
-      <Table aria-label="멤버">
+      <Table aria-label="멤버" narrow="stack">
         <TableHeader>
           <Column isRowHeader>이름</Column>
           <Column>이메일</Column>
@@ -176,7 +175,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
               <Cell className="font-mono">{m.email}</Cell>
               <Cell>
                 {canManage ? (
-                  <TableSelect
+                  <NativeSelect
                     size="sm"
                     className="w-28"
                     aria-label={`${m.name} 역할`}
@@ -192,13 +191,13 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
                     <option value="owner">Owner</option>
                     <option value="admin">Admin</option>
                     <option value="member">Member</option>
-                  </TableSelect>
+                  </NativeSelect>
                 ) : (
                   <Badge>{m.role}</Badge>
                 )}
               </Cell>
               {canManage && (
-                <Cell align="end">
+                <Cell align="end" label="">
                   <Button
                     color="danger"
                     size="sm"
@@ -234,7 +233,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
 function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: boolean }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const heading = useSectionHeading()
+  const heading = useRef<HTMLHeadingElement>(null)
   const [email, setEmail] = useState('')
   const [orgRole, setOrgRole] = useState<'admin' | 'member'>('member')
   // 발급 결과는 관리자가 닫을 때까지 남긴다 — 평문 토큰은 생성 응답에서만 나오므로 마음대로
@@ -351,11 +350,11 @@ export function OrgDetailPage() {
 
   return (
     <div className="grid gap-8">
-      <PageHeading
-        title={org?.name ?? '조직'}
-        description={org?.kind === 'personal' ? '개인 공간' : '팀 조직'}
-        action={<CreateProjectDialog orgId={orgId} />}
-      />
+      <PageHeader size="md" title={org?.name ?? '조직'} end={<CreateProjectDialog orgId={orgId} />}>
+        <Text as="p" color="muted">
+          {org?.kind === 'personal' ? '개인 공간' : '팀 조직'}
+        </Text>
+      </PageHeader>
 
       {projects.isError ? (
         <LoadError message={projects.error.message} onRetry={() => void projects.refetch()} />

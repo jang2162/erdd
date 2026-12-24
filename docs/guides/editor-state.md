@@ -33,7 +33,7 @@
   `Cmd+S` 는 포커스를 옮기지 않아 blur 가 없으면 커밋 자체가 없다. 커밋이 일어나도 기다리지 않으면
   그 `model.mutate` 와 저장 POST 가 같은 순간에 나가 서버가 저장을 먼저 처리한다.
   한 틱은 `NamePair` 가 blur 커밋을 `setTimeout(0)` 으로 미루기 때문이다.
-- **헤더 「저장」 버튼은 mousedown 에서 `preventDefault` 로 포커스를 가져가지 않는다**
+- **헤더 「저장」 버튼은 `preventFocusOnPress` 로 포커스를 가져가지 않는다**
   (`local-save-controls.tsx`). 그래서 클릭도 Cmd+S 와 같은 길을 탄다. 가져가게 두면 저장 중
   `disabled` 가 된 버튼이 포커스를 body 로 떨궈 아래 사고가 헤더 클릭에서 되살아난다.
 - ⚠️ **새 입력란의 blur 커밋은 blur 안에서(늦어도 한 틱 안에) `mutate` 를 불러야 한다.** 디바운스·

@@ -438,7 +438,7 @@ function ColumnDetail(props: Parameters<typeof ColumnRow>[0]) {
                             ? '논리명과 물리명이 모두 있어야 등록할 수 있습니다'
                             : undefined
                       }
-                      onMouseDown={(e) => e.preventDefault()}
+                      preventFocusOnPress
                       onClick={() => props.onRegisterTerm(draft)}
                     />
                   </div>
