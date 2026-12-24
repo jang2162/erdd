@@ -1,4 +1,4 @@
-<!-- source: docs/manual/en/user-guide.md @ v0.8.1 -->
+<!-- source: docs/manual/en/user-guide.md @ v0.9.0 -->
 
 # ERDD 사용 매뉴얼
 

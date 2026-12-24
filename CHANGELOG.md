@@ -9,6 +9,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
 ### Changed
 
 - The editor in `erdd serve` uses a new set of interface components. Text, spacing, and buttons in the editor are more
@@ -115,7 +117,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
   manuals were previously at the top level of `docs/`.
 - The `@erdd/cli` and `@erdd/core` package READMEs and npm descriptions are now in English.
 
-[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.8.1...HEAD
+[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.9.0...HEAD
+[0.9.0]: https://github.com/jang2162/erdd/compare/cli-v0.8.1...cli-v0.9.0
 [0.8.1]: https://github.com/jang2162/erdd/compare/cli-v0.8.0...cli-v0.8.1
 [0.8.0]: https://github.com/jang2162/erdd/compare/cli-v0.7.0...cli-v0.8.0
 [0.7.0]: https://github.com/jang2162/erdd/compare/cli-v0.6.0...cli-v0.7.0
