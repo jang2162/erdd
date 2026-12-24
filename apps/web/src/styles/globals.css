@@ -7,6 +7,10 @@
 @import '@fontsource-variable/jetbrains-mono';
 @import '@xyflow/react/dist/style.css';
 
+/* 시험 파일은 읽지 않는다. 시험이 「없어야 한다」고 적은 클래스까지 배포 CSS 에 들어간다. */
+@source not '../**/*.test.{ts,tsx}';
+@source not '../testing';
+
 /* 색은 brand.css 의 `--ui-*` 를 쓴다. 앱이 더하는 색은 PK 금색 하나다 — ui 에 「키」를 뜻하는 색이 없다. */
 :root {
   --ui-font: 'Pretendard Variable', system-ui, sans-serif;
