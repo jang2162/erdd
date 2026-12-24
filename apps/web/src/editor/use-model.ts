@@ -85,7 +85,8 @@ type SubmitOptions = { summary?: string; record: boolean; onProgress?: MutationP
 function useSubmit(projectId: string) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
-  const mutation = useMutation(trpc.model.mutate.mutationOptions())
+  // 결과 객체는 그릴 때마다 새것이라 통째로 의존에 넣으면 이 훅의 함수도 매번 새것이 된다. 안 바뀌는 함수만 꺼낸다.
+  const { mutateAsync } = useMutation(trpc.model.mutate.mutationOptions())
 
   return useCallback(
     async (
@@ -157,7 +158,7 @@ function useSubmit(projectId: string) {
       report(0)
       try {
         for (const chunk of chunks) {
-          const { seq } = await mutation.mutateAsync({
+          const { seq } = await mutateAsync({
             projectId,
             ops: chunk,
             summary: chunkSummary(opts.summary, done + 1, total),
@@ -221,7 +222,7 @@ function useSubmit(projectId: string) {
         return 'error'
       }
     },
-    [projectId, mutation, queryClient, trpc],
+    [projectId, mutateAsync, queryClient, trpc],
   )
 }
 

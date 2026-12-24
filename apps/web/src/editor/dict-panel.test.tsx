@@ -21,6 +21,7 @@ import {
 } from './dict-edits.js'
 import { updateTable } from './model-edits.js'
 import { DictPanel } from './dict-panel.js'
+import { EditButton } from '@/components/icon-buttons'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { grantEditPermission } from '@/testing/editor-store'
 
@@ -35,6 +36,12 @@ vi.mock('./dict-edits.js', async (importOriginal) => {
     unregisteredWords: vi.fn(actual.unregisteredWords),
     unregisteredAbbreviations: vi.fn(actual.unregisteredAbbreviations),
   }
+})
+
+// 줄이 다시 그려지면 그 안의 편집 단추도 다시 그려진다. 횟수를 세려고 스파이를 단다.
+vi.mock('@/components/icon-buttons', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/icon-buttons')>()
+  return { ...actual, EditButton: vi.fn(actual.EditButton) }
 })
 
 const PROJECT_ID = '018f6b0e-0000-7000-8000-0000000000bb'
@@ -101,6 +108,26 @@ afterEach(() => {
 })
 
 describe('DictPanel', () => {
+  it('찾는 글자를 쳐도 그대로 남는 줄은 다시 그리지 않는다', async () => {
+    let m = createEmptyModel()
+    for (let i = 0; i < 20; i++)
+      m = createWord(m, {
+        id: `w${i}`,
+        logicalName: `단어${i}`,
+        abbreviation: `WD${i}`,
+        englishName: null,
+        description: null,
+        origin: null,
+      })
+    useEditorStore.getState().setLoaded(m, 1, PROJECT_ID)
+    grantEditPermission()
+    renderPanel()
+    vi.mocked(EditButton).mockClear()
+    await userEvent.type(screen.getByLabelText('단어 검색'), 'WD')
+    expect(screen.getAllByRole('button', { name: /편집$/ })).toHaveLength(20)
+    expect(EditButton).not.toHaveBeenCalled()
+  })
+
   it('단어 탭: 목록과 사용처 개수를 보여준다', async () => {
     loadModelWithDict()
     renderPanel()
