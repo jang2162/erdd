@@ -23,13 +23,6 @@
   </head>
   <body class="ui-root">
     <div id="root"></div>
-    <!--
-      비워 둔 채로 둔다. 툴팁·메뉴·창은 body 끝에 붙는데, 그때 #root 가 「마지막 자식」이 아니게 되면
-      @develma/ui 의 단추 묶음 규칙(`> :not(:last-child) > *`) 때문에 브라우저가 화면 전체의 스타일을 다시 계산한다.
-      테이블 120개짜리 다이어그램에서 툴팁 하나에 약 40ms 다. 마지막 자식 자리를 이 요소가 대신 맡는다.
-      TODO(develma-ui): 그 규칙이 단추 묶음에만 걸리게 되면 지운다.
-    -->
-    <div hidden></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
