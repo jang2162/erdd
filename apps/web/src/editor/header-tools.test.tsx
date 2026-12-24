@@ -23,6 +23,7 @@ import { ResourcePanel } from './resource-panel.js'
 import { NamingCheck } from './naming-check.js'
 import { DdlImportDialog } from './ddl-import-dialog.js'
 import { ExportDialog } from './export-dialog.js'
+import { openMenu } from '@/testing/open-menu'
 
 const PROJECT_ID = '018f6b0e-0000-7000-8000-0000000000bb'
 
@@ -87,8 +88,11 @@ describe('HeaderTools — 트리거와 다이얼로그의 배선', () => {
       grantEditPermission()
       renderTools()
 
-      await userEvent.click(await screen.findByRole('button', { name: trigger }))
-      if (menu !== undefined) {
+      const button = await screen.findByRole('button', { name: trigger })
+      if (menu === undefined) {
+        await userEvent.click(button)
+      } else {
+        await openMenu(button)
         await userEvent.click(screen.getByRole('menuitem', { name: menu }))
       }
 
@@ -98,7 +102,7 @@ describe('HeaderTools — 트리거와 다이얼로그의 배선', () => {
 
   /**
    * 여기서 지키는 것은 "둘이 동시에 열리지 않는다"가 아니라 **트리거 렌더 책임의 단일화**다.
-   * 전자는 행위 테스트로 못 잠근다 — Radix 모달이 서로를 닫으므로 "동시에 열린 상태"는 UI 로
+   * 전자는 행위 테스트로 못 잠근다 — 모달이 서로를 닫으므로 "동시에 열린 상태"는 UI 로
    * 관측 자체가 불가능하고, 단일 상태를 다이얼로그별 개별 상태로 되돌려도 전부 통과한다(실측).
    * 대신 **잠글 수 있는 각도**가 이것이다: 다이얼로그가 닫혀 있으면 화면에 아무 버튼도 없어야 한다.
    * 자체 `<DialogTrigger>` 가 남아 있으면 그 버튼이 보이므로 실제로 빨개진다.
@@ -174,12 +178,12 @@ describe('HeaderTools — 트리거와 다이얼로그의 배선', () => {
     grantEditPermission()
     renderTools()
 
-    await userEvent.click(await screen.findByRole('button', { name: /사전·리소스/ }))
+    await openMenu(await screen.findByRole('button', { name: /사전·리소스/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: '도메인' }))
     expect(await screen.findByRole('dialog', { name: '도메인' })).toBeInTheDocument()
 
     await userEvent.keyboard('{Escape}')
-    await userEvent.click(screen.getByRole('button', { name: /사전·리소스/ }))
+    await openMenu(screen.getByRole('button', { name: /사전·리소스/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: '커스텀 항목' }))
 
     expect(await screen.findByRole('dialog', { name: '커스텀 항목' })).toBeInTheDocument()
@@ -217,7 +221,7 @@ describe('HeaderTools — 모델 검사 배지와 파일 메뉴의 권한', () =
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID) // grantEditPermission 을 부르지 않는다
     renderTools()
 
-    await userEvent.click(await screen.findByRole('button', { name: /파일/ }))
+    await openMenu(await screen.findByRole('button', { name: /파일/ }))
 
     expect(screen.queryByRole('menuitem', { name: 'DDL·DBML 가져오기' })).not.toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: '내보내기' })).toBeInTheDocument()
@@ -228,7 +232,7 @@ describe('HeaderTools — 모델 검사 배지와 파일 메뉴의 권한', () =
     grantEditPermission()
     renderTools()
 
-    await userEvent.click(await screen.findByRole('button', { name: /파일/ }))
+    await openMenu(await screen.findByRole('button', { name: /파일/ }))
 
     expect(screen.getByRole('menuitem', { name: 'DDL·DBML 가져오기' })).toBeInTheDocument()
   })
@@ -242,7 +246,7 @@ describe('HeaderTools 로컬 모드', () => {
     grantEditPermission()
     renderTools('local')
 
-    await userEvent.click(await screen.findByRole('button', { name: /사전·리소스/ }))
+    await openMenu(await screen.findByRole('button', { name: /사전·리소스/ }))
     expect(screen.queryByText('공용 리소스')).not.toBeInTheDocument()
     // 나머지 셋은 남아 있어야 한다
     expect(screen.getByText('도메인')).toBeInTheDocument()
@@ -255,7 +259,7 @@ describe('HeaderTools 로컬 모드', () => {
     grantEditPermission()
     renderTools('server')
 
-    await userEvent.click(await screen.findByRole('button', { name: /사전·리소스/ }))
+    await openMenu(await screen.findByRole('button', { name: /사전·리소스/ }))
     expect(screen.getByText('공용 리소스')).toBeInTheDocument()
   })
 

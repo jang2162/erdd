@@ -18,6 +18,7 @@ import { createCustomField } from './custom-field-edits.js'
 import { createTerm } from './dict-edits.js'
 import { addTable } from './model-edits.js'
 import { EditPanel } from './edit-panel.js'
+import { openMenu } from '@/testing/open-menu'
 
 function renderPanel() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -1082,17 +1083,19 @@ describe('EditPanel — 컬럼 압축 행', () => {
         .sort((a, b) => a.order - b.order)
         .map((c) => c.id)
 
-    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
     expect(screen.getByRole('menuitem', { name: '위로' })).toHaveAttribute('data-disabled')
     expect(screen.getByRole('menuitem', { name: '아래로' })).not.toHaveAttribute('data-disabled')
     await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
-    await userEvent.click(within(rowOf('GRD_CD')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('GRD_CD')).getByRole('button', { name: /더보기$/ }))
     expect(screen.getByRole('menuitem', { name: '아래로' })).toHaveAttribute('data-disabled')
     await userEvent.click(screen.getByRole('menuitem', { name: '위로' }))
     await waitFor(() => expect(order()).toEqual(['c2', 'c4', 'c3']))
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
-    await userEvent.click(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: '아래로' }))
     await waitFor(() => expect(order()).toEqual(['c4', 'c2', 'c3']))
   })
@@ -1118,7 +1121,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     useEditorStore.getState().select('t2')
     renderPanel()
 
-    await userEvent.click(within(rowOf('MBR_NM')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('MBR_NM')).getByRole('button', { name: /더보기$/ }))
     const del = screen.getByRole('menuitem', { name: '컬럼 삭제' })
     await userEvent.click(del)
     await waitFor(() => expect(useEditorStore.getState().model.columns['c3']).toBeUndefined())

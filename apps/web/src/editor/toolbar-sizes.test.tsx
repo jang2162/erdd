@@ -15,6 +15,7 @@ import { grantEditPermission } from '@/testing/editor-store'
 import { useEditorStore } from './store.js'
 import { dagreLayered } from './auto-layout.js'
 import { Toolbar } from './toolbar.js'
+import { openMenu } from '@/testing/open-menu'
 
 /**
  * jsdom 에는 React Flow 실측(`measured`)이 없다. 그래서 툴바가 실측을 쓰는지, 「그룹별」에서 추정과의
@@ -61,7 +62,7 @@ async function choose(item: string) {
   useEditorStore.getState().setLoaded(model(), 1, PROJECT_ID)
   grantEditPermission()
   renderToolbar()
-  await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+  await openMenu(screen.getByRole('button', { name: /자동 정렬/ }))
   await userEvent.click(screen.getByRole('menuitem', { name: item }))
 }
 

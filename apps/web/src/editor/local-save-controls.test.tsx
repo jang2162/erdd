@@ -5,6 +5,7 @@ import { LOCAL_DISCARD_PATH, LOCAL_KEEP_PATH } from '@erdd/core'
 import { UIProvider } from '@develma/ui'
 import { useEditorStore } from './store.js'
 import { LocalSaveBanner, LocalSaveControls } from './local-save-controls.js'
+import { openMenu } from '@/testing/open-menu'
 
 function mockPost(result: unknown = { ok: true }): string[] {
   const calls: string[] = []
@@ -66,7 +67,7 @@ describe('LocalSaveControls', () => {
     setStatus(true, false)
     render(<LocalSaveControls />, { wrapper: UIProvider })
 
-    await user.click(screen.getByRole('button', { name: '저장 옵션' }))
+    await openMenu(screen.getByRole('button', { name: '저장 옵션' }))
     await user.click(await screen.findByRole('menuitem', { name: '변경 버리기' }))
     // 확인 전에는 아무것도 보내지 않는다.
     expect(calls).toEqual([])

@@ -16,6 +16,7 @@ import { computeLayout, estimateTableSizes, strategyRequest } from '@erdd/core'
 import { dagreLayered } from './auto-layout.js'
 import { useEditorStore } from './store.js'
 import { Toolbar } from './toolbar.js'
+import { openMenu } from '@/testing/open-menu'
 
 const PROJECT_ID = '018f6b0e-0000-7000-8000-0000000000bb'
 
@@ -250,7 +251,7 @@ describe('Toolbar 자동 정렬 메뉴', () => {
     useEditorStore.getState().setLoaded(sampleWithLoose(), 1, PROJECT_ID)
     grantEditPermission()
     renderToolbar()
-    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    await openMenu(screen.getByRole('button', { name: /자동 정렬/ }))
     for (const name of ITEMS) {
       expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('data-disabled')
     }
@@ -259,7 +260,7 @@ describe('Toolbar 자동 정렬 메뉴', () => {
 
     useEditorStore.getState().enterGroupView('g1')
     renderToolbar()
-    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    await openMenu(screen.getByRole('button', { name: /자동 정렬/ }))
     expect(screen.getByRole('menuitem', { name: '그룹별로 묶기' })).toHaveAttribute('data-disabled')
     expect(screen.getByRole('menuitem', { name: '위에서 아래로' })).not.toHaveAttribute(
       'data-disabled',
@@ -280,7 +281,7 @@ describe('Toolbar 자동 정렬 메뉴', () => {
     grantEditPermission()
     renderToolbar()
 
-    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    await openMenu(screen.getByRole('button', { name: /자동 정렬/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: '왼쪽에서 오른쪽으로' }))
 
     // jsdom 에는 React Flow 실측이 없으므로 보기 방식(기본 physical)의 추정 크기가 들어간다.
@@ -309,7 +310,7 @@ describe('Toolbar 자동 정렬 메뉴', () => {
     useEditorStore.getState().enterGroupView('g1')
     renderToolbar()
 
-    await userEvent.click(screen.getByRole('button', { name: /자동 정렬/ }))
+    await openMenu(screen.getByRole('button', { name: /자동 정렬/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: '위에서 아래로' }))
 
     await waitFor(() =>
