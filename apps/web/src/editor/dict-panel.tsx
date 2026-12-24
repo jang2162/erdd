@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import {
   Button,
@@ -124,31 +124,43 @@ export function DictPanel({
     setEditingWord(null)
     setWordEditorOpen(true)
   }
-  const onEditWord = (w: Word) => {
-    setEditingWord(w)
-    setWordEditorOpen(true)
-  }
-  const onRemoveWord = (w: Word) => {
-    void remove((m) => removeWord(m, w.id), {
-      summary: '단어 삭제',
-      title: `단어 「${w.logicalName}」을(를) 삭제했습니다`,
-    })
-  }
+  const onEditWord = useCallback(
+    (id: string) => {
+      setEditingWord(model.words[id] ?? null)
+      setWordEditorOpen(true)
+    },
+    [model.words],
+  )
+  const onRemoveWord = useCallback(
+    (id: string) => {
+      void remove((m) => removeWord(m, id), {
+        summary: '단어 삭제',
+        title: `단어 「${model.words[id]?.logicalName}」을(를) 삭제했습니다`,
+      })
+    },
+    [remove, model.words],
+  )
 
   const onAddTerm = () => {
     setEditingTerm(null)
     setTermEditorOpen(true)
   }
-  const onEditTerm = (t: Term) => {
-    setEditingTerm(t)
-    setTermEditorOpen(true)
-  }
-  const onRemoveTerm = (t: Term) => {
-    void remove((m) => removeTerm(m, t.id), {
-      summary: '용어 삭제',
-      title: `용어 「${t.logicalName}」을(를) 삭제했습니다`,
-    })
-  }
+  const onEditTerm = useCallback(
+    (id: string) => {
+      setEditingTerm(model.terms[id] ?? null)
+      setTermEditorOpen(true)
+    },
+    [model.terms],
+  )
+  const onRemoveTerm = useCallback(
+    (id: string) => {
+      void remove((m) => removeTerm(m, id), {
+        summary: '용어 삭제',
+        title: `용어 「${model.terms[id]?.logicalName}」을(를) 삭제했습니다`,
+      })
+    },
+    [remove, model.terms],
+  )
 
   return (
     <>
@@ -203,12 +215,13 @@ export function DictPanel({
                   {wordList.view.rows.map((w) => (
                     <DictRow
                       key={w.id}
+                      id={w.id}
                       logical={w.logicalName}
                       physical={w.abbreviation}
                       usage={usage?.words.get(w.id)?.length ?? 0}
                       canEdit={canEdit}
-                      onEdit={() => onEditWord(w)}
-                      onRemove={() => onRemoveWord(w)}
+                      onEdit={onEditWord}
+                      onRemove={onRemoveWord}
                     />
                   ))}
                 </List>
@@ -256,12 +269,13 @@ export function DictPanel({
                   {termList.view.rows.map((t) => (
                     <DictRow
                       key={t.id}
+                      id={t.id}
                       logical={t.logicalName}
                       physical={t.physicalName}
                       usage={usage?.terms.get(t.id)?.length ?? 0}
                       canEdit={canEdit}
-                      onEdit={() => onEditTerm(t)}
-                      onRemove={() => onRemoveTerm(t)}
+                      onEdit={onEditTerm}
+                      onRemove={onRemoveTerm}
                     />
                   ))}
                 </List>
@@ -733,8 +747,14 @@ function displayFieldValue(
   return model.domains[value]?.name ?? value
 }
 
-/** 사전 한 행 — 논리명 | 물리명 | 사용 수를 한 줄에 나란히 보인다. */
-function DictRow({
+/**
+ * 사전 한 행 — 논리명 | 물리명 | 사용 수를 한 줄에 나란히 보인다.
+ *
+ * `memo` 다. 없으면 찾기 칸에 한 글자를 칠 때마다 한 쪽의 50줄이 단추까지 모두 다시 그려진다. 그래서 `onEdit`·`onRemove` 는
+ * 줄마다 새로 만들지 않고 id 를 받는 함수 하나를 함께 쓴다.
+ */
+const DictRow = memo(function DictRow({
+  id,
   logical,
   physical,
   usage,
@@ -742,12 +762,13 @@ function DictRow({
   onEdit,
   onRemove,
 }: {
+  id: string
   logical: string
   physical: string
   usage: number
   canEdit: boolean
-  onEdit: () => void
-  onRemove: () => void
+  onEdit: (id: string) => void
+  onRemove: (id: string) => void
 }) {
   return (
     <ListItem
@@ -765,12 +786,12 @@ function DictRow({
           </Text>
           {canEdit && (
             <span className="flex">
-              <EditButton label={`${logical} 편집`} onClick={onEdit} />
-              <DeleteButton label={`${logical} 삭제`} onClick={onRemove} />
+              <EditButton label={`${logical} 편집`} onClick={() => onEdit(id)} />
+              <DeleteButton label={`${logical} 삭제`} onClick={() => onRemove(id)} />
             </span>
           )}
         </>
       }
     />
   )
-}
+})
