@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FastifyInstance } from 'fastify'
+import { eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import {
   parseServerMessage,
@@ -7,6 +8,7 @@ import {
   WS_CLOSE_UNAUTHORIZED,
   type ServerMessage,
 } from '@erdd/core'
+import { projectMembers, sessions } from './db/schema.js'
 import { resetDb } from './testing/db.js'
 import { createTestApp, loginAs } from './testing/helpers.js'
 import { createAccount } from './services/accounts.js'
@@ -64,6 +66,7 @@ async function connect(app: FastifyInstance, path: string, cookie?: string) {
 
   return {
     socket,
+    frames,
     next: (match: (m: ServerMessage) => boolean, timeoutMs = 3000) =>
       new Promise<ServerMessage>((resolve, reject) => {
         const hit = frames.find(match)
@@ -102,6 +105,7 @@ describe.skipIf(!url)('ws', () => {
   let token: string
   let projectId: string
   let userId: string
+  let orgId: string
 
   beforeAll(async () => {
     app = await createTestApp()
@@ -119,7 +123,7 @@ describe.skipIf(!url)('ws', () => {
     })
     userId = account.id
     token = await loginAs(app, 'o@t.dev', 'password-o')
-    const orgId = (await post(app, 'org.create', token, { name: '팀' })).json().result.data.id
+    orgId = (await post(app, 'org.create', token, { name: '팀' })).json().result.data.id
     projectId = (
       await post(app, 'project.create', token, {
         orgId,
@@ -166,8 +170,9 @@ describe.skipIf(!url)('ws', () => {
     })
 
     it('접근 권한이 있으면 사용자 정보를 반환한다', async () => {
-      expect(await authorizeSocket(app.db!, token, projectId)).toEqual({
+      expect(await authorizeSocket(app.db!, token, projectId)).toMatchObject({
         ok: true,
+        orgId,
         userId,
         name: '오너',
       })
@@ -222,7 +227,7 @@ describe.skipIf(!url)('ws', () => {
         type: 'presence',
         peers: [{ userId, name: '오너', selections: [{ kind: 'table', id: 't1' }] }],
       })
-      expect(app.hub.connectionCount(projectId)).toBe(1)
+      expect(app.hub.connectionCount({ orgId, projectId })).toBe(1)
       c.socket.terminate()
     })
 
@@ -253,12 +258,175 @@ describe.skipIf(!url)('ws', () => {
           }),
       )
       const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${token}`)
-      await waitUntil(() => app.hub.connectionCount(projectId) === 1)
+      await waitUntil(() => app.hub.connectionCount({ orgId, projectId }) === 1)
       c.socket.terminate() // currentSeq가 여전히 대기 중인 상태에서 클라이언트가 끊긴다
-      await waitUntil(() => app.hub.connectionCount(projectId) === 0)
-      expect(app.hub.connectionCount(projectId)).toBe(0)
+      await waitUntil(() => app.hub.connectionCount({ orgId, projectId }) === 0)
+      expect(app.hub.connectionCount({ orgId, projectId })).toBe(0)
       releasePending?.()
       spy.mockRestore()
+    })
+  })
+
+  /**
+   * 권한이 사라지는 길마다 붙어 있던 연결이 닫히고, 그 뒤의 변경을 받지 못하는지 본다. 오너가 바꾸고 편집자가 지켜본다.
+   * 닫힌 것만 보면 부족하다 — 닫히기 전에 내용이 먼저 나갈 수 있다. 그래서 마지막에 받은 op 가 없는 것까지 본다.
+   */
+  describe('붙어 있는 연결의 권한', () => {
+    let editor: { id: string; session: string; memberId: string; projectMemberId: string }
+    let admin: string
+
+    beforeEach(async () => {
+      const { id } = await createAccount(app.db!, {
+        email: 'e@t.dev',
+        name: '편집자',
+        password: 'password-e',
+        role: 'user',
+      })
+      await createAccount(app.db!, {
+        email: 'a@t.dev',
+        name: '관리자',
+        password: 'password-a',
+        role: 'admin',
+      })
+      admin = await loginAs(app, 'a@t.dev', 'password-a')
+      const memberId = (
+        await post(app, 'org.members.add', token, { orgId, email: 'e@t.dev', role: 'member' })
+      ).json().result.data.id as string
+      await post(app, 'project.members.add', token, { projectId, memberId, role: 'editor' })
+      const [pm] = await app
+        .db!.select({ id: projectMembers.id })
+        .from(projectMembers)
+        .where(eq(projectMembers.memberId, memberId))
+      editor = {
+        id,
+        memberId,
+        projectMemberId: pm!.id,
+        session: await loginAs(app, 'e@t.dev', 'password-e'),
+      }
+    })
+
+    const ok = async (res: Promise<{ statusCode: number; body: string }>) => {
+      const { statusCode, body } = await res
+      expect(statusCode, body).toBe(200)
+    }
+    const other = () => loginAs(app, 'e@t.dev', 'password-e')
+
+    const ways: [string, number, () => Promise<unknown>][] = [
+      ['로그아웃', WS_CLOSE_UNAUTHORIZED, () => ok(post(app, 'auth.logout', editor.session, {}))],
+      [
+        '다른 기기에서 비밀번호 변경',
+        WS_CLOSE_UNAUTHORIZED,
+        async () =>
+          ok(
+            post(app, 'auth.changePassword', await other(), {
+              currentPassword: 'password-e',
+              newPassword: 'password-e2',
+            }),
+          ),
+      ],
+      [
+        '비밀번호 재설정',
+        WS_CLOSE_UNAUTHORIZED,
+        async () => {
+          const link = await post(app, 'admin.users.resetLink', admin, { userId: editor.id })
+          await ok(
+            post(app, 'auth.resetPassword', '', {
+              token: link.json().result.data.token,
+              newPassword: 'password-e2',
+            }),
+          )
+        },
+      ],
+      [
+        '계정 비활성화',
+        WS_CLOSE_UNAUTHORIZED,
+        () => ok(post(app, 'admin.users.setActive', admin, { userId: editor.id, isActive: false })),
+      ],
+      [
+        '조직에서 내보내기',
+        WS_CLOSE_FORBIDDEN,
+        () => ok(post(app, 'org.members.remove', token, { orgId, memberId: editor.memberId })),
+      ],
+      [
+        '프로젝트에서 내보내기',
+        WS_CLOSE_FORBIDDEN,
+        () =>
+          ok(
+            post(app, 'project.members.remove', token, {
+              projectId,
+              projectMemberId: editor.projectMemberId,
+            }),
+          ),
+      ],
+    ]
+    it.each(ways)('%s 뒤에는 바로 닫히고 변경을 받지 못한다', async (_name, code, revoke) => {
+      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      const owner = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${token}`)
+      await c.next((m) => m.type === 'ready')
+      await owner.next((m) => m.type === 'ready')
+
+      await revoke()
+      // 응답이 온 시점에 이미 목록에 없다 — 주기적인 확인을 기다리지 않는다.
+      expect(app.hub.connectionCount({ orgId, projectId })).toBe(1)
+      await ok(post(app, 'model.mutate', token, { projectId, ops: [noteCreateOp()] }))
+
+      expect(await c.closed()).toBe(code)
+      await owner.next((m) => m.type === 'ops') // 남은 사람은 그대로 받는다
+      expect(c.frames.filter((m) => m.type === 'ops')).toEqual([])
+      owner.socket.terminate()
+    })
+
+    it('조직 역할이 내려가 볼 수 없게 되면 닫힌다', async () => {
+      // 조직 관리자는 프로젝트 역할이 없어도 본다. 멤버로 내려가면 볼 수 없다.
+      await post(app, 'project.members.remove', token, {
+        projectId,
+        projectMemberId: editor.projectMemberId,
+      })
+      const setRole = (role: string) =>
+        ok(post(app, 'org.members.setRole', token, { orgId, memberId: editor.memberId, role }))
+      await setRole('admin')
+      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      await c.next((m) => m.type === 'ready')
+      await setRole('member')
+      expect(await c.closed()).toBe(WS_CLOSE_FORBIDDEN)
+    })
+
+    it('프로젝트를 지우면 모두 닫힌다', async () => {
+      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      await c.next((m) => m.type === 'ready')
+      await ok(post(app, 'project.delete', token, { projectId }))
+      expect(await c.closed()).toBe(WS_CLOSE_FORBIDDEN)
+    })
+
+    it('앱을 거치지 않고 DB 에서 바뀌어도 다음 변경을 받지 못한다', async () => {
+      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      await c.next((m) => m.type === 'ready')
+      await app
+        .db!.update(sessions)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(sessions.userId, editor.id))
+      await ok(post(app, 'model.mutate', token, { projectId, ops: [noteCreateOp()] }))
+      expect(await c.closed()).toBe(WS_CLOSE_UNAUTHORIZED)
+      expect(c.frames.filter((m) => m.type === 'ops')).toEqual([])
+    })
+
+    it('질의가 실패하는 동안 끊지 않고 보내지 않으며, 돌아오면 이어진다', async () => {
+      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      await c.next((m) => m.type === 'ready')
+      await app.pgPool!.query('ALTER TABLE project_members RENAME TO project_members_away')
+      try {
+        app.hub.publishOps(
+          { orgId, projectId },
+          { seq: 5, ops: [], actorUserId: userId, actorName: '오너' },
+        )
+        await new Promise((r) => setTimeout(r, 100))
+        expect(c.frames.filter((m) => m.type === 'ops')).toEqual([])
+        expect(c.socket.readyState).toBe(c.socket.OPEN)
+      } finally {
+        await app.pgPool!.query('ALTER TABLE project_members_away RENAME TO project_members')
+      }
+      await c.next((m) => m.type === 'ready' && m.seq === 5, 4000)
+      c.socket.terminate()
     })
   })
 })

@@ -8,11 +8,10 @@ import {
   MAX_LIBRARY_FILE_ITEMS,
   MAX_OPS_PER_MUTATION,
   type ProjectModel,
-  type ServerMessage,
 } from '@erdd/core'
 import { resetDb } from '../testing/db.js'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
+import { createTestApp, loginAs, watchProject } from '../testing/helpers.js'
 import { waitForLockWaiter } from '../testing/locks.js'
 import { createAccount } from '../services/accounts.js'
 
@@ -730,15 +729,7 @@ describe.skipIf(!url)('promotion', () => {
     const entry = plan.entries[0]!
 
     // resource-promote.test.ts의 '승격이 실시간 채널로 발행된다'와 같은 셋업이다.
-    const received: ServerMessage[] = []
-    app.hub.subscribe(projectId, {
-      userId: 'observer',
-      name: '구독자',
-      send: (text: string) => {
-        received.push(JSON.parse(text) as ServerMessage)
-      },
-    })
-    received.length = 0
+    const watcher = await watchProject(app, ownerSession, projectId)
 
     await post(app, 'promotion.resolve', ownerSession, {
       requestId,
@@ -752,7 +743,7 @@ describe.skipIf(!url)('promotion', () => {
       ],
     })
 
-    const opsMsg = received.find((m) => m.type === 'ops')
+    const opsMsg = await watcher.ops()
     expect(opsMsg).toBeDefined()
     // 어떤 op든 하나 나갔는지가 아니라, 그 단어의 origin이 채워졌는지를 본다.
     const originOp = opsMsg!.ops.find(

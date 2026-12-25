@@ -2,10 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { asc, eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
-import { createEmptyModel, diffModels, type ProjectModel, type ServerMessage } from '@erdd/core'
+import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { resourceItems } from '../db/schema.js'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
+import { createTestApp, loginAs, watchProject } from '../testing/helpers.js'
 import { createAccount } from '../services/accounts.js'
 
 const url = process.env.DATABASE_URL
@@ -468,15 +468,7 @@ describe.skipIf(!url)('resource.promote', () => {
 
   it('승격이 실시간 채널로 발행된다', async () => {
     const wordId = await seedWord(app, ownerSession, projectId, '회원', 'MBR')
-    const received: ServerMessage[] = []
-    app.hub.subscribe(projectId, {
-      userId: 'observer',
-      name: '구독자',
-      send: (text: string) => {
-        received.push(JSON.parse(text) as ServerMessage)
-      },
-    })
-    received.length = 0
+    const watcher = await watchProject(app, ownerSession, projectId)
     await post(app, 'resource.promote', ownerSession, {
       projectId,
       libraryId,
@@ -489,7 +481,7 @@ describe.skipIf(!url)('resource.promote', () => {
         },
       ],
     })
-    const opsMsg = received.find((m) => m.type === 'ops')
+    const opsMsg = await watcher.ops()
     expect(opsMsg).toBeDefined()
   })
 })

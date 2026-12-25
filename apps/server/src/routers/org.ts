@@ -135,6 +135,7 @@ export const orgRouter = router({
           throw new TRPCError({ code: 'BAD_REQUEST', message: '마지막 Owner는 강등할 수 없습니다' })
         }
         await ctx.db.update(members).set({ role: input.role }).where(eq(members.id, target.id))
+        await ctx.hub.recheckUser(target.userId)
         return { ok: true as const }
       }),
 
@@ -161,6 +162,7 @@ export const orgRouter = router({
           }
         }
         await ctx.db.delete(members).where(eq(members.id, target.id))
+        await ctx.hub.recheckUser(target.userId)
         return { ok: true as const }
       }),
   }),

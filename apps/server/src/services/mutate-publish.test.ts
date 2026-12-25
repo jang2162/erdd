@@ -11,6 +11,8 @@ import { RealtimeHub } from './realtime.js'
 import { mutateAndPublish } from './mutate-publish.js'
 
 const url = process.env.DATABASE_URL
+/** 허브의 전송은 권한을 확인한 뒤의 비동기다. */
+const settle = () => new Promise((r) => setTimeout(r, 5))
 
 function noteOp(): Op {
   const id = uuidv7()
@@ -54,13 +56,22 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       description: '',
       dialects: ['postgresql'],
     })
-    hub = new RealtimeHub()
+    hub = new RealtimeHub(async (_c, conns) => conns.map(() => 'ok' as const))
     received = []
-    hub.subscribe(projectId, {
-      userId: 'watcher',
-      name: '관찰자',
-      send: (t) => received.push(JSON.parse(t)),
-    })
+    await hub
+      .subscribe(
+        { orgId, projectId },
+        {
+          sessionId: 's',
+          userId: 'watcher',
+          name: '관찰자',
+          expiresAt: new Date(Date.now() + 60_000),
+          send: (t) => received.push(JSON.parse(t)),
+          close: () => undefined,
+        },
+      )
+      .open(async () => 0)
+    await settle()
     received.length = 0 // 구독 직후 presence 프레임은 관심 밖
   })
 
@@ -74,6 +85,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       deriveOps: () => [op],
     })
     expect(seq).toBe(1)
+    await settle()
     expect(received).toEqual([
       { type: 'ops', seq: 1, ops: [op], actorUserId: userId, actorName: '오너' },
     ])
@@ -88,6 +100,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       deriveOps: () => [],
     })
     expect(seq).toBe(0)
+    await settle()
     expect(received).toEqual([])
   })
 
@@ -108,6 +121,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
         deriveOps: () => [ghost],
       }),
     ).rejects.toThrow()
+    await settle()
     expect(received).toEqual([])
   })
 
@@ -169,6 +183,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       .from(resourceLibraries)
       .where(eq(resourceLibraries.id, libraryId))
     expect(rows).toHaveLength(0)
+    await settle()
     expect(received).toEqual([])
   })
 })

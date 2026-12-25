@@ -52,7 +52,13 @@ export const authRouter = router({
 
   logout: dbProcedure.mutation(async ({ ctx }) => {
     const token = ctx.req.cookies[ctx.sessionCookie]
-    if (token) await ctx.db.delete(sessions).where(eq(sessions.id, sessionIdOf(token)))
+    if (token) {
+      const [gone] = await ctx.db
+        .delete(sessions)
+        .where(eq(sessions.id, sessionIdOf(token)))
+        .returning({ userId: sessions.userId })
+      if (gone) await ctx.hub.recheckUser(gone.userId)
+    }
     ctx.res.clearCookie(ctx.sessionCookie, { path: '/' })
     return { ok: true as const }
   }),
@@ -85,6 +91,7 @@ export const authRouter = router({
             .where(and(eq(sessions.userId, user.id), ne(sessions.id, sessionIdOf(token))))
         }
       })
+      await ctx.hub.recheckUser(user.id)
       return { ok: true as const }
     }),
 
@@ -99,7 +106,7 @@ export const authRouter = router({
     .input(z.object({ token: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ ctx, input }) => {
       const passwordHash = await hashPassword(input.newPassword)
-      return ctx.db.transaction(async (tx) => {
+      const userId = await ctx.db.transaction(async (tx) => {
         const row = (
           await tx
             .select()
@@ -122,8 +129,10 @@ export const authRouter = router({
           throw new LinkDeadError({ code: 'BAD_REQUEST', message: '이미 사용된 링크입니다' })
         }
         await tx.delete(sessions).where(eq(sessions.userId, row.userId))
-        return { ok: true as const }
+        return row.userId
       })
+      await ctx.hub.recheckUser(userId)
+      return { ok: true as const }
     }),
 
   tokens: router({

@@ -135,8 +135,9 @@ export const projectRouter = router({
   delete: authedProcedure
     .input(z.object({ projectId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
+      const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
       await ctx.db.delete(projects).where(eq(projects.id, input.projectId))
+      await ctx.hub.recheckChannel({ orgId: access.project.orgId, projectId: input.projectId })
       return { ok: true as const }
     }),
 
@@ -203,7 +204,7 @@ export const projectRouter = router({
     remove: authedProcedure
       .input(z.object({ projectId: z.string().uuid(), projectMemberId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
+        const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
         await ctx.db
           .delete(projectMembers)
           .where(
@@ -212,6 +213,7 @@ export const projectRouter = router({
               eq(projectMembers.projectId, input.projectId),
             ),
           )
+        await ctx.hub.recheckChannel({ orgId: access.project.orgId, projectId: input.projectId })
         return { ok: true as const }
       }),
   }),

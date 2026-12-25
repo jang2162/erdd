@@ -1,7 +1,8 @@
 import { uuidv7 } from 'uuidv7'
 import type { FastifyInstance } from 'fastify'
-import type { ProjectModel } from '@erdd/core'
+import type { ProjectModel, ServerMessage } from '@erdd/core'
 import { buildServer } from '../server.js'
+import { authorizeSocket } from '../ws.js'
 
 /** 서버 로그는 기본으로 버린다. 로그를 보는 시험은 `log` 에 배열을 준다. */
 export async function createTestApp(log: string[] = []): Promise<FastifyInstance> {
@@ -29,6 +30,36 @@ export async function loginAs(
   const cookie = res.cookies.find((c) => c.name === 'erdd_session')
   if (!cookie) throw new Error('세션 쿠키 없음')
   return cookie.value
+}
+
+/** 소켓 없이 그 세션으로 프로젝트의 실시간 채널에 붙는다. 권한 확인은 진짜다. `ops` 는 op 프레임을 기다린다. */
+export async function watchProject(app: FastifyInstance, session: string, projectId: string) {
+  const auth = await authorizeSocket(app.db!, session, projectId)
+  if (!auth.ok) throw new Error(`채널에 붙지 못했다: ${auth.code}`)
+  const received: ServerMessage[] = []
+  const closed: number[] = []
+  const handle = app.hub.subscribe(
+    { orgId: auth.orgId, projectId },
+    {
+      ...auth,
+      send: (text) => received.push(JSON.parse(text) as ServerMessage),
+      close: (code) => closed.push(code),
+    },
+  )
+  await handle.open(async () => 0)
+  return {
+    received,
+    closed,
+    close: () => handle.close(),
+    ops: async () => {
+      const deadline = Date.now() + 2_000
+      for (;;) {
+        const hit = received.find((m) => m.type === 'ops')
+        if (hit || Date.now() > deadline) return hit
+        await new Promise((r) => setTimeout(r, 5))
+      }
+    },
+  }
 }
 
 /**

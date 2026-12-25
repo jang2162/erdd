@@ -32,7 +32,7 @@ export async function mutateAndPublish(
     summary?: string
   },
 ): Promise<{ seq: number }> {
-  const { seq, ops } = await db.transaction((tx) =>
+  const { orgId, seq, ops } = await db.transaction((tx) =>
     runMutation(tx, {
       projectId: args.projectId,
       actorUserId: args.actorUserId,
@@ -43,12 +43,10 @@ export async function mutateAndPublish(
     }),
   )
   if (ops.length > 0) {
-    hub.publishOps(args.projectId, {
-      seq,
-      ops,
-      actorUserId: args.actorUserId,
-      actorName: args.actorName,
-    })
+    hub.publishOps(
+      { orgId, projectId: args.projectId },
+      { seq, ops, actorUserId: args.actorUserId, actorName: args.actorName },
+    )
   }
   return { seq }
 }

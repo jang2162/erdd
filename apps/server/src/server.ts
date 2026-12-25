@@ -14,7 +14,7 @@ import { rejectsForeignRequest } from './auth/request-origin.js'
 import { createDb, type Db } from './db/client.js'
 import { internalErrorMessage, logInternalError, safeError } from './log.js'
 import { RealtimeHub } from './services/realtime.js'
-import { wsPlugin } from './ws.js'
+import { connectionVerifier, wsPlugin } from './ws.js'
 import type pg from 'pg'
 
 declare module 'fastify' {
@@ -24,6 +24,9 @@ declare module 'fastify' {
     hub: RealtimeHub
   }
 }
+
+/** 붙어 있는 실시간 연결의 권한을 이 간격으로 다시 본다. 바뀐 때 바로 보는 것은 각 프로시저가 한다. */
+const REALTIME_SWEEP_MS = 15_000
 
 const webDist = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../web/dist')
 
@@ -83,7 +86,12 @@ export function buildServer({
   }
   app.decorate('db', db)
   app.decorate('pgPool', pool)
-  const hub = new RealtimeHub()
+  const hub = new RealtimeHub(db ? connectionVerifier(db) : async () => [], {
+    onVerifyError: (err) =>
+      app.log.warn({ error: safeError(err) }, '실시간 연결의 권한을 확인하지 못해 전송을 미룹니다'),
+  })
+  hub.start(REALTIME_SWEEP_MS)
+  app.addHook('onClose', async () => hub.stop())
   app.decorate('hub', hub)
   const sessionCookie = sessionCookieName(port)
 

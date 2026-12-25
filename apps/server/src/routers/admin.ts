@@ -147,6 +147,7 @@ export const adminRouter = router({
         }
         if (!input.isActive) {
           await ctx.db.delete(sessions).where(eq(sessions.userId, input.userId))
+          await ctx.hub.recheckUser(input.userId)
         }
         return { ok: true as const }
       }),

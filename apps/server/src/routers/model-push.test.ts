@@ -1,12 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { desc, eq } from 'drizzle-orm'
-import { uuidv7 } from 'uuidv7'
-import { createEmptyModel, diffModels, type ProjectModel, type ServerMessage } from '@erdd/core'
+import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
-import { revisions } from '../db/schema.js'
+import { projects, revisions } from '../db/schema.js'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs, withUuidIds } from '../testing/helpers.js'
+import { createTestApp, loginAs, withUuidIds, watchProject } from '../testing/helpers.js'
 import { createAccount } from '../services/accounts.js'
 
 const url = process.env.DATABASE_URL
@@ -116,23 +115,15 @@ describe.skipIf(!url)('model.push', () => {
     // 화면만 조용히 낡는다 — 라우터에서 실제로 발행되는지를 보는 테스트가 하나는 있어야 한다.
     const token = await issueToken(app, editorSession, 'cli')
     const ops = diffModels(createEmptyModel(), withUuidIds(buildSampleModel()))
-    const received: ServerMessage[] = []
-    const handle = app.hub.subscribe(projectId, {
-      userId: 'observer',
-      name: '구독자',
-      send: (text: string) => {
-        received.push(JSON.parse(text) as ServerMessage)
-      },
-    })
+    const watcher = await watchProject(app, editorSession, projectId)
     // 다른 프로젝트 구독자에게는 가지 않아야 한다(허브 단위가 아니라 채널 단위 발행인지).
-    const otherReceived: ServerMessage[] = []
-    const otherHandle = app.hub.subscribe(uuidv7(), {
-      userId: 'other',
-      name: '남',
-      send: (text: string) => {
-        otherReceived.push(JSON.parse(text) as ServerMessage)
-      },
+    const orgs = await app.db!.select({ orgId: projects.orgId }).from(projects)
+    const other = await post(app, 'project.create', editorSession, {
+      orgId: orgs[0]!.orgId,
+      name: '다른 프로젝트',
+      dialects: ['postgresql'],
     })
+    const otherWatcher = await watchProject(app, editorSession, other.json().result.data.id)
     try {
       const res = await postWithToken(app, 'model.push', token, {
         projectId,
@@ -142,14 +133,14 @@ describe.skipIf(!url)('model.push', () => {
       })
       expect(res.statusCode).toBe(200)
 
-      const frame = received.find((m) => m.type === 'ops')
+      const frame = await watcher.ops()
       expect(frame).toBeDefined()
       expect(frame).toMatchObject({ type: 'ops', seq: 1, actorName: '오너' })
       expect(frame!.ops).toEqual(ops)
-      expect(otherReceived.filter((m) => m.type === 'ops')).toEqual([])
+      expect(otherWatcher.received.filter((m) => m.type === 'ops')).toEqual([])
     } finally {
-      handle.close()
-      otherHandle.close()
+      watcher.close()
+      otherWatcher.close()
     }
   })
 
