@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Button, Card, CardBody, Field, Heading, PasswordInput, Text } from '@develma/ui'
+import {
+  Button,
+  Card,
+  CardBody,
+  Field,
+  Heading,
+  PageHeader,
+  PasswordInput,
+  Text,
+} from '@develma/ui'
 import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
 import { AccessTokensCard } from './settings-tokens.js'
@@ -25,6 +34,7 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto grid w-full max-w-md gap-6">
+      <PageHeader size="md" title="설정" />
       <Card>
         <CardBody>
           <section className="grid gap-4">

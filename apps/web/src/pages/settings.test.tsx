@@ -32,6 +32,12 @@ afterEach(() => {
 })
 
 describe('SettingsPage', () => {
+  it('큰 제목이 화면의 이름을 말하고, 카드의 제목은 그 아래 단계다', () => {
+    renderSettings({})
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('설정')
+    expect(screen.getByRole('heading', { level: 2, name: '비밀번호 변경' })).toBeInTheDocument()
+  })
+
   it('blocks submit when the confirmation does not match', async () => {
     const change = vi.fn(() => ({ data: { ok: true } }))
     renderSettings({ 'auth.changePassword': change })
