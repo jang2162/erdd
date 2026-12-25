@@ -105,8 +105,12 @@ type EditorState = {
   enterGroupView: (groupId: string) => void
   exitGroupView: () => void
   recordEdit: (ops: Op[]) => void
-  moveUndoToRedo: () => Op[] | null
-  moveRedoToUndo: () => Op[] | null
+  /**
+   * 맨 위 편집을 옮기고 그것을 돌려준다. `applied` 는 실제로 되돌린 만큼의 편집이다 — 남이 나중에 고쳐 건너뛴 칸까지
+   * 옮기면 반대로 갈 때 그 값을 덮는다. 비었으면 걷기만 한다.
+   */
+  moveUndoToRedo: (applied?: Op[]) => Op[] | null
+  moveRedoToUndo: (applied?: Op[]) => Op[] | null
   reset: () => void
 }
 
@@ -171,6 +175,8 @@ function keptSelection(s: EditorState, model: ProjectModel) {
     selectedGroupId: keep(s.selectedGroupId, model.tableGroups),
   }
 }
+
+const withBatch = (stack: Op[][], ops: Op[]) => (ops.length === 0 ? stack : [...stack, ops])
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   model: createEmptyModel(),
@@ -296,18 +302,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   exitGroupView: () => set({ ...CLEARED_SELECTION, activeGroupView: null }),
   recordEdit: (ops) =>
     set((s) => ({ undoStack: [...s.undoStack, ops].slice(-HISTORY_CAP), redoStack: [] })),
-  moveUndoToRedo: () => {
+  moveUndoToRedo: (applied) => {
     const { undoStack, redoStack } = get()
     const ops = undoStack[undoStack.length - 1]
     if (!ops) return null
-    set({ undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, ops] })
+    set({ undoStack: undoStack.slice(0, -1), redoStack: withBatch(redoStack, applied ?? ops) })
     return ops
   },
-  moveRedoToUndo: () => {
+  moveRedoToUndo: (applied) => {
     const { undoStack, redoStack } = get()
     const ops = redoStack[redoStack.length - 1]
     if (!ops) return null
-    set({ redoStack: redoStack.slice(0, -1), undoStack: [...undoStack, ops] })
+    set({ redoStack: redoStack.slice(0, -1), undoStack: withBatch(undoStack, applied ?? ops) })
     return ops
   },
   reset: () =>

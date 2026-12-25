@@ -3,12 +3,15 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
-import { createEmptyModel } from '@erdd/core'
+import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { UIProvider } from '@develma/ui'
 import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { grantEditPermission } from '@/testing/editor-store'
+import { fakeModelServer } from '@/testing/fake-model-server'
+import { toast } from '@/lib/toast'
+import { addTable, updateTable } from './model-edits.js'
 import { useEditorStore } from './store.js'
 import { useModelMutation, useUndoRedo } from './use-model.js'
 
@@ -162,7 +165,7 @@ describe('useUndoRedo (훅 통합)', () => {
     })
   })
 
-  it('undo 역적용이 불가하면 스택을 이동하지 않는다', async () => {
+  it('되돌릴 것이 이미 없으면 알리고 그 기록을 걷는다 — 남겨 두면 그 앞의 편집을 되돌릴 수 없다', async () => {
     // 현재 모델에 없는 테이블 생성 배치를 히스토리에 심으면 역적용(delete)이 throw → submit false.
     // setLoaded('p1')·grantEditPermission을 부르지 않으면 useSubmit의 프로젝트 전환 가드/편집
     // 권한 가드가 producer를 실행하기도 전에 먼저 'error'를 돌려줘, 이 테스트가 검증하려는
@@ -178,8 +181,75 @@ describe('useUndoRedo (훅 통합)', () => {
     await act(async () => {
       await result.current.undo()
     })
-    expect(useEditorStore.getState().undoStack).toHaveLength(1)
+    expect(useEditorStore.getState().undoStack).toHaveLength(0)
     expect(useEditorStore.getState().redoStack).toHaveLength(0)
+  })
+
+  describe('내가 고친 뒤 남이 다시 고쳤을 때', () => {
+    const PID = '018f6b0e-0000-7000-8000-0000000000aa'
+    const T = '018f6b0e-0000-7000-8000-0000000000d1'
+    const table = () => useEditorStore.getState().model.tables[T]
+    async function setup() {
+      const info = vi.spyOn(toast, 'info').mockImplementation(() => '')
+      const model = addTable(createEmptyModel(), { id: T, position: { x: 0, y: 0 } })
+      const server = fakeModelServer(
+        updateTable(model, T, { logicalName: '처음', physicalName: 'P0' }),
+      )
+      useEditorStore.getState().setLoaded(server.model, server.seq, PID)
+      grantEditPermission()
+      const { result } = renderHook(
+        () => ({ mutate: useModelMutation(PID), ...useUndoRedo(PID) }),
+        { wrapper: wrapper() },
+      )
+      /** 남의 편집이 실시간으로 도착한 것처럼 만든다. */
+      const other = (fn: (m: ProjectModel) => ProjectModel) =>
+        act(() => {
+          server.other(diffModels(server.model, fn(server.model)))
+          useEditorStore.getState().setModel(server.model)
+          useEditorStore.getState().setSeq(server.seq)
+        })
+      return { server, result, other, info }
+    }
+
+    it('그 칸은 되돌리지 않고 알리며, 다른 칸은 되돌린다. 다시 실행도 같다', async () => {
+      const { server, result, other, info } = await setup()
+      await act(async () => {
+        await result.current.mutate((m) =>
+          updateTable(m, T, { logicalName: '내 이름', physicalName: 'MINE' }),
+        )
+      })
+      other((m) => updateTable(m, T, { logicalName: '남의 이름' }))
+      await act(() => result.current.undo())
+      expect(server.model.tables[T]).toMatchObject({ logicalName: '남의 이름', physicalName: 'P0' })
+      expect(table()).toEqual(server.model.tables[T])
+      expect(info).toHaveBeenCalledTimes(1)
+
+      await act(() => result.current.redo())
+      expect(server.model.tables[T]).toMatchObject({
+        logicalName: '남의 이름',
+        physicalName: 'MINE',
+      })
+      await act(() => result.current.undo())
+      other((m) => updateTable(m, T, { physicalName: 'THEIRS' }))
+      await act(() => result.current.redo())
+      expect(server.model.tables[T]!.physicalName).toBe('THEIRS')
+      expect(info).toHaveBeenCalledTimes(2)
+      info.mockRestore()
+    })
+
+    it('되돌릴 칸이 하나도 없으면 그 앞의 편집을 이어서 되돌릴 수 있다', async () => {
+      const { server, result, other, info } = await setup()
+      await act(async () => {
+        await result.current.mutate((m) => updateTable(m, T, { physicalName: 'P1' }))
+        await result.current.mutate((m) => updateTable(m, T, { logicalName: '내 이름' }))
+      })
+      other((m) => updateTable(m, T, { logicalName: '남의 이름' }))
+      await act(() => result.current.undo())
+      await act(() => result.current.undo())
+      expect(server.model.tables[T]).toMatchObject({ logicalName: '남의 이름', physicalName: 'P0' })
+      expect(info).toHaveBeenCalledTimes(1)
+      info.mockRestore()
+    })
   })
 })
 

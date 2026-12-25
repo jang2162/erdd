@@ -2,18 +2,18 @@ import { useCallback, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import {
-  applyOps,
   diffModels,
   invertOps,
   MAX_OPS_PER_MUTATION,
   validateModelIntegrity,
+  type Op,
   type ProjectModel,
 } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
 import { requestFailure } from '@/lib/request-failure'
 import { serializeMutation } from './mutation-chain.js'
 import { hold, isHolding, resyncOrHold, syncUnsent } from './outbox.js'
-import { describeOps } from './rebase-ops.js'
+import { describeOps, rebaseOps, type Rebased } from './rebase-ops.js'
 import { useModelApi } from './use-model-api.js'
 import { chunkFailureMessage, chunkOps, chunkSummary } from './mutation-chunks.js'
 import { useEditorStore } from './store.js'
@@ -269,31 +269,52 @@ export function useUndoRedo(projectId: string) {
   const undoStack = useEditorStore((s) => s.undoStack)
   const redoStack = useEditorStore((s) => s.redoStack)
 
+  /**
+   * 되돌리기와 다시 실행의 한 벌. `ops` 는 지금 하려는 변경이고 `move` 는 끝난 뒤 스택을 옮긴다.
+   * **내가 고친 뒤 남이 다시 고친 칸은 건드리지 않는다**(`rebaseOps`). 건너뛴 것이 있으면 알린다.
+   */
+  const replay = useCallback(
+    async (ops: Op[], summary: string, move: (applied: Op[]) => void) => {
+      let rebased: Rebased | undefined
+      const r = await submit(
+        (m) => {
+          rebased = rebaseOps(m, ops)
+          return rebased.model
+        },
+        { summary, record: false },
+      )
+      if (r === 'error' || rebased === undefined) return
+      move(rebased.ops)
+      if (rebased.ops.length === 0)
+        toast.info(`${summary}하지 못했습니다. 그 뒤에 다른 곳에서 변경했습니다.`)
+      else if (rebased.skipped.length > 0)
+        toast.info(`그 뒤에 다른 곳에서 변경한 값은 그대로 두고 ${summary}했습니다`)
+    },
+    [submit],
+  )
+
   const undo = useCallback(
     () =>
       serializeMutation(async () => {
-        const stack = useEditorStore.getState().undoStack
-        const ops = stack[stack.length - 1]
+        const ops = useEditorStore.getState().undoStack.at(-1)
         if (!ops) return
-        const r = await submit((m) => applyOps(m, invertOps(ops)), {
-          summary: '실행 취소',
-          record: false,
-        })
-        if (r === 'applied' || r === 'held') useEditorStore.getState().moveUndoToRedo()
+        await replay(invertOps(ops), '실행 취소', (applied) =>
+          useEditorStore.getState().moveUndoToRedo(invertOps(applied)),
+        )
       }),
-    [submit],
+    [replay],
   )
 
   const redo = useCallback(
     () =>
       serializeMutation(async () => {
-        const stack = useEditorStore.getState().redoStack
-        const ops = stack[stack.length - 1]
+        const ops = useEditorStore.getState().redoStack.at(-1)
         if (!ops) return
-        const r = await submit((m) => applyOps(m, ops), { summary: '다시 실행', record: false })
-        if (r === 'applied' || r === 'held') useEditorStore.getState().moveRedoToUndo()
+        await replay(ops, '다시 실행', (applied) =>
+          useEditorStore.getState().moveRedoToUndo(applied),
+        )
       }),
-    [submit],
+    [replay],
   )
 
   return { undo, redo, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 }
