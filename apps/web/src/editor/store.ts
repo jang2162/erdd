@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   createEmptyModel,
+  deepEqual,
   DEFAULT_NAMING_RULES,
   DEFAULT_TABLE_OPTIONS,
   type Dialect,
@@ -39,6 +40,8 @@ type EditorState = {
    * - `saving`: 저장 요청이 도는 중(버튼 중복 클릭 방지)
    */
   localSave: { dirty: boolean; external: boolean; saving: boolean }
+  /** 서버에 보내지 못해 들고 있는 편집의 수(`outbox.ts`). 0 은 되맞추기만 남은 것이고, null 이면 서버와 맞아 있다. */
+  unsent: number | null
   viewMode: ViewMode
   /**
    * 선택된 테이블들. 순서 = 선택한 순서이고 **`[0]`이 주 선택**(presence·사이드바의 기준)이다.
@@ -77,12 +80,14 @@ type EditorState = {
   setBlocked: (failures: { path: string; message: string }[] | null) => void
   setLocalSaveStatus: (s: { dirty: boolean; external: boolean }) => void
   setSaving: (saving: boolean) => void
+  setUnsent: (unsent: number | null) => void
   setModel: (model: ProjectModel) => void
   setSeq: (seq: number) => void
   setPeers: (peers: Peer[]) => void
   /**
    * **같은 프로젝트**를 서버 상태로 되맞춘다(실시간 seq 간극·재접속·mutation 거절 복구).
    * setLoaded와 달리 그룹 뷰·참여자를 유지하고, 선택은 비우지 않고 **살아남은 것만** 남긴다.
+   * 화면이 이미 서버와 같으면 실행 취소 기록도 남긴다 — 되돌릴 대상이 그대로 있다.
    */
   resync: (model: ProjectModel, seq: number) => void
   /** 모델에서 사라진 대상만 선택에서 걷어낸다(살아남은 선택은 유지). */
@@ -180,6 +185,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   canManage: false,
   blocked: null,
   localSave: { dirty: false, external: false, saving: false },
+  unsent: null,
   viewMode: 'physical',
   ...CLEARED_SELECTION,
   focusTableId: null,
@@ -215,6 +221,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setLocalSaveStatus: ({ dirty, external }) =>
     set((s) => ({ localSave: { ...s.localSave, dirty, external } })),
   setSaving: (saving) => set((s) => ({ localSave: { ...s.localSave, saving } })),
+  setUnsent: (unsent) => set({ unsent }),
   setModel: (model) => set({ model }),
   setSeq: (seq) => set((s) => ({ seq: Math.max(s.seq, seq) })),
   setPeers: (peers) => set({ peers }),
@@ -226,8 +233,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       model,
       seq,
       loaded: true,
-      undoStack: [],
-      redoStack: [],
+      ...(deepEqual(s.model, model) ? {} : { undoStack: [], redoStack: [] }),
       ...keptSelection(s, model),
     })),
   pruneSelection: (model) => set((s) => keptSelection(s, model)),
@@ -319,6 +325,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       canManage: false,
       blocked: null,
       localSave: { dirty: false, external: false, saving: false },
+      unsent: null,
       ...CLEARED_SELECTION,
       focusTableId: null,
       activeGroupView: null,

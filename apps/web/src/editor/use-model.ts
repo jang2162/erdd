@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import {
   applyOps,
@@ -10,26 +10,18 @@ import {
   type ProjectModel,
 } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
+import { requestFailure } from '@/lib/request-failure'
+import { serializeMutation } from './mutation-chain.js'
+import { hold, isHolding, resyncOrHold, syncUnsent } from './outbox.js'
+import { describeOps } from './rebase-ops.js'
+import { useModelApi } from './use-model-api.js'
 import { chunkFailureMessage, chunkOps, chunkSummary } from './mutation-chunks.js'
 import { useEditorStore } from './store.js'
 
-// 모든 모델 mutation(정상 편집·undo·redo)을 전역으로 직렬화한다. 낙관적 갱신과 undo/redo
-// 히스토리 스택 조작이 await 경계에서 뒤섞여 잘못된 배치를 이동시키는 경쟁을 막는다
-// (서버도 프로젝트별 mutation을 직렬화하므로 동작 의미가 일치한다).
-// 실시간 수신 op도 같은 체인을 쓴다(use-realtime) — 내 mutation이 in-flight인 동안 남의 op가
-// 끼어들어 낙관적 상태와 경합하는 것을 막는다.
-let mutationChain: Promise<unknown> = Promise.resolve()
-export function serializeMutation<T>(fn: () => Promise<T>): Promise<T> {
-  const run = mutationChain.then(fn, fn)
-  mutationChain = run.then(
-    () => undefined,
-    () => undefined,
-  )
-  return run
-}
+export { serializeMutation }
 
-// `useModelMutation` 이 `error` 로 끝난 횟수. 로컬 저장이 자기가 기다린 편집 중 거절된 것이 있는지를
-// 앞뒤 값 비교로 안다 — 체인의 각 결과는 그것을 부른 쪽만 받으므로 저장이 직접 볼 수 없다.
+// `useModelMutation` 이 서버에 반영되지 않은 채(`error`·`held`) 끝난 횟수. 로컬 저장이 자기가 기다린 편집 중 그런 것이
+// 있는지를 앞뒤 값 비교로 안다 — 체인의 각 결과는 그것을 부른 쪽만 받으므로 저장이 직접 볼 수 없다.
 let failedMutations = 0
 export function failedMutationCount(): number {
   return failedMutations
@@ -46,6 +38,7 @@ export function useModelLoader(projectId: string) {
   useEffect(() => {
     if (query.data && useEditorStore.getState().loadedProjectId !== projectId) {
       setLoaded(query.data.model, query.data.seq, projectId)
+      syncUnsent(projectId)
     }
   }, [query.data, setLoaded, projectId])
   useEffect(() => {
@@ -68,12 +61,13 @@ export function useModelLoader(projectId: string) {
 /**
  * 모델 변경의 결과.
  * - `applied`: 서버에 반영됨.
+ * - `held`: 서버에 닿지 못해 들고 있음. 화면에는 반영했고 다시 이어지면 저장한다. 저장됐다고 알리면 안 된다.
  * - `noop`: 바뀔 게 없어 아무것도 보내지 않음(사용자에게 알린 것도 없다).
  * - `error`: 거절·실패. 이미 toast.error로 사유를 알린 뒤다(프로젝트 전환 가드에 걸린 경우는 제외).
  *
  * `noop`과 `error`를 구분하지 않으면 "덮어쓰기인데 내용이 같은" 요청이 아무 반응 없이 끝난다.
  */
-export type ModelMutationResult = 'applied' | 'noop' | 'error'
+export type ModelMutationResult = 'applied' | 'held' | 'noop' | 'error'
 
 /** 진행 콜백. 조각이 둘 이상일 때만 불린다 — 보내기 전 (0, n), 조각이 끝날 때마다 (i, n). */
 export type MutationProgress = (done: number, total: number) => void
@@ -83,10 +77,7 @@ type SubmitOptions = { summary?: string; record: boolean; onProgress?: MutationP
 
 /** 모델 변경의 저수준 단일 경로. */
 function useSubmit(projectId: string) {
-  const trpc = useTRPC()
-  const queryClient = useQueryClient()
-  // 결과 객체는 그릴 때마다 새것이라 통째로 의존에 넣으면 이 훅의 함수도 매번 새것이 된다. 안 바뀌는 함수만 꺼낸다.
-  const { mutateAsync } = useMutation(trpc.model.mutate.mutationOptions())
+  const api = useModelApi(projectId)
 
   return useCallback(
     async (
@@ -139,6 +130,20 @@ function useSubmit(projectId: string) {
       // 수신은 뒤에 줄을 선다.
       const chunks = chunkOps(ops, MAX_OPS_PER_MUTATION)
       const total = chunks.length
+      const batches = chunks.map((chunk, i) => ({
+        ops: chunk,
+        summary: chunkSummary(opts.summary, i + 1, total),
+        sentAfter: null as number | null,
+      }))
+      const record = () => {
+        if (opts.record) useEditorStore.getState().recordEdit(ops)
+      }
+      // 앞서 보내지 못한 것이 있으면 그 뒤에 줄을 선다 — 먼저 보내면 서버가 옛 상태에 얹는다.
+      if (isHolding(projectId)) {
+        hold(projectId, api, batches)
+        record()
+        return 'held'
+      }
       let lastSeq = seqBefore
       let interleaved = false
       let done = 0
@@ -155,14 +160,18 @@ function useSubmit(projectId: string) {
           /* 진행 표시 실패는 적용을 좌우하지 않는다 */
         }
       }
+      // setLoaded가 아니라 **resync**다 — 같은 프로젝트를 서버 상태로 되맞추는 것이므로 끼어든 편집과 거절이 같은
+      // 함수여야 한다. 셋이 갈린다:
+      // ① 그룹 뷰: 편집 하나가 거절됐다고 그룹 뷰에서 튕기면 안 된다(setLoaded는 튕긴다).
+      // ② 참여자: setLoaded는 peers를 비워, 다음 presence 프레임까지 남들의 하이라이트가 통째로 사라진다.
+      // ③ 선택: **resync만 keptSelection을 탄다.** 남이 먼저 지운 테이블 때문에 내 op가 거절된 경우, setLoaded면
+      //    모델에 없는 id가 선택에 남아 BulkPanel 헤더 개수와 목록이 어긋나고 유령 presence가 나간다.
+      // 읽지 못하면 화면이 서버와 어긋난 채다. 맡겨 두면 다시 이어질 때 되맞춘다.
+      const settle = () => resyncOrHold(projectId, api, stillHere)
       report(0)
       try {
-        for (const chunk of chunks) {
-          const { seq } = await mutateAsync({
-            projectId,
-            ops: chunk,
-            summary: chunkSummary(opts.summary, done + 1, total),
-          })
+        for (const batch of batches) {
+          const { seq } = await api.send(batch.ops, batch.summary)
           // await 사이 프로젝트가 바뀌어도 남은 조각은 끝까지 옛 프로젝트로 보낸다 — ops 는 옛 모델에서 이미 다
           // 계산됐고, 나누지 않는 경로도 요청이 떠난 뒤라 서버가 편집 전체를 적용한다. 멈추면 반쪽만 서버에
           // 남는다. 다만 새 프로젝트의 store(모델·seq·실행 취소·선택)는 건드리지 않는다.
@@ -178,16 +187,25 @@ function useSubmit(projectId: string) {
         if (interleaved) {
           // 끼어든 op 는 use-realtime 의 seq 체인에서 "이미 지나간 것"으로 오인돼 버려지므로,
           // 낙관적 로컬 상태를 버리고 서버의 최신 모델로 통째 되맞춘다.
-          const fresh = await queryClient.fetchQuery(trpc.model.get.queryOptions({ projectId }))
-          if (stillHere()) useEditorStore.getState().resync(fresh.model, fresh.seq)
+          await settle()
         } else {
           useEditorStore.getState().setSeq(lastSeq)
         }
         // 조각이 몇 개였든 편집 1건 = 실행 취소 1회다 — 전체 Op[] 하나를 기록한다. 실행 취소·다시 실행은 그
         // 역연산을 이 경로로 다시 보내므로 역시 조각으로 나뉘어 간다.
-        if (opts.record) useEditorStore.getState().recordEdit(ops)
+        record()
         return 'applied'
       } catch (err) {
+        const failure = requestFailure(err)
+        if (failure === 'unreachable' || failure === 'internal') {
+          // 답을 받지 못했다. 서버가 저장했는지도 모른다. 되돌리지 않고 들고 있다가 이어지면 맞춰서 보낸다.
+          const rest = batches.slice(done)
+          rest[0]!.sentAfter = lastSeq
+          hold(projectId, api, rest)
+          if (stillHere()) record()
+          return 'held'
+        }
+        if (failure === 'denied') api.onDenied()
         // 첫 조각의 실패는 지금의 단일 실패와 같다. 중간 실패는 원자적이지 않다 — 앞 조각은 서버에 남는다.
         // 반쯤 들어간 편집을 「한 번에 되돌리기」로 기록하지 않는다(되돌릴 op 가 서버 상태와 어긋난다).
         // 아래 resync 가 실행 취소 기록을 비운다.
@@ -197,32 +215,19 @@ function useSubmit(projectId: string) {
             total,
             err instanceof Error ? err.message : '변경 사항을 저장하지 못했습니다',
           ),
+          // 되맞추면 친 값이 화면에서 사라진다. 다시 옮겨 쓸 수 있게 알림에 남긴다.
+          describeOps(
+            next,
+            batches.slice(done).flatMap((b) => b.ops),
+          ),
         )
         // 떠난 뒤 남은 조각이 실패해도 이 토스트는 띄운다 — 옛 프로젝트에 반쪽이 남았다는 유일한 알림이다.
         // 여전히 이 프로젝트를 보고 있을 때만 서버 상태로 복구한다(다른 프로젝트 화면 덮어쓰기 방지).
-        if (stillHere()) {
-          try {
-            const fresh = await queryClient.fetchQuery(trpc.model.get.queryOptions({ projectId }))
-            if (stillHere()) {
-              // setLoaded가 아니라 **resync**다 — 같은 프로젝트를 서버 상태로 되맞추는 것이므로
-              // 위 seq 간극 경로와 같은 함수여야 한다. 셋이 갈린다:
-              // ① 그룹 뷰: 편집 하나가 거절됐다고 그룹 뷰에서 튕기면 안 된다(setLoaded는 튕긴다).
-              // ② 참여자: setLoaded는 peers를 비워, 다음 presence 프레임까지 남들의 하이라이트가
-              //    통째로 사라진다.
-              // ③ 선택: **resync만 keptSelection을 탄다.** 남이 먼저 지운 테이블 때문에 내 op가
-              //    거절된 경우, setLoaded면 모델에 없는 id가 선택에 남아 BulkPanel 헤더 개수와
-              //    목록이 어긋나고 유령 presence가 나간다(사라진 대상은 모든 경로에서
-              //    같은 한 규칙으로 걷어낸다).
-              useEditorStore.getState().resync(fresh.model, fresh.seq)
-            }
-          } catch {
-            toast.error('서버 상태를 복구하지 못했습니다. 새로고침하세요.')
-          }
-        }
+        if (stillHere()) await settle()
         return 'error'
       }
     },
-    [projectId, mutateAsync, queryClient, trpc],
+    [projectId, api],
   )
 }
 
@@ -245,7 +250,7 @@ export function useModelMutation(projectId: string) {
           onProgress: opts?.onProgress,
           record: true,
         })
-        if (r === 'error') failedMutations += 1
+        if (r === 'error' || r === 'held') failedMutations += 1
         return r
       }),
     [submit],
@@ -274,7 +279,7 @@ export function useUndoRedo(projectId: string) {
           summary: '실행 취소',
           record: false,
         })
-        if (r === 'applied') useEditorStore.getState().moveUndoToRedo()
+        if (r === 'applied' || r === 'held') useEditorStore.getState().moveUndoToRedo()
       }),
     [submit],
   )
@@ -286,7 +291,7 @@ export function useUndoRedo(projectId: string) {
         const ops = stack[stack.length - 1]
         if (!ops) return
         const r = await submit((m) => applyOps(m, ops), { summary: '다시 실행', record: false })
-        if (r === 'applied') useEditorStore.getState().moveRedoToUndo()
+        if (r === 'applied' || r === 'held') useEditorStore.getState().moveRedoToUndo()
       }),
     [submit],
   )

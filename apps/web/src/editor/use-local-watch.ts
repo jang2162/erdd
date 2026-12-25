@@ -4,7 +4,8 @@ import { toast } from '@/lib/toast'
 import { LOCAL_EVENTS_PATH, parseLocalEvent } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
 import { useEditorStore } from './store.js'
-import { serializeMutation } from './use-model.js'
+import { serializeMutation } from './mutation-chain.js'
+import { isHolding, retryNow } from './outbox.js'
 import { LOCAL_CHANGES_QUERY_KEY } from './use-local-changes.js'
 
 /**
@@ -54,6 +55,12 @@ export function useLocalWatch(projectId: string, enabled: boolean): void {
       // 내 편집이 in-flight 인 동안 끼어들어 낙관적 상태와 경합하지 않도록 같은 체인을 탄다
       // (use-realtime 이 수신 op 를 다루는 방식과 같다).
       void serializeMutation(async () => {
+        // 보내지 못한 편집을 들고 있으면 그쪽이 새로 읽는다. 여기서 되맞추면 그 편집이 화면에서 사라진다.
+        if (isHolding(projectId)) {
+          if (myGeneration === generation) useEditorStore.getState().setBlocked(null)
+          retryNow(projectId)
+          return
+        }
         try {
           const fresh = await queryClient.fetchQuery(trpc.model.get.queryOptions({ projectId }))
           if (useEditorStore.getState().loadedProjectId !== projectId) return

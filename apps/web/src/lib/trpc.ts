@@ -2,7 +2,7 @@ import { httpBatchLink } from '@trpc/client'
 import { createTRPCContext } from '@trpc/tanstack-react-query'
 import type { AppRouter } from '@erdd/server/src/router.js'
 
-export const { TRPCProvider, useTRPC } = createTRPCContext<AppRouter>()
+export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRouter>()
 
 /**
  * 묶은 조회 주소의 상한. 넘으면 링크가 요청을 나눈다. 기본값은 무한이라 조회가 늘면 서버나 프록시가 거절한다.

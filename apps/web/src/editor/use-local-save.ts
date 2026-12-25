@@ -8,12 +8,13 @@ import {
 } from '@erdd/core'
 import { formatCount } from '@/lib/format'
 import { useEditorStore } from './store.js'
+import { isHolding } from './outbox.js'
 import { failedMutationCount, serializeMutation } from './use-model.js'
 
 /**
  * 편집 중인 입력을 모델에 반영하고, **그 편집이 서버에 닿을 때까지** 기다린다 — 입력란은 blur 에서
  * 커밋하므로 이것 없이 저장하면 방금 친 값이 빠진 채 성공 토스트가 뜬다. 기다린 편집 중 하나라도
- * 거절됐으면 false 다. 단계마다 무엇을 막는지는 `docs/guides/editor-state.md`
+ * 거절됐거나 아직 보내지 못했으면 false 다. 단계마다 무엇을 막는지는 `docs/guides/editor-state.md`
  * 「저장은 편집 중인 입력을 먼저 반영한다(로컬 모드)」.
  */
 async function flushPendingEdits(): Promise<boolean> {
@@ -24,7 +25,8 @@ async function flushPendingEdits(): Promise<boolean> {
   await new Promise((r) => setTimeout(r, 0))
   await serializeMutation(() => Promise.resolve())
   if (typing) restoreFocus(typing)
-  return failedMutationCount() === failedBefore
+  const projectId = useEditorStore.getState().loadedProjectId
+  return failedMutationCount() === failedBefore && !(projectId !== null && isHolding(projectId))
 }
 
 /**

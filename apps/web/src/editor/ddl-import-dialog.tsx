@@ -123,13 +123,17 @@ export function DdlImportDialog({
         summary,
         onProgress: (done, total) => setApplying({ plan: captured, progress: { done, total } }),
       })
-      if (r !== 'applied') return
+      if (r !== 'applied' && r !== 'held') return
       // ⚠️ **모델 변경 뒤의 두 번째 동작이다** — 프로젝트 설정은 op 로그 밖이라 `applyDdlImport` 에 섞으면
       // 「편집 1건 = 실행 취소 1회」가 반쪽이 된다(설정은 되돌아가지 않는다).
-      if (canApplyOption && applyOption && captured.tableOptions !== null) {
+      const optionToo = canApplyOption && applyOption && captured.tableOptions !== null
+      // 테이블은 들고 있다가 저장하지만 프로젝트 설정은 그 길이 없다. 창을 열어 두면 한 번 더 눌러 테이블이 두 벌이 된다.
+      if (optionToo && r === 'held')
+        toast.error('테이블 옵션은 적용하지 못했습니다. 다시 연결되면 프로젝트 설정에서 바꾸세요.')
+      else if (optionToo) {
         await updateProject.mutateAsync({
           projectId,
-          tableOptions: { ...tableOptions, [dialect]: captured.tableOptions },
+          tableOptions: { ...tableOptions, [dialect]: captured.tableOptions! },
         })
       }
       onOpenChange(false)

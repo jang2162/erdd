@@ -84,7 +84,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
       setPlan(null)
       setFileName('')
       if (result === 'noop') toast.info('변경된 항목이 없습니다')
-      else toast.success(summary)
+      else if (result === 'applied') toast.success(summary)
     } finally {
       importingRef.current = false
       setImporting(false)

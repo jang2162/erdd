@@ -33,7 +33,8 @@ export function ProjectPage() {
   useRealtime(isLocal ? '' : projectId)
   useLocalWatch(projectId, isLocal)
 
-  if (load.isError) {
+  // 이미 연 편집기는 다시 읽기가 실패해도 걷지 않는다 — 치던 것과 보내지 못한 편집이 있다.
+  if (load.isError && !loaded) {
     return (
       <div className="grid justify-items-start gap-3 p-8">
         <LoadError

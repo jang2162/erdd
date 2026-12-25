@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { toast as uiToast } from '@develma/ui'
 
 /** 저절로 닫히기까지의 시간. 실패와 진행 중인 토스트는 `@develma/ui` 가 저절로 닫지 않는다. */
@@ -13,7 +14,18 @@ export const toast = {
     uiToast({ id: `success:${title}`, title, color: 'success' }, { timeout: TIMEOUT }),
   info: (title: string) =>
     uiToast({ id: `info:${title}`, title, color: 'info' }, { timeout: TIMEOUT }),
-  error: (title: string) => uiToast({ id: `error:${title}`, title, color: 'danger' }),
+  /** `description` 은 저장하지 못한 내용처럼 알림마다 다른 것이다. 다르면 따로 쌓인다. */
+  error: (title: string, description?: string) =>
+    uiToast({
+      id: `error:${title}${description === undefined ? '' : `:${description}`}`,
+      title,
+      ...(description === undefined
+        ? {}
+        : {
+            description: createElement('span', { className: 'whitespace-pre-line' }, description),
+          }),
+      color: 'danger',
+    }),
   /** 진행 중. 같은 `id` 로 다시 부르면 글만 바뀐다. 끝나면 `dismiss(id)` 로 닫는다. */
   loading: (title: string, { id }: { id: string }) =>
     uiToast({ id, title, progress: 'indeterminate' }),

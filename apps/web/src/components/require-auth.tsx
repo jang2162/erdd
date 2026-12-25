@@ -28,8 +28,9 @@ export function RequireAuth({ children, adminOnly }: { children: ReactNode; admi
   if (me.isPending) {
     return <Loading className="flex min-h-dvh items-center justify-center" />
   }
-  if (me.isError) {
-    if (me.error.data?.code === 'UNAUTHORIZED') return <Navigate to="/login" replace />
+  if (me.error?.data?.code === 'UNAUTHORIZED') return <Navigate to="/login" replace />
+  // 한 번 확인한 뒤의 실패(잠깐 끊김)로는 화면을 걷지 않는다.
+  if (me.data === undefined) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-4">
         <LoadError

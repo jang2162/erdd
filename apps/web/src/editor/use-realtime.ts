@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import {
   applyOps,
@@ -12,10 +11,11 @@ import {
   type ProjectModel,
   type ServerMessage,
 } from '@erdd/core'
-import { useTRPC } from '@/lib/trpc'
 import { formatCount } from '@/lib/format'
 import { useEditorStore } from './store.js'
-import { serializeMutation } from './use-model.js'
+import { serializeMutation } from './mutation-chain.js'
+import { isHolding, resyncOrHold, retryNow } from './outbox.js'
+import { useModelApi } from './use-model-api.js'
 
 /** 인증 실패로 닫힌 소켓은 재시도하지 않는다 — 백오프가 무한 루프가 된다. */
 const NO_RETRY_CODES = new Set<number>([WS_CLOSE_UNAUTHORIZED, WS_CLOSE_FORBIDDEN])
@@ -97,8 +97,7 @@ export function selectionImpact(
  * 수신 처리는 전부 serializeMutation 체인 안에서 돈다 — 내 낙관적 mutation과 절대 교차하지 않는다.
  */
 export function useRealtime(projectId: string): void {
-  const trpc = useTRPC()
-  const queryClient = useQueryClient()
+  const api = useModelApi(projectId)
   const ready = useEditorStore((s) => s.loaded && s.loadedProjectId === projectId)
   const socketRef = useRef<WebSocket | null>(null)
 
@@ -108,16 +107,7 @@ export function useRealtime(projectId: string): void {
     let attempt = 0
     let timer: ReturnType<typeof setTimeout> | undefined
 
-    const reload = async () => {
-      try {
-        const fresh = await queryClient.fetchQuery(trpc.model.get.queryOptions({ projectId }))
-        if (useEditorStore.getState().loadedProjectId === projectId) {
-          useEditorStore.getState().resync(fresh.model, fresh.seq)
-        }
-      } catch {
-        toast.error('서버 상태를 불러오지 못했습니다. 새로고침하세요.')
-      }
-    }
+    const reload = () => resyncOrHold(projectId, api)
 
     const handle = (msg: ServerMessage) =>
       serializeMutation(async () => {
@@ -130,7 +120,13 @@ export function useRealtime(projectId: string): void {
         }
         if (msg.type === 'ready') {
           s.setPeers(msg.peers)
-          if (msg.seq !== s.seq) await reload()
+          if (isHolding(projectId)) retryNow(projectId)
+          else if (msg.seq !== s.seq) await reload()
+          return
+        }
+        // 화면은 옛 서버 상태에 내 편집을 얹은 것이다. 여기에 op 를 더 얹지 않고, 보낼 때 통째로 새로 읽는다.
+        if (isHolding(projectId)) {
+          retryNow(projectId)
           return
         }
         if (msg.seq <= s.seq) return // 내 변경의 에코이거나 중복
@@ -214,7 +210,7 @@ export function useRealtime(projectId: string): void {
       socket?.close()
       useEditorStore.getState().setPeers([])
     }
-  }, [projectId, ready, queryClient, trpc])
+  }, [projectId, ready, api])
 
   // 로컬 선택 → 서버. 소켓 수명주기와 독립이므로 별도 effect다(재접속 중이면 조용히 버린다).
   useEffect(() => {
