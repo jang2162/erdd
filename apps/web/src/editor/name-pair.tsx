@@ -277,10 +277,13 @@ function NameField(props: {
   // 확정·Esc 로 닫은 상태. 다음 타이핑에서 풀린다.
   const [dismissed, setDismissed] = useState(false)
   const [active, setActive] = useState(0)
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** 떠난 칸의 미룬 저장. 돌기 전에 화면이 바뀌면(다른 테이블을 바로 눌렀다) 버리지 않고 그 자리에서 한다. */
+  const pendingBlur = useRef<{ timer: ReturnType<typeof setTimeout>; run: () => void } | null>(null)
   useEffect(
     () => () => {
-      if (blurTimer.current) clearTimeout(blurTimer.current)
+      if (pendingBlur.current === null) return
+      clearTimeout(pendingBlur.current.timer)
+      pendingBlur.current.run()
     },
     [],
   )
@@ -366,11 +369,13 @@ function NameField(props: {
               const value = e.target.value
               // 목록 항목을 누른 경우 mousedown 의 preventDefault 로 blur 가 오지 않는다.
               // 그래도 방어로 한 틱 미뤄 확정이 먼저 반영되게 한다.
-              if (blurTimer.current) clearTimeout(blurTimer.current)
-              blurTimer.current = setTimeout(() => {
+              if (pendingBlur.current) clearTimeout(pendingBlur.current.timer)
+              const run = () => {
+                pendingBlur.current = null
                 setFocused(false)
                 props.onCommit(value, false)
-              }, 0)
+              }
+              pendingBlur.current = { timer: setTimeout(run, 0), run }
             }}
             onKeyDown={(e) => {
               if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {

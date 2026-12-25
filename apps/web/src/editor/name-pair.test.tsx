@@ -766,3 +766,19 @@ describe('NamePair 포커스 유지', () => {
     expect(logical).toHaveFocus()
   })
 })
+
+describe('NamePair — 떠나는 순간 화면이 바뀔 때', () => {
+  it('칸을 떠나자마자 다른 테이블이 골라져 사라져도 친 글을 저장한다', async () => {
+    loadModel()
+    mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
+    renderLivePair()
+    const input = screen.getByTestId('tbl-logical')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: '방금 친 이름' } })
+    fireEvent.blur(input)
+    cleanup() // 미룬 저장이 돌기 전에 사라진다
+    await waitFor(() =>
+      expect(useEditorStore.getState().model.tables['t2']!.logicalName).toBe('방금 친 이름'),
+    )
+  })
+})
