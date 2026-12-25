@@ -96,7 +96,7 @@ export function describeOps(context: ProjectModel, ops: readonly Op[]): string {
       const base = a[op.entityId] ?? b[op.entityId] ?? {}
       const side = (key: 'from' | 'to') =>
         Object.fromEntries(Object.entries(op.changes).map(([prop, c]) => [prop, c[key]]))
-      b[op.entityId] = { ...base, ...(b[op.entityId] ?? {}), ...side('from') }
+      b[op.entityId] = { ...base, ...b[op.entityId], ...side('from') }
       a[op.entityId] = { ...base, ...side('to') }
     }
   }

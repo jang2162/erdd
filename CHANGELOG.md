@@ -9,6 +9,16 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Fixed
+
+- Edits made while the editor cannot reach the server, or `erdd serve`, are kept and saved when the connection is back.
+  Before, the editor closed with an error and could show an unsaved value as if it were saved.
+- If someone else changed the same field in the meantime, their value stays and the editor shows what you typed.
+- Undo and redo no longer overwrite a value that someone else changed after your edit.
+- A name you just typed is saved even if you click another table right away.
+- The dictionary window keeps its height while you search.
+- The editor shows when it is disconnected, and connection errors are in Korean instead of the browser's English text.
+
 ### Changed
 
 - `erdd` commands show reworded messages, such as `변경 없음` instead of `그대로` in the `library import` summary. Codes,
@@ -23,6 +33,7 @@ These changes are in the ERDD server, not in the npm packages.
 - **You can go back to 0.10.0, but not to 0.9.0, without restoring a dump.** Docker Compose dumps the database once
   before this upgrade.
 - If old data refers to another organization, the migration stops, lists the tables, and changes nothing.
+- When your role changes, the open editor follows at once. It turns read-only, or closes the project with a message.
 
 ## [0.10.0] - 2026-12-25
 

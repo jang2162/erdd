@@ -358,8 +358,10 @@ and nothing is written to the files.
 
 You do not lose unsaved edits. Anything not saved is recorded automatically in `.erdd/local/draft.json`, so even if you
 close the browser or stop with `Ctrl+C`, it continues in the next `erdd serve`. That is why no warning appears when
-you close the tab: there is nothing to lose. **The only exception is the one field you were typing in.** That value
+you close the tab: there is nothing to lose. **The exception is the one field you were typing in.** That value
 becomes an edit only when focus leaves or you save, so if you close the tab as is, only that field is lost.
+Edits made while `erdd serve` is stopped are applied when you start it again. Closing the tab before that loses them, so
+only then does the browser ask.
 
 **Why it works this way** — If every discarded attempt and intermediate state became files, `git diff` would get
 messy. The draft lives in `.erdd/local/` (gitignored), so it never appears as a commit candidate.

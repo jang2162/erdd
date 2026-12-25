@@ -157,7 +157,7 @@ Shortcuts are `Cmd/Ctrl + Z` (undo) and `Cmd/Ctrl + Shift + Z` (redo). The short
 
 **How — view mode** — Choose **논리명** (Logical), **물리명** (Physical), or **혼합** (Mixed) from the three-segment control on the bottom bar. The current mode is the white segment with bold blue text. Mixed shows both names. In column rows, the physical and logical names are side by side. In a table header, the physical name is on the first line and the logical name is on the second. The default is **물리명** (Physical).
 
-**Limits** — The undo history keeps **the last 100 steps**, and only edits you made in this browser session. Reopening the screen, or resyncing the model because of someone else's edit, clears the history. Undo and redo are also edits sent to the server, so they appear in the history as **실행 취소** (Undo) and **다시 실행** (Redo).
+**Limits** — The undo history keeps **the last 100 steps**, and only edits you made in this browser session. Reopening the screen, or resyncing the model because of someone else's edit, clears the history. A field that someone else changed after your edit is not undone, and a message tells you so. Redo works the same way. Undo and redo are also edits sent to the server, so they appear in the history as **실행 취소** (Undo) and **다시 실행** (Redo).
 
 **How — auto layout methods** — **자동 정렬** (Auto layout) opens a menu with four items. The tables never overlap.
 
@@ -816,7 +816,10 @@ Paste the output of `pg_dump --schema-only` as is. Column types (including array
 
 - When two people edit the same place at the same time, **the edit that arrives later wins.** Changes are not merged per character or field.
 - Someone else's edit can land while yours is on its way to the server. In that case the screen is resynced to the server's latest state as a whole. **The undo history is cleared at this point**, because what you would undo may already be gone. The group view you were viewing stays, and the selection stays only if its targets still exist.
-- When the connection drops, it reconnects automatically at 1, 2, 4, and 8 second intervals. If it dropped because of a permission problem, it does not retry. If the server state cannot be loaded, **서버 상태를 불러오지 못했습니다. 새로고침하세요.** ("Could not load the server state. Please reload.") appears.
+- When the connection drops, it reconnects automatically at 1, 2, 4, and 8 second intervals. Meanwhile, **서버와 연결이 끊겼습니다. 다시 연결하는 중입니다.** ("Lost the connection to the server. Reconnecting.") appears below the header.
+- You can keep editing while disconnected. **아직 저장하지 못한 변경이 N건 있습니다. 다시 연결되면 저장합니다. 이 창을 닫지 마세요.** ("N changes are not saved yet. They are saved when the connection is back. Do not close this window.") appears, and the changes are saved in order after reconnecting. Closing or reloading the tab loses the unsaved changes.
+- If someone else changed or deleted the same field while you were disconnected, **their value stays.** **일부 변경 사항을 저장하지 못했습니다. 연결이 끊긴 사이 다른 곳에서 먼저 변경했습니다.** ("Some changes could not be saved. They were changed elsewhere while you were disconnected.") appears with the values you typed, so you can enter them again if you need them.
+- If you can no longer view the project, its contents disappear and **이 프로젝트를 더 이상 볼 수 없습니다. 권한이 변경되었거나 프로젝트가 삭제되었습니다.** ("You can no longer view this project. Your access changed or the project was deleted.") appears. If you become a viewer, the editor turns read-only.
 - Viewers receive the real-time screen and connected-user indicators normally. Only editing is blocked.
 
 ---
