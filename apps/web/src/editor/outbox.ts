@@ -1,4 +1,4 @@
-import { deepEqual, type Op, type ProjectModel } from '@erdd/core'
+import { createEmptyModel, deepEqual, type Op, type ProjectModel } from '@erdd/core'
 import { formatCount } from '@/lib/format'
 import { requestFailure } from '@/lib/request-failure'
 import { toast } from '@/lib/toast'
@@ -20,8 +20,8 @@ export type ModelApi = {
   send: (ops: Op[], summary: string | undefined) => Promise<{ seq: number }>
   /** `seq` 뒤에 저장된 편집들. 서버가 이력을 주지 않으면(로컬 모드) null. */
   since: (seq: number) => Promise<Op[][] | null>
-  /** 볼 수 없거나 고칠 수 없다는 답을 받았다. */
-  onDenied: () => void
+  /** 볼 수 없거나 고칠 수 없다는 답을 받았거나 연결이 그렇게 닫혔다. 권한을 다시 읽고, 아직 볼 수 있으면 true. */
+  onDenied: () => Promise<boolean>
 }
 
 type Batch = {
@@ -36,6 +36,8 @@ type Batch = {
 type Box = {
   api: ModelApi
   batches: Batch[]
+  /** 마지막으로 맡았을 때의 화면. 화면을 치운 뒤에도 무엇을 저장하지 못했는지 적으려고 든다. */
+  context: ProjectModel
   attempt: number
   timer: ReturnType<typeof setTimeout> | undefined
 }
@@ -55,9 +57,11 @@ export function hold(
 ): void {
   let box = boxes.get(projectId)
   if (!box) {
-    box = { api, batches: [], attempt: 0, timer: undefined }
+    box = { api, batches: [], context: createEmptyModel(), attempt: 0, timer: undefined }
     boxes.set(projectId, box)
   }
+  const s = useEditorStore.getState()
+  if (s.loadedProjectId === projectId) box.context = s.model
   box.batches.push(...batches.map((b) => ({ ...b, retried: false, failures: 0 })))
   syncUnsent(projectId)
   schedule(projectId, box)
@@ -73,7 +77,7 @@ export async function resyncOrHold(
     const fresh = await api.read()
     if (stillHere()) useEditorStore.getState().resync(fresh.model, fresh.seq)
   } catch (err) {
-    if (requestFailure(err) === 'denied') api.onDenied()
+    if (requestFailure(err) === 'denied') void api.onDenied()
     else hold(projectId, api, [])
   }
 }
@@ -146,17 +150,10 @@ function sameEffect(a: readonly Op[], b: readonly Op[]): boolean {
 
 async function flush(projectId: string, box: Box): Promise<void> {
   if (boxes.get(projectId) !== box) return
-  const mine = () => {
-    const s = useEditorStore.getState()
-    return s.loadedProjectId === projectId ? s.model : null
-  }
   const conflicts: Op[] = []
   const refused: { ops: Op[]; message: string }[] = []
   let state: ModelState
-  const report = () => {
-    const context = mine() ?? state?.model
-    if (context) reportUnsaved(context, conflicts.splice(0), refused.splice(0))
-  }
+  const report = () => reportUnsaved(box.context, conflicts.splice(0), refused.splice(0))
   const later = () => {
     report()
     syncUnsent(projectId)
@@ -165,10 +162,9 @@ async function flush(projectId: string, box: Box): Promise<void> {
   /** 읽지도 못하게 됐다. 들고 있던 것을 모두 알리고 비운다. */
   const giveUp = (err: unknown) => {
     for (const b of box.batches) refused.push({ ops: b.ops, message: messageOf(err) })
-    const context = mine()
-    if (context) reportUnsaved(context, conflicts, refused)
+    report()
     finish(projectId, box, null)
-    box.api.onDenied()
+    void box.api.onDenied()
   }
 
   try {
@@ -221,7 +217,7 @@ async function flush(projectId: string, box: Box): Promise<void> {
       }
       if (failure === 'denied') {
         for (const b of box.batches.splice(0)) refused.push({ ops: b.ops, message: messageOf(err) })
-        box.api.onDenied()
+        void box.api.onDenied()
       } else if (batch.retried) {
         refused.push({ ops: next.ops, message: messageOf(err) })
         conflicts.push(...next.skipped)

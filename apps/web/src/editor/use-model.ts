@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@/lib/toast'
 import {
   diffModels,
@@ -12,7 +12,7 @@ import {
 import { useTRPC } from '@/lib/trpc'
 import { requestFailure } from '@/lib/request-failure'
 import { serializeMutation } from './mutation-chain.js'
-import { hold, isHolding, resyncOrHold, syncUnsent } from './outbox.js'
+import { hold, isHolding, resyncOrHold, retryNow, syncUnsent } from './outbox.js'
 import { describeOps, rebaseOps, type Rebased } from './rebase-ops.js'
 import { useModelApi } from './use-model-api.js'
 import { chunkFailureMessage, chunkOps, chunkSummary } from './mutation-chunks.js'
@@ -27,22 +27,52 @@ export function failedMutationCount(): number {
   return failedMutations
 }
 
+/** 볼 수 없게 된 창이 다시 볼 수 있는지 묻는 간격과 기한. 역할을 바꾸려면 뺐다가 다시 넣어야 해서 곧 돌아올 수 있다. */
+const RECHECK_MS = 5_000
+const RECHECK_FOR_MS = 5 * 60_000
+
+/**
+ * 모델과 프로젝트 설정을 읽어 store 에 둔다. 연 뒤에 볼 수 없게 되면 store 를 비우고 `lost` 가 참이 된다.
+ */
 export function useModelLoader(projectId: string) {
   const trpc = useTRPC()
+  const queryClient = useQueryClient()
   const setLoaded = useEditorStore((s) => s.setLoaded)
   const setProjectConfig = useEditorStore((s) => s.setProjectConfig)
   const setPermissions = useEditorStore((s) => s.setPermissions)
-  const query = useQuery(trpc.model.get.queryOptions({ projectId }))
+  const deniedAt = useRef<number | null>(null)
   // 명명 규칙·방언은 프로젝트 설정(버전 모델 밖)이라 project.get으로 별도 로드해 store에 둔다.
-  const projectQuery = useQuery(trpc.project.get.queryOptions({ projectId }))
+  const projectQuery = useQuery(
+    trpc.project.get.queryOptions(
+      { projectId },
+      {
+        refetchInterval: () =>
+          deniedAt.current !== null && Date.now() - deniedAt.current < RECHECK_FOR_MS
+            ? RECHECK_MS
+            : false,
+      },
+    ),
+  )
+  // 처음부터 볼 수 없는 것은 모델 쿼리의 오류로 드러난다. 여기서는 열어 둔 창만 본다.
+  const lost = projectQuery.data !== undefined && requestFailure(projectQuery.error) === 'denied'
+  const query = useQuery(trpc.model.get.queryOptions({ projectId }, { enabled: !lost }))
   useEffect(() => {
-    if (query.data && useEditorStore.getState().loadedProjectId !== projectId) {
+    deniedAt.current = lost ? Date.now() : null
+    if (!lost) return
+    retryNow(projectId) // 들고 있던 편집이 있으면 무엇을 저장하지 못했는지 알리고 비운다
+    if (useEditorStore.getState().loadedProjectId === projectId) useEditorStore.getState().reset()
+    queryClient.removeQueries({ queryKey: trpc.model.get.queryKey({ projectId }) })
+  }, [lost, projectId, queryClient, trpc])
+  useEffect(() => {
+    if (!lost && query.data && useEditorStore.getState().loadedProjectId !== projectId) {
       setLoaded(query.data.model, query.data.seq, projectId)
       syncUnsent(projectId)
     }
-  }, [query.data, setLoaded, projectId])
+  }, [query.data, setLoaded, projectId, lost])
+  const couldEdit = useRef<string | null>(null)
   useEffect(() => {
-    if (projectQuery.data) {
+    if (lost) couldEdit.current = null
+    else if (projectQuery.data) {
       setProjectConfig(
         projectQuery.data.namingRules,
         projectQuery.data.dialects,
@@ -53,9 +83,12 @@ export function useModelLoader(projectId: string) {
         canEdit: projectQuery.data.canEdit,
         canManage: projectQuery.data.canManage,
       })
+      if (couldEdit.current === projectId && !projectQuery.data.canEdit)
+        toast.info('권한이 변경되어 이제 편집할 수 없습니다')
+      couldEdit.current = projectQuery.data.canEdit ? projectId : null
     }
-  }, [projectQuery.data, setProjectConfig, setPermissions])
-  return query
+  }, [projectQuery.data, setProjectConfig, setPermissions, lost, projectId])
+  return { ...query, lost, recheck: projectQuery.refetch }
 }
 
 /**
@@ -205,7 +238,7 @@ function useSubmit(projectId: string) {
           if (stillHere()) record()
           return 'held'
         }
-        if (failure === 'denied') api.onDenied()
+        if (failure === 'denied') void api.onDenied()
         // 첫 조각의 실패는 지금의 단일 실패와 같다. 중간 실패는 원자적이지 않다 — 앞 조각은 서버에 남는다.
         // 반쯤 들어간 편집을 「한 번에 되돌리기」로 기록하지 않는다(되돌릴 op 가 서버 상태와 어긋난다).
         // 아래 resync 가 실행 취소 기록을 비운다.

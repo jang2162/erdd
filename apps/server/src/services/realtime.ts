@@ -54,7 +54,7 @@ type Entry = {
   verifiedAt: number
   /** 권한이 바뀌었다고 들을 때마다 는다. 그 전에 시작한 확인은 옛 답이라 버린다. */
   epoch: number
-  /** 확인하지 못해 건너뛴 op 가 있다 — 다시 확인되면 `ready` 를 보내 화면이 다시 읽게 한다. */
+  /** 건너뛴 op 가 있거나 역할이 바뀌었다 — 다시 확인되면 `ready` 를 보내 화면이 다시 읽게 한다. */
   missed: boolean
 }
 
@@ -240,6 +240,8 @@ export class RealtimeHub {
         for (const entry of hit) {
           entry.verifiedAt = NEVER
           entry.epoch += 1
+          // 볼 수는 있어도 편집 권한이 바뀌었을 수 있다. 다시 확인되면 `ready` 를 받고 화면이 권한을 다시 읽는다.
+          entry.missed = true
         }
         if (hit.length > 0) await this.#tryCheck(room, hit)
       }),

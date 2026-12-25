@@ -33,14 +33,18 @@ export function ProjectPage() {
   useRealtime(isLocal ? '' : projectId)
   useLocalWatch(projectId, isLocal)
 
-  // 이미 연 편집기는 다시 읽기가 실패해도 걷지 않는다 — 치던 것과 보내지 못한 편집이 있다.
-  if (load.isError && !loaded) {
+  // 이미 연 편집기는 다시 읽기가 실패해도 걷지 않는다 — 치던 것과 보내지 못한 편집이 있다. 볼 수 없게 됐을 때만 치운다.
+  if (load.lost || (load.isError && !loaded)) {
     return (
       <div className="grid justify-items-start gap-3 p-8">
         <LoadError
           className="w-full"
-          message={load.error.message}
-          onRetry={() => void load.refetch()}
+          message={
+            load.lost
+              ? '이 프로젝트를 더 이상 볼 수 없습니다. 권한이 변경되었거나 프로젝트가 삭제되었습니다.'
+              : load.error?.message
+          }
+          onRetry={() => void (load.lost ? load.recheck() : load.refetch())}
         />
         {/* 이 화면에는 상단 바가 없다 — 없는 프로젝트의 주소로 들어오면 나갈 길이 이것뿐이다.
             로컬 모드의 홈은 이 프로젝트로 되돌아오므로 두지 않는다. */}

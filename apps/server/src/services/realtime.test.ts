@@ -248,6 +248,23 @@ describe('RealtimeHub — 권한의 재확인', () => {
     ])
   })
 
+  it('역할이 바뀌었지만 여전히 볼 수 있으면 ready 로 다시 읽을 때를 알린다', async () => {
+    const { hub } = setup()
+    const a = conn('a', '갑')
+    const b = conn('b', '을')
+    await join(hub, 'p1', a.hub)
+    await join(hub, 'p1', b.hub)
+    hub.publishOps(channel('p1'), { seq: 4, ...OPS })
+    await settle()
+    a.received.length = 0
+    b.received.length = 0
+    await hub.recheckUser('a')
+    await settle()
+    expect(a.closed).toEqual([])
+    expect(a.received.filter((m) => m.type === 'ready')).toMatchObject([{ seq: 4 }])
+    expect(b.received.filter((m) => m.type === 'ready')).toEqual([])
+  })
+
   it('세션이 만료되면 확인 질의 없이도 더 받지 못하고 닫힌다', async () => {
     const { hub } = setup()
     const a = conn('a', '갑', { expiresAt: new Date(Date.now() + 40) })

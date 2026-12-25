@@ -1,7 +1,8 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { Navigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTRPC } from '@/lib/trpc'
+import { useEditorStore } from '@/editor/store'
 import { Loading, LoadError } from '@/components/load-state'
 
 export type Me = {
@@ -24,11 +25,16 @@ export function useMe(): Me {
 export function RequireAuth({ children, adminOnly }: { children: ReactNode; adminOnly?: boolean }) {
   const trpc = useTRPC()
   const me = useQuery(trpc.auth.me.queryOptions(undefined, { retry: false }))
+  const signedOut = me.error?.data?.code === 'UNAUTHORIZED'
+  // 열어 둔 창에서 로그인이 끝났으면 보던 모델도 치운다. 다음에 로그인한 사람에게 보이면 안 된다.
+  useEffect(() => {
+    if (signedOut) useEditorStore.getState().reset()
+  }, [signedOut])
 
   if (me.isPending) {
     return <Loading className="flex min-h-dvh items-center justify-center" />
   }
-  if (me.error?.data?.code === 'UNAUTHORIZED') return <Navigate to="/login" replace />
+  if (signedOut) return <Navigate to="/login" replace />
   // 한 번 확인한 뒤의 실패(잠깐 끊김)로는 화면을 걷지 않는다.
   if (me.data === undefined) {
     return (

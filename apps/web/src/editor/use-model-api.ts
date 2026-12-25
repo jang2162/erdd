@@ -53,9 +53,16 @@ export function useModelApi(projectId: string): ModelApi {
           return null
         }
       },
-      onDenied: () => {
-        void queryClient.invalidateQueries({ queryKey: trpc.project.get.queryKey({ projectId }) })
+      onDenied: async () => {
         void queryClient.invalidateQueries({ queryKey: trpc.auth.me.queryKey() })
+        try {
+          await queryClient.fetchQuery(
+            trpc.project.get.queryOptions({ projectId }, { retry: false, staleTime: 0 }),
+          )
+          return true
+        } catch (err) {
+          return requestFailure(err) !== 'denied'
+        }
       },
     }),
     [client, trpc, queryClient, projectId],

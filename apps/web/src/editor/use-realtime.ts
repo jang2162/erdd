@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useTRPC } from '@/lib/trpc'
 import { toast } from '@/lib/toast'
 import {
   applyOps,
@@ -17,8 +19,8 @@ import { serializeMutation } from './mutation-chain.js'
 import { isHolding, resyncOrHold, retryNow } from './outbox.js'
 import { useModelApi } from './use-model-api.js'
 
-/** 인증 실패로 닫힌 소켓은 재시도하지 않는다 — 백오프가 무한 루프가 된다. */
-const NO_RETRY_CODES = new Set<number>([WS_CLOSE_UNAUTHORIZED, WS_CLOSE_FORBIDDEN])
+/** 볼 수 없다며 닫힌 소켓은 그냥 재시도하지 않는다 — 백오프가 무한 루프가 된다. 볼 수 있는지 먼저 묻는다. */
+const DENIED_CODES = new Set<number>([WS_CLOSE_UNAUTHORIZED, WS_CLOSE_FORBIDDEN])
 const BACKOFF_MS = [1000, 2000, 4000, 8000]
 /** 선택은 드래그·연속 클릭으로 잦게 바뀐다 — 마지막 값만 보낸다. */
 const SELECTION_THROTTLE_MS = 100
@@ -98,6 +100,8 @@ export function selectionImpact(
  */
 export function useRealtime(projectId: string): void {
   const api = useModelApi(projectId)
+  const trpc = useTRPC()
+  const queryClient = useQueryClient()
   const ready = useEditorStore((s) => s.loaded && s.loadedProjectId === projectId)
   const socketRef = useRef<WebSocket | null>(null)
 
@@ -106,6 +110,9 @@ export function useRealtime(projectId: string): void {
     let disposed = false
     let attempt = 0
     let timer: ReturnType<typeof setTimeout> | undefined
+    /** 이 창에서 스스로 로그아웃하는 중인가. 서버는 답보다 먼저 소켓을 닫는다. */
+    const loggingOut = () =>
+      queryClient.isMutating({ mutationKey: trpc.auth.logout.mutationKey() }) > 0
 
     const reload = () => resyncOrHold(projectId, api)
 
@@ -120,6 +127,8 @@ export function useRealtime(projectId: string): void {
         }
         if (msg.type === 'ready') {
           s.setPeers(msg.peers)
+          // 서버는 역할이 바뀐 사람에게도 이것을 보낸다. 권한을 다시 읽는다.
+          void queryClient.invalidateQueries({ queryKey: trpc.project.get.queryKey({ projectId }) })
           if (isHolding(projectId)) retryNow(projectId)
           else if (msg.seq !== s.seq) await reload()
           return
@@ -194,10 +203,23 @@ export function useRealtime(projectId: string): void {
       }
       socket.onclose = (ev) => {
         socketRef.current = null
-        if (disposed || NO_RETRY_CODES.has(ev.code)) return
-        const delay = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]!
-        attempt += 1
-        timer = setTimeout(connect, delay)
+        if (disposed) return
+        const again = () => {
+          if (disposed) return
+          const delay = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]!
+          attempt += 1
+          timer = setTimeout(connect, delay)
+        }
+        if (!DENIED_CODES.has(ev.code)) {
+          again()
+          return
+        }
+        if (ev.code === WS_CLOSE_UNAUTHORIZED && !loggingOut())
+          toast.info('로그아웃되었습니다. 다시 로그인하세요.')
+        // 정말 볼 수 없으면 useModelLoader 가 화면을 치운다. 그사이 다시 볼 수 있게 됐으면 이어 붙는다.
+        void api.onDenied().then((allowed) => {
+          if (allowed) again()
+        })
       }
     }
     connect()
@@ -210,7 +232,7 @@ export function useRealtime(projectId: string): void {
       socket?.close()
       useEditorStore.getState().setPeers([])
     }
-  }, [projectId, ready, api])
+  }, [projectId, ready, api, queryClient, trpc])
 
   // 로컬 선택 → 서버. 소켓 수명주기와 독립이므로 별도 effect다(재접속 중이면 조용히 버린다).
   useEffect(() => {
