@@ -29,6 +29,7 @@ This is a feature reference for people who design ERDs in the web UI (designers,
 | Reset link validity | 24 hours after issue |
 | Minimum password length | 8 characters |
 | After a successful reset | **새 비밀번호를 정하면 다른 기기의 로그인이 모두 해제됩니다.** ("Setting a new password logs you out on all other devices.") |
+| Too many wrong passwords | After 10 in 15 minutes from the same address, login pauses and the message says when to try again |
 | Issuing a reset link alone | Does not change the password and keeps login sessions alive |
 
 If the two password entries differ, **비밀번호가 서로 다릅니다** ("The passwords do not match") appears. If the link cannot proceed, the form disappears and a reason appears. There are two possible next steps.
@@ -780,7 +781,7 @@ It handles comments (`--`, `/* */`), string literals, quoted identifiers (`"…"
 > [!NOTE]
 > **Not available in local mode.** There are no participant indicators or cursors. Local mode assumes one person is working (→ [local mode manual 4.6](./local-guide.md#46-opening-several-tabs)).
 
-**What** — Several people can open and edit the same project at the same time. Others' changes appear on your screen immediately, and you can see who is looking at what.
+**What** — Several people can open and edit the same project at the same time. Others' changes appear on your screen immediately, and you can see who is looking at what. If you log out or lose access to the project, the connection closes and changes stop arriving.
 
 **Where** — There is no separate screen. You connect automatically when you enter the editor. The avatars of connected users are in the **함께 보는 사용자** (Users viewing together) area at the right of the header (to the left of **버전**).
 

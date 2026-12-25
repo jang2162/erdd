@@ -9,6 +9,18 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Server
+
+These changes are in the ERDD server, not in the npm packages. A migration runs when you upgrade, and users stay logged in.
+
+- Real-time updates follow your access. After you log out, change your password, or lose access to a project, its open
+  editors stop receiving changes.
+- Unexpected errors show a request number that an operator can look up in the server log.
+- Repeated wrong passwords pause login from that address for a while. Others can still log in.
+- Login sessions are stored as hashes.
+- A project or library you cannot see gives the same answer as one that does not exist.
+- The server accepts changes and real-time connections only from its own pages. The CLI is not affected.
+
 ## [0.9.0] - 2026-12-25
 
 ### Changed

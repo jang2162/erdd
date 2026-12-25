@@ -15,6 +15,8 @@
 `invitation.peek` · `invitation.accept` · `auth.resetPassword`.
 
 뒤 셋은 **유효한 토큰을 유일한 자격**으로 삼고 토큰은 해시로만 조회되어 열거할 수 없다.
+`auth.login` 과 뒤 셋은 시도 제한 안에서 돈다(`services/attempts.ts`, 규칙은 `auth/attempt-limit.ts`). **비밀번호를 비교하거나
+일회용 토큰을 받는 프로시저를 새로 만들면 `limitPassword` 나 `limitLinks` 로 감싼다.** 막힌 것(429)은 `linkDead` 가 아니다.
 
 **이 목록은 라우터 전수 비교로 잠겨 있다** — `admin.test.ts` 의 `PUBLIC_PATHS` 와 대조한다.
 모든 프로시저를 빈 입력으로 호출해 401 이 아닌 것을 모아 배열과 대조하므로,

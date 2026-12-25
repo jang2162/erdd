@@ -441,9 +441,12 @@ server {
 
 Keep in mind:
 
-- **The server does not currently read `X-Forwarded-*`** (`trustProxy` is not enabled in Fastify). You
-  set them by convention and for the future. Whether the cookie is `Secure` is decided only by
-  `NODE_ENV`, not by these headers.
+- **Make the proxy send `X-Forwarded-For`.** The server uses it to count failed logins per client address (8.5). It
+  reads the header only on connections from a private address, such as a proxy on the same host or Docker network.
+  Without it, everyone looks like one address. The server does not read `X-Forwarded-Proto`: whether the cookie is
+  `Secure` is decided only by `NODE_ENV`.
+- **If the proxy changes `Host`, make it send `X-Forwarded-Host`.** The server rejects changes and `/ws` connections
+  that a page on another host asked for, and compares host names to decide. A rejection is logged (8.4).
 - To restrict the app to the proxy, put `ERDD_PORT=127.0.0.1:3000` in `.env`. Compose expands the port
   mapping to `"127.0.0.1:3000:3000"` and binds only to the loopback. You do not need to edit the compose
   file. Apply it with `docker compose up -d` (the app container is recreated).
@@ -543,16 +546,33 @@ docker compose logs migrate    # Method A, last migration run
 journalctl -u erdd -f          # Method B
 ```
 
-**The server does not write HTTP access logs** (the Fastify logger is turned off). Standard output
-contains essentially only the following.
+**The server does not write HTTP access logs.** Standard output contains only the following.
 
 - `ERDD server listening on :<port>` — the server started
 - `부트스트랩 관리자 계정 생성: <이메일>` — the server actually created the admin
 - `예시 전역 공용 리소스 라이브러리 생성: <식별자>` — the server seeded the example global shared resource
-- A stack trace on startup failure (the process exits after it)
+- The cause of a startup failure (the process exits after it)
+- One JSON line for each of these events. They never contain passwords, tokens, or query values.
+  - `예상하지 못한 오류` — an unexpected error. The user sees only a request number, which is the `requestId` here
+  - `시도 제한` — a login or link attempt was refused (8.5)
+  - `다른 주소의 화면에서 온 요청을 거절했습니다` — a page on another host sent the request
+  - `실시간 연결의 권한을 확인하지 못해 전송을 미룹니다` — a DB error held back real-time updates. They resume by themselves
+  - `로그인 요청의 주소가 사설 주소입니다…` — the first login since startup came from a private address. If users come from the
+    internet, check that the proxy sends `X-Forwarded-For` (7)
 
 For per-request access records, response times, and status codes, use the **reverse proxy's access
 log**.
+
+### 8.5 Login attempt limits
+
+| What is counted | Limit in 15 minutes | Notes |
+|---|---|---|
+| Wrong passwords for one email from one address | 10 | The same person can still log in from another address |
+| Wrong passwords from one address for any email | 50 | Skipped for accounts that logged in from that address before, and for private addresses |
+| Invite and reset links that do not work, from one address | 30 | Skipped for private addresses |
+
+Over the limit, the server answers 429 with the waiting time. Existing logins and access tokens keep working. The
+counts are in memory, so restarting `app` clears them.
 
 ## 9. Troubleshooting
 

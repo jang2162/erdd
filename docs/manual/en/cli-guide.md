@@ -2656,7 +2656,8 @@ erdd push --json --yes -m "CI: ${GIT_COMMIT:0:8}"
 | `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요` (".erdd/config.yaml not found. Run erdd init first") | You ran it outside the project root, or have not connected yet | Move to the project root, or run `erdd init` |
 | `토큰이 없습니다. ERDD_TOKEN을 설정하거나 erdd init을 실행하세요` ("No token. Set ERDD_TOKEN or run erdd init") | Neither the environment variable nor `.erdd/local/credentials.json` exists | Fill in one of them |
 | `code: "UNAUTHORIZED"` | The token was revoked, or there is a typo | Reissue it on the web under **설정 → 액세스 토큰** (Settings → Access tokens) |
-| `code: "FORBIDDEN"` | The issuer has no permission on that project | Check the project members and roles. Changing the token does not broaden permissions |
+| `code: "NOT_FOUND"` on a project or library that exists | The issuer cannot see it. The server answers as if it did not exist | Check the project members and roles, and `projectId` in `.erdd/config.yaml` |
+| `code: "FORBIDDEN"` | The issuer can see the project but cannot do this | Check the project members and roles. Changing the token does not broaden permissions |
 | `서버 응답에 result가 없습니다 … serverUrl이 ERDD 서버를 가리키는지 확인하세요` ("The server response has no result … check that serverUrl points to an ERDD server") | `serverUrl` points to another server or a proxy | Fix `serverUrl` in `.erdd/config.yaml` |
 | `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` ("There is no baseline. Run erdd pull first") | `.erdd/local/base.json` is missing (right after cloning and the like) | `erdd pull` |
 | `.erdd/local/base.json이 손상됐습니다. erdd pull로 다시 받으세요` (".erdd/local/base.json is corrupted. Receive it again with erdd pull") | The baseline file is damaged | `erdd pull` |

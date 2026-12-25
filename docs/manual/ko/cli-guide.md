@@ -2434,7 +2434,8 @@ erdd push --json --yes -m "CI: ${GIT_COMMIT:0:8}"
 | `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요` | 프로젝트 루트 밖에서 실행했거나 아직 연결하지 않음 | 프로젝트 루트로 옮기거나 `erdd init` |
 | `토큰이 없습니다. ERDD_TOKEN을 설정하거나 erdd init을 실행하세요` | 환경 변수도 `.erdd/local/credentials.json` 도 없음 | 둘 중 하나를 채우세요 |
 | `code: "UNAUTHORIZED"` | 토큰이 폐기됐거나 오타 | 웹의 **설정 → 액세스 토큰**에서 다시 발급하세요 |
-| `code: "FORBIDDEN"` | 발급자에게 그 프로젝트 권한이 없음 | 프로젝트 멤버와 역할을 확인하세요. 토큰을 바꿔도 권한은 넓어지지 않습니다 |
+| 있는 프로젝트나 라이브러리인데 `code: "NOT_FOUND"` | 발급자가 볼 수 없는 것입니다. 서버는 없는 것과 똑같이 답합니다 | 프로젝트 멤버와 역할, `.erdd/config.yaml` 의 `projectId` 를 확인하세요 |
+| `code: "FORBIDDEN"` | 발급자가 볼 수는 있지만 이 일을 할 권한이 없음 | 프로젝트 멤버와 역할을 확인하세요. 토큰을 바꿔도 권한은 넓어지지 않습니다 |
 | `서버 응답에 result가 없습니다 … serverUrl이 ERDD 서버를 가리키는지 확인하세요` | `serverUrl` 이 다른 서버나 프록시를 가리킴 | `.erdd/config.yaml` 의 `serverUrl` 을 고치세요 |
 | `기준 시점이 없습니다. 먼저 erdd pull을 실행하세요` | `.erdd/local/base.json` 이 없음(클론 직후 등) | `erdd pull` |
 | `.erdd/local/base.json이 손상됐습니다. erdd pull로 다시 받으세요` | 기준 시점 파일이 손상됨 | `erdd pull` |

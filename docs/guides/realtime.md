@@ -10,6 +10,7 @@
 `apps/server/src/services/mutate-publish.ts` 다. **`runMutation` 을 직접 부르면 커밋은 되지만
 실시간 채널로 전파되지 않는다.**
 
+- **채널은 조직과 프로젝트의 짝이다**(`Channel`). `runMutation` 이 잠근 프로젝트 행의 `org_id` 를 돌려주고 그것으로 발행한다.
 - 호출처는 `model.mutate` · `snapshot.restore` · CLI 의 `model.push` · `resource.promote` · `promotion.resolve` 다.
 - **발행은 `db.transaction()` 이 resolve 된 뒤에만 일어나야 한다** — 콜백 안에서 발행하면 롤백된
   op 가 채널로 나간다. drizzle 의 `transaction()` 은 `commit` 을 await 한 뒤에만 resolve 하므로 현재
@@ -35,6 +36,23 @@
 `hub.subscribe()` 직후·`await` 이전에 `socket.on('close', …)` 를 등록하지 않으면, 인증(DB 왕복 3회)
 이나 `currentSeq` 대기 중 끊긴 소켓이 허브에 **영구 유령 항목**을 남긴다 — 다른 참여자에게 유령
 아바타·잔상 하이라이트가 **서버 재시작 전까지** 남고 하트비트 타이머도 누수된다.
+
+## 확인되지 않은 연결에는 아무것도 보내지 않는다
+
+권한은 붙을 때 한 번이 아니라 붙어 있는 동안 계속 본다. 판정은 `ws.ts` 의 `connectionVerifier` 하나이고 `authorizeSocket` 과 같다.
+
+| 언제 | 무엇이 |
+|---|---|
+| op 를 보낼 때마다 | 채널마다 질의 두 번으로 모두를 확인하고, 통과한 연결에만 보낸다 |
+| 참여자 목록을 보낼 때 | 5초 안의 확인이면 그대로 쓴다 |
+| 권한을 바꾼 프로시저가 커밋한 뒤 | `hub.recheckUser`·`recheckChannel` |
+| 15초마다 | `hub.sweep` — 세션 만료와 DB 를 직접 고친 것 |
+
+- ⚠️ **세션·계정·멤버·역할을 바꾸는 프로시저를 새로 만들면 커밋한 뒤 `recheckUser` 나 `recheckChannel` 을 부른다.** 빠뜨려도 다음
+  op 는 막히지만, 참여자 목록이 최대 15초 더 가고 연결이 늦게 닫힌다. `ws.test.ts` 「붙어 있는 연결의 권한」 에 그 길을 더한다.
+- **질의가 실패한 것을 「볼 수 없다」 로 읽지 않는다.** 끊지 않고 보내지도 않는다. 다시 확인되면 `ready` 를 보내고, 화면은 `seq` 가
+  다르면 모델을 다시 읽는다. 실패를 4401·4403 으로 닫으면 화면이 다시 붙지 않아 DB 가 잠깐 끊긴 것으로 모두가 멈춘다.
+- **목록에 넣은 뒤에 확인한다**(`HubHandle.open`). 먼저 확인하고 넣으면 그사이에 권한을 바꾼 프로시저가 이 연결을 못 본다.
 
 ## 재접속 시 클라이언트 상태를 다시 알려야 한다
 
