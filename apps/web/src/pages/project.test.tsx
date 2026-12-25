@@ -189,6 +189,22 @@ describe('ProjectPage 의 좁은 화면 안내', () => {
     expect(await screen.findByLabelText('테이블 검색')).toBeInTheDocument()
   })
 
+  it('넘치는 도구 줄과 패널은 그 줄 안에서만 밀려, 안내와 문서는 옆으로 밀리지 않는다', async () => {
+    renderProject('server')
+    await screen.findByRole('button', { name: /버전/ })
+    // jsdom 은 배치를 하지 않는다 — 넘칠 수 있는 세 줄이 저마다 옆으로 스크롤되는지를 클래스로 본다.
+    const shell = screen.getByRole('banner').parentElement!
+    const rows = [
+      screen.getByRole('banner'),
+      screen.getByRole('searchbox', { name: '테이블 검색' }).closest('aside')!.parentElement!,
+      screen.getByRole('button', { name: '확대' }).closest('.border-t')!,
+    ]
+    for (const row of rows) {
+      expect(row.parentElement).toBe(shell)
+      expect(row).toHaveClass('overflow-x-auto')
+    }
+  })
+
   it('로컬 모드에는 홈으로 가는 길이 없다', async () => {
     renderProject('local')
     expect(await screen.findByText('에디터는 넓은 화면에서 여세요.')).toBeInTheDocument()

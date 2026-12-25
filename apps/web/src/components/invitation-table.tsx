@@ -78,7 +78,12 @@ export function InvitationTable<T extends InvitationRow>({
               <Cell nowrap className="text-ui-muted">
                 {new Date(inv.expiresAt).toLocaleString('ko-KR')}
               </Cell>
-              <Cell align="end" label="">
+              <Cell
+                align="end"
+                label=""
+                // 표가 줄마다 접히면 빈 칸이 빈 줄로 남는다.
+                className={canRevokeInvitation(inv) ? undefined : '@max-[640px]/table:hidden'}
+              >
                 {/*
                   만료로 보여도 취소를 남긴다 — 만료 판정은 클라이언트 시계 기준이고, 시계가
                   앞서 있으면 살아 있는 초대에서 취소 버튼이 사라져 죽일 방법이 없어진다.
