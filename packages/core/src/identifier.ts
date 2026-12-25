@@ -56,7 +56,11 @@ const BASE = [
   'asc',
 ]
 const EXTRA: Record<Dialect, string[]> = {
-  postgresql: ['limit', 'offset', 'analyse', 'analyze'],
+  // PostgreSQL 이 컬럼 이름으로 받지 않는 단어 가운데 BASE 에 없는 것. 빠지면 내보낸 DDL 이 실행되지 않는다.
+  postgresql:
+    'limit offset analyse analyze any array asymmetric authorization binary both cast collate collation concurrently cross current_catalog current_date current_role current_schema current_time current_timestamp current_user deferrable do except false fetch for freeze full grant ilike initially inner intersect isnull lateral leading left localtime localtimestamp natural notnull only outer overlaps placing returning right session_user similar some symmetric system_user tablesample to trailing true user using variadic verbose window with'.split(
+      ' ',
+    ),
   mysql: [
     'limit',
     'rank',

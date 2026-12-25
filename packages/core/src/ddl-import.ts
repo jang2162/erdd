@@ -1,7 +1,16 @@
-import { fromDialectType, type Dialect } from './dialect.js'
+import { fromDialectType, toDialectType, type Dialect } from './dialect.js'
+import { quoteIdentifier } from './identifier.js'
+import { commentText } from './ddl.js'
 import type { ProjectModel } from './model.js'
 import { restoreLogicalName, type NamingRules } from './naming.js'
-import type { ParsedDdl, ParsedTable, ParsedConstraint } from './ddl-parse.js'
+import type {
+  ParsedColumnAlter,
+  ParsedConstraint,
+  ParsedDdl,
+  ParsedIndex,
+  ParsedLoss,
+  ParsedTable,
+} from './ddl-parse.js'
 import type { ParsedDbml, ParsedGroup } from './dbml-parse.js'
 import type { NameMetaEntry } from './name-meta.js'
 
@@ -18,6 +27,8 @@ export type DdlImportWarning = {
     | 'group-conflict'
     | 'unsigned-dropped'
     | 'table-option-conflict'
+    // 읽었지만 모델에 담을 자리가 없어 빠지거나 바뀐 것. PostgreSQL 에서만 낸다.
+    | 'not-preserved'
   target: string
   message: string
 }
@@ -38,7 +49,13 @@ export type DdlImportTable = {
   logicalName: string
   comment: string | null
   columns: DdlImportColumn[]
-  indexes: Array<{ name: string; columnPhysicalNames: string[]; unique: boolean }>
+  indexes: Array<{
+    name: string
+    columnPhysicalNames: string[]
+    /** `columnPhysicalNames` 와 같은 순서. 없으면 전부 오름차순이다. */
+    directions?: Array<'asc' | 'desc'>
+    unique: boolean
+  }>
   custom: Record<string, string>
 }
 export type DdlImportRelationship = {
@@ -48,7 +65,10 @@ export type DdlImportRelationship = {
   identifying: boolean
   /** DDL 경로는 항상 '1:N' 이다(SQL 에 1:1 표현이 없다). */
   cardinality: '1:1' | '1:N'
-  /** DDL 경로는 항상 null 이다 — 자동 생성 제약명이 되읽히면 왕복이 깨진다. */
+  /**
+   * DDL 경로는 PostgreSQL 에서만, 그것도 우리가 자동으로 붙이는 이름(`FK_자식_부모`)이 아닐 때만
+   * 채운다 — 자동 생성 제약명이 되읽히면 왕복이 깨진다.
+   */
   name: string | null
 }
 export type DdlImportGroup = {
@@ -128,13 +148,203 @@ const isSubset = (a: string[], b: string[]) => {
   return a.length > 0 && a.every((x) => bSet.has(upper(x)))
 }
 
+/** 우리 내보내기가 이름 없는 관계에 붙이는 이름인가. 인용하지 않으므로 대소문자는 보지 않는다. */
+function isAutoFkName(name: string, child: string, parent: string): boolean {
+  const base = upper(`FK_${child}_${parent}`)
+  const n = upper(name)
+  return n === base || (n.startsWith(`${base}_`) && /^\d+$/.test(n.slice(base.length + 1)))
+}
+
+/** 같은 뜻의 PostgreSQL 타입 표기를 하나로 모은다. 가져오면서 타입이 바뀌었는지 볼 때만 쓴다. */
+function normalizePgType(type: string): string {
+  const t = type
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([(),])\s*/g, '$1')
+    .trim()
+  const m = /^([a-z][a-z0-9_ ]*?)(\([^)]*\))?( with(?:out)? time zone)?$/.exec(t)
+  if (!m) return t
+  const params = m[2] ?? ''
+  const zone = m[3] === ' without time zone' ? '' : (m[3] ?? '')
+  const alias: Record<string, string> = {
+    'character varying': 'varchar',
+    character: 'char',
+    int: 'integer',
+    int4: 'integer',
+    serial: 'integer',
+    int8: 'bigint',
+    bigserial: 'bigint',
+    int2: 'smallint',
+    smallserial: 'smallint',
+    float4: 'real',
+    float8: 'double precision',
+    bool: 'boolean',
+    decimal: 'numeric',
+  }
+  const name = alias[m[1]!] ?? m[1]!
+  if (name === 'timestamp' && zone !== '') return `timestamptz${params}`
+  if (name === 'numeric' && /^\(\d+\)$/.test(params)) return `numeric${params.slice(0, -1)},0)`
+  return `${name}${params}${zone}`
+}
+
+const LOSS_MESSAGE: Record<Exclude<ParsedLoss['kind'], 'quoted-case'>, string> = {
+  'fk-option': '외래 키의 동작을 저장할 수 없어 제외했습니다',
+  'constraint-option': '제약의 옵션을 저장할 수 없어 제외했습니다',
+  check: 'CHECK 제약을 저장할 수 없어 제외했습니다',
+  generated: '생성 컬럼의 식을 저장할 수 없어 일반 컬럼으로 만듭니다',
+  collation: '컬럼의 정렬 규칙을 저장할 수 없어 제외했습니다',
+  identity: '자동 증가의 설정을 저장할 수 없어 기본 설정으로 만듭니다',
+  unlogged: '테이블 옵션을 저장할 수 없어 제외했습니다',
+}
+
+type TableRef = { table: string; schema?: string }
+
+/**
+ * 스키마가 다른데 이름이 같은 테이블이 있으면 **하나의 것만** 남긴다(`public` 이 먼저, 없으면 먼저 나온
+ * 것 — `pg_dump` 는 스키마를 이름순으로 내므로 `audit` 이 `public` 보다 앞에 온다). 모델에는 스키마가
+ * 없어 하나만 만들 수 있는데, 가르지 않으면 다른 테이블의 기본 키와 인덱스가 그 테이블에 붙는다.
+ */
+function dropShadowedSchemas(
+  parsed: ImportInput,
+  warn: (target: string, message: string) => void,
+): ImportInput {
+  const owner = new Map<string, string | undefined>()
+  const tables: ParsedTable[] = []
+  const bySchema = new Map<string, number>()
+  for (const t of parsed.tables)
+    if (!owner.has(upper(t.name)) || t.schema === 'public') owner.set(upper(t.name), t.schema)
+  for (const t of parsed.tables) {
+    const first = owner.get(upper(t.name))
+    if (first !== t.schema) {
+      warn(
+        `${t.schema ?? ''}.${t.name}`.replace(/^\./, ''),
+        `다른 스키마에 이름이 같은 테이블이 있어 제약과 인덱스까지 모두 제외했습니다: ${first === undefined ? t.name : `${first}.${t.name}`}`,
+      )
+      continue
+    }
+    if (t.schema !== undefined && t.schema !== 'public')
+      bySchema.set(t.schema, (bySchema.get(t.schema) ?? 0) + 1)
+    tables.push(t)
+  }
+  for (const [schema, n] of bySchema)
+    warn(schema, `스키마 이름을 저장할 수 없어 제외했습니다: 테이블 ${n}개`)
+  const mine = (ref: TableRef): boolean => {
+    if (ref.schema === undefined || !owner.has(upper(ref.table))) return true
+    const o = owner.get(upper(ref.table))
+    return o === undefined || o === ref.schema
+  }
+  const constraints: ParsedConstraint[] = []
+  for (const c of parsed.constraints) {
+    if (!mine(c)) continue
+    // 부모가 가려진 테이블이면 이름만 같은 다른 테이블에 붙지 않게 스키마까지 적어 못 찾게 한다
+    if (c.kind === 'fk' && !mine({ table: c.refTable, schema: c.refSchema }))
+      constraints.push({ ...c, refTable: `${c.refSchema}.${c.refTable}` })
+    else constraints.push(c)
+  }
+  return {
+    ...parsed,
+    tables,
+    constraints,
+    indexes: parsed.indexes.filter(mine),
+    comments: parsed.comments.filter(mine),
+    losses: parsed.losses?.filter(mine),
+    skipped: parsed.skipped.filter((s) => {
+      const ref = s.alter ?? (s.table === undefined ? null : { table: s.table, schema: s.schema })
+      return ref === null || mine(ref)
+    }),
+  }
+}
+
+/** `ALTER COLUMN` 으로 따로 온 자동 증가와 기본값을 컬럼 정의에 되돌린다. */
+function applyColumnAlters(
+  parsed: ImportInput,
+  warn: (target: string, message: string) => void,
+): ImportInput {
+  const alters = new Map<string, ParsedColumnAlter>()
+  const known = new Set(
+    parsed.tables.flatMap((t) => t.columns.map((c) => `${upper(t.name)}.${upper(c.name)}`)),
+  )
+  const keyOf = (a: ParsedColumnAlter) => `${upper(a.table)}.${upper(a.column)}`
+  const skipped = parsed.skipped.filter((s) => {
+    if (s.alter === undefined || !known.has(keyOf(s.alter))) return true
+    alters.set(keyOf(s.alter), s.alter)
+    return false
+  })
+  if (alters.size === 0) return parsed
+  const tables = parsed.tables.map((t) => ({
+    ...t,
+    columns: t.columns.map((c) => {
+      const alter = alters.get(`${upper(t.name)}.${upper(c.name)}`)
+      if (alter === undefined) return c
+      if (alter.change.kind === 'identity') return { ...c, autoIncrement: true }
+      // pg_dump 는 컬럼이 소유한 시퀀스(serial)의 기본값만 이렇게 따로 낸다
+      if (/^nextval\s*\(/i.test(alter.change.text)) {
+        warn(
+          `${t.name}.${c.name}`,
+          `시퀀스 기본값을 저장할 수 없어 자동 증가로 만듭니다: ${alter.change.text}`,
+        )
+        return { ...c, autoIncrement: true, defaultValue: null }
+      }
+      return { ...c, defaultValue: alter.change.text }
+    }),
+  }))
+  return { ...parsed, tables, skipped }
+}
+
+/**
+ * PostgreSQL 인덱스를 모델에 담을 모양으로 고른다. 담으면 뜻이 달라지는 것(식, btree 가 아닌 방식,
+ * 조건이 있는 유니크)은 만들지 않고, 나머지는 옵션만 빼고 만든다. 어느 쪽이든 경고한다.
+ */
+function planPgIndex(
+  ix: ParsedIndex,
+  warn: (message: string) => void,
+  refuse: (message: string) => void,
+): { columns: string[]; directions: Array<'asc' | 'desc'> } | null {
+  if (ix.method !== undefined && ix.method !== 'btree') {
+    refuse(`인덱스 방식을 저장할 수 없어 만들지 않았습니다: ${ix.name} USING ${ix.method}`)
+    return null
+  }
+  const keys =
+    ix.keys ?? ix.columns.map((c) => ({ name: c, text: c, desc: false, extra: '' as string }))
+  const expr = keys.find((k) => k.name === null)
+  if (expr) {
+    refuse(`식 인덱스를 저장할 수 없어 만들지 않았습니다: ${ix.name} (${expr.text})`)
+    return null
+  }
+  if (ix.where !== undefined && ix.unique) {
+    refuse(`조건이 있는 유니크 인덱스를 저장할 수 없어 만들지 않았습니다: ${ix.name} ${ix.where}`)
+    return null
+  }
+  const lost = [
+    ...keys.filter((k) => k.extra !== '').map((k) => `${k.name} ${k.extra}`),
+    ...(ix.options === undefined ? [] : [ix.options]),
+    ...(ix.where === undefined ? [] : [ix.where]),
+  ]
+  if (lost.length > 0)
+    warn(`인덱스의 옵션을 저장할 수 없어 제외했습니다: ${ix.name} ${lost.join(', ')}`)
+  return {
+    columns: keys.map((k) => k.name!),
+    directions: keys.map((k) => (k.desc ? 'desc' : 'asc')),
+  }
+}
+
+/**
+ * ⚠️ **담지 못한 것을 알리는 경고(`not-preserved`)와 그에 딸린 처리는 PostgreSQL 에서만 한다.** 파서는
+ * 방언을 모르므로 사실(`losses`, `alter`, `keys`…)만 적고, 여기서 방언을 보고 고른다. 다른 방언의
+ * 동작은 이 갈래에 닿지 않는다.
+ */
 export function planDdlImport(
   model: ProjectModel,
-  parsed: ImportInput,
+  input: ImportInput,
   dialect: Dialect,
   rules: NamingRules,
 ): DdlImportPlan {
   const warnings: DdlImportWarning[] = []
+  // DBML 도 이 함수를 지난다. DBML 에는 스키마 덤프의 사실이 없고, 제약의 뜻도 다르다.
+  const pg = dialect === 'postgresql' && input.groups === undefined
+  const warnLoss = (target: string, message: string) =>
+    warnings.push({ kind: 'not-preserved', target, message })
+  const parsed = pg ? applyColumnAlters(dropShadowedSchemas(input, warnLoss), warnLoss) : input
 
   /** 머릿말이 실어 온 부분. 없거나 키가 안 맞으면 undefined 라 현행 동작으로 떨어진다. */
   const metaOf = (raw: string): NameMetaEntry | undefined => parsed.nameMeta?.tables[upper(raw)]
@@ -314,7 +524,8 @@ export function planDdlImport(
     const columns: DdlImportColumn[] = t.columns.map((c) => {
       colMap.set(upper(c.name), c.name)
       const target = `${t.name}.${c.name}`
-      const mapped = fromDialectType(c.rawType, dialect)
+      const rawType = pg ? (c.fullType ?? c.rawType) : c.rawType
+      const mapped = fromDialectType(rawType, dialect)
       let type: string
       if (!mapped.ok) {
         type = mapped.raw
@@ -325,6 +536,9 @@ export function planDdlImport(
         })
       } else {
         type = mapped.canonical
+        const made = toDialectType(mapped.type, dialect)
+        if (pg && !mapped.unsignedDropped && normalizePgType(rawType) !== normalizePgType(made))
+          warnLoss(target, `타입을 그대로 저장할 수 없어 바꿨습니다: ${rawType} → ${made}`)
         // ⚠️ 문구에 **원문과 결과를 함께** 적는다 — 하나만 적으면 `tinyint(1) unsigned` 를
         // `BOOLEAN` 이라고만 말해 사용자가 자기 입력에서 그 자리를 못 찾는다.
         if (mapped.unsignedDropped) {
@@ -368,6 +582,23 @@ export function planDdlImport(
     })
 
     colMapByTable.set(upper(t.name), colMap)
+    if (pg) {
+      const pkOrder = (pkOf.get(upper(t.name)) ?? []).map((c) => colMap.get(upper(c)) ?? c)
+      const made = columns.filter((c) => c.isPk).map((c) => c.physicalName)
+      if (pkOrder.length === made.length && pkOrder.some((c, i) => c !== made[i]))
+        warnLoss(
+          t.name,
+          `기본 키의 컬럼 순서를 저장할 수 없어 테이블의 컬럼 순서로 바꿨습니다: (${pkOrder.join(', ')}) → (${made.join(', ')})`,
+        )
+      for (const c of columns)
+        if (c.autoIncrement && !c.isPk)
+          warnLoss(
+            `${t.name}.${c.physicalName}`,
+            '기본 키가 아닌 컬럼의 자동 증가는 내보낸 DDL에 나오지 않습니다',
+          )
+      if (t.options !== undefined && normalizeTableOptions(t.options) === '')
+        warnLoss(t.name, `테이블 옵션을 저장할 수 없어 제외했습니다: ${t.options}`)
+    }
     const entry: DdlImportTable = {
       physicalName: meta?.p ?? t.name,
       // ⚠️ 논리명은 메타가 코멘트를 이긴다 — 코멘트에는 **조합된** 논리명이 들어 있다.
@@ -397,6 +628,37 @@ export function planDdlImport(
     return { names }
   }
 
+  if (pg) {
+    // 담지 못한 사실. 이름의 대소문자는 테이블마다 한 줄로 모은다.
+    const cased = new Map<string, string[]>()
+    for (const l of parsed.losses ?? []) {
+      if (!tableByUpper.has(upper(l.table))) continue
+      if (l.kind !== 'quoted-case') {
+        warnLoss(
+          l.column === undefined ? l.table : `${l.table}.${l.column}`,
+          `${LOSS_MESSAGE[l.kind]}: ${l.detail}`,
+        )
+      } else if (quoteIdentifier(l.detail, dialect) === l.detail) {
+        const names = cased.get(l.table) ?? []
+        if (!names.includes(l.detail)) names.push(l.detail)
+        cased.set(l.table, names)
+      }
+    }
+    for (const [table, names] of cased)
+      warnLoss(
+        table,
+        `대문자가 있는 이름은 내보낸 DDL에서 소문자가 됩니다: ${names.map((n) => `"${n}"`).join(', ')}`,
+      )
+    for (const c of parsed.constraints)
+      if (
+        c.kind === 'pk' &&
+        c.name !== undefined &&
+        tableByUpper.has(upper(c.table)) &&
+        upper(c.name) !== upper(`${c.table}_pkey`)
+      )
+        warnLoss(c.table, `기본 키의 이름을 저장할 수 없어 제외했습니다: ${c.name}`)
+  }
+
   // 5) 인덱스 — CREATE INDEX 전부를 훑는다(테이블별 필터가 아니라). alive 테이블에 속하지
   // 않는 인덱스(I-2b: 이름 충돌로 건너뛴 테이블, CREATE TABLE 없이 CREATE INDEX만 온 경우)를
   // 조용히 버리지 않고 경고한다. 컬럼은 실제 물리명으로 정규화하고(I-3) — 대소문자 불일치,
@@ -414,8 +676,19 @@ export function planDdlImport(
       continue
     }
     const pkList = pkOf.get(tableKey) ?? []
-    if (ix.unique && pkList.length > 0 && sameSet(ix.columns, pkList)) continue
-    const resolved = resolveIndexColumns(tableKey, ix.columns)
+    // PostgreSQL 덤프에는 PK 를 뒷받침하는 인덱스가 따로 나오지 않는다. 나왔으면 사용자가 만든 것이다
+    // (순서가 다른 유니크는 외래 키가 가리키는 대상이기도 하다).
+    if (!pg && ix.unique && pkList.length > 0 && sameSet(ix.columns, pkList)) continue
+    const ixTarget = `${table.physicalName}.${ix.name}`
+    const shaped = pg
+      ? planPgIndex(
+          ix,
+          (message) => warnLoss(ixTarget, message),
+          (message) => warnings.push({ kind: 'unresolved-index', target: ixTarget, message }),
+        )
+      : null
+    if (pg && shaped === null) continue
+    const resolved = resolveIndexColumns(tableKey, shaped?.columns ?? ix.columns)
     if ('missing' in resolved) {
       warnings.push({
         kind: 'unresolved-index',
@@ -424,7 +697,12 @@ export function planDdlImport(
       })
       continue
     }
-    table.indexes.push({ name: ix.name, columnPhysicalNames: resolved.names, unique: ix.unique })
+    table.indexes.push({
+      name: ix.name,
+      columnPhysicalNames: resolved.names,
+      ...(shaped?.directions.includes('desc') ? { directions: shaped.directions } : {}),
+      unique: ix.unique,
+    })
   }
 
   // UNIQUE 제약도 유니크 인덱스로 합류시킨다(I-2a) — 우리 자신의 내보내기도 1:1 관계에서
@@ -450,7 +728,7 @@ export function planDdlImport(
       continue
     }
     const pkList = pkOf.get(tableKey) ?? []
-    if (pkList.length > 0 && sameSet(u.columns, pkList)) continue
+    if (!pg && pkList.length > 0 && sameSet(u.columns, pkList)) continue
     const resolved = resolveIndexColumns(tableKey, u.columns)
     if ('missing' in resolved) {
       warnings.push({
@@ -469,10 +747,25 @@ export function planDdlImport(
     }
     used.add(name)
     table.indexes.push({ name, columnPhysicalNames: resolved.names, unique: true })
+    if (pg)
+      warnLoss(
+        `${table.physicalName}.${name}`,
+        `UNIQUE 제약을 유니크 인덱스로 만듭니다: (${resolved.names.join(', ')})`,
+      )
   }
 
   // 6) 관계 — 자식·부모가 둘 다 살아 있고 컬럼도 실제 컬럼으로 해소될 때만(I-3)
   const relationships: DdlImportRelationship[] = []
+  const fkNames = new Set<string>()
+  /** 되살릴 관계 이름. PostgreSQL 덤프의 제약명은 우리가 붙인 것이 아닐 때만 살린다. */
+  const pgFkName = (fk: (typeof fks)[number]): string | null => {
+    if (!pg || fk.name === null || isAutoFkName(fk.name, fk.table, fk.refTable)) return null
+    // PostgreSQL 의 제약명은 테이블마다 따로지만 내보내기는 전체에서 하나로 맞춘다
+    if (fkNames.has(fk.name))
+      warnLoss(fk.table, `외래 키의 이름이 겹쳐 내보낸 DDL에서는 번호가 붙습니다: ${fk.name}`)
+    fkNames.add(fk.name)
+    return fk.name
+  }
   for (const fk of fks) {
     const child = alive.get(upper(fk.table))
     const parent = alive.get(upper(fk.refTable))
@@ -532,21 +825,38 @@ export function planDdlImport(
       columnPairs,
       identifying: childPk.length > 0 && isSubset(fk.columns, childPk),
       cardinality: fk.oneToOne === true ? '1:1' : '1:N',
-      // 이름은 DBML 파서가 낸 fk 에서만 살린다. DDL 파서도 제약명을 채우지만(ALTER TABLE
-      // ADD CONSTRAINT <이름>), 그것을 살리면 우리 DDL 내보내기의 자동 생성 이름
-      // (FK_자식_부모)이 되읽을 때 들어와 왕복이 깨진다.
-      name: fk.oneToOne === undefined ? null : fk.name,
+      // DBML 파서가 낸 fk 의 이름은 그대로 살린다. DDL 파서도 제약명을 채우지만(ALTER TABLE
+      // ADD CONSTRAINT <이름>), 그대로 살리면 우리 DDL 내보내기의 자동 생성 이름
+      // (FK_자식_부모)이 되읽을 때 들어와 왕복이 깨진다 — `pgFkName` 이 그것을 거른다.
+      name: fk.oneToOne === undefined ? pgFkName(fk) : fk.name,
     })
   }
 
   // 7) 건너뛴 문장
+  let ownerCount = 0
   for (const s of parsed.skipped) {
+    if (pg) {
+      // 세션 설정은 스키마가 아니다. 소유자 지정은 객체마다 나오므로 한 줄로 모은다.
+      if (s.keyword === 'SET' || /^SELECT pg_catalog\.set_config\(/i.test(s.excerpt)) continue
+      if (/ OWNER TO /i.test(s.excerpt)) {
+        ownerCount++
+        continue
+      }
+    }
+    // 무엇을 버렸는지는 원문의 앞부분으로 알린다. 80자에서 잘린 것은 그렇게 보이게 한다.
+    const cut = s.excerpt.length >= 80 ? `${s.excerpt}…` : s.excerpt
     warnings.push({
       kind: 'skipped-statement',
-      target: `${s.line}행`,
-      message: `${s.keyword} 구문을 건너뛰었습니다`,
+      target: pg && s.table !== undefined ? s.table : `${s.line}행`,
+      message: `${s.keyword} 구문을 건너뛰었습니다${pg ? `: ${cut}` : ''}`,
     })
   }
+  if (ownerCount > 0)
+    warnings.push({
+      kind: 'skipped-statement',
+      target: 'OWNER TO',
+      message: `소유자 지정 ${ownerCount}개를 건너뛰었습니다`,
+    })
 
   // 8) 그룹. 소스가 둘이다 — 머릿말(모든 형식)과 DBML 의 TableGroup 블록. 살아남은 테이블만
   // 담고, 같은 이름의 그룹이 모델에 있으면 그것을 쓴다.
@@ -672,6 +982,36 @@ export function planDdlImport(
     relationships.length +
     // 기존 그룹에 넣는 경우는 테이블 create op 에 groupId 가 실려 나가므로 새 그룹만 센다.
     groups.filter((g) => g.existingId === null).length
+
+  if (pg) {
+    // 코멘트는 논리명과 설명으로 나눠 담으므로 다시 합쳤을 때 원문과 달라질 수 있다
+    for (const [key, t] of tableByUpper) {
+      const check = (
+        raw: string | undefined,
+        l: string,
+        p: string,
+        c: string | null,
+        at: string,
+      ) => {
+        if (raw !== undefined && commentText(l, p, c) !== raw)
+          warnLoss(at, `코멘트를 그대로 저장할 수 없어 바꿨습니다: ${raw}`)
+      }
+      if (parsed.nameMeta === undefined)
+        check(tableComment.get(key), t.logicalName, t.physicalName, t.comment, t.physicalName)
+      for (const c of t.columns)
+        check(
+          columnComment.get(`${key}.${upper(c.physicalName)}`),
+          c.logicalName,
+          c.physicalName,
+          c.comment,
+          `${t.physicalName}.${c.physicalName}`,
+        )
+    }
+    // 스키마가 달라지는 경고를 먼저 보인다. 논리명 경고는 컬럼마다 하나라 섞이면 묻힌다.
+    const rank = (w: DdlImportWarning) =>
+      w.kind === 'unknown-word' ? 2 : w.kind === 'skipped-statement' ? 1 : 0
+    warnings.sort((a, b) => rank(a) - rank(b))
+  }
 
   return { tables, relationships, skippedTables, warnings, groups, tableOptions, opCountEstimate }
 }

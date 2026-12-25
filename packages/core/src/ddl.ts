@@ -251,10 +251,14 @@ function fkStatements(
   selectedIds: Set<string>,
   dialect: Dialect,
   rules: NamingRules,
-): string[] {
+): { fk: string[]; unique: string[]; interleaved: string[] } {
   const compose = (t: Table) => composeTablePhysicalName(t, model, rules)
   const names = relationshipConstraintNames(model, selectedIds, rules)
-  const statements: string[] = []
+  const out = { fk: [] as string[], unique: [] as string[], interleaved: [] as string[] }
+  const push = (kind: 'fk' | 'unique', statement: string) => {
+    out[kind].push(statement)
+    out.interleaved.push(statement)
+  }
   const q = (s: string) => quoteIdentifier(s, dialect)
   for (const rel of selectedRelationships(model, selectedIds)) {
     const parent = model.tables[rel.parentTableId]
@@ -267,16 +271,18 @@ function fkStatements(
     const parentCols = rel.columnMappings.map((m) =>
       q(model.columns[m.parentColumnId]?.physicalName ?? ''),
     )
-    statements.push(
+    push(
+      'fk',
       `ALTER TABLE ${q(compose(child))} ADD CONSTRAINT ${q(n.fk)} FOREIGN KEY (${childCols.join(', ')}) REFERENCES ${q(compose(parent))} (${parentCols.join(', ')});`,
     )
     if (n.unique !== null) {
-      statements.push(
+      push(
+        'unique',
         `ALTER TABLE ${q(compose(child))} ADD CONSTRAINT ${q(n.unique)} UNIQUE (${childCols.join(', ')});`,
       )
     }
   }
-  return statements
+  return out
 }
 
 function indexStatements(
@@ -375,13 +381,19 @@ export function generateDdl(
   const createBlocks = tables.map((table) =>
     createTableBlock(model, table, dialect, rules, tableOptions),
   )
-  const fk = fkStatements(model, selectedIds, dialect, rules).join('\n')
+  const fks = fkStatements(model, selectedIds, dialect, rules)
   const index = indexStatements(model, selectedIds, dialect, rules).join('\n')
+  // ⚠️ PostgreSQL 은 외래 키가 가리키는 유니크가 **먼저** 있어야 한다. 유니크 인덱스와 1:1 의 UNIQUE 를
+  // 외래 키 앞에 두지 않으면 기본 키가 아닌 컬럼을 참조하는 외래 키가 실행에서 실패한다.
+  const keysFirst =
+    dialect === 'postgresql'
+      ? [index, fks.unique.join('\n'), fks.fk.join('\n')]
+      : [fks.interleaved.join('\n'), index]
   const comment =
     dialect === 'mysql' ? '' : commentStatements(model, tables, dialect, rules).join('\n')
 
   const header = serializeNameMeta(buildNameMeta(model, tables, rules), '--')
-  const body = [createBlocks.join('\n\n'), fk, index, comment]
+  const body = [createBlocks.join('\n\n'), ...keysFirst, comment]
     .filter((s) => s.trim() !== '')
     .join('\n\n')
   return header === null ? body : `${header}\n${body}`

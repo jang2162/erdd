@@ -161,7 +161,12 @@ describe('parseDdl — CREATE TABLE', () => {
         CONSTRAINT UX_ORD_01 UNIQUE (MBR_NO, ORD_NO),
         CONSTRAINT FK_ORD_MBR FOREIGN KEY (MBR_NO) REFERENCES MBR (MBR_NO)
       );`)
-    expect(r.constraints).toContainEqual({ kind: 'pk', table: 'ORD', columns: ['ORD_NO'] })
+    expect(r.constraints).toContainEqual({
+      kind: 'pk',
+      table: 'ORD',
+      name: 'PK_ORD',
+      columns: ['ORD_NO'],
+    })
     expect(r.constraints).toContainEqual({
       kind: 'unique',
       table: 'ORD',
@@ -315,7 +320,12 @@ describe('parseDdl — 나머지 문장', () => {
       ALTER TABLE ORD ADD CONSTRAINT UX_ORD UNIQUE (ORD_NM);
       ALTER TABLE ORD ADD CONSTRAINT FK_ORD_MBR FOREIGN KEY (MBR_NO)
         REFERENCES MBR (MBR_NO) ON DELETE CASCADE;`)
-    expect(r.constraints).toContainEqual({ kind: 'pk', table: 'MBR', columns: ['MBR_NO'] })
+    expect(r.constraints).toContainEqual({
+      kind: 'pk',
+      table: 'MBR',
+      name: 'PK_MBR',
+      columns: ['MBR_NO'],
+    })
     expect(r.constraints).toContainEqual({
       kind: 'unique',
       table: 'ORD',
@@ -344,9 +354,14 @@ describe('parseDdl — 나머지 문장', () => {
     })
     expect(r.indexes).toContainEqual({
       table: 'MBR',
+      schema: 'public',
       name: 'UX_MBR_01',
       columns: ['MBR_NM', 'REG_DT'],
       unique: true,
+      keys: [
+        { name: 'MBR_NM', text: 'MBR_NM DESC', desc: true, extra: '' },
+        { name: 'REG_DT', text: 'REG_DT', desc: false, extra: '' },
+      ],
     })
   })
 
@@ -844,6 +859,7 @@ describe('parseDdl — 컬럼 인라인 제약', () => {
       table: 'ORD',
       name: null,
       columns: ['MBR_NO'],
+      refSchema: 'public',
       refTable: 'MBR',
       refColumns: ['MBR_NO'],
     })

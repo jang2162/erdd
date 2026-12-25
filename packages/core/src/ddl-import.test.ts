@@ -188,9 +188,11 @@ describe('planDdlImport', () => {
   })
 
   it('PK와 컬럼이 정확히 같은 유니크 인덱스는 만들지도 경고하지도 않는다', () => {
-    const p = plan(`
+    // PostgreSQL 은 PK 인덱스를 따로 내지 않아 이 규칙이 없다(ddl-import-pg.test.ts)
+    const ddl = `
       CREATE TABLE MBR (MBR_NO bigint, PRIMARY KEY (MBR_NO));
-      CREATE UNIQUE INDEX PK_MBR ON MBR (MBR_NO);`)
+      CREATE UNIQUE INDEX PK_MBR ON MBR (MBR_NO);`
+    const p = plan(ddl, createEmptyModel(), 'oracle')
     expect(p.tables[0]!.indexes).toEqual([])
     // 사전이 비어 unknown-word 경고는 나온다. 인덱스에 대한 경고만 없어야 한다.
     expect(p.warnings.some((w) => w.target.includes('PK_MBR'))).toBe(false)
@@ -293,10 +295,10 @@ describe('planDdlImport', () => {
   })
 
   it('PK와 컬럼이 같은 UNIQUE 제약은 조용히 제외한다', () => {
-    const p = plan(`
+    const ddl = `
       CREATE TABLE MBR (MBR_NO bigint, PRIMARY KEY (MBR_NO));
-      ALTER TABLE MBR ADD CONSTRAINT UX_MBR UNIQUE (MBR_NO);`)
-    expect(p.tables[0]!.indexes).toEqual([])
+      ALTER TABLE MBR ADD CONSTRAINT UX_MBR UNIQUE (MBR_NO);`
+    expect(plan(ddl, createEmptyModel(), 'oracle').tables[0]!.indexes).toEqual([])
   })
 
   it('이름 없는 UNIQUE 제약에 이름을 붙인다', () => {
@@ -577,7 +579,7 @@ describe('planDdlImport — 컬럼 인라인 제약', () => {
         columnPairs: [{ child: 'org_id', parent: 'id' }],
         identifying: false,
         cardinality: '1:N',
-        name: null,
+        name: 'members_org_id_organizations_id_fk',
       },
     ])
     expect(p.warnings.filter((w) => w.kind === 'unresolved-fk')).toEqual([])

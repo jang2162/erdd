@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -107,6 +107,26 @@ describe('DdlImportDialog', () => {
     await userEvent.click(screen.getByRole('textbox', { name: 'DDL' }))
     await userEvent.paste('CREATE TABLE MBR (MBR_NO bigint);')
     expect(await screen.findByText('MBR.MBR_NO')).toBeInTheDocument()
+  })
+
+  it('pg_dump 에서 담지 못한 것을 논리명 경고보다 먼저 보여준다', async () => {
+    useEditorStore.getState().setLoaded(createEmptyModel(), 1, PROJECT_ID)
+    grantEditPermission()
+    renderDialog()
+    await userEvent.click(screen.getByRole('textbox', { name: 'DDL' }))
+    await userEvent.paste(`SELECT pg_catalog.set_config('search_path', '', false);
+CREATE TABLE public.loan (id integer NOT NULL, org_id integer NOT NULL, tags text[]);
+ALTER TABLE ONLY public.loan ADD CONSTRAINT loan_pkey PRIMARY KEY (org_id, id);
+CREATE INDEX loan_org ON public.loan USING btree (org_id) WHERE (id > 0);`)
+    const items = within(await screen.findByRole('list', { name: '가져오기 경고' })).getAllByRole(
+      'listitem',
+    )
+    expect(items.map((li) => li.textContent).slice(0, 3)).toEqual([
+      'loan.tags 알 수 없는 타입이라 그대로 두었습니다: text[]',
+      'loan 기본 키의 컬럼 순서를 저장할 수 없어 테이블의 컬럼 순서로 바꿨습니다: (org_id, id) → (id, org_id)',
+      'loan.loan_org 인덱스의 옵션을 저장할 수 없어 제외했습니다: loan_org WHERE (id > 0)',
+    ])
+    expect(screen.getByText(/인덱스 1개/)).toBeInTheDocument()
   })
 
   // I-1: 미리보기의 "건너뜀 N개"에 건너뛴 테이블 이름도 함께 보여야 어느 테이블이 겹쳤는지

@@ -9,9 +9,18 @@ export type ParsedColumn = {
   autoIncrement: boolean
   inlinePk: boolean
   comment: string | null // MySQL 인라인 COMMENT
+  /**
+   * PostgreSQL 이 읽을 타입 원문. `rawType` 이 앞부분만 집었을 때만 있다
+   * (`text[]`, `public.mood`, `timestamp(3) with time zone`).
+   * ⚠️ `rawType` 을 넓히지 않는 이유: 다른 방언의 해석이 그 짧은 값에 맞춰져 있다
+   * (Oracle `TIMESTAMP(6) WITH TIME ZONE`).
+   */
+  fullType?: string
 }
 export type ParsedTable = {
   name: string
+  /** 원문에 적힌 스키마(`app.users` 의 `app`). 적지 않았으면 필드를 두지 않는다. */
+  schema?: string
   columns: ParsedColumn[]
   /**
    * `)` 뒤 꼬리 절에서 **코멘트 절을 걷어낸 나머지**를 공백 정규화한 원문
@@ -24,21 +33,79 @@ export type ParsedTable = {
   options?: string
 }
 export type ParsedConstraint =
-  | { kind: 'pk'; table: string; columns: string[] }
-  | { kind: 'unique'; table: string; name: string | null; columns: string[] }
+  | { kind: 'pk'; table: string; schema?: string; name?: string; columns: string[] }
+  | { kind: 'unique'; table: string; schema?: string; name: string | null; columns: string[] }
   // oneToOne 은 DBML 파서만 채운다(`-` 연산자). DDL 파서는 채우지 않으므로 undefined 다.
   | {
       kind: 'fk'
       table: string
+      schema?: string
       name: string | null
       columns: string[]
       refTable: string
+      refSchema?: string
       refColumns: string[]
       oneToOne?: boolean
     }
-export type ParsedIndex = { table: string; name: string; columns: string[]; unique: boolean }
-export type ParsedComment = { table: string; column: string | null; text: string }
-export type SkippedStatement = { keyword: string; line: number; excerpt: string }
+/** 인덱스 키 하나. `name` 이 null 이면 컬럼이 아니라 식이다. */
+export type ParsedIndexKey = {
+  name: string | null
+  text: string
+  desc: boolean
+  /** 정렬 방향을 뺀 나머지(`NULLS LAST`, `COLLATE "C"`, 연산자 클래스). 없으면 빈 문자열. */
+  extra: string
+}
+export type ParsedIndex = {
+  table: string
+  schema?: string
+  name: string
+  columns: string[]
+  unique: boolean
+  /** 아래 넷은 `CREATE INDEX` 에서 온 것에만 있다(DBML 에는 없다). */
+  keys?: ParsedIndexKey[]
+  method?: string
+  /** `INCLUDE (…)`, `NULLS NOT DISTINCT`, `WITH (…)` 처럼 컬럼 목록 뒤에 오는 것. `WHERE` 는 뺀다. */
+  options?: string
+  where?: string
+}
+export type ParsedComment = { table: string; schema?: string; column: string | null; text: string }
+/** `ALTER TABLE … ALTER COLUMN …` 가운데 컬럼 정의로 옮길 수 있는 것. */
+export type ParsedColumnAlter = {
+  table: string
+  schema?: string
+  column: string
+  change: { kind: 'identity'; text: string } | { kind: 'default'; text: string }
+}
+export type SkippedStatement = {
+  keyword: string
+  line: number
+  excerpt: string
+  /** 테이블 정의 안에서 건너뛴 항목이면 그 테이블. */
+  table?: string
+  schema?: string
+  /** PostgreSQL 가져오기만 이것을 읽어 컬럼에 반영한다. 다른 방언에서는 건너뛴 문장이다. */
+  alter?: ParsedColumnAlter
+}
+/**
+ * 읽기는 했지만 모델에 담을 자리가 없는 것. **파서는 사실만 적는다** — 어느 방언에서 어떤 문구로
+ * 알릴지는 `ddl-import.ts` 가 정한다.
+ */
+export type ParsedLoss = {
+  table: string
+  schema?: string
+  /** 컬럼에 붙은 것이면 그 컬럼. */
+  column?: string
+  kind:
+    | 'fk-option'
+    | 'constraint-option'
+    | 'check'
+    | 'generated'
+    | 'collation'
+    | 'identity'
+    | 'unlogged'
+    | 'quoted-case'
+  detail: string
+}
 
 export type ParsedDdl = {
   tables: ParsedTable[]
@@ -46,6 +113,8 @@ export type ParsedDdl = {
   indexes: ParsedIndex[]
   comments: ParsedComment[]
   skipped: SkippedStatement[]
+  /** 담지 못한 것. 하나도 없으면 필드를 두지 않는다. */
+  losses?: ParsedLoss[]
   /**
    * 덤프 머릿말이 실어 온 「조합된 이름 → 부분」. 없으면 undefined.
    * ⚠️ 옵셔널이라 기존 테스트의 ParsedDdl 리터럴이 안 깨진다.
@@ -57,9 +126,39 @@ export type ParsedDdl = {
 export type RawStatement = { text: string; line: number }
 
 /**
+ * `text[i]` 의 `[` 가 MSSQL 식별자가 아니라 PostgreSQL 배열의 대괄호인가. `depth` 는 이미 열린 배열
+ * 대괄호의 수다. 배열은 바로 앞이 `ARRAY` 이거나(`ARRAY['a']`), 이름·괄호에 붙어서 비었거나 숫자만
+ * 든 것이다(`text[]`, `v[1]`).
+ *
+ * ⚠️ 배열을 식별자로 읽으면 안의 `]`(`ARRAY['a]b']`)에서 끝난 줄 알고 따옴표의 짝이 어긋나, **뒤의
+ * 문장이 통째로 문자열이 되어 사라진다.**
+ */
+function isArrayBracket(text: string, i: number, depth: number): boolean {
+  if (depth > 0) return true
+  if (/\bARRAY\s*$/i.test(text.slice(Math.max(0, i - 12), i))) return true
+  return /[\w$"\])]/.test(text[i - 1] ?? '') && /^\[\s*\d*\s*\]/.test(text.slice(i, i + 16))
+}
+
+/**
+ * PostgreSQL 달러 인용(`$$ … $$`, `$tag$ … $tag$`)이 `i` 에서 시작하면 끝 다음 위치를 돌려준다.
+ * 닫히지 않으면 인용이 아니다.
+ */
+function dollarQuoteEnd(src: string, i: number): number | null {
+  if (/[\w$]/.test(src[i - 1] ?? '')) return null
+  const tag = /^\$(?:[A-Za-z_]\w*)?\$/.exec(src.slice(i, i + 64))?.[0]
+  if (tag === undefined) return null
+  const end = src.indexOf(tag, i + tag.length)
+  return end < 0 ? null : end + tag.length
+}
+
+/**
  * 주석을 제거하고 문장을 나눈다. 문자열 리터럴('…', 이스케이프 '')과 따옴표 식별자
  * ("…", `…`, […]) 안에서는 어떤 구분자·주석 기호도 해석하지 않는다.
  * 줄 번호는 원문 기준이므로 주석을 지워도 어긋나지 않는다.
+ *
+ * `pg_dump` 가 내는 것 셋도 여기서 다룬다 — 함수 본문의 달러 인용, `\restrict` 같은 psql 명령 줄,
+ * `COPY … FROM stdin;` 뒤의 자료 줄. 셋 다 안에 `;` 와 `'` 가 자유롭게 들어 있어, SQL 로 읽으면
+ * 뒤의 문장까지 어긋난다.
  */
 export function splitStatements(ddl: string): RawStatement[] {
   // CRLF·CR을 LF로 통일한다. 줄 수가 바뀌지 않으므로 줄 번호는 그대로 유지되고,
@@ -70,12 +169,17 @@ export function splitStatements(ddl: string): RawStatement[] {
   let line = 1
   let startLine = 1
   let started = false
+  let arrayDepth = 0
+  // MySQL 의 `DELIMITER $$` 는 `$$` 를 구분자로 쓴다 — 달러 인용으로 읽으면 짝이 어긋난다.
+  const dollarQuotes = !/^\s*DELIMITER\s/im.test(src)
 
-  const flush = () => {
+  const flush = (): string => {
     const text = buf.trim()
     if (text !== '') out.push({ text, line: startLine })
     buf = ''
     started = false
+    arrayDepth = 0
+    return text
   }
 
   for (let i = 0; i < src.length; i++) {
@@ -88,6 +192,27 @@ export function splitStatements(ddl: string): RawStatement[] {
       continue
     }
 
+    // psql 명령 줄(`\restrict …`, `\connect …`) — 문장 사이의 줄 첫머리에만 온다
+    if (c === '\\' && !started && (i === 0 || src[i - 1] === '\n')) {
+      while (i < src.length && src[i] !== '\n') i++
+      i--
+      continue
+    }
+    // 달러 인용
+    if (c === '$' && dollarQuotes) {
+      const end = dollarQuoteEnd(src, i)
+      if (end !== null) {
+        const body = src.slice(i, end)
+        if (!started) {
+          startLine = line
+          started = true
+        }
+        buf += body
+        line += body.split('\n').length - 1
+        i = end - 1
+        continue
+      }
+    }
     // 줄 주석
     if (c === '-' && next === '-') {
       while (i < src.length && src[i] !== '\n') i++
@@ -129,6 +254,12 @@ export function splitStatements(ddl: string): RawStatement[] {
       continue
     }
     // 따옴표 식별자 — 내용은 그대로 실어 보낸다(해제는 unquoteIdentifier가 한다)
+    if (c === '[' && isArrayBracket(src, i, arrayDepth)) {
+      arrayDepth++
+      buf += c
+      continue
+    }
+    if (c === ']' && arrayDepth > 0) arrayDepth--
     if (c === '"' || c === '`' || c === '[') {
       const close = c === '[' ? ']' : c
       if (!started) {
@@ -155,7 +286,16 @@ export function splitStatements(ddl: string): RawStatement[] {
     }
     // 구분자
     if (c === ';') {
-      flush()
+      const text = flush()
+      // COPY 의 자료는 `\.` 줄까지다
+      if (/^COPY\b.*\bFROM\s+stdin\b/is.test(text)) {
+        const end = /\n\\\.(?=\n|$)/.exec(src.slice(i))
+        if (end) {
+          const next = i + end.index + end[0].length
+          line += src.slice(i, next).split('\n').length - 1
+          i = next - 1
+        }
+      }
       continue
     }
     // Oracle 스크립트의 / — 줄에 그것만 있을 때만 구분자다
@@ -218,7 +358,8 @@ const SIGNATURES: Array<{ dialect: Dialect; pattern: RegExp; weight: number }> =
   { dialect: 'oracle', pattern: /\bVARCHAR2\b/i, weight: 3 },
   { dialect: 'oracle', pattern: /\bNUMBER\s*\(/i, weight: 2 },
   { dialect: 'oracle', pattern: /\b(CLOB|NCLOB|BINARY_DOUBLE|BINARY_FLOAT)\b/i, weight: 2 },
-  { dialect: 'mssql', pattern: /\bIDENTITY\s*\(/i, weight: 3 },
+  // `GENERATED … AS IDENTITY (…)` 는 PostgreSQL·Oracle 의 것이다
+  { dialect: 'mssql', pattern: /(?<!\bAS\s+)\bIDENTITY\s*\(/i, weight: 3 },
   { dialect: 'mssql', pattern: /\[[A-Za-z_]/, weight: 2 },
   {
     dialect: 'mssql',
@@ -227,6 +368,13 @@ const SIGNATURES: Array<{ dialect: Dialect; pattern: RegExp; weight: number }> =
   },
   { dialect: 'postgresql', pattern: /\b(BIGSERIAL|SMALLSERIAL|SERIAL)\b/i, weight: 3 },
   { dialect: 'postgresql', pattern: /\b(JSONB|TIMESTAMPTZ|BYTEA)\b/i, weight: 3 },
+  // pg_dump 의 머리말. 이것이 있으면 다른 단서가 무엇이든 PostgreSQL 이다
+  {
+    dialect: 'postgresql',
+    pattern: /^SELECT pg_catalog\.set_config\('search_path'/m,
+    weight: 20,
+  },
+  { dialect: 'postgresql', pattern: /\bALTER\s+TABLE\s+ONLY\b/i, weight: 3 },
 ]
 
 /**
@@ -265,8 +413,15 @@ function splitTopLevel(body: string): string[] {
   const out: string[] = []
   let cur = ''
   let depth = 0
+  let arrayDepth = 0
   for (let i = 0; i < body.length; i++) {
     const c = body[i]!
+    if (c === '[' && isArrayBracket(body, i, arrayDepth)) {
+      arrayDepth++
+      cur += c
+      continue
+    }
+    if (c === ']' && arrayDepth > 0) arrayDepth--
     if (c === "'" || c === '"' || c === '`' || c === '[') {
       const close = c === '[' ? ']' : c
       cur += c
@@ -285,7 +440,7 @@ function splitTopLevel(body: string): string[] {
     }
     if (c === '(') depth++
     if (c === ')') depth--
-    if (c === ',' && depth === 0) {
+    if (c === ',' && depth === 0 && arrayDepth === 0) {
       out.push(cur.trim())
       cur = ''
       continue
@@ -306,8 +461,14 @@ function firstParenGroup(text: string): { inner: string; tail: string } | null {
   const start = text.indexOf('(')
   if (start < 0) return null
   let depth = 0
+  let arrayDepth = 0
   for (let i = start; i < text.length; i++) {
     const c = text[i]!
+    if (c === '[' && isArrayBracket(text, i, arrayDepth)) {
+      arrayDepth++
+      continue
+    }
+    if (c === ']' && arrayDepth > 0) arrayDepth--
     if (c === "'" || c === '"' || c === '`' || c === '[') {
       const close = c === '[' ? ']' : c
       i++
@@ -356,8 +517,15 @@ const SERIAL_TYPES = /^(SERIAL|BIGSERIAL|SMALLSERIAL)$/i
 function maskQuoted(text: string): string {
   const FILL = '#'
   let out = ''
+  let arrayDepth = 0
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!
+    if (c === '[' && isArrayBracket(text, i, arrayDepth)) {
+      arrayDepth++
+      out += c
+      continue
+    }
+    if (c === ']' && arrayDepth > 0) arrayDepth--
     const close = c === "'" || c === '"' || c === '`' ? c : c === '[' ? ']' : null
     if (close === null) {
       out += c
@@ -435,6 +603,47 @@ const IDENT_PART = String.raw`(?:"(?:[^"]|"")*"|\`(?:[^\`]|\`\`)*\`|\[(?:[^\]]|\
 /** `schema.name`처럼 점으로 이어진 이름 전체. */
 const QUALIFIED_NAME = `${IDENT_PART}(?:\\s*\\.\\s*${IDENT_PART})*`
 
+/** 이름의 테이블 조각과 스키마 조각. `...tableRef(raw)` 로 펼쳐 쓴다. */
+function tableRef(raw: string): { table: string; schema?: string } {
+  const parts = splitQualified(raw)
+  const table = unquoteIdentifier(raw)
+  return parts.length > 1 ? { table, schema: parts[parts.length - 2]! } : { table }
+}
+
+function addLoss(out: ParsedDdl, loss: ParsedLoss): void {
+  ;(out.losses ??= []).push(loss)
+}
+
+/**
+ * 따옴표로 감싼 이름에 대문자가 있으면 적어 둔다. 내보내기는 대문자가 있다는 이유로 인용하지 않으므로
+ * PostgreSQL 에서는 소문자 이름이 된다.
+ */
+function noteQuotedCase(
+  out: ParsedDdl,
+  ref: { table: string; schema?: string },
+  raw: string | undefined,
+): void {
+  const last = raw?.trim() ?? ''
+  if (!last.endsWith('"')) return
+  const name = unquoteIdentifier(last)
+  if (name !== name.toLowerCase()) addLoss(out, { ...ref, kind: 'quoted-case', detail: name })
+}
+
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/**
+ * PostgreSQL 타입 원문 전체. 스키마가 붙은 타입, 따옴표 타입, 배열, 정밀도 뒤의 시간대까지 집는다.
+ * ⚠️ 앞부분만 집으면 `text[]` 이 `text` 가, `public.mood` 가 `public` 이 된다.
+ */
+const PG_IDENT = String.raw`(?:[A-Za-z_][\w$]*|"(?:[^"]|"")*")`
+const FULL_TYPE_RE = new RegExp(
+  String.raw`^(?:DOUBLE\s+PRECISION|(?:CHARACTER|BIT)\s+VARYING|INTERVAL(?:\s+(?:YEAR|MONTH|DAY|HOUR|MINUTE|SECOND)(?:\s+TO\s+(?:MONTH|HOUR|MINUTE|SECOND))?)?(?![\w$])|${PG_IDENT}(?:\.${PG_IDENT})*)` +
+    String.raw`(?:\s*\([^)]*\))?(?:\s+WITH(?:OUT)?\s+TIME\s+ZONE)?(?:(?:\s*\[\s*\d*\s*\])+|\s+ARRAY\b)?(?:\s+(?:UNSIGNED|ZEROFILL))*`,
+  'i',
+)
+/** 따옴표 타입을 받으면 컬럼으로 오인될 수 있는 테이블 수준 절의 첫 단어. */
+const NOT_A_COLUMN = /^(?:KEY|INDEX|FULLTEXT|SPATIAL|LIKE|EXCLUDE|PERIOD|CONSTRAINT)$/i
+
 /** 컬럼 정의 첫머리의 컬럼 이름. */
 const COLUMN_NAME_RE = new RegExp(String.raw`^\s*(${IDENT_PART})\s*(.*)$`, 's')
 
@@ -456,14 +665,19 @@ function parseColumnDef(def: string): { column: ParsedColumn; attrs: string } | 
     /^((?:DOUBLE\s+PRECISION|CHARACTER\s+VARYING|TIMESTAMP\s+WITH(?:OUT)?\s+TIME\s+ZONE|[A-Za-z_][\w$]*)(?:\s*\([^)]*\))?(?:\s+(?:UNSIGNED|ZEROFILL))*)/i.exec(
       rest,
     )
-  if (!typeMatch) return null
-  const rawType = typeMatch[1]!.replace(/\s+/g, ' ').trim()
-  const attrs = rest.slice(typeMatch[0].length)
+  const fullMatch = NOT_A_COLUMN.test(nameMatch[1]!) ? null : FULL_TYPE_RE.exec(rest)
+  if (!typeMatch && !fullMatch) return null
+  const fullType = fullMatch ? oneLine(fullMatch[0]) : null
+  const rawType = typeMatch ? oneLine(typeMatch[1]!) : fullType!
+  const attrs = rest.slice(
+    Math.max(typeMatch ? typeMatch[0].length : 0, fullMatch ? fullMatch[0].length : 0),
+  )
 
   // 구조 키워드(NOT NULL·PRIMARY KEY·자동증가 등) 판정은 인용 구간 안의 내용에 속으면
   // 안 되므로 그것을 덮은 마스킹본에서 찾는다. comment 내용 자체가 필요한 commentMatch만
   // 예외적으로 원본 attrs를 그대로 쓴다.
-  const attrsScan = maskQuoted(attrs)
+  // 괄호 안도 덮는다 — `GENERATED ALWAYS AS ((a IS NOT NULL))` 의 NOT NULL 은 컬럼의 것이 아니다.
+  const attrsScan = maskForKeywordScan(attrs)
 
   // 'GENERATED BY DEFAULT AS IDENTITY'의 DEFAULT가 기본값 절로 오인되지 않게 먼저 걷어낸다.
   // (MSSQL의 IDENTITY(1,1)에는 DEFAULT가 없어 영향이 없다.)
@@ -473,7 +687,7 @@ function parseColumnDef(def: string): { column: ParsedColumn; attrs: string } | 
   )
   // DEFAULT 절의 시작·끝 위치는 마스킹본에서 찾는다(문자열 안의 DEFAULT·종결 키워드에
   // 속지 않기 위해). attrsForDefault와 길이가 같은 마스킹본이라 인덱스를 원본에 그대로 쓸 수 있다.
-  const maskedForDefault = maskQuoted(attrsForDefault)
+  const maskedForDefault = maskForKeywordScan(attrsForDefault)
   const dIdx = maskedForDefault.search(/\bDEFAULT\s/i)
   let defaultValue: string | null = null
   if (dIdx >= 0) {
@@ -501,6 +715,7 @@ function parseColumnDef(def: string): { column: ParsedColumn; attrs: string } | 
         AUTO_INCREMENT_PATTERNS.some((p) => p.test(attrsScan)) || SERIAL_TYPES.test(rawType),
       inlinePk: /\bPRIMARY\s+KEY\b/i.test(attrsScan),
       comment: commentMatch ? commentMatch[1]!.replace(/''/g, "'") : null,
+      ...(fullType !== null && fullType !== rawType ? { fullType } : {}),
     },
     // 인라인 제약(UNIQUE·REFERENCES)은 전부 타입 뒤의 이 구간에만 온다. 컬럼 이름이
     // 구조 키워드와 같아도(`"unique" boolean`) 여기 들어오지 않으므로 구조적으로 안전하다.
@@ -529,20 +744,39 @@ const CONSTRAINT_NAME_SRC = String.raw`\bCONSTRAINT\s+(${IDENT_PART})`
  * 목록이 없으면 `refColumns: []` — "부모 PK 암묵 참조"라는 뜻이고 하류(planDdlImport)가
  * 부모 PK를 아는 자리에서 해석한다.
  */
-function parseReferencesClause(text: string): { refTable: string; refColumns: string[] } | null {
+function parseReferencesClause(
+  text: string,
+): { ref: { refTable: string; refSchema?: string; refColumns: string[] }; options: string } | null {
   // 키워드 위치는 마스킹본에서 찾고 값은 원본에서 잘라낸다(이 파일의 관례).
   const kw = maskForKeywordScan(text).search(/\bREFERENCES\s/i)
   if (kw < 0) return null
   const from = text.slice(kw)
   const m = REFERENCES_TARGET_RE.exec(from)
   if (!m) return null
-  const rest = from.slice(m.index + m[0].length)
+  let rest = from.slice(m.index + m[0].length)
   let refColumns: string[] = []
   if (/^\s*\(/.test(rest)) {
     const g = firstParenGroup(rest)
-    if (g) refColumns = identifierList(g.inner)
+    if (g) {
+      refColumns = identifierList(g.inner)
+      rest = g.tail
+    }
   }
-  return { refTable: unquoteIdentifier(m[1]!.trim()), refColumns }
+  const { table, schema } = tableRef(m[1]!.trim())
+  return {
+    ref: { refTable: table, ...(schema === undefined ? {} : { refSchema: schema }), refColumns },
+    options: fkOptions(rest),
+  }
+}
+
+/** 참조 동작 가운데 기본값이 아닌 것만 모은다. 기본값(`NO ACTION` 등)은 없는 것과 같다. */
+function fkOptions(tail: string): string {
+  const scan = maskQuoted(tail)
+  const re =
+    /\bON\s+(?:DELETE|UPDATE)\s+(?:CASCADE|RESTRICT|SET\s+(?:NULL|DEFAULT)(?:\s*\([^)]*\))?)|\bMATCH\s+(?:FULL|PARTIAL)\b|(?<!\bNOT\s+)\bDEFERRABLE\b|\bINITIALLY\s+DEFERRED\b|\bNOT\s+(?:VALID|ENFORCED)\b/gi
+  return [...scan.matchAll(re)]
+    .map((m) => oneLine(tail.slice(m.index, m.index + m[0].length)))
+    .join(' ')
 }
 
 /**
@@ -553,10 +787,11 @@ function parseReferencesClause(text: string): { refTable: string; refColumns: st
  * 이미 다루고 ParsedConstraint의 pk 변형에는 이름 자리가 없어 여기서 취급하지 않는다.
  */
 function parseInlineColumnConstraints(
-  table: string,
+  out: ParsedDdl,
+  tref: { table: string; schema?: string },
   column: string,
   attrs: string,
-): ParsedConstraint[] {
+): void {
   const scan = maskForKeywordScan(attrs)
 
   const names: Array<{ end: number; name: string }> = []
@@ -569,38 +804,102 @@ function parseInlineColumnConstraints(
   const nameAt = (pos: number): string | null =>
     names.find((n) => n.end <= pos && scan.slice(n.end, pos).trim() === '')?.name ?? null
 
-  const out: ParsedConstraint[] = []
   // 컬럼 수준 UNIQUE. 테이블 수준 `UNIQUE (…)`가 여기로 새어 이중 계수되는 일은 구조적으로
   // 없다 — 항목 첫머리 판정(`/^UNIQUE\b/i.test(body)`)이 먼저 걸러 `continue` 하므로 그 형태는
   // 컬럼 경로에 애초에 오지 않는다. 그 불변식은 테스트가 라우팅 수준에서 잠근다.
   const uniqueRe = /\bUNIQUE\b/gi
   let um: RegExpExecArray | null
   while ((um = uniqueRe.exec(scan)) !== null) {
-    out.push({ kind: 'unique', table, name: nameAt(um.index), columns: [column] })
+    out.constraints.push({ kind: 'unique', ...tref, name: nameAt(um.index), columns: [column] })
   }
 
   // 컬럼 정의 하나에 REFERENCES는 많아야 하나다.
   const refIdx = scan.search(/\bREFERENCES\s/i)
   if (refIdx >= 0) {
-    const ref = parseReferencesClause(attrs.slice(refIdx))
-    if (ref) out.push({ kind: 'fk', table, name: nameAt(refIdx), columns: [column], ...ref })
+    const parsed = parseReferencesClause(attrs.slice(refIdx))
+    if (parsed) {
+      const name = nameAt(refIdx)
+      out.constraints.push({ kind: 'fk', ...tref, name, columns: [column], ...parsed.ref })
+      if (parsed.options !== '')
+        addLoss(out, {
+          ...tref,
+          kind: 'fk-option',
+          detail: oneLine(`${name ?? column} ${parsed.options}`),
+        })
+    }
   }
-  return out
+
+  const withColumn = { ...tref, column }
+  // 괄호를 여는 자리에서 원본을 잘라 식까지 싣는다.
+  const clauseAt = (index: number): string => {
+    const group = firstParenGroup(attrs.slice(index))
+    return oneLine(
+      group ? attrs.slice(index, attrs.length - group.tail.length) : attrs.slice(index),
+    )
+  }
+  for (const m of scan.matchAll(/\bCHECK\s*\(/gi))
+    addLoss(out, { ...withColumn, kind: 'check', detail: clauseAt(m.index) })
+  const generated = /\bGENERATED\s+ALWAYS\s+AS\s*\(/i.exec(scan)
+  if (generated)
+    addLoss(out, { ...withColumn, kind: 'generated', detail: clauseAt(generated.index) })
+  const collation = new RegExp(String.raw`\bCOLLATE\s+(${QUALIFIED_NAME})`, 'i').exec(attrs)
+  if (collation && /\bCOLLATE\b/i.test(scan))
+    addLoss(out, { ...withColumn, kind: 'collation', detail: oneLine(collation[0]) })
+  const identity = /\bGENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY\b.*/is.exec(scan)
+  if (identity) noteIdentity(out, withColumn, attrs.slice(identity.index))
+}
+
+/** 내보내기가 되살리지 못하는 자동 증가 설정(`ALWAYS`, 기본값이 아닌 시퀀스 옵션)을 적는다. */
+function noteIdentity(
+  out: ParsedDdl,
+  { table, schema, column }: { table: string; schema?: string; column: string },
+  text: string,
+): void {
+  const ref = { table, ...(schema === undefined ? {} : { schema }), column }
+  const lost: string[] = []
+  if (/^\s*(?:ADD\s+)?GENERATED\s+ALWAYS\b/i.test(text)) lost.push('GENERATED ALWAYS')
+  const options = /\bAS\s+IDENTITY\s*(?=\()/i.exec(text)
+  const group = options ? firstParenGroup(text.slice(options.index)) : null
+  if (group) {
+    const inner = group.inner
+    for (const re of [
+      /\bSTART\s+(?:WITH\s+)?(?!1\b)-?\d+/i,
+      /\bINCREMENT\s+(?:BY\s+)?(?!1\b)-?\d+/i,
+      /(?<!\bNO\s+)\bMINVALUE\s+-?\d+/i,
+      /(?<!\bNO\s+)\bMAXVALUE\s+-?\d+/i,
+      /\bCACHE\s+(?!1\b)\d+/i,
+      /(?<!\bNO\s+)\bCYCLE\b/i,
+    ]) {
+      const m = re.exec(inner)
+      if (m) lost.push(oneLine(m[0]))
+    }
+    const seq = new RegExp(String.raw`\bSEQUENCE\s+NAME\s+(${QUALIFIED_NAME})`, 'i').exec(inner)
+    if (seq && unquoteIdentifier(seq[1]!) !== `${ref.table}_${ref.column}_seq`)
+      lost.push(oneLine(seq[0]))
+  }
+  if (lost.length > 0) addLoss(out, { ...ref, kind: 'identity', detail: lost.join(', ') })
 }
 
 /** 테이블 본문 항목 앞머리의 `CONSTRAINT <이름>`. */
 const NAMED_CONSTRAINT_RE = new RegExp(String.raw`^CONSTRAINT\s+(${IDENT_PART})\s+(.*)$`, 'is')
 
 const CREATE_TABLE_RE =
-  /^CREATE\s+(?:GLOBAL\s+TEMPORARY\s+|TEMPORARY\s+|TEMP\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(.+?)\s*(?=\()/is
+  /^CREATE\s+(?:GLOBAL\s+TEMPORARY\s+|TEMPORARY\s+|TEMP\s+|UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(.+?)\s*(?=\()/is
 
 function parseCreateTable(stmt: RawStatement, out: ParsedDdl): boolean {
   const head = CREATE_TABLE_RE.exec(stmt.text)
   if (!head) return false
   const group = firstParenGroup(stmt.text)
   if (!group) return false
-  const table = unquoteIdentifier(head[1]!.trim())
+  // `CREATE TABLE p PARTITION OF t FOR VALUES …` 의 괄호는 컬럼 목록이 아니다
+  if (/\sPARTITION\s+OF\s/i.test(maskQuoted(head[1]!))) return false
+  const tref = tableRef(head[1]!.trim())
+  const { table } = tref
   const columns: ParsedColumn[] = []
+  const notNull = new Set<string>()
+  noteQuotedCase(out, tref, head[1])
+  if (/^CREATE\s+UNLOGGED\b/i.test(stmt.text))
+    addLoss(out, { ...tref, kind: 'unlogged', detail: 'UNLOGGED' })
 
   for (const item of splitTopLevel(group.inner)) {
     const named = NAMED_CONSTRAINT_RE.exec(item)
@@ -609,36 +908,32 @@ function parseCreateTable(stmt: RawStatement, out: ParsedDdl): boolean {
 
     if (/^PRIMARY\s+KEY\b/i.test(body)) {
       const g = firstParenGroup(body)
-      if (g) out.constraints.push({ kind: 'pk', table, columns: identifierList(g.inner) })
+      if (g) pushKeyConstraint(out, tref, 'pk', constraintName, g)
       continue
     }
     if (/^UNIQUE\b/i.test(body)) {
       const g = firstParenGroup(body)
-      if (g)
-        out.constraints.push({
-          kind: 'unique',
-          table,
-          name: constraintName,
-          columns: identifierList(g.inner),
-        })
+      if (g) pushKeyConstraint(out, tref, 'unique', constraintName, g, body)
       continue
     }
     if (/^FOREIGN\s+KEY\b/i.test(body)) {
       const cols = firstParenGroup(body)
       if (!cols) continue
-      const ref = parseReferencesClause(cols.tail)
-      if (!ref) continue
-      out.constraints.push({
-        kind: 'fk',
-        table,
-        name: constraintName,
-        columns: identifierList(cols.inner),
-        ...ref,
-      })
+      pushForeignKey(out, tref, constraintName, cols)
+      noteQuotedCase(out, tref, named?.[1])
+      continue
+    }
+    // PostgreSQL 18 의 `CONSTRAINT 이름 NOT NULL 컬럼`
+    const notNullItem = named
+      ? new RegExp(String.raw`^NOT\s+NULL\s+(${IDENT_PART})`, 'i').exec(body)
+      : null
+    if (notNullItem) {
+      notNull.add(unquoteIdentifier(notNullItem[1]!))
       continue
     }
     if (/^CHECK\b/i.test(body)) {
       out.skipped.push({
+        ...tref,
         keyword: 'CHECK',
         line: stmt.line,
         excerpt: item.replace(/\s+/g, ' ').slice(0, 80),
@@ -657,9 +952,11 @@ function parseCreateTable(stmt: RawStatement, out: ParsedDdl): boolean {
     }
     const col = parsed.column
     columns.push(col)
-    if (col.inlinePk) out.constraints.push({ kind: 'pk', table, columns: [col.name] })
-    out.constraints.push(...parseInlineColumnConstraints(table, col.name, parsed.attrs))
+    noteQuotedCase(out, tref, COLUMN_NAME_RE.exec(item)?.[1])
+    if (col.inlinePk) out.constraints.push({ kind: 'pk', ...tref, columns: [col.name] })
+    parseInlineColumnConstraints(out, tref, col.name, parsed.attrs)
   }
+  for (const col of columns) if (notNull.has(col.name)) col.notNull = true
 
   // MySQL은 테이블 코멘트를 닫는 괄호 뒤 꼬리 절로 낸다: ) ENGINE=InnoDB COMMENT='회원'
   // 'COMMENT' 뒤의 = 는 있을 수도 없을 수도 있다. 위치는 마스킹본에서 찾아 ENGINE=...
@@ -675,7 +972,7 @@ function parseCreateTable(stmt: RawStatement, out: ParsedDdl): boolean {
   if (cIdx >= 0) {
     const m = /^COMMENT\s*=?\s*'((?:[^']|'')*)'/is.exec(group.tail.slice(cIdx))
     if (m) {
-      out.comments.push({ table, column: null, text: m[1]!.replace(/''/g, "'") })
+      out.comments.push({ ...tref, column: null, text: m[1]!.replace(/''/g, "'") })
       optionsSource = group.tail.slice(0, cIdx) + group.tail.slice(cIdx + m[0].length)
     }
   }
@@ -683,8 +980,75 @@ function parseCreateTable(stmt: RawStatement, out: ParsedDdl): boolean {
 
   // ⚠️ 옵셔널로 두는 이유는 `nameMeta?` 와 같다 — 기존 테스트의 `ParsedDdl` 리터럴이
   // 안 깨진다. 빈 꼬리에 `''` 를 넣으면 「옵션 없음」이 값으로 승격돼 다수결이 오염된다.
-  out.tables.push(options === '' ? { name: table, columns } : { name: table, columns, options })
+  out.tables.push({
+    name: table,
+    ...(tref.schema === undefined ? {} : { schema: tref.schema }),
+    columns,
+    ...(options === '' ? {} : { options }),
+  })
   return true
+}
+
+/** `PRIMARY KEY (…)`·`UNIQUE (…)` 를 담는다. 괄호 뒤의 꼬리와 `NULLS NOT DISTINCT` 는 담을 자리가 없다. */
+function pushKeyConstraint(
+  out: ParsedDdl,
+  tref: { table: string; schema?: string },
+  kind: 'pk' | 'unique',
+  name: string | null,
+  group: { inner: string; tail: string },
+  body = '',
+): void {
+  const columns = identifierList(group.inner)
+  if (kind === 'pk')
+    out.constraints.push({ kind, ...tref, ...(name === null ? {} : { name }), columns })
+  else out.constraints.push({ kind, ...tref, name, columns })
+  const nulls = /^UNIQUE\s+(NULLS\s+NOT\s+DISTINCT)\b/i.exec(body)?.[1] ?? ''
+  const lost = oneLine(`${nulls} ${group.tail}`)
+  if (lost !== '')
+    addLoss(out, {
+      ...tref,
+      kind: 'constraint-option',
+      detail: oneLine(`${name ?? (kind === 'pk' ? 'PRIMARY KEY' : 'UNIQUE')} ${lost}`),
+    })
+}
+
+/** `FOREIGN KEY (…) REFERENCES …` 를 담는다. 참조 절을 못 읽으면 false. */
+function pushForeignKey(
+  out: ParsedDdl,
+  tref: { table: string; schema?: string },
+  name: string | null,
+  cols: { inner: string; tail: string },
+): boolean {
+  const parsed = parseReferencesClause(cols.tail)
+  if (!parsed) return false
+  const columns = identifierList(cols.inner)
+  out.constraints.push({ kind: 'fk', ...tref, name, columns, ...parsed.ref })
+  if (parsed.options !== '')
+    addLoss(out, {
+      ...tref,
+      kind: 'fk-option',
+      detail: oneLine(`${name ?? columns.join(', ')} ${parsed.options}`),
+    })
+  return true
+}
+
+const ALTER_COLUMN_RE = new RegExp(
+  String.raw`^ALTER\s+TABLE\s+(?:ONLY\s+)?(${QUALIFIED_NAME})\s+ALTER\s+(?:COLUMN\s+)?(${IDENT_PART})\s+(ADD\s+GENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY\b.*|SET\s+DEFAULT\s+.*)$`,
+  'is',
+)
+
+/** `pg_dump` 는 자동 증가와 시퀀스 기본값을 `CREATE TABLE` 밖에 이 모양으로 낸다. */
+function parseAlterColumn(text: string): ParsedColumnAlter | null {
+  const m = ALTER_COLUMN_RE.exec(text)
+  if (!m) return null
+  const change = m[3]!
+  return {
+    ...tableRef(m[1]!),
+    column: unquoteIdentifier(m[2]!),
+    change: /^ADD\b/i.test(change)
+      ? { kind: 'identity', text: oneLine(change) }
+      : { kind: 'default', text: change.replace(/^SET\s+DEFAULT\s+/i, '').trim() },
+  }
 }
 
 const ALTER_ADD_RE = new RegExp(
@@ -695,34 +1059,28 @@ const ALTER_ADD_RE = new RegExp(
 function parseAlterTable(stmt: RawStatement, out: ParsedDdl): boolean {
   const m = ALTER_ADD_RE.exec(stmt.text)
   if (!m) return false
-  const table = unquoteIdentifier(m[1]!.trim())
+  const tref = tableRef(m[1]!.trim())
   const name = m[2] ? unquoteIdentifier(m[2]) : null
   const body = m[3]!.trim()
 
   if (/^PRIMARY\s+KEY\b/i.test(body)) {
     const g = firstParenGroup(body)
     if (!g) return false
-    out.constraints.push({ kind: 'pk', table, columns: identifierList(g.inner) })
+    pushKeyConstraint(out, tref, 'pk', name, g)
     return true
   }
   if (/^UNIQUE\b/i.test(body)) {
     const g = firstParenGroup(body)
     if (!g) return false
-    out.constraints.push({ kind: 'unique', table, name, columns: identifierList(g.inner) })
+    pushKeyConstraint(out, tref, 'unique', name, g, body)
+    noteQuotedCase(out, tref, m[2])
     return true
   }
   if (/^FOREIGN\s+KEY\b/i.test(body)) {
     const cols = firstParenGroup(body)
     if (!cols) return false
-    const ref = parseReferencesClause(cols.tail)
-    if (!ref) return false
-    out.constraints.push({
-      kind: 'fk',
-      table,
-      name,
-      columns: identifierList(cols.inner),
-      ...ref,
-    })
+    if (!pushForeignKey(out, tref, name, cols)) return false
+    noteQuotedCase(out, tref, m[2])
     return true
   }
   return false // CHECK·그 밖의 ADD는 skipped로 간다
@@ -737,13 +1095,41 @@ function parseCreateIndex(stmt: RawStatement, out: ParsedDdl): boolean {
   // m[0]은 lookahead로 끝나므로 여기서부터가 컬럼 목록의 여는 괄호다.
   const group = firstParenGroup(stmt.text.slice(m[0].length))
   if (!group) return false
+  // PostgreSQL 은 테이블 이름 앞에 ONLY, 뒤에 USING 을 붙인다. 따옴표 이름은 마스킹본에서 갈린다.
+  const target = m[3]!.trim().replace(/^ONLY\s+/i, '')
+  const using = /\s+USING\s+(\w+)$/i.exec(maskQuoted(target))
+  const tref = tableRef(using ? target.slice(0, using.index) : target)
+
+  const keys = splitTopLevel(group.inner).map(parseIndexKey)
+  const tailScan = maskForKeywordScan(group.tail)
+  const whereAt = tailScan.search(/\bWHERE\b/i)
+  const options = oneLine(whereAt < 0 ? group.tail : group.tail.slice(0, whereAt))
   out.indexes.push({
-    table: unquoteIdentifier(m[3]!.trim()),
+    ...tref,
     name: unquoteIdentifier(m[2]!.trim()),
     columns: identifierList(group.inner),
     unique: m[1] !== undefined,
+    ...(keys.some((k) => k.name === null || k.desc || k.extra !== '') ? { keys } : {}),
+    ...(using ? { method: using[1]!.toLowerCase() } : {}),
+    ...(options === '' ? {} : { options }),
+    ...(whereAt < 0 ? {} : { where: oneLine(group.tail.slice(whereAt)) }),
   })
+  noteQuotedCase(out, tref, m[2])
   return true
+}
+
+const INDEX_KEY_RE = new RegExp(String.raw`^(${IDENT_PART})(?:\s+(.*))?$`, 's')
+
+function parseIndexKey(text: string): ParsedIndexKey {
+  const m = INDEX_KEY_RE.exec(text.trim())
+  // 괄호가 붙은 것은 식이다: `lower(name)`, `((a || b))`
+  if (!m) return { name: null, text: oneLine(text), desc: false, extra: '' }
+  let rest = m[2] ?? ''
+  const desc = /(?:^|\s)DESC\b/i.test(maskQuoted(rest))
+  rest = rest.replace(/(^|\s)(?:ASC|DESC)\b/i, '$1')
+  // 그 방향의 기본 자리면 없는 것과 같다
+  rest = rest.replace(desc ? /\bNULLS\s+FIRST\b/i : /\bNULLS\s+LAST\b/i, '')
+  return { name: unquoteIdentifier(m[1]!), text: oneLine(text), desc, extra: oneLine(rest) }
 }
 
 const COMMENT_ON_RE = /^COMMENT\s+ON\s+(TABLE|COLUMN)\s+(.+?)\s+IS\s+'((?:[^']|'')*)'/is
@@ -754,7 +1140,7 @@ function parseCommentOn(stmt: RawStatement, out: ParsedDdl): boolean {
   const text = m[3]!.replace(/''/g, "'")
   const target = m[2]!.trim()
   if (m[1]!.toUpperCase() === 'TABLE') {
-    out.comments.push({ table: unquoteIdentifier(target), column: null, text })
+    out.comments.push({ ...tableRef(target), column: null, text })
     return true
   }
   // COLUMN은 마지막 조각이 컬럼, 그 앞이 테이블이다.
@@ -762,6 +1148,7 @@ function parseCommentOn(stmt: RawStatement, out: ParsedDdl): boolean {
   if (parts.length < 2) return false
   out.comments.push({
     table: parts[parts.length - 2]!,
+    ...(parts.length > 2 ? { schema: parts[parts.length - 3]! } : {}),
     column: parts[parts.length - 1]!,
     text,
   })
@@ -812,13 +1199,16 @@ export function parseDdl(ddl: string): ParsedDdl {
   }
   for (const stmt of splitStatements(ddl)) {
     if (parseCreateTable(stmt, result)) continue
-    if (parseAlterTable(stmt, result)) continue
+    const alter = parseAlterColumn(stmt.text)
+    if (alter === null && parseAlterTable(stmt, result)) continue
+    if (alter?.change.kind === 'identity') noteIdentity(result, alter, alter.change.text)
     if (parseCreateIndex(stmt, result)) continue
     if (parseCommentOn(stmt, result)) continue
     result.skipped.push({
       keyword: statementKeyword(stmt.text),
       line: stmt.line,
       excerpt: stmt.text.replace(/\s+/g, ' ').slice(0, 80),
+      ...(alter === null ? {} : { alter }),
     })
   }
   return result

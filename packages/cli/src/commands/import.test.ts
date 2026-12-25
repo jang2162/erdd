@@ -112,6 +112,39 @@ describe('import', () => {
     ])
   })
 
+  it('pg_dump 의 인덱스·배열·외래 키 이름을 파일에 남기고 담지 못한 것을 --json 으로 알린다', async () => {
+    await seedPulled(dir, model())
+    const body = `SELECT pg_catalog.set_config('search_path', '', false);
+CREATE TABLE public.org (id integer NOT NULL);
+CREATE TABLE public.loan (id integer NOT NULL, org_id integer NOT NULL, tags text[]);
+ALTER TABLE ONLY public.org ADD CONSTRAINT org_pkey PRIMARY KEY (id);
+CREATE INDEX loan_org_idx ON public.loan USING btree (org_id DESC);
+ALTER TABLE ONLY public.loan ADD CONSTRAINT loan_org_fk FOREIGN KEY (org_id) REFERENCES public.org(id) ON DELETE CASCADE;`
+    const code = await importCommand({
+      cwd: dir,
+      json: true,
+      ...yes,
+      file: await ddlFile('dump.sql', body),
+      dryRun: false,
+    })
+    expect(code).toBe(0)
+    const loan = await readFile(join(dir, '.erdd/model/tables/loan.yaml'), 'utf8')
+    for (const text of ['type: text[]', 'name: loan_org_idx', 'org_id DESC', 'name: loan_org_fk'])
+      expect(loan).toContain(text)
+    const result = JSON.parse(out.join('')) as {
+      dialect: string
+      warnings: Array<{ kind: string; target: string; message: string }>
+    }
+    expect(result.dialect).toBe('postgresql')
+    expect(result.warnings.filter((w) => w.kind === 'not-preserved')).toEqual([
+      {
+        kind: 'not-preserved',
+        target: 'loan',
+        message: '외래 키의 동작을 저장할 수 없어 제외했습니다: loan_org_fk ON DELETE CASCADE',
+      },
+    ])
+  })
+
   it('--format 이 확장자를 이긴다', async () => {
     await seedPulled(dir, model())
     // 확장자는 .sql 인데 내용은 DBML 이다 — --format 을 안 보면 테이블이 하나도 안 생긴다.

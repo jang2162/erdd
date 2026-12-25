@@ -42,9 +42,9 @@ const gridLayout: LayoutFn = (nodes) => {
  * TABLE`의 설명 부분을 이미 분리해 담아 둔다). 컬럼은 `DdlImportColumn.comment`가
  * 있어 그대로 옮긴다.
  *
- * 인덱스 컬럼의 정렬 방향도 계획에 없는 정보다(파서가 ASC/DESC를 버림) — 항상 `'asc'`로 둔다.
+ * 인덱스 컬럼의 정렬 방향은 계획의 `directions`를 따른다. 없으면(PostgreSQL 이 아닌 방언) `'asc'`다.
  *
- * 관계의 `cardinality`·`name`은 계획이 정한다 — DDL 경로에서는 계획이 `'1:N'`·`null`을 주고,
+ * 관계의 `cardinality`·`name`은 계획이 정한다 — DDL 경로에서는 계획이 `'1:N'`을 주고,
  * DBML 경로에서는 `-` 연산자와 `Ref` 이름이 그대로 실려 온다.
  *
  * 그룹도 계획이 정한다(머릿말 또는 DBML의 `TableGroup`). `existingId`가 있으면 그 그룹에 넣고
@@ -156,9 +156,9 @@ export function applyDdlImport(
         tableId,
         name: ix.name,
         unique: ix.unique,
-        columns: ix.columnPhysicalNames.map((colName) => ({
+        columns: ix.columnPhysicalNames.map((colName, i) => ({
           columnId: columnIdByKey.get(`${t.physicalName}.${colName}`)!,
-          direction: 'asc',
+          direction: ix.directions?.[i] ?? 'asc',
         })),
       }
       indexes[id] = index

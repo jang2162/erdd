@@ -277,6 +277,10 @@ function fromPostgres(t: SqlTypeParts): FromDialectResult | null {
       return fixed('FLOAT')
     case 'CHARACTER VARYING':
       return t.p1 === null ? fixed('TEXT') : sized('VARCHAR', t.p1)
+    case 'CHARACTER':
+      return sized('CHAR', t.p1 ?? 1)
+    case 'TIME WITHOUT TIME ZONE':
+      return fixed('TIME')
     default:
       return null
   }

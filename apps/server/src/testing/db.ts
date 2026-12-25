@@ -112,6 +112,13 @@ export async function createScratchDb(sqlFile?: URL, owner?: string): Promise<Sc
     pool,
     drop: async () => {
       await pool.end()
+      // 서버가 연결을 다 정리하기 전에 FORCE 로 끊으면 닫는 중인 클라이언트가 처리되지 않은 오류를 낸다
+      await admin(
+        `DO $$ BEGIN FOR i IN 1..50 LOOP
+           EXIT WHEN NOT EXISTS (SELECT FROM pg_stat_activity WHERE datname = '${name}');
+           PERFORM pg_sleep(0.02); PERFORM pg_stat_clear_snapshot();
+         END LOOP; END $$`,
+      )
       await admin(`DROP DATABASE ${name} WITH (FORCE)`)
       await admin(`DROP ROLE IF EXISTS ${appLoginOf(url.href)}`)
     },
