@@ -32,8 +32,9 @@ const ZOD_INPUT_FAILURE = [
   ']',
 ].join('\n')
 
-function renderReset(handlers: Parameters<typeof mockTrpcFetch>[0]) {
-  const fetchMock = mockTrpcFetch(handlers)
+/** 링크는 살아 있다고 답한다. 다르게 답할 시험은 `auth.peekReset` 을 준다. 묻는 것이 끝난 뒤에 돌아온다. */
+async function renderReset(handlers: Parameters<typeof mockTrpcFetch>[0]) {
+  const fetchMock = mockTrpcFetch({ 'auth.peekReset': () => ({ data: { ok: true } }), ...handlers })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const trpcClient = createTRPCClient<AppRouter>({ links: [httpBatchLink({ url: '/trpc' })] })
   const Stub = createRoutesStub([
@@ -49,6 +50,7 @@ function renderReset(handlers: Parameters<typeof mockTrpcFetch>[0]) {
       </TRPCProvider>
     </QueryClientProvider>,
   )
+  await waitFor(() => expect(screen.queryByText(/불러오는 중/)).toBeNull())
   return fetchMock
 }
 
@@ -58,16 +60,35 @@ afterEach(() => {
 })
 
 describe('ResetPasswordPage', () => {
-  it('shows the new-password form without asking the server first', () => {
-    const fetchMock = renderReset({})
+  it('asks whether the link is alive once, then shows the form', async () => {
+    const peek = vi.fn(() => ({ data: { ok: true } }))
+    await renderReset({ 'auth.peekReset': peek })
     expect(screen.getByLabelText('새 비밀번호')).toBeDefined()
-    // 재설정에는 peek이 없다 — 토큰의 생사는 제출해야 알 수 있다.
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(peek).toHaveBeenCalledTimes(1)
+    expect(peek).toHaveBeenCalledWith({ token: TOKEN })
+  })
+
+  it('tells a dead link before asking for a password', async () => {
+    await renderReset({
+      'auth.peekReset': () => ({
+        error: { code: -32600, message: '만료되었거나 유효하지 않은 링크입니다', linkDead: true },
+      }),
+    })
+    expect(screen.getByText('만료되었거나 유효하지 않은 링크입니다')).toBeDefined()
+    expect(screen.getByText(/관리자에게/)).toBeDefined()
+    expect(screen.queryByLabelText('새 비밀번호')).toBeNull()
+  })
+
+  // 확인하지 못한 것은 죽은 것이 아니다. 막지 않고 제출이 판정하게 한다.
+  it('still shows the form when the check itself fails', async () => {
+    await renderReset({ 'auth.peekReset': () => ({ offline: true }) })
+    expect(screen.getByLabelText('새 비밀번호')).toBeDefined()
+    expect(screen.queryByText(TRANSIENT_FAILURE_MESSAGE)).toBeNull()
   })
 
   it('sends the token and typed password to resetPassword verbatim', async () => {
     const reset = vi.fn(() => ({ data: { ok: true } }))
-    renderReset({ 'auth.resetPassword': reset })
+    await renderReset({ 'auth.resetPassword': reset })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'password-1')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }))
@@ -77,7 +98,7 @@ describe('ResetPasswordPage', () => {
   })
 
   it('never renders the typed password as visible text', async () => {
-    renderReset({})
+    await renderReset({})
     const password = screen.getByLabelText('새 비밀번호')
     await userEvent.type(password, 'password-1')
     expect(password.getAttribute('type')).toBe('password')
@@ -86,7 +107,7 @@ describe('ResetPasswordPage', () => {
 
   it('refuses to submit when the two passwords differ', async () => {
     const reset = vi.fn(() => ({ data: { ok: true } }))
-    renderReset({ 'auth.resetPassword': reset })
+    await renderReset({ 'auth.resetPassword': reset })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'password-2')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }))
@@ -95,7 +116,7 @@ describe('ResetPasswordPage', () => {
   })
 
   it('goes to /login after a successful reset', async () => {
-    renderReset({ 'auth.resetPassword': () => ({ data: { ok: true } }) })
+    await renderReset({ 'auth.resetPassword': () => ({ data: { ok: true } }) })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'password-1')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }))
@@ -103,7 +124,7 @@ describe('ResetPasswordPage', () => {
   })
 
   it('shows the reason and hides the form for a dead token', async () => {
-    renderReset({
+    await renderReset({
       'auth.resetPassword': () => ({
         error: { code: -32600, message: '이미 사용한 링크입니다', linkDead: true },
       }),
@@ -124,7 +145,7 @@ describe('ResetPasswordPage', () => {
   // 끊긴 것뿐이면 토큰은 아직 살아 있다 — 여기서 폼을 지우면 살아 있는 링크가 죽은 것으로 보이고
   // 회복 경로가 새로고침뿐이 된다.
   it('keeps the form and offers a retry when the network drops', async () => {
-    renderReset({ 'auth.resetPassword': () => ({ offline: true }) })
+    await renderReset({ 'auth.resetPassword': () => ({ offline: true }) })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'password-1')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }))
@@ -145,7 +166,7 @@ describe('ResetPasswordPage', () => {
    * 하나일 뿐이고 자동채움·검증 우회·향후 필드 추가·서버 스키마 강화가 그 층을 뚫는다.
    */
   it('keeps the form when the server rejects the input (zod), not the link', async () => {
-    renderReset({
+    await renderReset({
       'auth.resetPassword': () => ({ error: { code: -32600, message: ZOD_INPUT_FAILURE } }),
     })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
@@ -161,7 +182,7 @@ describe('ResetPasswordPage', () => {
 
   // 5xx도 같다. `data`가 없는 네트워크 오류만 통과시키는 판정으로는 이것이 잡히지 않는다.
   it('keeps the form when the server answers 500', async () => {
-    renderReset({
+    await renderReset({
       'auth.resetPassword': () => ({ error: { code: -32603, message: 'Internal server error' } }),
     })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
@@ -177,7 +198,7 @@ describe('ResetPasswordPage', () => {
       .fn()
       .mockReturnValueOnce({ offline: true })
       .mockReturnValue({ data: { ok: true } })
-    renderReset({ 'auth.resetPassword': reset })
+    await renderReset({ 'auth.resetPassword': reset })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'password-1')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }))

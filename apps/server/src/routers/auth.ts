@@ -124,6 +124,18 @@ export const authRouter = router({
     }),
 
   /**
+   * 공개(세션 불필요). 재설정 링크가 살아 있는지만 답한다 — 비밀번호를 다 적은 뒤에야 만료를 알게 하지 않으려는 것이다.
+   * **누구의 링크인지는 돌려주지 않는다.** 초대와 달리 화면이 쓸 곳이 없고, 링크를 주운 사람에게 이메일을 알려 주게 된다.
+   * 없는 것과 만료된 것에 같은 답을 준다. mutation 인 까닭은 `invitation.peek` 과 같다 — 토큰이 주소에 실리지 않게.
+   */
+  peekReset: publicProcedure
+    .input(z.object({ token: z.string() }))
+    .mutation(async ({ ctx, input }) => {
+      await limitLinks(ctx, () => findLiveReset(ctx.loginDb, input.token))
+      return { ok: true as const }
+    }),
+
+  /**
    * 공개(세션 불필요). 유효한 토큰이 유일한 자격이고, 토큰은 해시로만 조회되어 열거할 수 없다.
    * 비밀번호 교체 · 토큰 소비 · **그 사용자의 세션 전부 삭제**가 한 트랜잭션이다 —
    * 비밀번호만 바뀌고 세션이 남으면 링크를 주운 사람의 로그인 상태가 그대로 살아 있다.

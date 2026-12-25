@@ -160,6 +160,7 @@ describe.skipIf(!url)('로그인 시도 제한 — HTTP', () => {
   it.each([
     ['invitation.peek', { token: 'erdd_inv_x' }],
     ['invitation.accept', { token: 'erdd_inv_x', name: 'x', password: 'password-x' }],
+    ['auth.peekReset', { token: 'erdd_rst_x' }],
     ['auth.resetPassword', { token: 'erdd_rst_x', newPassword: 'password-x' }],
   ])(
     '%s: 죽은 링크를 30번 내면 막히고, 막힌 것을 죽은 링크로 표시하지 않는다',

@@ -74,6 +74,7 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
     const users = await call(admin, 'admin.users.list')
     const userB = users.find((u: { email: string }) => u.email === 'b@t.dev').id
     const reset = await call(admin, 'admin.users.resetLink', { userId: userB })
+    await call(null, 'auth.peekReset', { token: reset.token })
     await call(null, 'auth.resetPassword', { token: reset.token, newPassword: 'password-b2' })
     await call(admin, 'admin.users.setActive', { userId: userB, isActive: true })
     const b = await loginAs(app, 'b@t.dev', 'password-b2')

@@ -10,24 +10,29 @@
 
 ## 공개(세션 없이 닿는) 프로시저는 열거된 목록과 정확히 같아야 한다
 
-`trpc.ts` 가 정한 기본은 `authedProcedure`(fail-closed)다. 공개 표면은 **일곱**이다 —
+`trpc.ts` 가 정한 기본은 `authedProcedure`(fail-closed)다. 공개 표면은 **여덟**이다 —
 `health.ping` · `logicalType.parse` · `auth.login` · `auth.logout` ·
-`invitation.peek` · `invitation.accept` · `auth.resetPassword`.
+`invitation.peek` · `invitation.accept` · `auth.peekReset` · `auth.resetPassword`.
 
-뒤 셋은 **유효한 토큰을 유일한 자격**으로 삼고 토큰은 해시로만 조회되어 열거할 수 없다.
-`auth.login` 과 뒤 셋은 시도 제한 안에서 돈다(`services/attempts.ts`, 규칙은 `auth/attempt-limit.ts`). **비밀번호를 비교하거나
+뒤 넷은 **유효한 토큰을 유일한 자격**으로 삼고 토큰은 해시로만 조회되어 열거할 수 없다.
+`auth.login` 과 뒤 넷은 시도 제한 안에서 돈다(`services/attempts.ts`, 규칙은 `auth/attempt-limit.ts`). **비밀번호를 비교하거나
 일회용 토큰을 받는 프로시저를 새로 만들면 `limitPassword` 나 `limitLinks` 로 감싼다.** 막힌 것(429)은 `linkDead` 가 아니다.
 
 **이 목록은 라우터 전수 비교로 잠겨 있다** — `admin.test.ts` 의 `PUBLIC_PATHS` 와 대조한다.
 모든 프로시저를 빈 입력으로 호출해 401 이 아닌 것을 모아 배열과 대조하므로,
-**새 프로시저를 실수로 `dbProcedure` 로 열면 거기서 깨진다.**
-**여덟 번째를 만들려면 설계 문서의 공개 표면 표와 이 목록을 함께 고쳐야 한다.**
+**새 프로시저를 실수로 `publicProcedure` 로 열면 거기서 깨진다.**
+**아홉 번째를 만들려면 설계 문서의 공개 표면 표와 이 목록을 함께 고쳐야 한다.**
 
 ### `peek` 도 mutation(POST)이다
 
 이 저장소의 tRPC query 는 input 을 GET URL 쿼리스트링에 싣는다(`?input=…`). `peek` 은 읽기만 하므로
 query 가 자연스러워 보이지만, query 면 **토큰이 요청 URL 에 평문으로 실려** 역방향 프록시·접근 로그에
 남는다. **토큰을 입력으로 받는 프로시저는 전부 mutation 이다.**
+
+### `peekReset` 은 살아 있는지만 답한다
+
+`invitation.peek` 은 이메일과 조직을 돌려주지만 `auth.peekReset` 은 `{ ok: true }` 뿐이다. 재설정 화면은 누구의 계정인지 쓸 곳이
+없고, 돌려주면 링크를 주운 사람이 이메일까지 안다. 살아 있다는 답은 그 순간의 것이라 **권위 있는 판정은 `resetPassword` 다.**
 
 ---
 

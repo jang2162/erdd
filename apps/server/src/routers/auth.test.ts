@@ -226,6 +226,32 @@ describe.skipIf(!url)('auth', () => {
     await loginAs(app, 'u1@test.dev', 'password-1')
   })
 
+  it('peekReset은 살아 있는지만 답하고, 없는 것과 만료된 것을 가르지 않는다', async () => {
+    const peek = (token: string) => postPublic(app, 'auth.peekReset', { token })
+    const alive = await seedResetToken()
+    const res = await peek(alive)
+    expect(res.statusCode).toBe(200)
+    expect(res.json().result.data).toEqual({ ok: true })
+    // 묻는 것으로 링크가 쓰이지 않는다.
+    expect(
+      (await postPublic(app, 'auth.resetPassword', { token: alive, newPassword: 'password-x' }))
+        .statusCode,
+    ).toBe(200)
+    expect((await peek(alive)).json().error.data).toMatchObject({
+      linkDead: true,
+      problem: { reason: 'link_used' },
+    })
+
+    const answer = async (token: string) => {
+      const { message, data } = (await peek(token)).json().error
+      const { requestId: _id, stack: _stack, ...rest } = data
+      return { message, ...rest, problem: { ...rest.problem, requestId: null } }
+    }
+    const stale = await seedResetToken({ expiresAt: new Date(Date.now() - 1000) })
+    expect(await answer(stale)).toEqual(await answer('erdd_rst_nope'))
+    expect((await answer(stale)).linkDead).toBe(true)
+  })
+
   it('resetPassword가 다른 사용자의 세션은 건드리지 않는다', async () => {
     await createAccount(app.db, {
       email: 'u2@test.dev',

@@ -31,6 +31,7 @@ These changes are in the ERDD server, not in the npm packages. A migration runs 
   own database login with fewer rights. You do not change any setting.
 - Docker Compose dumps the database once before this upgrade. You can go back to 0.9.0 without restoring it.
 - The database password can contain any character. If yours is percent-encoded in `.env`, write it as is.
+- The password reset page tells you that a link has expired before you type a new password.
 - Error messages say what to do next in plain words. Developer details move to `error.data.problem.detail`.
 - `/health` and `/ready` report whether the server is alive and whether it can serve requests.
 
