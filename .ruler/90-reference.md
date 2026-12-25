@@ -14,6 +14,7 @@
 | 내보내기 포맷·머릿말·Excel 정의서를 건드릴 때(`erdd:v2` 머릿말이 가져오기 계약인 이유, 이름 충돌 판정 키, 경고 문구 갈래) | `docs/guides/export-format.md` |
 | 캔버스·사이드바 선택 상태나 다이얼로그를 건드릴 때(선택의 진실 원본은 하나, React Flow 와의 창구는 `onNodesChange` 하나, 단축키를 막는 조건) | `docs/guides/editor-state.md` |
 | 변경 기록(`.erdd/model/changes/`, `packages/core/src/changeset/`)을 건드릴 때(투영이 DDL 과 같은 함수를 쓰는 이유, 문장 순서, `after` 의 뜻, `@id` 재생, 생성 시 자기검증) | `docs/guides/changeset-format.md` |
+| 서버의 테이블·마이그레이션·질의·프로시저를 더하거나 고칠 때(조직 데이터는 `ctx.tenants` 로만, `org_id` 적기, 새 테이블의 권한) | `docs/guides/tenancy.md` |
 | 실시간 채널·`seq`·소켓을 건드릴 때(모델 변경은 전부 `mutateAndPublish`, `store.seq` 에 의미는 하나) | `docs/guides/realtime.md` |
 | CLI 를 고치거나 서버 프로시저를 토큰에 열 때(`apiProcedure` 는 명시적 opt-in, push 의 경합 방어선과 신규 id 고정, 로컬 라우터 계약) | `docs/guides/cli.md` |
 | 공용 리소스 fork·승격·승인 큐를 건드릴 때(`origin.base` 규칙, 승격의 유일한 엔진, 경합 테스트를 실제로 잠그는 법) | `docs/guides/shared-resources.md` |

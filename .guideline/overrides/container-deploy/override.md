@@ -9,7 +9,7 @@ API_URL: ${API_URL:?API_URL is required}   # 없으면 up 단계에서 바로 �
 LOG_LEVEL: ${LOG_LEVEL:-info}              # 없으면 info
 ```
 
-비밀값·접속 주소에는 기본값을 두지 않는다. **예외는 `docker-compose.yml` 의 `POSTGRES_PASSWORD` 하나다** — `${POSTGRES_PASSWORD:-erdd}` 로 기본값 `erdd` 를 둔다. `db`·`migrate`·`app` 세 서비스가 같은 기본값을 쓴다.
+비밀값·접속 주소에는 기본값을 두지 않는다. **예외는 `docker-compose.yml` 의 `POSTGRES_PASSWORD` 하나다** — `${POSTGRES_PASSWORD:-erdd}` 로 기본값 `erdd` 를 둔다. `db` 와 거기에 붙는 네 서비스(`backup`·`migrate`·`grant`·`app`)가 같은 기본값을 쓴다.
 
 - **Why:** 아무 표기 없는 `${VAR}` 는 값이 없으면 빈 문자열이 되어, 앱이 떠도 잘못 설정된 채 돈다. `:?` 는 배포를 compose 단계에서 멈춘다. DB 비밀번호만 예외인 것은 `.env` 없이 `docker compose up` 한 번으로 뜨는 빠른 시작을 설치 매뉴얼이 전제하기 때문이다. `db` 의 포트는 호스트 루프백(`127.0.0.1`)에만 붙고 앱은 compose 네트워크로 붙으므로, 기본값이 그대로 남아도 외부에서 닿는 길이 없다.
 - **How to apply:**

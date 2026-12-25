@@ -1,6 +1,19 @@
+# `docker compose up -d --build` 한 번이 db → backup → migrate → grant → app 의 순서로 띄운다. 가운데 셋은 할 일을 하고 끝난다.
+#
+# DB 로그인은 둘이다. backup·migrate·grant 는 슈퍼유저(postgres), 서버는 권한이 적은 erdd_app 이다. 서버가 슈퍼유저로 붙으면
+# 조직의 트랜잭션을 빠뜨린 질의가 오류 없이 지나간다. 비밀번호 변수는 POSTGRES_PASSWORD 하나이고 주소에 끼우지 않는다 —
+# `@`·`:`·`/`·`#`·`?` 가 주소를 깬다.
+x-owner-db: &owner-db
+  DATABASE_URL: postgres://postgres@erdd-db:5432/erdd
+  PGPASSWORD: ${POSTGRES_PASSWORD:-erdd}
+
 services:
   db:
     image: postgres:17
+    networks:
+      default:
+        # app 은 프록시의 네트워크에도 붙을 수 있다. 거기에 다른 프로젝트의 `db` 가 있으면 그쪽으로 이어질 수 있어 따로 부른다.
+        aliases: [erdd-db]
     environment:
       # 기본값은 erdd 다 — .env 로 덮어쓸 수 있다. 비밀값인데 기본값을 두는 이유는
       # .guideline/overrides/container-deploy/override.md 「DB 비밀번호에만 기본값을 둔다」.
@@ -26,48 +39,79 @@ services:
       retries: 10
       start_period: 30s
 
-  # 스키마 마이그레이션을 한 번 돌고 끝나는 서비스. 서버는 기동 시 마이그레이션하지 않으므로
-  # 이 서비스가 app 앞에서 그 몫을 한다 — app 은 이것이 0 으로 끝나야 뜬다.
-  # 적용할 것이 없으면 아무것도 하지 않고 끝나므로 매 `up` 마다 돌아도 무해하다.
-  migrate:
-    # app 과 같은 Dockerfile·컨텍스트로 빌드한다. ⚠️ 한쪽만 빌드하지 않는다(`docker compose build app`) —
-    # migrate 가 옛 이미지로 남아 새 마이그레이션을 모른 채 0 으로 끝나고, 새 app 은 스키마 없이 뜬다.
-    # 빌드는 `up -d --build`·`docker compose build` 처럼 서비스를 지정하지 않고 함께 돌린다.
-    # image: 이름을 붙이지 않는 것은 의도다. 붙이면 `docker compose pull`(관리 도구가 배포 전에
-    # 부를 수 있다)이 빌드 전의 그 이름을 레지스트리에서 찾다가 실패한다.
-    build: .
-    # 레지스트리 이미지가 아니다 — Komodo 같은 도구가 pull 을 시도하지 않고 up 할 때마다 저장소 코드로 빌드한다.
-    pull_policy: build
-    command: ['pnpm', '--filter', '@erdd/server', 'db:migrate']
+  # 0.10.0 의 마이그레이션을 처음 돌리기 전에 DB 를 볼륨 `backups` 에 떠 둔다. 새 설치와 이미 올린 DB 에서는 아무것도 하지 않는다.
+  # 실패하면 migrate 로 넘어가지 않으므로 DB 는 그대로다. 되돌리는 법은 docs/manual/en/install.md 8.2.
+  backup:
+    image: postgres:17
+    environment:
+      PGHOST: erdd-db
+      PGUSER: postgres
+      PGDATABASE: erdd
+      PGPASSWORD: ${POSTGRES_PASSWORD:-erdd}
+    entrypoint: ['sh', '-euc']
+    command:
+      - |
+        umask 077
+        file=/backups/before-0.10.0.dump
+        if [ -s "$$file" ]; then echo "이미 떠 둔 것이 있습니다: $$file"; exit 0; fi
+        todo=$$(psql -XAtc "SELECT to_regclass('public.projects') IS NOT NULL AND to_regclass('core.schema_migrations') IS NULL")
+        if [ "$$todo" != t ]; then echo "뜰 것이 없습니다(새 설치이거나 이미 올린 DB)"; exit 0; fi
+        pg_dump -Fc -f "$$file.part"
+        mv "$$file.part" "$$file"
+        echo "떠 두었습니다: $$file ($$(stat -c %s "$$file")바이트)"
+    volumes:
+      - backups:/backups
+    networks: [default]
     depends_on:
       db:
         condition: service_healthy
-    environment:
-      # app 과 같은 값이어야 한다 — 다르면 앱이 쓰지 않는 DB 에 마이그레이션하고 끝난다.
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-erdd}@db:5432/erdd
     restart: 'no'
 
-  # ERDD 서버 한 프로세스가 tRPC API · 웹 정적 파일 · /ws 를 전부 서빙한다.
-  # `docker compose up -d --build` 한 번이 빌드 → migrate → 이 서비스 기동까지 간다.
-  # DB 만 띄우려면 `docker compose up -d db`.
-  app:
+  # DB 를 최신 스키마로 올리고 끝난다. 서버는 밀린 마이그레이션이 있으면 뜨지 않는다. 할 것이 없으면 아무것도 하지 않는다.
+  migrate:
+    # 이미지는 여기서만 만들고 grant·app 이 그것을 쓴다. 서비스마다 build 를 두면 같은 이름을 동시에 내보내다 실패하고,
+    # 한쪽만 빌드해 옛 이미지로 남는 실수도 생긴다.
     build: .
+    image: ${COMPOSE_PROJECT_NAME:-erdd}-server:local
+    # 레지스트리에 없는 이름이다 — pull 을 건너뛰고 up 할 때마다 저장소 코드로 빌드한다. 나머지 둘의 never 도 같은 까닭이다.
     pull_policy: build
+    command: ['erdd-server', 'migrate']
+    environment: *owner-db
+    networks: [default]
     depends_on:
-      db:
-        # DB 가 healthy 가 된 뒤에 뜬다. 서버는 기동 중 DB 를 조회하므로(부트스트랩·시드)
-        # 그냥 순서만 맞추면 첫 기동에서 죽고 restart 로만 복구된다.
-        condition: service_healthy
+      backup:
+        condition: service_completed_successfully
+    restart: 'no'
+
+  # 서버의 DB 로그인을 만들고(비밀번호도 지금의 POSTGRES_PASSWORD 로 맞춘다) 권한을 준 뒤 끝난다. 여러 번 돌려도 같다.
+  grant:
+    image: ${COMPOSE_PROJECT_NAME:-erdd}-server:local
+    pull_policy: never
+    command: ['erdd-server', 'grant-app-login', 'erdd_app']
+    environment: *owner-db
+    networks: [default]
+    depends_on:
       migrate:
-        # 스키마가 없으면 서버가 기동 중 조회에서 죽는다. migrate 가 실패하면 앱은 뜨지 않는다.
+        condition: service_completed_successfully
+    restart: 'no'
+
+  # ERDD 서버 한 프로세스가 tRPC API · 웹 정적 파일 · /ws 를 전부 서빙한다. DB 만 띄우려면 `docker compose up -d db`.
+  app:
+    image: ${COMPOSE_PROJECT_NAME:-erdd}-server:local
+    pull_policy: never
+    # 적어 두면 override 가 프록시 네트워크만 적어도 합쳐진다. 없으면 default 가 빠져 DB 에 닿지 못한다.
+    networks: [default]
+    depends_on:
+      grant:
         condition: service_completed_successfully
     environment:
-      # compose 네트워크 안에서 Postgres 의 호스트명은 `db` 다.
-      # .env 의 DATABASE_URL(localhost)은 호스트에서 psql 등을 붙일 때 쓰는 값이라
-      # 여기에 끌어다 쓰면 안 된다 — 컨테이너 안에서 localhost 는 자기 자신이다.
-      # 비밀번호에 @ : / # ? 가 들어가면 URL 이 깨진다. 퍼센트 인코딩하거나 그런 문자를 피한다.
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-erdd}@db:5432/erdd
-      # 세션 쿠키의 Secure 속성이 이 값 하나로 결정된다(apps/server/src/routers/auth.ts).
+      # .env 의 DATABASE_URL(localhost)은 호스트에서 psql 등을 붙일 때 쓰는 값이라 여기에 끌어다 쓰면 안 된다 —
+      # 컨테이너 안에서 localhost 는 자기 자신이다.
+      DATABASE_URL: postgres://erdd_app@erdd-db:5432/erdd
+      PGPASSWORD: ${POSTGRES_PASSWORD:-erdd}
+      # 브라우저로 여는 주소. 비워 두어도 된다 — 지금은 /api/config 가 알려 주는 값일 뿐이다.
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # 세션 쿠키의 Secure 속성이 이 값 하나로 결정된다.
       # production 이 아니면 Secure 가 빠져 평문 HTTP 에서도 로그인이 된다 — TLS 없이
       # 시험할 때만 .env 에 ERDD_NODE_ENV=development 를 둔다. 운영에서는 건드리지 않는다.
       # 변수 이름을 NODE_ENV 로 두지 않은 것은 의도다: 그러면 운영자 셸에 우연히 남아 있는
@@ -83,13 +127,13 @@ services:
       - '${ERDD_PORT:-3000}:3000'
     restart: unless-stopped
     healthcheck:
-      # 이미지에 curl·wget 이 없다. Node 의 전역 fetch 를 쓴다.
+      # DB 와 마이그레이션까지 본다. 이미지에 curl·wget 이 없어 Node 의 전역 fetch 를 쓴다.
       test:
         [
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:3000/trpc/health.ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+          "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 30s
       timeout: 5s
@@ -98,3 +142,4 @@ services:
 
 volumes:
   pgdata:
+  backups:

@@ -12,8 +12,8 @@
 
 - **채널은 조직과 프로젝트의 짝이다**(`Channel`). `runMutation` 이 잠근 프로젝트 행의 `org_id` 를 돌려주고 그것으로 발행한다.
 - 호출처는 `model.mutate` · `snapshot.restore` · CLI 의 `model.push` · `resource.promote` · `promotion.resolve` 다.
-- **발행은 `db.transaction()` 이 resolve 된 뒤에만 일어나야 한다** — 콜백 안에서 발행하면 롤백된
-  op 가 채널로 나간다. drizzle 의 `transaction()` 은 `commit` 을 await 한 뒤에만 resolve 하므로 현재
+- **발행은 `scope.run()` 이 resolve 된 뒤에만 일어나야 한다** — 콜백 안에서 발행하면 롤백된
+  op 가 채널로 나간다. `run` 은 `commit` 을 await 한 뒤에만 resolve 하므로 현재
   구조에선 구조적으로 불가능하다.
 - **모델 밖 테이블을 같은 트랜잭션에서 써야 하면 `runMutation` 의 `prepare(tx, model)` 훅을 쓴다**
   (승격이 라이브러리 항목을 이렇게 쓴다). 프로젝트 행 락 획득·모델 로드 뒤, `deriveOps` 앞에 돌아

@@ -47,6 +47,13 @@ describe('설정', () => {
     }
   })
 
+  it('오타는 알리고, Node 와 이미지가 두는 변수는 알리지 않는다', () => {
+    const warnings = (env: Record<string, string>) =>
+      check({ DATABASE_URL: URL_, NODE_ENV: 'production', ...env }).warnings
+    expect(warnings({ NODE_VERSION: '24', NODE_PATH: '/x', NODE_OPTIONS: '' })).toEqual([])
+    expect(warnings({ DATABASE_POOL: '3' }).join()).toContain('DATABASE_POOL')
+  })
+
   it('cloud 로는 뜨지 않는다', () => {
     const result = check({
       DATABASE_URL: URL_,

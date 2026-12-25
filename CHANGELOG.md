@@ -22,6 +22,10 @@ These changes are in the ERDD server, not in the npm packages. A migration runs 
 - The server accepts changes and real-time connections only from its own pages. The CLI is not affected.
 - The server checks its environment variables at startup and lists every problem at once. It no longer starts without
   `DATABASE_URL`.
+- Organization data is read and written only inside a transaction bound to that organization, and the server uses its
+  own database login with fewer rights. You do not change any setting.
+- Docker Compose dumps the database once before this upgrade. You can go back to 0.9.0 without restoring it.
+- The database password can contain any character. If yours is percent-encoded in `.env`, write it as is.
 - `/health` and `/ready` report whether the server is alive and whether it can serve requests.
 
 ## [0.9.0] - 2026-12-25

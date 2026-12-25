@@ -71,7 +71,11 @@ export const schema: ConfigFragment = mergeFragments(core, service)
 
 /** 설정을 검증한다. 틀린 값을 모두 모아 돌려준다. */
 export function check(source: Env): CheckResult {
-  const result = checkConfig({ core, service, env: source })
+  // NODE_ENV 를 읽는다고 해서 Node 와 이미지가 두는 NODE_VERSION, NODE_PATH 까지 오타로 알리지 않는다.
+  const env = Object.fromEntries(
+    Object.entries(source).filter(([key]) => !/^NODE_(?!ENV$)/.test(key)),
+  )
+  const result = checkConfig({ core, service, env })
   if (!result.ok || result.values['DEPLOYMENT_MODE'] !== 'cloud') return result
   // 가입, 한도, 인스턴스 관리가 아직 없다. 조직이 나뉘어 있다는 것만으로 고객을 받을 수는 없다.
   return {

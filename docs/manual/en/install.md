@@ -76,15 +76,13 @@ ADMIN_PASSWORD=<a long temporary password>
   authentication error (verified). To change it later, run `ALTER USER postgres PASSWORD …` inside the DB
   and update `.env` at the same time. If you leave it out, the default `erdd` is used. Always change it
   in production.
-- A password that contains `@ : / # ?` breaks the connection URL. Percent-encode it or avoid those
-  characters.
+- Write the password as is. Any character works, and you do not percent-encode it.
 - `docker compose` **reads `.env` in the same directory automatically** and substitutes the `${...}`
-  references in the compose file. The app container receives `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
-  `NODE_ENV` (→ `ERDD_NODE_ENV` in section 5), and a `DATABASE_URL` assembled from `POSTGRES_PASSWORD`.
-- **The containers do not use `DATABASE_URL` from `.env`.** In `docker-compose.yml`, the `migrate` and
-  `app` services both assemble the DB address as `postgres://postgres:${POSTGRES_PASSWORD}@db:5432/erdd`
-  (on the compose network the host name is `db`). The value in `.env` is for tools such as `psql` that
-  you run on the host.
+  references in the compose file.
+- **The containers do not use `DATABASE_URL` from `.env`.** The compose file has its own addresses. The value
+  in `.env` is for tools such as `psql` that you run on the host.
+- The server connects as `erdd_app`, a DB login with fewer rights than `postgres`. Compose creates it and
+  gives it the same password, so you do not manage it.
 - The compose project name comes from the **directory name**, and the volume name
   (`<project>_pgdata`) depends on it. If you move or rename the directory, the DB appears to be lost. If
   you plan to move it, pin `COMPOSE_PROJECT_NAME` in `.env`. When you deploy with a compose management
@@ -99,67 +97,52 @@ docker compose ps -a
 
 This one command does the following, in order.
 
-1. **Build the images.** `migrate` and `app` each build from the same `Dockerfile` and context. The two
-   builds share the same stages. With the classic builder, the second build finishes immediately from
-   the first build's cache (verified; see the appendix for BuildKit). The first build takes a long time
-   because it installs dependencies and builds the web app.
-
-   ⚠️ **Do not build only one of them** (by naming a service, as in `docker compose build app`).
-   `migrate` stays on the old image, exits with 0 without knowing about the new migration. The new `app`
-   then starts without the new schema, which causes the symptom in 9.3. Always build without naming a
-   service (`up -d --build`, `docker compose build`).
+1. **Build the image.** `migrate` builds it, and `grant` and `app` use the same image. The first build takes a
+   long time because it installs dependencies and builds the web app.
 2. **Start `db`.** Compose waits until the `pg_isready` healthcheck passes and the service is healthy.
-3. **Run `migrate`.** It runs `pnpm --filter @erdd/server db:migrate` once and exits. If
-   there is nothing to apply, it does nothing and exits with 0, so running it again on every `up` is
-   harmless.
-4. **Start `app`.** It starts only after `migrate` exits with 0
-   (`depends_on: {migrate: {condition: service_completed_successfully}}`).
+3. **Run `backup`.** When you upgrade from 0.9.0 or earlier, it dumps the DB into the `backups` volume before
+   anything changes (8.2). Otherwise it does nothing.
+4. **Run `migrate`.** It brings the DB to the latest schema and exits. If there is nothing to apply, it does
+   nothing, so running it again on every `up` is harmless.
+5. **Run `grant`.** It creates the server's DB login, sets its password, and gives it the rights it needs.
+6. **Start `app`.** It starts only after the three services above exit with 0.
 
 Expected result (`docker compose ps -a`, relevant columns only):
 
 ```text
 SERVICE   STATUS
 app       Up … (healthy)
+backup    Exited (0) …
 db        Up … (healthy)
+grant     Exited (0) …
 migrate   Exited (0) …
 ```
 
-`migrate` staying at `Exited (0)` is normal. It is a service that runs once and exits
+`backup`, `migrate`, and `grant` staying at `Exited (0)` is normal. They run once and exit
 (`restart: "no"`). Because of the healthcheck interval, `app` can take tens of seconds to become
 `(healthy)`.
 
-**Migrations run as a separate service because of the schema.** The server does not apply migrations
-itself. It queries the DB at startup (admin bootstrap, global shared resource seed). Even when the
-connection works, if the tables are missing it fails at that point and the process exits (9.3). The
-`db` healthcheck checks only whether a connection is possible, not the schema, so `migrate` is what
-guarantees the schema.
+**The server does not apply migrations itself.** If any are missing, it says so and exits (9.3).
 
-**If `migrate` fails, the app does not start.** `up` ends with the following line and returns exit code `1`.
-In `docker compose ps -a`, `migrate` shows `Exited (1)` and `app` stays at `Created`.
+**If one of the three fails, the app does not start.** `up` ends with a line like the following and returns
+exit code `1`. In `docker compose ps -a`, the failed service shows `Exited (1)` and `app` stays at `Created`.
 
 ```text
-service "migrate" didn't complete successfully: exit 1
+service "backup" didn't complete successfully: exit 1
 ```
 
-Look for the cause in two logs.
+The log of that service shows the cause. A wrong DB password appears in `backup` as
+`password authentication failed for user "postgres"` (9.8). After you fix the cause, run the same
+`docker compose up -d --build` again.
 
 ```bash
-docker compose logs migrate
-docker compose logs db | grep FATAL
+docker compose logs backup migrate grant
 ```
-
-> [!WARNING]
-> **The `migrate` log may not show the cause.** When it fails because the DB password does not match,
-> the `migrate` log shows only `ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL … Exit status 1` after
-> `applying migrations...`. The actual cause, `FATAL:  password authentication failed for user "postgres"`,
-> appears only in the `db` log. This error appears when you change `POSTGRES_PASSWORD` while an
-> existing `pgdata` volume is present (9.8). After you fix the cause, run the same
-> `docker compose up -d --build` again.
 
 > [!WARNING]
 > `db` binds only to the host loopback (`127.0.0.1`) (the port defaults to `5432`; move it with
-> `ERDD_DB_PORT`). You can attach `psql` from that server, but other machines cannot reach it. The app and
-> `migrate` connect over the compose network, so this port does not affect them. If you need to expose
+> `ERDD_DB_PORT`). You can attach `psql` from that server, but other machines cannot reach it. The other
+> services connect over the compose network, so this port does not affect them. If you need to expose
 > it, edit `db.ports` in `docker-compose.yml` directly. When you do, keep in mind that **ports published
 > by Docker bypass the host firewall (ufw and others)**.
 
@@ -272,6 +255,10 @@ export DATABASE_URL='postgres://<user>:<pass>@<host>:5432/<db>'
 pnpm --filter @erdd/server db:migrate
 ```
 
+The same command works with any PostgreSQL login that owns the database. When that login is not a superuser, the
+migration log shows `DB 모드: single` instead of `roles`. Both are fine, and the choice is permanent for that
+database.
+
 ### 4.3 Run
 
 ```bash
@@ -354,9 +341,10 @@ Variables that **compose reads**, not the app. Put them in `.env` and compose su
 
 | Name | Default | What it controls |
 |---|---|---|
-| `POSTGRES_PASSWORD` | `erdd` | The password of `db`, and the value assembled into the `DATABASE_URL` of `migrate` and `app`. **Applied only when the data directory is initialized** (the trap in 3.1). |
+| `POSTGRES_PASSWORD` | `erdd` | The password of the DB. Every service that connects to the DB uses it. **`db` applies it only when the data directory is initialized** (the trap in 3.1). |
 | `ERDD_PORT` | `3000` | Which host port the app container binds to. A port alone binds to all interfaces. **Prefix a host address, as in `127.0.0.1:3000`, to bind only to that address** (when it sits behind a reverse proxy; see section 7). The container side is fixed at `3000` (the port mapping and healthcheck use that value). |
-| `ERDD_DB_PORT` | `5432` | Which port on the host **loopback (`127.0.0.1`)** the `db` container binds to. This is for attaching tools such as `psql` from the host. The app and `migrate` do not depend on it. For external exposure, see 3.2. |
+| `ERDD_DB_PORT` | `5432` | Which port on the host **loopback (`127.0.0.1`)** the `db` container binds to. This is for attaching tools such as `psql` from the host. The other services do not depend on it. For external exposure, see 3.2. |
+| `PUBLIC_URL` | None | The address people open in a browser, for example `https://erdd.your-domain.example`. You can leave it out. |
 | `ERDD_NODE_ENV` | `production` | The app container's `NODE_ENV`. **The name is intentionally not `NODE_ENV`.** Otherwise a `NODE_ENV` left over in the operator's shell could leak in and silently turn off the cookie's `Secure`. |
 
 Other variables that do not affect operations:
@@ -477,20 +465,15 @@ docker compose ps -a
 docker compose logs app | tail -3
 ```
 
-`up -d --build` builds the new images, then stops and removes the old `app` container, runs
-`migrate`, and starts the new `app` when `migrate` exits with 0. **The old `app` is already stopped
-before `migrate` starts**, so the old code never runs on the new schema. You do not need to run
-`docker compose stop app` first. This order was verified by recording container events with
-`docker events --filter label=com.docker.compose.project=<project>` while running `up -d --build` with
-changed images. The old `app`'s `stop` and `destroy` come before `migrate`'s `start`
-(Docker Compose v5.1.4). If you are unsure about the order on another compose version, running
-`docker compose stop app` first does no harm.
+`up -d --build` builds the new image, stops the old `app`, and then runs `backup`, `migrate`, and `grant` before
+it starts the new `app`. **The old `app` is already stopped before `backup` starts**, so nothing is written
+between the dump and the migration (verified with `docker events`, Docker Compose v5.1.4).
 
-- **If `migrate` fails, the service stays down.** The old `app` is already down and the new `app` does
-  not start (the failure in 3.2). Fix the cause and run the same command again. If you need to roll
-  back, restore from the backup you took above (8.2).
-- **If the images are unchanged** (the code did not change), compose leaves the `app` container alone
-  and only runs `migrate` again.
+- **If one of the three fails, the service stays down.** Fix the cause and run the same command again.
+- **To go back one version, deploy the old code again.** Leave the DB as it is. 0.9.0 runs on the 0.10.0 schema,
+  and what you wrote in the meantime stays (verified). To go back further, restore a dump (8.2).
+- **If the image is unchanged** (the code did not change), compose leaves the `app` container alone
+  and only runs the three services again.
 
 In Method B, keep the order by hand: `systemctl stop erdd` → `git pull` →
 `pnpm install --frozen-lockfile` → `pnpm --filter @erdd/web build` → `db:migrate` →
@@ -522,6 +505,17 @@ docker compose up -d app
   commands keep working after you change `POSTGRES_PASSWORD`.
 - The target DB must be empty. To restore over an existing DB, drop and recreate it, or use
   `pg_dump -Fc` + `pg_restore --clean --if-exists`.
+- **The dump that `backup` made before the 0.10.0 upgrade** is `before-0.10.0.dump` in the `backups` volume. It is
+  on the same disk as the DB, so it does not replace your own backups. To restore it:
+
+  ```bash
+  docker compose stop app
+  docker compose run --rm --no-deps --entrypoint sh backup -euc '
+    psql -d postgres -c "DROP DATABASE erdd WITH (FORCE)" -c "CREATE DATABASE erdd"
+    pg_restore --exit-on-error -d erdd /backups/before-0.10.0.dump'
+  ```
+
+  Then start the version you want. 0.9.0 starts as is, and 0.10.0 migrates the DB again.
 - You can also snapshot the whole compose volume (`<project>_pgdata`), but you must copy it **with the
   containers stopped**.
 
@@ -535,16 +529,13 @@ docker compose up -d app
 Neither needs a login. Point your load balancer or external monitoring at `/ready`. `/trpc/health.ping` also still
 works. Like `/health`, it returns 200 even without a DB.
 
-`docker compose ps -a` shows the status of all three services at once. `db` and `app` have healthchecks.
-`migrate` runs once and exits, so `Exited (0)` is normal (without `-a` it drops out of the list).
+`docker compose ps -a` shows the status of all services at once. `db` and `app` have healthchecks.
+`backup`, `migrate`, and `grant` run once and exit, so `Exited (0)` is normal (without `-a` it drops out of the list).
 
 | Service | Check | Notes |
 |---|---|---|
 | `db` | `pg_isready -U postgres -d erdd -h 127.0.0.1` | `-h 127.0.0.1` is required. During initialization a temporary server runs with `listen_addresses=''` and does not open TCP. A check over the Unix socket reports "ready" before the DB exists. |
-| `app` | The same `health.ping` call as the first row of the table above | The image has no curl or wget, so it calls the endpoint with Node's `fetch`. |
-
-Because the `app` healthcheck uses `health.ping`, **it does not reflect DB status.** To include the DB,
-use the second row of the first table from external monitoring.
+| `app` | `/ready`, the second row of the table above | The image has no curl or wget, so it calls the endpoint with Node's `fetch`. |
 
 ### 8.4 Logs
 
@@ -620,27 +611,9 @@ they do not need a host port.
 
 ### 9.3 Migrations were not applied
 
-In Method A, `migrate` runs before `app`, and `app` starts only when `migrate` exits with 0. As long
-as you build both services together (3.2), the app never starts without the schema. Building only `app`
-is the exception. Rebuild both with `docker compose up -d --build`. On the other hand, **if `migrate`
-fails, the app does not start at all.** `up` ends with
-`service "migrate" didn't complete successfully: exit 1`, and in `docker compose ps -a`, `migrate` is
-`Exited (1)` and `app` is `Created`. See the failure item in 3.2 for how to find the cause and fix it.
-After you fix the cause, run the same command again.
-
-```bash
-docker compose up -d --build
-```
-
-Symptom in Method B (or when you point the server at a DB without the schema): the server exits
-during startup. The log shows a Postgres error such as `relation "users" does not exist` and a stack
-trace, and the process ends. `ERDD server listening on` **does not appear.** Under systemd,
-`Restart=on-failure` keeps restarting it.
-
-The startup sequence is `admin bootstrap → global resource seed → listen`, so a missing schema fails
-before listen. If you filled in `ADMIN_EMAIL`/`ADMIN_PASSWORD` as in 3.1, the bootstrap queries `users`
-first, so that table fails first. If you left both empty, the bootstrap skips without a query and
-`relation "resource_libraries" does not exist` appears first. Either way, the cause is the same.
+**Symptom:** the server exits during startup, and the log says how many migrations are missing and which command
+to run. This happens in Method B, or when you point the server at a DB without the schema. In Method A, `migrate`
+always runs before `app`.
 
 **Fix:** run 4.2, then start the server again.
 
@@ -711,7 +684,7 @@ In Method B, lower `NODE_ENV` directly (under systemd, change the value in `Envi
 ### 9.7 The browser shows only 404
 
 **Cause:** `apps/web/dist` is missing. The server registers static files and the SPA fallback only when
-that directory exists. Otherwise it answers only `/trpc`.
+that directory exists. Otherwise it answers only the API.
 
 - Method A: the image build includes the web build. Check the `docker compose build` output again to
   see whether the build failed (do not name a service; see 3.2).
@@ -719,15 +692,12 @@ that directory exists. Otherwise it answers only `/trpc`.
 
 ### 9.8 The app does not start after changing `POSTGRES_PASSWORD`
 
-**Symptom:** In Method A, `up` ends with `service "migrate" didn't complete successfully: exit 1` and
-`app` does not start. `docker compose logs db` shows
-`FATAL:  password authentication failed for user "postgres"` (the `migrate` log may not show this
-message; see 3.2).
+**Symptom:** In Method A, `up` ends with `service "backup" didn't complete successfully` and `app` does not
+start. `docker compose logs backup` shows `password authentication failed for user "postgres"`.
 
 **Cause:** Postgres applies `POSTGRES_PASSWORD` **only when it first initializes the data directory**
-(verified). If you change the value on an installation that already has a `pgdata` volume, only the
-`DATABASE_URL` of `migrate` and `app` gets the new value. The DB keeps the old password. `migrate` fails
-authentication first, so `app` never starts.
+(verified). If you change the value on an installation that already has a `pgdata` volume, the DB keeps the old
+password while the other services use the new one.
 
 **Fix: choose one of the following.**
 
@@ -755,7 +725,7 @@ production data.
 | File Paths | `docker-compose.yml` |
 | Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. Optional: `ERDD_DB_PORT` (when port 5432 on the host is already in use) and `ERDD_NODE_ENV` (leave it out in production) → section 5. Reference secrets as Komodo Variables (Secret), for example `[[ERDD_POSTGRES_PASSWORD]]` |
 | Webhook | Off — a redeploy recreates `app` and drops the real-time editing connections (`/ws`) |
-| Override file | None. This repository has no override file to add to File Paths |
+| Override file | Optional. To attach `app` to your reverse proxy's network, list only that network under `services.app.networks`. The connection to the DB stays |
 
 The Stack Environment becomes the `.env` that compose uses for `${VAR}` substitution. To add a new
 variable, write it in the compose file's `environment:` first, then add it to Environment.
@@ -770,26 +740,18 @@ Compose syntax and the variable substitution result. In addition:
 - **Method A from start to finish.** One `docker compose up -d --build` ran against an empty volume in an
   isolated project (`docker compose -p <name>`). The host ports were free ones set through `ERDD_PORT`
   and `ERDD_DB_PORT`. `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` came from the command-line
-  environment. Result: `migrate` at `Exited (0)`, `app` at `(healthy)`, the three lines from 3.3 in the
-  `app` log, `health.ping` 200, `auth.me` 401. Running the same command again reruns `migrate`, which
-  exits with 0, leaves the `app` container as is, and keeps the data.
-- **Number of builds.** The environment above used the classic builder (buildx not installed). It built
-  `migrate` and `app` twice. In the second build every stage after `FROM` finished with `Using cache`, so
-  both tags pointed to the same image ID.
+  environment. Result: `backup`, `migrate`, and `grant` at `Exited (0)`, `app` at `(healthy)`, the three lines from 3.3 in
+  the `app` log, `/ready` 200, and login. Running the same command again leaves the `app` container as is and
+  keeps the data. `scripts/compose-smoke.sh` repeats this, and CI runs it.
+- **Upgrade from 0.9.0, back, and forward again.** With real data in the volume: row counts and the model stay the
+  same, logins survive, and the dump restores.
 - **Upgrade order.** The `docker events` observation in 8.1 (Docker Compose v5.1.4).
-- **`migrate` failure.** Running `up -d --build` on an existing volume with a different
-  `POSTGRES_PASSWORD` made only `migrate` fail. `up` returned exit code 1 and
-  `service "migrate" didn't complete successfully: exit 1`. `app` stayed at `Created` and did not start,
-  and the authentication failure message appeared only in the `db` log (3.2). Reverting to the original
-  password and running again recovers, and the data remains.
 - **DB port.** `docker port <project>-db-1` shows only `5432/tcp -> 127.0.0.1:<port>`. From the host,
   `pg` connects through both `localhost` and `127.0.0.1` (even when `localhost` resolves to `::1` first,
   it falls back to IPv4).
 - **`ERDD_PORT=127.0.0.1:3000`.** `docker compose config` shows the app port expanded with
   `host_ip: 127.0.0.1`. The app was not started with this value.
-- **`docker compose pull`.** Before and after the build, it exits with 0 and skips `migrate` and `app`
-  with `No image to be pulled`. As a control, giving both services an `image:` name makes a pre-build
-  `pull` fail with `pull access denied` and exit code 1.
+- **`docker compose pull`.** It exits with 0 and skips the services that use the image built here.
 - **`exec` and `logs` with `-p` only.** `docker compose -p <project> exec` and `logs` work from a
   directory without a compose file (3.5).
 - **`db` healthcheck.** Starting an isolated project with `docker compose up -d db` moved it to
@@ -803,9 +765,8 @@ Compose syntax and the variable substitution result. In addition:
   `docker-entrypoint.sh`. This is why the healthcheck passes `-h 127.0.0.1`.
 
 **Not verified.** The following were written from reading the code and configuration: login completion
-(needs HTTPS), backup and restore, nginx, systemd, and all of Method B. The same is true of deployment
-through a real compose management tool (Komodo and others). It is also true of the build count and cache
-behavior under BuildKit (buildx). They still need verification in a real environment.
+(needs HTTPS), nginx, systemd, and all of Method B. The same is true of deployment
+through a real compose management tool (Komodo and others). They still need verification in a real environment.
 
 ---
 

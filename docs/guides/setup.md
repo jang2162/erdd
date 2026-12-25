@@ -14,7 +14,7 @@ docker ps --filter name=erdd-db      # erdd-db-1, postgres:17, :5432
 - **dev DB 는 `erdd`, test DB 는 `erdd_test`** 다. 둘 다 마이그레이션이 적용돼 있어야 한다.
 - compose 의 `db` 는 호스트 **루프백에만** 붙는다(`127.0.0.1:5432`, 포트는 `ERDD_DB_PORT` 로 옮긴다).
   호스트의 `localhost` 로 붙는 아래 흐름은 그대로 동작한다. DB 만 띄울 때는 `docker compose up -d db`
-  — 서비스 이름 없이 `up` 하면 `migrate`·`app`(:3000)까지 뜬다(이미지가 없으면 빌드부터 한다).
+  — 서비스 이름 없이 `up` 하면 `app`(:3000)까지 뜬다(이미지가 없으면 빌드부터 한다).
 - 개발 DB 의 관리자 계정은 `admin@erdd.local` / `Passw0rd!erdd` 로 쓴다.
   `.env` 의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`(`.env.example` 에는 주석으로 꺼져 있다)에 그 값을 넣거나 export 하고
   서버를 띄우면 계정이 없을 때 `ensureBootstrapAdmin` 이 자동으로 만든다.
@@ -149,6 +149,12 @@ pnpm -r typecheck; echo "EXIT=$?"
 
 없으면 대부분의 케이스가 skip 되고 **초록색으로 끝난다.** 실패로 보이지 않으니
 **출력의 `skipped` 수를 확인해라** — skip 이 0 이어야 실제로 돈 것이다.
+
+### 시험의 서버는 앱 전용 DB 로그인으로 붙는다
+
+`createTestApp` 이 `DATABASE_URL` 의 DB 에 `app_<DB 이름>` 로그인을 만들어 서버를 그것으로 띄운다. 그래서 `DATABASE_URL` 은
+**슈퍼유저**여야 한다. 시험이 자료를 넣는 `app.db`·`app.pgPool` 은 그 슈퍼유저 그대로다. 업그레이드 시험은 `erdd_scratch_*` DB 를
+만들고 지운다. 시험이 중간에 끊기면 남으므로 지워도 된다.
 
 ### CI 의 서버 테스트
 

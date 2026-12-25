@@ -148,3 +148,13 @@ jobs:
               process.exit(1)
             }
           ' "$RUNNER_TEMP/server-vitest.json"
+
+  # 배포용 compose 를 실제로 띄운다 — 새 설치와 0.9.0 의 DB 에서 올리기.
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/compose-smoke.sh

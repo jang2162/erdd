@@ -75,15 +75,12 @@ ADMIN_PASSWORD=<a long temporary password>
   값으로 접속하는데 DB 는 옛 비밀번호를 그대로 갖고 있어 인증 오류로 앱이 뜨지 않습니다(실측
   확인). 나중에 바꾸려면 DB 안에서 `ALTER USER postgres PASSWORD …` 를 실행하고 `.env` 도 함께
   고치세요. 생략하면 기본값 `erdd` 가 쓰입니다. 운영 환경에서는 반드시 바꾸세요.
-- 비밀번호에 `@ : / # ?` 가 들어 있으면 접속 URL 이 깨집니다. 퍼센트 인코딩하거나 그런 문자를
-  피하세요.
-- `docker compose` 는 **같은 디렉터리의 `.env` 를 자동으로 읽어** compose 파일의 `${...}` 참조를
-  치환합니다. 앱 컨테이너가 받는 값은 `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NODE_ENV`(→ 5절의
-  `ERDD_NODE_ENV`), 그리고 `POSTGRES_PASSWORD` 로 조립한 `DATABASE_URL` 입니다.
-- **컨테이너는 `.env` 의 `DATABASE_URL` 을 쓰지 않습니다.** `docker-compose.yml` 에서 `migrate` 와
-  `app` 서비스는 둘 다 DB 주소를 `postgres://postgres:${POSTGRES_PASSWORD}@db:5432/erdd` 로
-  조립합니다(compose 네트워크에서 호스트 이름이 `db` 입니다). `.env` 의 값은 호스트에서 실행하는
-  `psql` 같은 도구용입니다.
+- 비밀번호는 그대로 적으세요. 어떤 글자든 되고 퍼센트 인코딩하지 않습니다.
+- `docker compose` 는 **같은 디렉터리의 `.env` 를 자동으로 읽어** compose 파일의 `${...}` 참조를 치환합니다.
+- **컨테이너는 `.env` 의 `DATABASE_URL` 을 쓰지 않습니다.** compose 파일에 주소가 따로 있습니다. `.env` 의 값은
+  호스트에서 실행하는 `psql` 같은 도구용입니다.
+- 서버는 `postgres` 보다 권한이 적은 DB 로그인 `erdd_app` 으로 접속합니다. compose 가 이 로그인을 만들고 같은
+  비밀번호를 주므로 따로 관리할 것이 없습니다.
 - compose 프로젝트 이름은 **디렉터리 이름**에서 오고, 볼륨 이름(`<project>_pgdata`)이 그 이름에
   딸려 있습니다. 디렉터리를 옮기거나 이름을 바꾸면 DB 를 잃은 것처럼 보입니다. 옮길 계획이면
   `.env` 에 `COMPOSE_PROJECT_NAME` 을 고정하세요. compose 관리 도구로 배포하면 스택 이름이 프로젝트
@@ -98,64 +95,51 @@ docker compose ps -a
 
 이 명령 하나가 다음을 순서대로 합니다.
 
-1. **이미지를 빌드합니다.** `migrate` 와 `app` 이 같은 `Dockerfile` 과 컨텍스트로 각자 빌드합니다. 두
-   빌드는 같은 단계를 공유합니다. classic builder 에서는 두 번째 빌드가 첫 빌드의 캐시로 곧바로
-   끝납니다(실측 확인. BuildKit 은 부록을 보세요). 첫 빌드는 의존성 설치와 웹 앱 빌드 때문에 오래
-   걸립니다.
-
-   ⚠️ **한쪽만 빌드하지 마세요**(`docker compose build app` 처럼 서비스를 지정해서). `migrate` 가 옛
-   이미지로 남아 새 마이그레이션을 모른 채 0 으로 끝나고, 새 `app` 이 새 스키마 없이 떠서 9.3 의
-   증상이 납니다. 빌드는 늘 서비스를 지정하지 않고 실행하세요(`up -d --build`, `docker compose build`).
+1. **이미지를 빌드합니다.** `migrate` 가 빌드하고 `grant` 와 `app` 이 같은 이미지를 씁니다. 첫 빌드는 의존성 설치와
+   웹 앱 빌드 때문에 오래 걸립니다.
 2. **`db` 를 기동합니다.** compose 는 `pg_isready` healthcheck 가 통과해 서비스가 healthy 가 될 때까지
    기다립니다.
-3. **`migrate` 를 실행합니다.** `pnpm --filter @erdd/server db:migrate` 를 한 번 실행하고
-   끝납니다. 적용할 것이 없으면 아무것도 하지 않고 0 으로 끝나므로 `up` 할 때마다 다시 실행돼도
-   무해합니다.
-4. **`app` 을 기동합니다.** `migrate` 가 0 으로 끝난 뒤에만 뜹니다
-   (`depends_on: {migrate: {condition: service_completed_successfully}}`).
+3. **`backup` 을 실행합니다.** 0.9.0 이하에서 올릴 때, 무엇이든 바뀌기 전에 DB 를 `backups` 볼륨에 덤프합니다(8.2).
+   그 밖에는 아무것도 하지 않습니다.
+4. **`migrate` 를 실행합니다.** DB 를 최신 스키마로 올리고 끝납니다. 적용할 것이 없으면 아무것도 하지 않으므로
+   `up` 할 때마다 다시 실행돼도 무해합니다.
+5. **`grant` 를 실행합니다.** 서버의 DB 로그인을 만들고 비밀번호를 맞추고 필요한 권한을 줍니다.
+6. **`app` 을 기동합니다.** 위의 세 서비스가 0 으로 끝난 뒤에만 뜹니다.
 
 기대 결과(`docker compose ps -a`, 필요한 열만):
 
 ```text
 SERVICE   STATUS
 app       Up … (healthy)
+backup    Exited (0) …
 db        Up … (healthy)
+grant     Exited (0) …
 migrate   Exited (0) …
 ```
 
-`migrate` 가 `Exited (0)` 으로 남아 있는 것이 정상입니다. 한 번 실행하고 끝나는 서비스입니다
-(`restart: "no"`). healthcheck 주기 때문에 `app` 이 `(healthy)` 가 되기까지 수십 초 걸릴 수
-있습니다.
+`backup`, `migrate`, `grant` 가 `Exited (0)` 으로 남아 있는 것이 정상입니다. 한 번 실행하고 끝나는 서비스입니다
+(`restart: "no"`). healthcheck 주기 때문에 `app` 이 `(healthy)` 가 되기까지 수십 초 걸릴 수 있습니다.
 
-**마이그레이션을 별도 서비스로 돌리는 것은 스키마 때문입니다.** 서버는 마이그레이션을 직접 적용하지
-않습니다. 서버는 기동할 때 DB 를 조회합니다(관리자 부트스트랩, 전역 공용 리소스 시드). 접속이
-되더라도 테이블이 없으면 그 지점에서 실패하고 프로세스가 끝납니다(9.3). `db` healthcheck 는 접속
-가능 여부만 보고 스키마는 보지 않으므로, 스키마를 보장하는 것은 `migrate` 입니다.
+**서버는 마이그레이션을 직접 적용하지 않습니다.** 빠진 것이 있으면 알리고 끝납니다(9.3).
 
-**`migrate` 가 실패하면 앱이 뜨지 않습니다.** `up` 은 다음 줄로 끝나고 종료 코드 1 을 돌려줍니다.
-`docker compose ps -a` 에서 `migrate` 는 `Exited (1)`, `app` 은 `Created` 에 머뭅니다.
+**셋 중 하나라도 실패하면 앱이 뜨지 않습니다.** `up` 은 다음과 같은 줄로 끝나고 종료 코드 1 을 돌려줍니다.
+`docker compose ps -a` 에서 실패한 서비스는 `Exited (1)`, `app` 은 `Created` 에 머뭅니다.
 
 ```text
-service "migrate" didn't complete successfully: exit 1
+service "backup" didn't complete successfully: exit 1
 ```
 
-원인은 두 로그에서 찾으세요.
+원인은 그 서비스의 로그에 있습니다. DB 비밀번호가 틀리면 `backup` 에
+`password authentication failed for user "postgres"` 가 나옵니다(9.8). 원인을 고친 뒤 같은
+`docker compose up -d --build` 를 다시 실행하세요.
 
 ```bash
-docker compose logs migrate
-docker compose logs db | grep FATAL
+docker compose logs backup migrate grant
 ```
-
-> [!WARNING]
-> **`migrate` 로그에는 원인이 안 보일 수 있습니다.** DB 비밀번호가 맞지 않아 실패하면 `migrate`
-> 로그에는 `applying migrations...` 뒤에 `ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL … Exit status 1` 만 보입니다.
-> 실제 원인인 `FATAL:  password authentication failed for user "postgres"` 는 `db` 로그에만
-> 나옵니다. 이 오류는 기존 `pgdata` 볼륨이 있는 상태에서 `POSTGRES_PASSWORD` 를 바꿨을 때
-> 나타납니다(9.8). 원인을 고친 뒤 같은 `docker compose up -d --build` 를 다시 실행하세요.
 
 > [!WARNING]
 > `db` 는 호스트 루프백(`127.0.0.1`)에만 붙습니다(포트 기본값은 `5432`, `ERDD_DB_PORT` 로
-> 옮깁니다). 그 서버에서는 `psql` 을 붙일 수 있지만 다른 머신에서는 닿지 않습니다. 앱과 `migrate` 는
+> 옮깁니다). 그 서버에서는 `psql` 을 붙일 수 있지만 다른 머신에서는 닿지 않습니다. 나머지 서비스는
 > compose 네트워크로 접속하므로 이 포트의 영향을 받지 않습니다. 외부에 열어야 하면
 > `docker-compose.yml` 의 `db.ports` 를 직접 고치세요. 그때는 **Docker 가 연 포트는 호스트
 > 방화벽(ufw 등)을 우회한다**는 점을 기억하세요.
@@ -261,6 +245,9 @@ export DATABASE_URL='postgres://<user>:<pass>@<host>:5432/<db>'
 pnpm --filter @erdd/server db:migrate
 ```
 
+DB 의 주인인 PostgreSQL 로그인이면 어느 것으로든 됩니다. 그 로그인이 슈퍼유저가 아니면 로그에 `DB 모드: roles` 대신
+`single` 이 나옵니다. 둘 다 정상이고, 한번 정해지면 그 DB 에서는 바뀌지 않습니다.
+
 ### 4.3 실행
 
 ```bash
@@ -341,9 +328,10 @@ journalctl -u erdd -f      # you should see: ERDD server listening on :3000
 
 | 이름 | 기본값 | 정하는 것 |
 |---|---|---|
-| `POSTGRES_PASSWORD` | `erdd` | `db` 의 비밀번호이자, `migrate` 와 `app` 의 `DATABASE_URL` 에 조립되는 값입니다. **데이터 디렉터리를 초기화할 때만 반영됩니다**(3.1 의 함정). |
+| `POSTGRES_PASSWORD` | `erdd` | DB 의 비밀번호입니다. DB 에 접속하는 서비스가 모두 이 값을 씁니다. **`db` 는 데이터 디렉터리를 초기화할 때만 반영합니다**(3.1 의 함정). |
 | `ERDD_PORT` | `3000` | 앱 컨테이너가 붙을 호스트 포트입니다. 포트만 적으면 모든 인터페이스에 붙습니다. **`127.0.0.1:3000` 처럼 호스트 주소를 앞에 붙이면 그 주소에만 붙습니다**(리버스 프록시 뒤에 둘 때. 7절). 컨테이너 쪽은 `3000` 으로 고정입니다(포트 매핑과 healthcheck 가 그 값을 씁니다). |
-| `ERDD_DB_PORT` | `5432` | `db` 컨테이너가 호스트 **루프백(`127.0.0.1`)** 의 어느 포트에 붙을지입니다. 호스트에서 `psql` 같은 도구를 붙이기 위한 것입니다. 앱과 `migrate` 는 이 값에 의존하지 않습니다. 외부에 여는 방법은 3.2 를 보세요. |
+| `ERDD_DB_PORT` | `5432` | `db` 컨테이너가 호스트 **루프백(`127.0.0.1`)** 의 어느 포트에 붙을지입니다. 호스트에서 `psql` 같은 도구를 붙이기 위한 것입니다. 나머지 서비스는 이 값에 의존하지 않습니다. 외부에 여는 방법은 3.2 를 보세요. |
+| `PUBLIC_URL` | 없음 | 브라우저로 여는 주소입니다. 예: `https://erdd.your-domain.example`. 비워 두어도 됩니다. |
 | `ERDD_NODE_ENV` | `production` | 앱 컨테이너의 `NODE_ENV` 입니다. **이름을 일부러 `NODE_ENV` 로 하지 않았습니다.** 그렇게 하면 운영자 셸에 남아 있던 `NODE_ENV` 가 새어 들어가 쿠키의 `Secure` 를 조용히 끌 수 있습니다. |
 
 운영에 영향을 주지 않는 나머지 변수입니다:
@@ -463,19 +451,14 @@ docker compose ps -a
 docker compose logs app | tail -3
 ```
 
-`up -d --build` 는 새 이미지를 빌드한 뒤 옛 `app` 컨테이너를 멈추고 지우고, `migrate` 를 실행하고,
-`migrate` 가 0 으로 끝나면 새 `app` 을 띄웁니다. **옛 `app` 은 `migrate` 가 시작하기 전에 이미 멈춰
-있으므로** 옛 코드가 새 스키마 위에서 도는 일은 없습니다. 먼저 `docker compose stop app` 을 실행할
-필요가 없습니다. 이 순서는 이미지를 바꾼 채 `up -d --build` 를 실행하면서
-`docker events --filter label=com.docker.compose.project=<project>` 로 컨테이너 이벤트를 기록해
-확인했습니다. 옛 `app` 의 `stop` 과 `destroy` 가 `migrate` 의 `start` 보다 앞섭니다
-(Docker Compose v5.1.4). 다른 compose 버전에서 순서가 미덥지 않으면 먼저 `docker compose stop app` 을
-실행해도 손해가 없습니다.
+`up -d --build` 는 새 이미지를 빌드하고 옛 `app` 을 멈춘 뒤 `backup`, `migrate`, `grant` 를 차례로 실행하고 새 `app` 을
+띄웁니다. **옛 `app` 은 `backup` 이 시작하기 전에 이미 멈춰 있으므로** 덤프와 마이그레이션 사이에 쓰이는 것이 없습니다
+(`docker events` 로 확인, Docker Compose v5.1.4).
 
-- **`migrate` 가 실패하면 서비스는 내려간 채로 남습니다.** 옛 `app` 은 이미 내려갔고 새 `app` 은 뜨지
-  않습니다(3.2 의 실패). 원인을 고치고 같은 명령을 다시 실행하세요. 되돌려야 하면 위에서 받아 둔
-  백업으로 복구하세요(8.2).
-- **이미지가 그대로면**(코드가 바뀌지 않았으면) compose 는 `app` 컨테이너를 그대로 두고 `migrate` 만
+- **셋 중 하나라도 실패하면 서비스는 내려간 채로 남습니다.** 원인을 고치고 같은 명령을 다시 실행하세요.
+- **한 버전 앞으로 되돌리려면 옛 코드를 다시 배포하세요.** DB 는 그대로 둡니다. 0.9.0 은 0.10.0 의 스키마에서 돌고,
+  그사이에 쓴 것도 남습니다(실측 확인). 더 앞으로 가려면 덤프를 복구하세요(8.2).
+- **이미지가 그대로면**(코드가 바뀌지 않았으면) compose 는 `app` 컨테이너를 그대로 두고 앞의 셋만
   다시 실행합니다.
 
 방법 B 에서는 순서를 손으로 지키세요: `systemctl stop erdd` → `git pull` →
@@ -508,6 +491,17 @@ docker compose up -d app
   를 바꾼 뒤에도 이 명령은 계속 동작합니다.
 - 대상 DB 는 비어 있어야 합니다. 기존 DB 위에 복구하려면 지우고 다시 만들거나
   `pg_dump -Fc` + `pg_restore --clean --if-exists` 를 쓰세요.
+- **0.10.0 으로 올리기 전에 `backup` 이 뜬 덤프**는 `backups` 볼륨의 `before-0.10.0.dump` 입니다. DB 와 같은 디스크에
+  있으므로 직접 하는 백업을 대신하지 못합니다. 복구하려면:
+
+  ```bash
+  docker compose stop app
+  docker compose run --rm --no-deps --entrypoint sh backup -euc '
+    psql -d postgres -c "DROP DATABASE erdd WITH (FORCE)" -c "CREATE DATABASE erdd"
+    pg_restore --exit-on-error -d erdd /backups/before-0.10.0.dump'
+  ```
+
+  그다음 원하는 버전을 띄우세요. 0.9.0 은 그대로 뜨고, 0.10.0 은 DB 를 다시 올립니다.
 - compose 볼륨(`<project>_pgdata`) 전체를 스냅숏으로 떠도 되지만, 반드시 **컨테이너를 멈춘 상태에서**
   복사해야 합니다.
 
@@ -521,17 +515,14 @@ docker compose up -d app
 둘 다 로그인이 필요 없습니다. 로드 밸런서나 외부 모니터링은 `/ready` 를 보게 하세요. `/trpc/health.ping` 도 그대로
 동작합니다. `/health` 처럼 DB 가 없어도 200 을 돌려줍니다.
 
-`docker compose ps -a` 는 세 서비스의 상태를 한 번에 보여 줍니다. `db` 와 `app` 에는 healthcheck 가
-있습니다. `migrate` 는 한 번 실행하고 끝나므로 `Exited (0)` 이 정상입니다(`-a` 가 없으면 목록에서
+`docker compose ps -a` 는 모든 서비스의 상태를 한 번에 보여 줍니다. `db` 와 `app` 에는 healthcheck 가
+있습니다. `backup`, `migrate`, `grant` 는 한 번 실행하고 끝나므로 `Exited (0)` 이 정상입니다(`-a` 가 없으면 목록에서
 빠집니다).
 
 | 서비스 | 검사 | 참고 |
 |---|---|---|
 | `db` | `pg_isready -U postgres -d erdd -h 127.0.0.1` | `-h 127.0.0.1` 이 꼭 있어야 합니다. 초기화 중에는 임시 서버가 `listen_addresses=''` 로 떠서 TCP 를 열지 않으므로, Unix 소켓으로 검사하면 DB 가 생기기 전에 「준비됨」 으로 나옵니다. |
-| `app` | 위 표 첫 행과 같은 `health.ping` 호출 | 이미지에 curl 이나 wget 이 없어 Node 의 `fetch` 로 엔드포인트를 부릅니다. |
-
-`app` healthcheck 는 `health.ping` 을 쓰므로 **DB 상태를 반영하지 않습니다.** DB 까지 넣으려면 외부
-모니터링에서 첫 표의 둘째 행을 쓰세요.
+| `app` | 위 표 둘째 행의 `/ready` | 이미지에 curl 이나 wget 이 없어 Node 의 `fetch` 로 엔드포인트를 부릅니다. |
 
 ### 8.4 로그
 
@@ -606,26 +597,8 @@ PORT=3100 ... pnpm --filter @erdd/server start   # Method B
 
 ### 9.3 마이그레이션을 적용하지 않았다
 
-방법 A 에서는 `migrate` 가 `app` 보다 먼저 돌고, `app` 은 `migrate` 가 0 으로 끝났을 때만 뜹니다.
-두 서비스를 함께 빌드하는 한(3.2) 앱이 스키마 없이 뜨는 일은 없습니다. 예외는 `app` 만 빌드했을
-때입니다. `docker compose up -d --build` 로 둘 다 다시 빌드하세요. 반대로 **`migrate` 가 실패하면
-앱은 아예 뜨지 않습니다.** `up` 은 `service "migrate" didn't complete successfully: exit 1` 로
-끝나고, `docker compose ps -a` 에서 `migrate` 는 `Exited (1)`, `app` 은 `Created` 입니다. 원인을 찾고
-고치는 법은 3.2 의 실패 항목을 보세요. 원인을 고친 뒤 같은 명령을 다시 실행하세요.
-
-```bash
-docker compose up -d --build
-```
-
-방법 B 의 증상(또는 스키마가 없는 DB 를 서버에 가리킨 경우): 서버가 기동 중에 끝납니다. 로그에
-`relation "users" does not exist` 같은 Postgres 오류와 스택 트레이스가 나오고 프로세스가 끝납니다.
-`ERDD server listening on` 은 **나오지 않습니다.** systemd 아래에서는 `Restart=on-failure` 가 재시작을
-반복합니다.
-
-기동 순서는 `관리자 부트스트랩 → 전역 리소스 시드 → listen` 이라, 스키마가 없으면 listen 전에
-실패합니다. 3.1 처럼 `ADMIN_EMAIL`/`ADMIN_PASSWORD` 를 채웠다면 부트스트랩이 `users` 를 먼저 조회하므로
-그 테이블이 먼저 실패합니다. 둘 다 비웠다면 부트스트랩이 조회 없이 건너뛰어
-`relation "resource_libraries" does not exist` 가 먼저 나옵니다. 어느 쪽이든 원인은 같습니다.
+**증상:** 서버가 기동 중에 끝나고, 로그에 적용하지 않은 마이그레이션의 수와 실행할 명령이 나옵니다. 방법 B 나, 스키마가
+없는 DB 를 서버에 가리켰을 때 생깁니다. 방법 A 에서는 언제나 `migrate` 가 `app` 보다 먼저 돕니다.
 
 **해결:** 4.2 를 실행한 뒤 서버를 다시 띄우세요.
 
@@ -693,7 +666,7 @@ docker compose exec app printenv NODE_ENV     # should print development
 ### 9.7 브라우저로 열면 404 만 나온다
 
 **원인:** `apps/web/dist` 가 없습니다. 서버는 그 디렉터리가 있을 때만 정적 파일과 SPA fallback 을
-등록합니다. 없으면 `/trpc` 에만 응답합니다.
+등록합니다. 없으면 API 에만 응답합니다.
 
 - 방법 A: 이미지 빌드에 웹 빌드가 들어 있습니다. `docker compose build` 출력을 다시 보고 빌드가
   실패했는지 확인하세요(서비스를 지정하지 마세요. 3.2 참고).
@@ -701,15 +674,11 @@ docker compose exec app printenv NODE_ENV     # should print development
 
 ### 9.8 `POSTGRES_PASSWORD` 를 바꿨더니 앱이 뜨지 않는다
 
-**증상:** 방법 A 에서 `up` 이 `service "migrate" didn't complete successfully: exit 1` 로 끝나고 `app`
-이 뜨지 않습니다. `docker compose logs db` 에
-`FATAL:  password authentication failed for user "postgres"` 가 보입니다(`migrate` 로그에는 이
-메시지가 안 보일 수 있습니다. 3.2 참고).
+**증상:** 방법 A 에서 `up` 이 `service "backup" didn't complete successfully` 로 끝나고 `app` 이 뜨지 않습니다.
+`docker compose logs backup` 에 `password authentication failed for user "postgres"` 가 나옵니다.
 
-**원인:** Postgres 는 `POSTGRES_PASSWORD` 를 **데이터 디렉터리를 처음 초기화할 때만** 반영합니다
-(실측 확인). `pgdata` 볼륨이 이미 있는 설치에서 값을 바꾸면 `migrate` 와 `app` 의 `DATABASE_URL` 만
-새 값을 받고, DB 는 옛 비밀번호를 그대로 갖고 있습니다. `migrate` 가 먼저 인증에 실패하므로 `app` 은
-끝내 뜨지 않습니다.
+**원인:** Postgres 는 `POSTGRES_PASSWORD` 를 **데이터 디렉터리를 처음 초기화할 때만** 반영합니다(실측 확인). `pgdata`
+볼륨이 이미 있는 설치에서 값을 바꾸면 DB 는 옛 비밀번호를 그대로 갖고 있는데 나머지 서비스는 새 값을 씁니다.
 
 **해결: 다음 중 하나를 고르세요.**
 
@@ -736,7 +705,7 @@ docker compose up -d
 | File Paths | `docker-compose.yml` |
 | Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. 선택: `ERDD_DB_PORT`(호스트의 5432 포트를 이미 쓰고 있을 때), `ERDD_NODE_ENV`(운영에서는 넣지 않습니다) → 5절. 비밀 값은 Komodo Variables(Secret)로 참조합니다. 예: `[[ERDD_POSTGRES_PASSWORD]]` |
 | Webhook | 끔 — 재배포하면 `app` 이 다시 만들어져 실시간 편집 연결(`/ws`)이 끊깁니다 |
-| override 파일 | 없음. File Paths 에 더할 override 파일이 이 저장소에는 없습니다 |
+| override 파일 | 선택. `app` 을 리버스 프록시의 네트워크에 붙이려면 `services.app.networks` 에 그 네트워크만 적으세요. DB 연결은 유지됩니다 |
 
 Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다. 새 변수를 더하려면 compose
 파일의 `environment:` 에 먼저 적고, 그다음 Environment 에 더하세요.
@@ -749,25 +718,18 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
 
 - **방법 A 처음부터 끝까지.** 격리 프로젝트(`docker compose -p <name>`, `ERDD_PORT`·`ERDD_DB_PORT` 로
   비어 있는 호스트 포트, 명령줄 환경에서 준 `POSTGRES_PASSWORD`·`ADMIN_EMAIL`·`ADMIN_PASSWORD`)에서 빈
-  볼륨에 `docker compose up -d --build` 를 한 번 실행했습니다. 결과: `migrate` 는 `Exited (0)`, `app`
-  은 `(healthy)`, `app` 로그에 3.3 의 세 줄, `health.ping` 200, `auth.me` 401. 같은 명령을 다시
-  실행하면 `migrate` 가 다시 돌아 0 으로 끝나고, `app` 컨테이너는 그대로 두며, 데이터도 남습니다.
-- **빌드 횟수.** 위 환경은 classic builder 였습니다(buildx 미설치). `migrate` 와 `app` 을 두 번
-  빌드했고, 두 번째 빌드에서 `FROM` 뒤의 모든 단계가 `Using cache` 로 끝나 두 태그가 같은 이미지
-  ID 를 가리켰습니다.
+  볼륨에 `docker compose up -d --build` 를 한 번 실행했습니다. 결과: `backup`, `migrate`, `grant` 는
+  `Exited (0)`, `app` 은 `(healthy)`, `app` 로그에 3.3 의 세 줄, `/ready` 200, 로그인. 같은 명령을 다시 실행하면 `app`
+  컨테이너는 그대로 두고 데이터도 남습니다. `scripts/compose-smoke.sh` 가 이것을 되풀이하고 CI 가 실행합니다.
+- **0.9.0 에서 올리고, 되돌리고, 다시 올리기.** 데이터가 든 볼륨에서 행의 수와 모델이 그대로이고, 로그인이 유지되고,
+  덤프가 복구됩니다.
 - **업그레이드 순서.** 8.1 의 `docker events` 관찰(Docker Compose v5.1.4).
-- **`migrate` 실패.** 기존 볼륨에 다른 `POSTGRES_PASSWORD` 로 `up -d --build` 를 실행하자 `migrate` 만
-  실패했습니다. `up` 은 종료 코드 1 과 `service "migrate" didn't complete successfully: exit 1` 을
-  돌려줬고, `app` 은 `Created` 에 머물러 뜨지 않았으며, 인증 실패 메시지는 `db` 로그에만
-  나왔습니다(3.2). 원래 비밀번호로 되돌려 다시 실행하면 복구되고 데이터도 남습니다.
 - **DB 포트.** `docker port <project>-db-1` 은 `5432/tcp -> 127.0.0.1:<port>` 만 보여 줍니다. 호스트에서
   `pg` 는 `localhost` 와 `127.0.0.1` 둘 다로 접속됩니다(`localhost` 가 `::1` 로 먼저 풀려도 IPv4 로
   넘어갑니다).
 - **`ERDD_PORT=127.0.0.1:3000`.** `docker compose config` 가 앱 포트를 `host_ip: 127.0.0.1` 로 펼쳐
   보여 줍니다. 이 값으로 앱을 띄워 보지는 않았습니다.
-- **`docker compose pull`.** 빌드 전후 모두 0 으로 끝나고 `migrate` 와 `app` 은 `No image to be pulled`
-  로 건너뜁니다. 대조로 두 서비스에 `image:` 이름을 주면 빌드 전 `pull` 이 `pull access denied` 와
-  종료 코드 1 로 실패합니다.
+- **`docker compose pull`.** 0 으로 끝나고, 여기서 빌드한 이미지를 쓰는 서비스는 건너뜁니다.
 - **`-p` 만으로 `exec` 와 `logs`.** compose 파일이 없는 디렉터리에서도
   `docker compose -p <project> exec` 와 `logs` 가 동작합니다(3.5).
 - **`db` healthcheck.** 격리 프로젝트를 `docker compose up -d db` 로 띄우자 약 6초 만에
@@ -780,8 +742,8 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
 - **초기화 중 임시 서버는 `listen_addresses=''` 를 씁니다.** 이미지의 `docker-entrypoint.sh` 에서
   확인했습니다. healthcheck 가 `-h 127.0.0.1` 을 주는 이유입니다.
 
-**확인하지 못한 것.** 로그인 완료(HTTPS 필요), 백업과 복구, nginx, systemd, 방법 B 전체, 실제 compose
-관리 도구(Komodo 등)를 통한 배포, BuildKit(buildx)에서의 빌드 횟수와 캐시 동작은 코드와 설정을 읽고
+**확인하지 못한 것.** 로그인 완료(HTTPS 필요), nginx, systemd, 방법 B 전체, 실제 compose
+관리 도구(Komodo 등)를 통한 배포는 코드와 설정을 읽고
 썼습니다. 실제 환경에서 확인이 더 필요합니다.
 
 ---

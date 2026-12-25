@@ -145,7 +145,7 @@ Changelog 이고 영어로 쓴다(`public-docs` 스택 「영어가 원본이고
 
 | 파일 | 언제 | 무엇을 |
 |---|---|---|
-| `.github/workflows/ci.yml` | PR, `main` push, **그리고 `release.yml` 이 부를 때**(`workflow_call`) | `verify` 잡: `pnpm install --frozen-lockfile` · `pnpm -r typecheck` · **core·cli·web 테스트** · `apps/web build` · `bundle:web`. `server` 잡: PostgreSQL 서비스를 띄워 `apps/server` 테스트 |
+| `.github/workflows/ci.yml` | PR, `main` push, **그리고 `release.yml` 이 부를 때**(`workflow_call`) | `verify` 잡: `pnpm install --frozen-lockfile` · `pnpm -r typecheck` · **core·cli·web 테스트** · `apps/web build` · `bundle:web`. `server` 잡: PostgreSQL 서비스를 띄워 `apps/server` 테스트. `compose` 잡: `scripts/compose-smoke.sh`(배포용 compose 의 새 설치와 0.9.0 에서 올리기) |
 | `.github/workflows/release.yml` | `cli-v<SemVer>` 태그 push. **PR(그 파일·`ci.yml`·두 `package.json`·`packages/cli/scripts/` 를 바꾼 것)과 `workflow_dispatch` 에서는 dry-run** | `plan` → `verify`(= `ci.yml` 전체) → `pack` → `publish`(태그 push 에서만) |
 
 `release.yml` 의 잡은 신원을 기준으로 나눈다.

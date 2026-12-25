@@ -22,7 +22,8 @@ export type DbHandle = {
 }
 
 /**
- * DB 연결 풀. 연결을 5초, 질의를 30초 안에 얻지 못하면 실패한다 — 제한이 없으면 DB 가 멈췄을 때 요청이 끝없이 쌓인다.
+ * DB 연결 풀. 연결을 15초, 질의를 30초 안에 얻지 못하면 실패한다 — 제한이 없으면 DB 가 멈췄을 때 요청이 끝없이 쌓인다.
+ * 연결 쪽을 더 짧게 잡지 않는다. 큰 push 가 풀을 다 쥐고 있으면 기다리면 될 요청이 500 이 된다.
  * 마이그레이션은 오래 걸릴 수 있어 `limits: false` 로 연다(core 도 제한이 있는 풀을 거절한다).
  */
 export function openDb(
@@ -33,7 +34,7 @@ export function openDb(
     { DATABASE_URL: config.url, DATABASE_POOL_MAX: config.poolMax },
     {
       ...(opts.onError === undefined ? {} : { onError: opts.onError }),
-      connectionTimeoutMs: 5_000,
+      connectionTimeoutMs: 15_000,
       ...(opts.limits === false ? {} : { queryTimeoutMs: 30_000 }),
     },
   )
