@@ -297,7 +297,12 @@ export function PromotionRequestsSection({
                 <Cell wide className="text-ui-muted">
                   {isPendingView ? row.note : row.resolutionNote}
                 </Cell>
-                <Cell align="end" label="">
+                <Cell
+                  align="end"
+                  label=""
+                  // 표가 줄마다 접히면 빈 칸이 빈 줄로 남는다.
+                  className={isPendingView ? undefined : '@max-[640px]/table:hidden'}
+                >
                   {/* 검토는 아직 열려 있는 요청에만 — 처리된 행은 읽기 전용 이력이다. */}
                   {isPendingView && (
                     <Button

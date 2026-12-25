@@ -134,7 +134,7 @@ function parseLibraryValue(
   if (raw.formatVersion !== LIBRARY_FILE_VERSION) {
     return fail(
       'formatVersion',
-      `이 ERDD 가 읽을 수 있는 버전은 ${LIBRARY_FILE_VERSION} 입니다(파일: ${String(raw.formatVersion)}) — ERDD 를 업그레이드하세요`,
+      `이 ERDD 가 읽을 수 있는 버전은 ${LIBRARY_FILE_VERSION} 입니다(파일: ${String(raw.formatVersion)}) — ERDD 를 업데이트하세요`,
     )
   }
   let total = 0

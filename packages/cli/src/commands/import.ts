@@ -186,7 +186,7 @@ export function importCommand(ctx: ImportCtx): Promise<number> {
       : tableOptionsConflict
         ? [
             `테이블 옵션 '${plan.tableOptions!}'은 ${CONFIG_FILE} 의 ${dialect} 칸` +
-              `('${currentOption}')과 달라 반영하지 않았습니다 — 바꾸려면 그 파일을 직접 고치세요`,
+              `('${currentOption}')과 달라 반영하지 않았습니다 — 변경하려면 그 파일을 직접 수정하세요`,
           ]
         : []
     const warningLines = plan.warnings.map((w) => `  [${w.kind}] ${w.target}: ${w.message}`)

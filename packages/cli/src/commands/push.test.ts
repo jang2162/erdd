@@ -1268,7 +1268,7 @@ describe('push', () => {
     // 확인 수단은 erdd diff다. erdd pull을 권하면 방금 기록한 id를 지우라고 말하는 셈이라
     // 같은 문장의 "그대로 다시 push하면 수렴한다"와 서로를 무효화한다.
     expect(text).toContain('erdd diff')
-    expect(text).toMatch(/erdd pull은[^.]*지웁니다/)
+    expect(text).toMatch(/erdd pull은[^.]*삭제합니다/)
   })
 
   it('신규 항목이 없는 push가 실패하면 기록했다는 근거를 붙이지 않는다', async () => {
@@ -1294,7 +1294,7 @@ describe('push', () => {
     expect(text).not.toContain('기록해 두었으므로')
     expect(text).toContain('중복 없이 수렴')
     expect(text).toContain('erdd diff') // 두 갈래 모두에 남는다
-    expect(text).toMatch(/erdd pull은[^.]*지웁니다/)
+    expect(text).toMatch(/erdd pull은[^.]*삭제합니다/)
   })
 
   it('업그레이드 직후(base·로컬에 origins.yaml 이 없음) push 는 서버의 origin 을 지우지 않는다', async () => {
@@ -1348,7 +1348,7 @@ describe('push', () => {
       detachedOrigins: 1,
     })
     expect(err.join('')).toContain(
-      '공용 사전 출처를 떼는 변경 1건이 포함됩니다 — 의도하지 않았다면 erdd pull 로 되돌리세요',
+      '공용 사전 출처를 제거하는 변경 1건이 포함됩니다 — 의도하지 않았다면 erdd pull 로 되돌리세요',
     )
   })
 

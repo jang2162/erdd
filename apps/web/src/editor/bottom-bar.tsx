@@ -13,7 +13,7 @@ import { ZoomControls } from './zoom-controls.js'
  */
 export function BottomBar({ projectId }: { projectId: string }) {
   return (
-    <div className="flex min-h-10 shrink-0 items-center gap-2 border-t border-ui-border bg-ui-card px-4 pointer-coarse:py-1">
+    <div className="flex min-h-10 shrink-0 items-center gap-2 overflow-x-auto border-t border-ui-border bg-ui-card px-4 pointer-coarse:py-1">
       <Toolbar projectId={projectId} />
       <Divider orientation="vertical" className="mx-1 h-5 self-center" />
       <GroupViewSelect />

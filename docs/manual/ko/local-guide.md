@@ -213,7 +213,7 @@ namingRules:
 
 > [!WARNING]
 > **`--local` 은 `--yes` 를 줘도 덮어쓰지 않습니다.** `.erdd/config.yaml` 이 이미 있으면
-> `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` 로 멈춥니다(종료 코드 `1`). 되돌아갈 서버
+> `.erdd/config.yaml이 이미 있습니다. 삭제하고 다시 실행하세요` 로 멈춥니다(종료 코드 `1`). 되돌아갈 서버
 > 프로젝트가 없으므로, 덮어쓰면 공들여 정한 방언과 명명 규칙을 조용히 잃게 됩니다.
 
 ### 3.2 `erdd serve` — 에디터를 연다
@@ -786,7 +786,7 @@ $ erdd dict pull --file .erdd/lib/standard.erdd-lib.yaml
 | `sh: tsx: command not found`(종료 코드 127) | 프로젝트에 `tsx` 가 없음. **빠뜨렸을 때의 증상은 패키지 매니저마다 다릅니다.** pnpm 은 `npx` 가 그때그때 받아 와 대개 돌아가지만 네트워크가 없으면 실패합니다. 평평한 npm 배치는 캐시가 없으면 `ENOTCACHED` 로 실패합니다 | `pnpm add -D tsx` (→ [2.1](#21-필요한-것--준비-경로가-둘이다)) |
 | `pnpm exec erdd …` 가 `ERR_PNPM_IGNORED_BUILDS`(`esbuild`)로 실패 | **pnpm 11 의 동작입니다.** `pnpm exec` 가 먼저 `pnpm install` 을 돌려 의존성 상태를 확인하는데, 빌드 스크립트가 승인되지 않은 패키지(`tsx` 가 끌어오는 `esbuild`)가 있으면 그 설치가 실패합니다. `@erdd/cli` 와 무관하고 pnpm 10 에서는 생기지 않습니다 | pnpm 이 제안하는 대로 `pnpm approve-builds` 로 `esbuild` 를 승인하세요. 그 전에도 **`./node_modules/.bin/erdd` 를 직접 부르면 동작합니다**(실측 확인) |
 | `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요` | 프로젝트 루트 밖에서 실행함 | 프로젝트 루트로 옮기거나 `erdd init --local` 을 실행하세요 |
-| `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` | `init --local` 을 실행했는데 config 가 이미 있음 | 기존 파일을 지우고 다시 실행하세요. `--yes` 로도 덮어쓰지 않습니다 |
+| `.erdd/config.yaml이 이미 있습니다. 삭제하고 다시 실행하세요` | `init --local` 을 실행했는데 config 가 이미 있음 | 기존 파일을 지우고 다시 실행하세요. `--yes` 로도 덮어쓰지 않습니다 |
 | `포트 4300이 이미 사용 중입니다 …` | 다른 `erdd serve` 나 다른 프로그램이 그 포트를 잡고 있음 | `--port` 로 다른 포트를 주세요. 다음 포트를 자동으로 고르지 않는 것은 의도입니다 |
 | `--port abc` 가 사용법 오류(`2`)로 실패 | 정수가 아님 | 포트 번호를 주세요 |
 | 브라우저에 **파일을 읽지 못해 편집할 수 없습니다** 배너가 나오고 편집할 수 없음 | `.erdd/model/` 의 YAML 이 깨짐 | 배너가 가리키는 파일을 고치세요. 고치면 자동으로 풀립니다(→ [4.5](#45-파일이-깨지면-편집이-잠긴다)) |

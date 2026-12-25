@@ -110,13 +110,13 @@ function refusalOf(base: SchemaProjection, target: SchemaProjection): string | n
   const tableNames = new Set<string>()
   for (const t of Object.values(target.tables)) {
     if (tableNames.has(t.name))
-      return `같은 물리명의 테이블이 둘 있습니다: ${t.name} — 이름을 고친 뒤 기록하세요`
+      return `같은 물리명의 테이블이 둘 있습니다: ${t.name} — 이름을 수정한 뒤 기록하세요`
     tableNames.add(t.name)
     const columnNames = new Set<string>()
     for (const id of t.columnIds) {
       const c = target.columns[id]!
       if (columnNames.has(c.name))
-        return `${t.name} 테이블에 같은 물리명의 컬럼이 둘 있습니다: ${c.name} — 이름을 고친 뒤 기록하세요`
+        return `${t.name} 테이블에 같은 물리명의 컬럼이 둘 있습니다: ${c.name} — 이름을 수정한 뒤 기록하세요`
       columnNames.add(c.name)
     }
   }
@@ -125,7 +125,7 @@ function refusalOf(base: SchemaProjection, target: SchemaProjection): string | n
     if (prev !== undefined && prev.tableId !== c.tableId) {
       const from = base.tables[prev.tableId]?.name ?? prev.tableId
       const to = target.tables[c.tableId]?.name ?? c.tableId
-      return `컬럼 ${from}.${prev.name} 이(가) 다른 테이블(${to})로 옮겨졌습니다 — 옮긴 컬럼은 id 를 지워 새 컬럼으로 만드세요`
+      return `컬럼 ${from}.${prev.name} 이(가) 다른 테이블(${to})로 이동했습니다 — 이동한 컬럼은 id 를 삭제해 새 컬럼으로 만드세요`
     }
   }
   return null

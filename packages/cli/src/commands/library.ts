@@ -145,7 +145,7 @@ function render(
   const removable = c.remove - c.removeBlocked
   const deleted = opts.prune ? removable : 0
   const lines = [title]
-  let summary = `  추가 ${num(c.add)} · 갱신 ${num(c.update + (opts.includeStale ? c.stale : 0))} · 그대로 ${num(c.unchanged)} · 삭제 ${num(deleted)}`
+  let summary = `  추가 ${num(c.add)} · 갱신 ${num(c.update + (opts.includeStale ? c.stale : 0))} · 변경 없음 ${num(c.unchanged)} · 삭제 ${num(deleted)}`
   if (!opts.prune && removable > 0)
     summary += ` (--prune 이 없어 파일에 없는 ${num(removable)}건은 남김)`
   lines.push(summary)
@@ -256,7 +256,7 @@ export function libraryImport(ctx: LibraryImportCtx): Promise<number> {
           if (hit.length !== 1)
             throw new CliError(
               hit.length === 0 ? 'NOT_FOUND' : 'USAGE',
-              `조직 ${ctx.org}을(를) ${hit.length === 0 ? '찾지 못했습니다' : '하나로 고를 수 없습니다 — id 로 지정하세요'}`,
+              `조직 ${ctx.org}을(를) ${hit.length === 0 ? '찾지 못했습니다' : '하나로 정할 수 없습니다 — id 로 지정하세요'}`,
             )
           orgId = hit[0]!.id
         } else orgId = hit.id
@@ -269,7 +269,7 @@ export function libraryImport(ctx: LibraryImportCtx): Promise<number> {
           description: '',
         },
       }
-      title = `${ctx.create} (${ctx.scope === 'global' ? '전역' : '조직'}, 새로 만듦)`
+      title = `${ctx.create} (${ctx.scope === 'global' ? '전역' : '조직'}, 새 라이브러리)`
     }
 
     const text = await readSourceText(ctx, client, libraryId)
@@ -299,7 +299,7 @@ export function libraryImport(ctx: LibraryImportCtx): Promise<number> {
       return 0
     }
     if (changeCount(preview.summary, opts) === 0) {
-      emit(ctx.json, `${render(title, preview.summary, opts)}\n바뀐 항목이 없습니다`, preview)
+      emit(ctx.json, `${render(title, preview.summary, opts)}\n변경된 항목이 없습니다`, preview)
       return 0
     }
     note(render(title, preview.summary, opts))

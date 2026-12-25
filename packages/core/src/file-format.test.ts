@@ -688,9 +688,9 @@ describe('filesToModel — assignedTree (push 멱등성)', () => {
     if (result.ok) return
     expect(result.issues).toHaveLength(1)
     expect(result.issues[0]!.path).toBe('.erdd/model/tables/MBR.yaml')
-    // 사용자 파일에는 지울 id 자체가 없다 — "id를 지우세요"는 실행 불가능한 지시다.
+    // 사용자 파일에는 지울 id 자체가 없다 — "id를 삭제하세요"는 실행 불가능한 지시다.
     expect(result.issues[0]!.message).toContain('anchor/alias')
-    expect(result.issues[0]!.message).not.toContain('id를 지우세요')
+    expect(result.issues[0]!.message).not.toContain('id를 삭제하세요')
   })
 
   it('newId가 없어도 같은 판정을 낸다 — validate와 push가 갈리면 안 된다', () => {

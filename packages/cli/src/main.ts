@@ -37,14 +37,14 @@ const USAGE = `사용법: erdd <명령> [옵션]
 
 명령
   init         서버·토큰·프로젝트를 연결하고 ${CONFIG_FILE}을 만든다
-  pull         서버 스키마를 파일로 내려받는다
+  pull         서버 스키마를 파일로 다운로드한다
   push         로컬 파일의 변경을 서버에 반영한다
   diff         로컬 파일과 서버의 차이를 미리 본다
   status       연결 정보와 로컬 변경을 보여준다
   validate     서버 없이 파일을 검사한다
   export       로컬 파일을 DDL·DBML로 내보낸다(stdout 또는 -o 파일)
   import <파일> DDL·DBML 파일을 로컬 파일에 가져온다(머지 — 서버 반영은 push)
-  serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)
+  serve        로컬 서버를 실행해 브라우저에서 편집한다(서버 연결 불필요)
   layout       배치를 다시 계산한다 — 로컬은 layout.yaml, 서버 연결이면 서버 좌표(확인 후)
   layout --revert 직전 erdd layout 의 좌표 변경을 되돌린다
   skill install 에이전트 스킬 문서를 프로젝트에 설치한다
@@ -73,7 +73,7 @@ const USAGE = `사용법: erdd <명령> [옵션]
                         export·import는 기본이 ${CONFIG_FILE}의 dialects[0], init --local·--create는 postgresql
   -o <경로>             export·library export 전용 — 산출물을 쓸 파일(없으면 stdout)
   --dry-run             import·dict pull·library import·layout 전용 — 계획만 보고 파일을 쓰지 않는다
-  --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)
+  --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 추가한다, 없으면 구독한 것 모두)
                         push·library import 는 올릴/가져올 라이브러리
   --file <경로>          dict pull 전용 — 서버에서 내보낸 라이브러리 파일에서 받는다(서버 연결 불필요)
   --adopt               dict pull 전용 — 이름이 같은 로컬 항목에 출처를 연결한다(내용이 같을 때만)
@@ -82,7 +82,7 @@ const USAGE = `사용법: erdd <명령> [옵션]
   --kind <종류,…>        dict push 전용 — domain·word·term·customField 중 올릴 종류
   --create <이름>        library import 전용 — 새 라이브러리를 만들며 가져온다(init --create 와 다르다)
   --scope <global|org>  library import --create 전용
-  --prune               library import 전용 — 파일에 없는 항목을 지운다(적힌 종류만)
+  --prune               library import 전용 — 파일에 없는 항목을 삭제한다(적힌 종류만)
   --include-stale       library import 전용 — 서버가 더 새로운 항목도 파일 값으로 덮는다
   --name <이름>          dict push 전용 — 올릴 항목 이름(반복 가능)
                         init --create 전용 — 서버에 만들 프로젝트 이름
@@ -242,7 +242,7 @@ export async function main(argv: string[], cwd: string): Promise<number> {
       // 무시된 줄 모른다.
       for (const name of ['org', 'name']) {
         if (argv.includes(`--${name}`) && flagValue(argv, name) === undefined) {
-          return usageError(json, `--${name} 값이 빠졌습니다`)
+          return usageError(json, `--${name} 값이 누락되었습니다`)
         }
       }
       const dialect = enumFlag<Dialect>(argv, 'dialect', DIALECTS)
@@ -391,7 +391,7 @@ export async function main(argv: string[], cwd: string): Promise<number> {
     case 'library': {
       const sub = argv[1]?.startsWith('-') === true ? undefined : argv[1]
       if (argv.includes('--server') && flagValue(argv, 'server') === undefined)
-        return usageError(json, '--server 값이 빠졌습니다')
+        return usageError(json, '--server 값이 누락되었습니다')
       const server = flagValue(argv, 'server')
       if (sub === 'list') return libraryList({ ...ctx, server })
       // 위치 인자는 하위 명령 바로 뒤다. 거기 플래그가 오면 빠진 것이다.
@@ -409,7 +409,7 @@ export async function main(argv: string[], cwd: string): Promise<number> {
         if (!scope.ok) return usageError(json, scope.message)
         for (const name of ['library', 'create', 'org']) {
           if (argv.includes(`--${name}`) && flagValue(argv, name) === undefined)
-            return usageError(json, `--${name} 값이 빠졌습니다`)
+            return usageError(json, `--${name} 값이 누락되었습니다`)
         }
         return libraryImport({
           ...ctx,
@@ -435,7 +435,7 @@ export async function main(argv: string[], cwd: string): Promise<number> {
       const target = enumFlag<LayoutTarget>(argv, 'target', LAYOUT_TARGETS)
       if (!target.ok) return usageError(json, target.message)
       if (argv.includes('--hints') && flagValue(argv, 'hints') === undefined)
-        return usageError(json, '--hints 값이 빠졌습니다')
+        return usageError(json, '--hints 값이 누락되었습니다')
       const hints = flagValue(argv, 'hints')
       const revert = argv.includes('--revert')
       const dryRun = argv.includes('--dry-run')

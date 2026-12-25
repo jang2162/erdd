@@ -101,7 +101,7 @@ describe('renderConflicts', () => {
     })
     const out = renderConflicts([dup])
     expect(out).toContain(
-      '  단어 고객 · 같은 공용 사전 항목이 두 번 들어왔습니다 — 로컬에서 추가한 이 항목을 지우고 다시 push 하세요',
+      '  단어 고객 · 같은 공용 사전 항목이 두 번 들어왔습니다 — 로컬에서 추가한 이 항목을 삭제하고 다시 push 하세요',
     )
     expect(out).toContain('    기준  (없음)')
     expect(out).toContain('    로컬  고객 (id id-B) · v2 · 항목 S1')

@@ -401,8 +401,9 @@ describe('PromotionRequestsSection', () => {
 
     expect(await screen.findByText(/좋습니다 — 두 건만 올렸습니다/)).toBeTruthy()
     expect(screen.getByText('1/2건 승격')).toBeTruthy()
-    // 처리된 행은 읽기 전용 이력이라 검토 버튼이 없다.
+    // 처리된 행은 읽기 전용 이력이라 검토 버튼이 없다. 좁아서 접히면 빈 칸도 없다.
     expect(screen.queryByRole('button', { name: '검토' })).toBeNull()
+    expect(screen.getAllByRole('gridcell').at(-1)).toHaveClass('@max-[640px]/table:hidden')
 
     // 서버에 실제로 다른 status로 물었는지 — 화면만 바꾸고 같은 목록을 보여 주면 안 된다.
     expect(askedStatuses(listForOrg)).toContain('pending')

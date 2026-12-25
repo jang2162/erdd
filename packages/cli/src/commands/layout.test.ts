@@ -123,7 +123,7 @@ describe('erdd layout — file 대상', () => {
     expect(positions(after)).not.toEqual(positions(before))
     // LR: 부모(MBR)가 자식(ORD)보다 왼쪽이다.
     expect(positions(after)['MBR']!.x).toBeLessThan(positions(after)['ORD']!.x)
-    expect(out.join('')).toContain(`옮겼습니다 — ${LAYOUT_FILE}`)
+    expect(out.join('')).toContain(`이동했습니다 — ${LAYOUT_FILE}`)
     // 모델 파일은 건드리지 않는다.
     expect(await readFile(join(dir, '.erdd/model/tables/MBR.yaml'), 'utf8')).toBe(
       stringifyYaml(modelToFiles(richModel()).tree['.erdd/model/tables/MBR.yaml']),
@@ -148,7 +148,7 @@ describe('erdd layout — file 대상', () => {
     expect(p['ORD']!.x > p['MBR']!.x || p['ORD']!.y > p['MBR']!.y).toBe(true)
     expect(p['ORD']!.x > p['CD']!.x || p['ORD']!.y > p['CD']!.y).toBe(true)
     expect(err.join('')).toContain(
-      '그룹 회원관리 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_GRD',
+      '그룹 회원관리 의 나머지 멤버를 묶음 회원 에 추가했습니다: MBR_GRD',
     )
   })
 
@@ -190,7 +190,9 @@ describe('erdd layout — file 대상', () => {
   it('--dry-run 은 아무것도 쓰지 않고 확정 문구를 낸다, --json 이면 테이블별 새 좌표', async () => {
     const before = await readFile(join(dir, LAYOUT_FILE), 'utf8')
     expect(await layout(ctx({ strategy: 'lr', dryRun: true }))).toBe(0)
-    expect(out.join('')).toMatch(/^테이블 5개를 옮깁니다 \(영역 \d+×\d+\) — 적용하지 않았습니다\n$/)
+    expect(out.join('')).toMatch(
+      /^테이블 5개를 이동합니다 \(영역 \d+×\d+\) — 적용하지 않았습니다\n$/,
+    )
     out = []
     expect(await layout(ctx({ strategy: 'lr', dryRun: true, json: true }))).toBe(0)
     const env = lastJson()
@@ -227,7 +229,7 @@ describe('erdd layout — file 대상', () => {
     out = []
     expect(await layout(ctx({ revert: true }))).toBe(0)
     expect(out.join('')).toBe(
-      '테이블 4개를 되돌렸습니다 (건너뜀 1개 — 그 사이 옮겨졌거나 지워졌습니다)\n',
+      '테이블 4개를 되돌렸습니다 (건너뜀 1개 — 그 사이 이동했거나 삭제되었습니다)\n',
     )
     const p = positions(await readLayoutFile())
     expect(p['CD']).toEqual({ x: 12345, y: 6789 })
@@ -250,7 +252,7 @@ describe('erdd layout — file 대상', () => {
     const first = await readFile(join(dir, LAYOUT_FILE), 'utf8')
     out = []
     expect(await layout(ctx({ strategy: 'groups' }))).toBe(0)
-    expect(out.join('')).toBe('옮길 테이블이 없습니다\n')
+    expect(out.join('')).toBe('이동할 테이블이 없습니다\n')
     expect(await readFile(join(dir, LAYOUT_FILE), 'utf8')).toBe(first)
   })
 })
@@ -313,7 +315,7 @@ describe('erdd layout — server 대상', () => {
       expect(op).toMatchObject({ action: 'update', entity: 'table' })
       expect(Object.keys((op as Extract<Op, { action: 'update' }>).changes)).toEqual(['position'])
     }
-    expect(out.join('')).toBe('테이블 5개를 옮겼습니다 — 서버 (seq 118)\n')
+    expect(out.join('')).toBe('테이블 5개를 이동했습니다 — 서버 (seq 118)\n')
   })
 
   it('로컬 파일·base.json·layout.yaml 을 건드리지 않는다', async () => {
@@ -330,7 +332,7 @@ describe('erdd layout — server 대상', () => {
       code: 'CANCELLED',
       message: '확인이 필요한 변경입니다 — 비대화형(--json)에서는 --yes를 함께 주세요',
     })
-    expect(err.join('')).toContain('테이블 5개의 서버 좌표를 바꿉니다.')
+    expect(err.join('')).toContain('테이블 5개의 서버 좌표를 변경합니다.')
     const questions: string[] = []
     const confirm = async (q: string) => {
       questions.push(q)
@@ -411,7 +413,7 @@ describe('erdd layout — server 대상', () => {
     out = []
     expect(await layout(ctx({ client, yes: true, revert: true }))).toBe(0)
     expect(out.join('')).toBe(
-      '테이블 4개를 되돌렸습니다 (건너뜀 1개 — 그 사이 옮겨졌거나 지워졌습니다)\n',
+      '테이블 4개를 되돌렸습니다 (건너뜀 1개 — 그 사이 이동했거나 삭제되었습니다)\n',
     )
     const revertPush = pushCalls[1] as PushInput
     expect(revertPush.ops.map((o) => o.entityId).sort()).toEqual(['t1', 't2', 't3', 't4'])
@@ -468,7 +470,7 @@ describe('erdd layout — server 대상', () => {
     } as unknown as LayoutCtx['client']
     expect(await layout(ctx({ client, target: 'file', strategy: 'lr' }))).toBe(0)
     expect(calls).toEqual([])
-    expect(out.join('')).toContain(`옮겼습니다 — ${LAYOUT_FILE}`)
+    expect(out.join('')).toContain(`이동했습니다 — ${LAYOUT_FILE}`)
     expect((await readLayoutFile()).tables).toHaveLength(5)
   })
 })

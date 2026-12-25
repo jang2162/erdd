@@ -79,7 +79,7 @@ export function dictPush(ctx: DictPushCtx): Promise<number> {
     if (config.dictionaries.some((d) => d.id === lib.id && d.file !== undefined)) {
       throw new CliError(
         'USAGE',
-        '파일에서 받은 사전은 올릴 수 없습니다 — 서버에 연결된 뒤 구독의 file 을 지우세요',
+        '파일에서 받은 사전은 올릴 수 없습니다 — 서버에 연결된 뒤 구독의 file 을 삭제하세요',
       )
     }
     // 서버도 거절하지만(promotion.create) CLI 가 이미 아는 사실이다 — 계획을 보이고 확인받은 뒤에
@@ -140,7 +140,7 @@ export function dictPush(ctx: DictPushCtx): Promise<number> {
     const noteBehind = () => {
       if (behind.length === 0) return
       note(
-        `라이브러리 원본이 마지막 dict pull 이후 바뀐 항목 ${behind.length}건은 제외했습니다 — erdd dict pull 로 먼저 받으세요`,
+        `라이브러리 원본이 마지막 dict pull 이후 변경된 항목 ${behind.length}건은 제외했습니다 — erdd dict pull 로 먼저 받으세요`,
       )
       for (const e of behind)
         note(`  ${STATUS_MARK[e.status]} ${RESOURCE_KIND_LABEL[e.kind]} ${e.name}${fieldsOf(e)}`)
@@ -197,7 +197,9 @@ export function dictPush(ctx: DictPushCtx): Promise<number> {
         [
           `승격 요청을 만들었습니다 (${r.requested}건). 조직 관리자가 웹에서 승인하면 반영됩니다`,
           // 계획을 계산한 뒤 요청 사이에 엔티티가 지워지면 서버가 걸러 낸다 — 조용히 줄지 않게.
-          ...(r.dropped.length > 0 ? [`(${r.dropped.length}건은 그 사이 사라져 빠졌습니다)`] : []),
+          ...(r.dropped.length > 0
+            ? [`(${r.dropped.length}건은 그 사이 사라져 제외했습니다)`]
+            : []),
         ].join('\n'),
         { mode: 'request', ...r, behind: behindJson, danglingDomain: danglingJson },
       )
@@ -218,10 +220,10 @@ export function dictPush(ctx: DictPushCtx): Promise<number> {
     )
     const skippedLines = r.skipped.map((s) => {
       const e = selected.find((x) => x.entityId === s.entityId)
-      return `  건너뜀 ${e === undefined ? s.entityId : `${RESOURCE_KIND_LABEL[e.kind]} ${e.name}`} (${s.reason === 'missing' ? '대상이 사라짐' : '그 사이 계획이 바뀜'})`
+      return `  건너뜀 ${e === undefined ? s.entityId : `${RESOURCE_KIND_LABEL[e.kind]} ${e.name}`} (${s.reason === 'missing' ? '대상이 사라짐' : '그 사이 계획이 변경됨'})`
     })
     if (r.inserted + r.updated === 0) {
-      emit(ctx.json, ['승격된 항목이 없습니다 — 전부 건너뛰었습니다', ...skippedLines].join('\n'), {
+      emit(ctx.json, ['승격된 항목이 없습니다 — 모두 건너뛰었습니다', ...skippedLines].join('\n'), {
         mode: 'promote',
         ok: false,
         ...r,
@@ -237,7 +239,7 @@ export function dictPush(ctx: DictPushCtx): Promise<number> {
       // 확인 프롬프트는 무기한 기다린다 — 그 사이 사용자가 파일을 고쳤으면 syncDown 이 조용히 덮는다.
       // 앞의 requireClean 은 호출 시점 기준이라 한 번 더 본다.
       if (!(await isClean(ctx.cwd, await readBase(ctx.cwd)))) {
-        throw new CliError('VALIDATION', '확인하는 사이 로컬 파일이 바뀌어 덮어쓰지 않았습니다')
+        throw new CliError('VALIDATION', '확인하는 사이 로컬 파일이 변경되어 덮어쓰지 않았습니다')
       }
       // 서버가 엔티티 origin 을 바꿨다 — 받아 온다.
       await syncDown(ctx.cwd, connection, client)

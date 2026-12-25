@@ -389,7 +389,7 @@ export function filesToModel(tree: FileTree, opts?: FilesToModelOptions): FilesT
       // 된다) 무엇이 문제이고 무엇을 하면 되는지 말한다.
       issues.push({
         path,
-        message: `${kind} 항목 하나가 두 번 나타납니다 — YAML anchor/alias(\`&이름\` … \`*이름\`)로 같은 항목을 재사용한 것으로 보입니다. ERDD는 anchor/alias를 지원하지 않습니다(두 항목이 한 항목으로 합쳐집니다) — 별칭을 풀어 항목마다 내용을 그대로 적어 주세요`,
+        message: `${kind} 항목 하나가 두 번 나타납니다 — YAML anchor/alias(\`&이름\` … \`*이름\`)로 같은 항목을 재사용한 것으로 보입니다. ERDD는 anchor/alias를 지원하지 않습니다(두 항목이 한 항목으로 합쳐집니다) — 별칭을 풀어 항목마다 내용을 그대로 적으세요`,
       })
       // 결과 모델은 ok:false와 함께 버려지지만, 두 방문이 한 키로 합쳐져 뒤따르는 순회가
       // 엉뚱한 것을 보지 않도록 자리로 만든 임시 id를 준다.
@@ -417,7 +417,7 @@ export function filesToModel(tree: FileTree, opts?: FilesToModelOptions): FilesT
     } else {
       issues.push({
         path,
-        message: `id ${explicit}가 ${first}에도 있습니다 — 복사해서 새로 만든 것이라면 id를 지우세요(그대로 두면 원본을 덮어씁니다)`,
+        message: `id ${explicit}가 ${first}에도 있습니다 — 복사해서 새로 만든 것이라면 id를 삭제하세요(그대로 두면 원본을 덮어씁니다)`,
       })
     }
     return explicit

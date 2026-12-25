@@ -53,7 +53,7 @@ export async function buildPlan(
     // .erdd/model/을 통째로 지운 상태를 "전부 삭제"로 해석하지 않는다 — rm -rf 사고를 막는다.
     throw new CliError(
       'VALIDATION',
-      `${TREE_ROOT}/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 지우고, 아니라면 erdd pull로 되돌리세요`,
+      `${TREE_ROOT}/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 삭제하고, 아니라면 erdd pull로 되돌리세요`,
     )
   }
 

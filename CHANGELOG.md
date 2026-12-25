@@ -9,6 +9,11 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Changed
+
+- `erdd` commands show reworded messages, such as `변경 없음` instead of `그대로` in the `library import` summary. Codes,
+  exit codes, and JSON fields are the same. If a script matches the message text, match the code instead.
+
 ### Server
 
 These changes are in the ERDD server, not in the npm packages.

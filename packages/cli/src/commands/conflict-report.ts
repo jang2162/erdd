@@ -14,7 +14,7 @@ const DUPLICATE_PREFIX = '같은 공용 사전 항목이 두 번 들어왔습니
  * 상태로 덮어 로컬이 추가한 항목이 다른 로컬 작업과 함께 사라진다 — 그 항목만 지우면 된다.
  */
 const DUPLICATE_ORIGIN_LABEL = {
-  entity: `${DUPLICATE_PREFIX}로컬에서 추가한 이 항목을 지우고 다시 push 하세요`,
+  entity: `${DUPLICATE_PREFIX}로컬에서 추가한 이 항목을 삭제하고 다시 push 하세요`,
   origin: `${DUPLICATE_PREFIX}이 항목의 출처 줄을 지워 연결을 풀고 다시 push 하세요`,
 }
 

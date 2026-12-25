@@ -112,7 +112,7 @@ class Parser {
     if (format > CHANGESET_FORMAT) {
       throw new ParseFailure(
         first.no,
-        `format ${format} 은(는) 이 ERDD 가 모르는 형식입니다 — 더 새 ERDD 로 만든 기록입니다. CLI 를 올리세요`,
+        `format ${format} 은(는) 이 ERDD 가 모르는 형식입니다 — 더 새 ERDD 로 만든 기록입니다. CLI 를 업데이트하세요`,
       )
     }
     if (created === null) throw new ParseFailure(first.no, '머릿말에 created 가 없습니다')

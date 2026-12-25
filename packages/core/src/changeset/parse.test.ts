@@ -192,7 +192,7 @@ describe('parseChangeset', () => {
     expect(parseChangeset(`${head}rename table A -> B\n`)).toMatchObject({ ok: false, line: 5 })
     const future = parseChangeset("changeset 'x' {\n  format: 2\n  created: 'x'\n}\n")
     expect(future).toMatchObject({ ok: false })
-    if (!future.ok) expect(future.message).toContain('CLI 를 올리세요')
+    if (!future.ok) expect(future.message).toContain('CLI 를 업데이트하세요')
     expect(parseChangeset(`${head}alter table A {  @t1\n  comment: 'a -> 'b'\n}\n`)).toMatchObject({
       ok: false,
       line: 6,

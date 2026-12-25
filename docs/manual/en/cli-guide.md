@@ -174,14 +174,14 @@ $ erdd --help
 
 명령
   init         서버·토큰·프로젝트를 연결하고 .erdd/config.yaml을 만든다
-  pull         서버 스키마를 파일로 내려받는다
+  pull         서버 스키마를 파일로 다운로드한다
   push         로컬 파일의 변경을 서버에 반영한다
   diff         로컬 파일과 서버의 차이를 미리 본다
   status       연결 정보와 로컬 변경을 보여준다
   validate     서버 없이 파일을 검사한다
   export       로컬 파일을 DDL·DBML로 내보낸다(stdout 또는 -o 파일)
   import <파일> DDL·DBML 파일을 로컬 파일에 가져온다(머지 — 서버 반영은 push)
-  serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)
+  serve        로컬 서버를 실행해 브라우저에서 편집한다(서버 연결 불필요)
   layout       배치를 다시 계산한다 — 로컬은 layout.yaml, 서버 연결이면 서버 좌표(확인 후)
   layout --revert 직전 erdd layout 의 좌표 변경을 되돌린다
   skill install 에이전트 스킬 문서를 프로젝트에 설치한다
@@ -210,7 +210,7 @@ $ erdd --help
                         export·import는 기본이 .erdd/config.yaml의 dialects[0], init --local·--create는 postgresql
   -o <경로>             export·library export 전용 — 산출물을 쓸 파일(없으면 stdout)
   --dry-run             import·dict pull·library import·layout 전용 — 계획만 보고 파일을 쓰지 않는다
-  --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)
+  --library <이름|id>   dict pull·push·library import 전용 — pull은 받을 라이브러리(구독에 없으면 추가한다, 없으면 구독한 것 모두)
                         push·library import 는 올릴/가져올 라이브러리
   --file <경로>          dict pull 전용 — 서버에서 내보낸 라이브러리 파일에서 받는다(서버 연결 불필요)
   --adopt               dict pull 전용 — 이름이 같은 로컬 항목에 출처를 연결한다(내용이 같을 때만)
@@ -219,7 +219,7 @@ $ erdd --help
   --kind <종류,…>        dict push 전용 — domain·word·term·customField 중 올릴 종류
   --create <이름>        library import 전용 — 새 라이브러리를 만들며 가져온다(init --create 와 다르다)
   --scope <global|org>  library import --create 전용
-  --prune               library import 전용 — 파일에 없는 항목을 지운다(적힌 종류만)
+  --prune               library import 전용 — 파일에 없는 항목을 삭제한다(적힌 종류만)
   --include-stale       library import 전용 — 서버가 더 새로운 항목도 파일 값으로 덮는다
   --name <이름>          dict push 전용 — 올릴 항목 이름(반복 가능)
                         init --create 전용 — 서버에 만들 프로젝트 이름
@@ -298,11 +298,11 @@ $ cd /path/to/my-project
 $ erdd init
 서버 URL을 입력하세요: https://erdd.example.com
 액세스 토큰을 입력하세요: erdd_pat_…
-조직을 고르세요
+조직을 선택하세요
   1) 우리회사
   2) 개인
 번호: 1
-프로젝트를 고르세요
+프로젝트를 선택하세요
   1) 커머스
 번호: 1
 커머스에 연결했습니다. erdd pull로 스키마를 받으세요.
@@ -390,7 +390,7 @@ namingRules:
 
 > [!WARNING]
 > **`--local` does not overwrite, even with `--yes`.** If `.erdd/config.yaml` already exists, it stops with
-> `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again")
+> `.erdd/config.yaml이 이미 있습니다. 삭제하고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again")
 > (exit code `1`). There is no server project to fall back on, so overwriting would silently lose the dialects and naming
 > rules.
 
@@ -724,7 +724,7 @@ found), `인덱스 컬럼 X을 찾지 못했습니다` (index column X not found
   modes. In server mode, the planning step of `diff` and `push` blocks it too.
 
   ```text
-  id 018f…가 .erdd/model/tables/MBR.yaml에도 있습니다 — 복사해서 새로 만든 것이라면 id를 지우세요(그대로 두면 원본을 덮어씁니다)
+  id 018f…가 .erdd/model/tables/MBR.yaml에도 있습니다 — 복사해서 새로 만든 것이라면 id를 삭제하세요(그대로 두면 원본을 덮어씁니다)
   ```
 
   The message says the id is also in `.erdd/model/tables/MBR.yaml`. It says that if you created this by
@@ -947,11 +947,11 @@ with `erdd diff` and then uploading with `erdd push`.
   `서버에 만들 프로젝트 이름을 입력하세요` ("Enter the name of the project to create on the server"). A name with only
   whitespace gives `프로젝트 이름이 비었습니다` ("The project name is empty") (`2`).
 - If the server is older than the CLI and cannot create projects with a token, it stops with
-  `서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요` ("The server does not support this feature. Upgrade the
+  `서버가 이 기능을 지원하지 않습니다 — 서버를 업데이트하세요` ("The server does not support this feature. Upgrade the
   server") (`1`) and writes nothing locally. Reissuing the token does not help.
 - `--create` cannot be combined with `--project` or `--local` (`2`). **During a migration, you cannot pass `--dialect`
   or `--case` either** (`2`): `로컬 프로젝트를 이관할 때는 .erdd/config.yaml의 방언·명명 규칙을 씁니다 — --dialect·--case를
-  빼세요` ("Migrating a local project uses the dialects and naming rules in .erdd/config.yaml. Remove --dialect and
+  지정하지 마세요` ("Migrating a local project uses the dialects and naming rules in .erdd/config.yaml. Remove --dialect and
   --case").
 - If the local config's naming rules or table options do not fit the server's format, it stops **before
   calling the server** (`1`). The message points to the key, as in
@@ -965,7 +965,7 @@ with `erdd diff` and then uploading with `erdd push`.
 |---|---|---|
 | No permission (new directory) | `프로젝트 생성 권한이 없습니다 — 조직 관리자에게 프로젝트를 만들어 달라고 한 뒤 erdd init --project <id> 로 연결하세요` ("No project creation permission. Ask an organization admin to create the project, then connect with erdd init --project <id>") | `1` |
 | No permission (migration) | `프로젝트 생성 권한이 없습니다 — 조직 관리자에게 빈 프로젝트를 만들어 달라고 한 뒤, .erdd/model/ 을 git 에 커밋하고 매뉴얼 「로컬로 시작한 프로젝트를 서버로 옮기기」의 수동 절차를 따르세요` ("No project creation permission. Ask an organization admin to create an empty project, commit .erdd/model/ to git, and follow the manual procedure in the manual") | `1` |
-| Already connected | `이미 서버 프로젝트에 연결돼 있습니다 — 다른 프로젝트로 바꾸려면 erdd init --project <id> --yes` ("Already connected to a server project. To switch to another project, use erdd init --project <id> --yes") | `1` |
+| Already connected | `이미 서버 프로젝트에 연결돼 있습니다 — 다른 프로젝트로 변경하려면 erdd init --project <id> --yes` ("Already connected to a server project. To switch to another project, use erdd init --project <id> --yes") | `1` |
 | Organization not found | `조직 <이름>을(를) 찾지 못했습니다` ("Organization <name> not found") | `1` |
 | Several organizations with the same name | `이름이 <이름>인 조직이 여럿입니다 — id로 지정하세요` ("Several organizations are named <name>. Specify an id") | `2` |
 
@@ -1179,7 +1179,7 @@ deleted, or the group was deleted so the reference was released).
 the file is the truth.
 
 ```text
-공용 사전 출처를 떼는 변경 1건이 포함됩니다 — 의도하지 않았다면 erdd pull 로 되돌리세요
+공용 사전 출처를 제거하는 변경 1건이 포함됩니다 — 의도하지 않았다면 erdd pull 로 되돌리세요
 ```
 
 The message says 1 change that detaches a shared dictionary source is included, and to revert with `erdd pull` if you
@@ -1191,7 +1191,7 @@ envelope is that count (it is included even when 0).
 | Situation | Message | Reason |
 |---|---|---|
 | Conflict | `충돌 N건 — push를 중단했습니다.` ("N conflicts. push stopped.") | The server stays as it is (→ [section 7](#7-synchronization-and-conflicts)) |
-| `.erdd/model/` is entirely empty, but the baseline has files | `.erdd/model/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 지우고, 아니라면 erdd pull로 되돌리세요` ("There are no files under .erdd/model/. If you intend to delete everything, delete the files individually; otherwise restore with erdd pull") | An `rm -rf` accident is not interpreted as "delete everything" |
+| `.erdd/model/` is entirely empty, but the baseline has files | `.erdd/model/ 아래에 파일이 없습니다. 전체 삭제가 의도라면 파일을 개별로 삭제하고, 아니라면 erdd pull로 되돌리세요` ("There are no files under .erdd/model/. If you intend to delete everything, delete the files individually; otherwise restore with erdd pull") | An `rm -rf` accident is not interpreted as "delete everything" |
 | More than 5,000 changes | `변경이 N건으로 한 번에 반영할 수 있는 5000건을 넘습니다. 나눠서 반영하세요` ("N changes exceed the 5000 that can be applied at once. Apply them in parts") | The cap the server accepts per request; push does not split it |
 
 **On success, it pulls automatically.** New `id`s are filled into the files, and server changes merged automatically
@@ -1618,11 +1618,11 @@ $ erdd dict pull --library "플랫폼팀 표준 사전"
 $ erdd dict pull
 플랫폼팀 표준 사전 (조직)
   추가 0 · 자동 갱신 0 · 연결 0 · 유지 4
-바뀐 파일이 없습니다
+변경된 파일이 없습니다
 ```
 
 The summary line counts added (추가), auto-updated (자동 갱신), linked (연결), and kept (유지) items. The last line lists
-the files it applied (반영했습니다), or reports that no file changed (바뀐 파일이 없습니다).
+the files it applied (반영했습니다), or reports that no file changed (변경된 파일이 없습니다).
 
 - **`--library <name|id>`** — Receives only that library, and adds it to the subscriptions if it is not there. If the
   name matches several, it shows the candidates and stops (`2`): `이름이 <이름>인 라이브러리가 여럿입니다 — id로
@@ -1638,7 +1638,7 @@ the files it applied (반영했습니다), or reports that no file changed (바�
   `<이름> — 찾을 수 없어 건너뛰었습니다`). The subscription is not removed.
 - **`--dry-run`** — Shows only the plan and writes neither files nor the config. The last line is `미리보기입니다 — 파일을
   쓰지 않았습니다` ("This is a preview. No files were written").
-- **If nothing changed when you run it again, it writes no files at all** (`바뀐 파일이 없습니다`).
+- **If nothing changed when you run it again, it writes no files at all** (`변경된 파일이 없습니다`).
 - Table and group files unrelated to the dictionaries are not touched. Dictionary items a person wrote without an `id`
   get one from this command (the same as `push` fills them in).
 - If the local files are broken, it refuses (`1`, with a message telling you to check with `erdd validate`).
@@ -1715,7 +1715,7 @@ The first run reports 1 duplicate name, skipped, that `--adopt` would link. The 
     추가 0 · 자동 갱신 0 · 연결 0 · 유지 5
     이름 중복 1 — 내용이 달라 연결하지 않음 (--adopt --conflicts ours 로 로컬 값을 유지한 채 연결)
       단어 고객  (abbreviation)
-  바뀐 파일이 없습니다
+  변경된 파일이 없습니다
   ```
 
   The line says 1 duplicate name was not linked because the content differs, and that `--adopt --conflicts ours` links
@@ -1752,7 +1752,7 @@ $ erdd dict pull --file .erdd/lib/standard.erdd-lib.yaml
 $ erdd dict pull
 데모 사전 (파일 .erdd/lib/standard.erdd-lib.yaml)
   추가 0 · 자동 갱신 0 · 연결 0 · 유지 14
-바뀐 파일이 없습니다
+변경된 파일이 없습니다
 ```
 
 - **It works even in projects not connected to a server (local-only).** `--library` needs a connection because you
@@ -1781,7 +1781,7 @@ $ erdd dict pull
 
   ```text
   오류: 구독 <이름>(<id>) 의 파일 <경로> 은 다른 라이브러리(<다른 id>)입니다 — 다른 라이브러리로
-  바꾸려면 구독 줄을 지우고 --file 로 다시 받으세요
+  변경하려면 구독 줄을 삭제하고 --file 로 다시 받으세요
   ```
 
   To switch to another library, delete that subscription line from `.erdd/config.yaml` and receive again with `--file`.
@@ -1867,7 +1867,7 @@ them with `--name`. They are reported separately after the plan list (before the
 $ erdd dict push --library "플랫폼팀 표준 사전" --yes
 신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)
   + 단어 결제
-라이브러리 원본이 마지막 dict pull 이후 바뀐 항목 2건은 제외했습니다 — erdd dict pull 로 먼저 받으세요
+라이브러리 원본이 마지막 dict pull 이후 변경된 항목 2건은 제외했습니다 — erdd dict pull 로 먼저 받으세요
   ~ 단어 고객  (abbreviation)
   ~ 단어 번호  (abbreviation)
 승격했습니다 — 신규 1 · 갱신 0
@@ -1919,13 +1919,13 @@ appear on stderr.
 - **Writable → it promotes directly.** The server recalculates after confirmation and skips only the items that drifted
   in the meantime. On success, it automatically runs `pull` and receives `.erdd/model/origins.yaml` (newly pushed items get a
   source).
-  - Skipped items are listed as `  건너뜀 단어 주문 (그 사이 계획이 바뀜)` ("skipped word 주문 (the plan changed in the
+  - Skipped items are listed as `  건너뜀 단어 주문 (그 사이 계획이 변경됨)` ("skipped word 주문 (the plan changed in the
     meantime)") (or `(대상이 사라짐)`, "the target disappeared"), and the exit code is `0`. **If everything was skipped**,
-    it prints `승격된 항목이 없습니다 — 전부 건너뛰었습니다` ("No items were promoted. Everything was skipped") with `1`.
+    it prints `승격된 항목이 없습니다 — 모두 건너뛰었습니다` ("No items were promoted. Everything was skipped") with `1`.
   - If the promotion succeeded but the automatic `pull` failed, it prints `승격했습니다 — 신규 N · 갱신 M. 파일 갱신에
     실패했습니다 — erdd pull을 실행하세요 (<사유>)` ("Promoted: N new · M updated. Updating the files failed. Run erdd pull
     (<reason>)") (`1`). **Do not run `dict push` again; run `erdd pull`.** If you edited local files while it was
-    waiting for confirmation, the reason is `확인하는 사이 로컬 파일이 바뀌어 덮어쓰지 않았습니다` ("Local files changed
+    waiting for confirmation, the reason is `확인하는 사이 로컬 파일이 변경되어 덮어쓰지 않았습니다` ("Local files changed
     during confirmation, so they were not overwritten").
 - **Not writable + organization library → it creates a promotion request.** `-m` is the request note. Local files do
   not change.
@@ -1939,7 +1939,7 @@ appear on stderr.
 
   The last line says a promotion request was created (1 item), and that it takes effect when an organization admin
   approves it on the web. If items were deleted in the meantime, the second line gets `(N건은 그 사이 사라져
-  빠졌습니다)` ("N items disappeared in the meantime and were left out"). **When it is approved, the server items get
+  제외했습니다)` ("N items disappeared in the meantime and were left out"). **When it is approved, the server items get
   sources, and the next `erdd pull` brings them into `origins.yaml`.** Only the server changed, so there is no conflict.
 - **Not writable + global library → it refuses before calling the server** (`1`):
   `전역 라이브러리로는 승격을 요청할 수 없습니다 — 서비스 관리자만 전역 라이브러리에 올릴 수 있습니다` ("You cannot request
@@ -2038,14 +2038,14 @@ exactly one of --library and --create") (`2`).
 ```bash
 $ erdd library import demo-edit.erdd-lib.yaml --library "데모 사전" --server http://127.0.0.1:3001 --dry-run
 데모 사전 (전역)
-  추가 0 · 갱신 1 · 그대로 11 · 삭제 0 (--prune 이 없어 파일에 없는 1건은 남김)
+  추가 0 · 갱신 1 · 변경 없음 11 · 삭제 0 (--prune 이 없어 파일에 없는 1건은 남김)
   오래된 파일 1 — 건너뜀 (--include-stale 로 덮어쓰기):
     단어 번호  (서버 v2, 파일 v1)
 미리보기입니다 — 반영하지 않았습니다
 
 $ erdd library import demo-edit.erdd-lib.yaml --library "데모 사전" --server http://127.0.0.1:3001 --prune --include-stale --dry-run
 데모 사전 (전역)
-  추가 0 · 갱신 2 · 그대로 11 · 삭제 1
+  추가 0 · 갱신 2 · 변경 없음 11 · 삭제 1
   오래된 파일 1 — 덮어씀:
     단어 번호  (서버 v2, 파일 v1)
 미리보기입니다 — 반영하지 않았습니다
@@ -2064,12 +2064,12 @@ deletes it and overwrites the stale item. Both are previews that apply nothing.
   ```bash
   $ erdd library import demo-edit.erdd-lib.yaml --library "데모 사전" --server http://127.0.0.1:3001 --include-stale
   데모 사전 (전역)
-    추가 0 · 갱신 1 · 그대로 12 · 삭제 0
+    추가 0 · 갱신 1 · 변경 없음 12 · 삭제 0
     오래된 파일 1 — 덮어씀:
       단어 번호  (서버 v2, 파일 v1)
   가져올까요? [y/N] y
   데모 사전 (전역)
-    추가 0 · 갱신 1 · 그대로 12 · 삭제 0
+    추가 0 · 갱신 1 · 변경 없음 12 · 삭제 0
     오래된 파일 1 — 덮어씀:
       단어 번호  (서버 v2, 파일 v1)
   반영했습니다
@@ -2087,8 +2087,8 @@ deletes it and overwrites the stale item. Both are previews that apply nothing.
 
   ```bash
   $ erdd library import standard.erdd-lib.yaml --create "데모 사전" --scope global --server http://127.0.0.1:3001 --yes
-  데모 사전 (전역, 새로 만듦)
-    추가 14 · 갱신 0 · 그대로 0 · 삭제 0
+  데모 사전 (전역, 새 라이브러리)
+    추가 14 · 갱신 0 · 변경 없음 0 · 삭제 0
   ```
 
 - **`--prune`** — Deletes existing items of the kinds the file mentions that are not in the file. Without it, those
@@ -2190,14 +2190,14 @@ erdd layout --revert [--target server|file] [--yes] [--json]
 
 ```bash
 $ erdd layout --hints layout-hints.yaml --dry-run
-그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
-테이블 7개를 옮깁니다 (영역 732×792) — 적용하지 않았습니다
+그룹 회원 의 나머지 멤버를 묶음 회원 에 추가했습니다: MBR_ADDR
+테이블 7개를 이동합니다 (영역 732×792) — 적용하지 않았습니다
 $ erdd layout --hints layout-hints.yaml
-그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
-테이블 7개를 옮겼습니다 — .erdd/model/layout.yaml
+그룹 회원 의 나머지 멤버를 묶음 회원 에 추가했습니다: MBR_ADDR
+테이블 7개를 이동했습니다 — .erdd/model/layout.yaml
 $ erdd layout --hints layout-hints.yaml
-그룹 회원 의 나머지 멤버를 묶음 회원 에 넣었습니다: MBR_ADDR
-옮길 테이블이 없습니다
+그룹 회원 의 나머지 멤버를 묶음 회원 에 추가했습니다: MBR_ADDR
+이동할 테이블이 없습니다
 $ erdd layout --revert
 테이블 7개를 되돌렸습니다
 $ erdd layout --revert
@@ -2213,12 +2213,12 @@ On a server-connected project, the result names the revision.
 
 ```bash
 $ erdd layout --hints hints.yaml --yes
-테이블 7개를 옮겼습니다 — 서버 (seq 2)
+테이블 7개를 이동했습니다 — 서버 (seq 2)
 $ erdd layout --revert --yes
-테이블 6개를 되돌렸습니다 (건너뜀 1개 — 그 사이 옮겨졌거나 지워졌습니다)
+테이블 6개를 되돌렸습니다 (건너뜀 1개 — 그 사이 이동했거나 삭제되었습니다)
 ```
 
-Without `--yes`, it first prints `테이블 N개의 서버 좌표를 바꿉니다.` ("This changes the server coordinates of N
+Without `--yes`, it first prints `테이블 N개의 서버 좌표를 변경합니다.` ("This changes the server coordinates of N
 tables.") and asks `계속할까요?` ("Continue?"). With `--json` and without `--yes`, it stops with `확인이 필요한 변경입니다
 — 비대화형(--json)에서는 --yes를 함께 주세요` ("Confirmation is required. In non-interactive mode (--json), pass --yes as
 well") (`1`).
@@ -2350,7 +2350,7 @@ splits into two cases.
 충돌 1건 — push를 중단했습니다.
 
 .erdd/model/words.yaml
-  단어 고객 · 같은 공용 사전 항목이 두 번 들어왔습니다 — 로컬에서 추가한 이 항목을 지우고 다시 push 하세요
+  단어 고객 · 같은 공용 사전 항목이 두 번 들어왔습니다 — 로컬에서 추가한 이 항목을 삭제하고 다시 push 하세요
     기준  (없음)
     로컬  고객 (id 018f6b0e-0000-7000-8000-0000000000b2) · v1 · 항목 item-1
     서버  고객 (id 018f6b0e-0000-7000-8000-0000000000a1) · v1 · 항목 item-1
@@ -2363,7 +2363,7 @@ again.
 
 | Path · message | What happened | What to do |
 |---|---|---|
-| A dictionary file (`.erdd/model/words.yaml` and so on) · `… — 로컬에서 추가한 이 항목을 지우고 다시 push 하세요` ("delete the item you added locally and push again") | An item **newly added** locally points to the same source as a server item | Delete only that item from the dictionary file and `push` again. The server's item comes down with `pull` |
+| A dictionary file (`.erdd/model/words.yaml` and so on) · `… — 로컬에서 추가한 이 항목을 삭제하고 다시 push 하세요` ("delete the item you added locally and push again") | An item **newly added** locally points to the same source as a server item | Delete only that item from the dictionary file and `push` again. The server's item comes down with `pull` |
 | `.erdd/model/origins.yaml` · `… — 이 항목의 출처 줄을 지워 연결을 풀고 다시 push 하세요` ("delete this item's source line to unlink it and push again") | Locally, a **source was attached to an existing item** (`--adopt` and the like), but the server has a separate item from the same source | Delete only that item's line in `.erdd/model/origins.yaml` and `push` again. Deleting the item would delete the server's existing data |
 
 > [!WARNING]
@@ -2689,19 +2689,19 @@ erdd push --json --yes -m "CI: ${GIT_COMMIT:0:8}"
 | A file name got a suffix, as in `MBR.1a2b3c4d.yaml` | There are tables whose physical names differ only in case | This is normal behavior. Make the names distinct, and the suffix disappears |
 | `.erdd/config.yaml에 연결 설정이 없습니다 …` (".erdd/config.yaml has no connection settings …") | You ran `pull`, `push`, or `diff` in a local-only project | To connect to a server, `erdd init`. To work locally, `erdd serve` (→ [3.4](#34-local-mode--using-it-without-a-server)) |
 | `.erdd/config.yaml에 serverUrl과 projectId는 함께 있어야 합니다 …` ("serverUrl and projectId must both be in .erdd/config.yaml …") | Only one of the two is written | Write both, or remove both (with neither, the project is local-only) |
-| `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it |
+| `.erdd/config.yaml이 이미 있습니다. 삭제하고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it |
 | `erdd serve` started, but the browser shows only `{"message":"Route GET:/p/… not found"…}` | The web bundle is missing (this happens only when you use the repository layout; registry installs have the bundle included) | In the ERDD checkout, `pnpm -C apps/web build` |
 | You changed and rebuilt the web app, but the screen does not change | The browser or vite cache, or you did not restart `erdd serve`. **It is not because of leftovers in `packages/cli/web`.** In the repository, `apps/web/dist` always wins | Restart `erdd serve` and reload |
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port` |
 | The **파일을 읽지 못해 편집할 수 없습니다** (A file could not be read, so you cannot edit) banner appears at the top of the browser, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically |
 | Tables sit side by side in a grid on the `erdd serve` screen (in any mode) | `.erdd/model/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables or running **자동 정렬** (Auto layout) saves coordinates to that file |
 | `변경 기록은 로컬 모드 전용입니다 …` ("Change records are only for local mode …") | You ran `erdd changes` in a server-connected project | Server mode has no change records |
-| `서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요` ("The server does not support this feature. Upgrade the server") | The server is older than the CLI and does not open the features that `erdd dict` and `init --create` call to tokens | Ask the server admin to upgrade the server. Reissuing the token does not help |
+| `서버가 이 기능을 지원하지 않습니다 — 서버를 업데이트하세요` ("The server does not support this feature. Upgrade the server") | The server is older than the CLI and does not open the features that `erdd dict` and `init --create` call to tokens | Ask the server admin to upgrade the server. Reissuing the token does not help |
 | `서버에 연결되지 않은 프로젝트입니다. erdd init --server <url> --create 로 연결하세요 …` ("The project is not connected to a server …") | You ran `erdd dict` in a local-only project | `erdd init --server … --create` (→ [6.1](#61-erdd-init)) |
 | `서버 주소가 필요합니다 — --server <url> 을 주거나 서버에 연결된 프로젝트에서 실행하세요` ("A server address is needed …") | An `erdd library` command has no `--server` and is not inside a connected project | Pass `--server <url>`, or run it in a server-connected project directory (→ [6.12](#612-erdd-library--library-management)) |
 | `push 하지 않은 로컬 변경이 있습니다. erdd push 로 보관함을 먼저 갱신하세요` ("There are local changes you have not pushed …") | Before `dict push`, local changes are not on the server | `erdd push`, then `dict push` again |
 | `서버가 마지막 pull 이후 앞서 나갔습니다 — erdd pull 로 받은 뒤 다시 실행하세요` ("The server moved ahead after the last pull …") | The server changed before `dict push` (someone else's edits, an approved promotion, and so on) | `erdd pull`, then `dict push` again |
-| `파일에서 받은 사전은 올릴 수 없습니다 — 서버에 연결된 뒤 구독의 file 을 지우세요` ("A dictionary received from a file cannot be pushed. Once connected to a server, remove the subscription's file") | The target library of `dict push` is a file subscription (`dictionaries[].file`) | Delete that subscription's `file` line in `.erdd/config.yaml`, receive it again as a server subscription with `erdd dict pull --library`, then `dict push` (→ [5.2](#52-erddconfigyaml)) |
+| `파일에서 받은 사전은 올릴 수 없습니다 — 서버에 연결된 뒤 구독의 file 을 삭제하세요` ("A dictionary received from a file cannot be pushed. Once connected to a server, remove the subscription's file") | The target library of `dict push` is a file subscription (`dictionaries[].file`) | Delete that subscription's `file` line in `.erdd/config.yaml`, receive it again as a server subscription with `erdd dict pull --library`, then `dict push` (→ [5.2](#52-erddconfigyaml)) |
 | `구독한 라이브러리가 없습니다 …` ("No subscribed libraries …") | `dict pull` without arguments, but there are no subscriptions | `erdd dict pull --library <name\|id>` |
 | `dict pull` keeps showing conflicts as deferred | Changed locally, and the source changed too | `--conflicts theirs` (to the source value) or `--conflicts ours` (keep the local value) |
 | `dict pull --adopt` shows `이름 중복 N — 내용이 달라 연결하지 않음 …` and does not link | A local item with the same name has different content from the source | To keep the local value, `--adopt --conflicts ours`. To change to the source value, delete the local item and run `dict pull` again (→ [6.11](#611-erdd-dict--shared-dictionaries)) |

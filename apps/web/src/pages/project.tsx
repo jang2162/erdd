@@ -51,7 +51,9 @@ export function ProjectPage() {
   return (
     <UIScope density="compact" className="flex h-dvh flex-col">
       <ReactFlowProvider>
-        <header className="flex h-12 shrink-0 items-center justify-between border-b border-ui-border bg-ui-card px-4">
+        {/* 넘치는 줄(헤더, 가운데, 하단 바)은 저마다 그 안에서 옆으로 민다. 문서가 밀리면 안내까지 화면 밖으로 나가고,
+            잘라 내면 넘친 도구와 편집 패널에 닿을 길이 없다. */}
+        <header className="flex h-12 shrink-0 items-center justify-between overflow-x-auto border-b border-ui-border bg-ui-card px-4">
           <div className="flex items-center gap-2">
             <Link to="/">
               <BrandWordmark />
@@ -89,7 +91,7 @@ export function ProjectPage() {
         )}
         {/* 편집이 잠긴 동안에는 손상 배너만 보인다 — 파일이 고쳐지면 다시 나온다. */}
         {isLocal && blocked === null && <LocalSaveBanner />}
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 overflow-x-auto">
           {loaded ? (
             <>
               <TableTree projectId={projectId} />

@@ -35,7 +35,7 @@ export function canonical(v: unknown, path: string): string | undefined {
       throw new CliError(
         'VALIDATION',
         `${path}에 순환 참조가 있습니다 — YAML anchor/alias(\`&이름\` … \`*이름\`)가 자기 자신을 가리킵니다. ` +
-          '별칭을 풀어 내용을 그대로 적어 주세요',
+          '별칭을 풀어 내용을 그대로 적으세요',
       )
     }
     onPath.add(x)
