@@ -129,7 +129,7 @@ function resolveHints(raw: unknown, model: ProjectModel, announce: boolean): Res
   if (announce) {
     for (const p of r.hints.pulled) {
       note(
-        `그룹 ${p.groupName} 의 나머지 멤버를 묶음 ${p.clusterLabel} 에 넣었습니다: ${p.tables.join(', ')}`,
+        `그룹 ${p.groupName} 의 나머지 멤버를 묶음 ${p.clusterLabel} 에 추가했습니다: ${p.tables.join(', ')}`,
       )
     }
   }
@@ -145,7 +145,7 @@ function namesOf(model: ProjectModel, positions: ReadonlyMap<string, Position>) 
 function revertMessage(restored: number, skipped: number): string {
   return (
     `테이블 ${restored}개를 되돌렸습니다` +
-    (skipped > 0 ? ` (건너뜀 ${skipped}개 — 그 사이 옮겨졌거나 지워졌습니다)` : '')
+    (skipped > 0 ? ` (건너뜀 ${skipped}개 — 그 사이 이동했거나 삭제되었습니다)` : '')
   )
 }
 
@@ -201,7 +201,7 @@ async function applyFile(ctx: LayoutCtx): Promise<number> {
   await writeLayoutFile(ctx.cwd, withPositions(model, p.next))
   // 쓰기가 성공한 뒤에만 남긴다 — 실패한 적용의 「되돌리기」는 없는 변경을 되돌린다.
   await writeLayoutUndo(ctx.cwd, undoOf('file', null, p))
-  emit(ctx.json, `테이블 ${p.moved.size}개를 옮겼습니다 — ${LAYOUT_FILE}`, {
+  emit(ctx.json, `테이블 ${p.moved.size}개를 이동했습니다 — ${LAYOUT_FILE}`, {
     ok: true,
     target: 'file',
     moved: p.moved.size,
@@ -242,7 +242,7 @@ const MAX_PUSH_ATTEMPTS = 2
  */
 async function confirmServer(ctx: LayoutCtx, count: number): Promise<void> {
   if (ctx.yes) return
-  note(`테이블 ${count}개의 서버 좌표를 바꿉니다.`)
+  note(`테이블 ${count}개의 서버 좌표를 변경합니다.`)
   if (ctx.confirm === undefined) {
     throw new CliError(
       'CANCELLED',
@@ -329,7 +329,7 @@ async function applyServer(ctx: LayoutCtx, connection: Connection): Promise<numb
   })
   const done = p as Plan | null
   if (seq === null || done === null) {
-    emit(ctx.json, '옮길 테이블이 없습니다', {
+    emit(ctx.json, '이동할 테이블이 없습니다', {
       ok: true,
       target: 'server',
       moved: 0,
@@ -338,7 +338,7 @@ async function applyServer(ctx: LayoutCtx, connection: Connection): Promise<numb
     return 0
   }
   await writeLayoutUndo(ctx.cwd, undoOf('server', connection.projectId, done))
-  emit(ctx.json, `테이블 ${done.moved.size}개를 옮겼습니다 — 서버 (seq ${seq})`, {
+  emit(ctx.json, `테이블 ${done.moved.size}개를 이동했습니다 — 서버 (seq ${seq})`, {
     ok: true,
     target: 'server',
     moved: done.moved.size,
@@ -397,7 +397,7 @@ function emitPlanOnly(ctx: LayoutCtx, target: LayoutTarget, model: ProjectModel,
   if (ctx.dryRun) {
     emit(
       ctx.json,
-      `테이블 ${p.moved.size}개를 옮깁니다 (영역 ${p.area.width}×${p.area.height}) — 적용하지 않았습니다`,
+      `테이블 ${p.moved.size}개를 이동합니다 (영역 ${p.area.width}×${p.area.height}) — 적용하지 않았습니다`,
       {
         ok: true,
         dryRun: true,
@@ -411,7 +411,7 @@ function emitPlanOnly(ctx: LayoutCtx, target: LayoutTarget, model: ProjectModel,
     return true
   }
   if (p.moved.size === 0) {
-    emit(ctx.json, '옮길 테이블이 없습니다', { ok: true, target, moved: 0, pulled: p.pulled })
+    emit(ctx.json, '이동할 테이블이 없습니다', { ok: true, target, moved: 0, pulled: p.pulled })
     return true
   }
   return false
@@ -438,7 +438,7 @@ export function layout(ctx: LayoutCtx): Promise<number> {
       if (ctx.target !== undefined && ctx.target !== u.target) {
         throw new CliError(
           'USAGE',
-          `직전 배치는 ${u.target} 대상이었습니다 — --target ${u.target} 로 되돌리거나 --target 을 빼세요`,
+          `직전 배치는 ${u.target} 대상이었습니다 — --target ${u.target} 로 되돌리거나 --target 을 지정하지 마세요`,
         )
       }
       if (u.target === 'server') return revertServer(ctx, requireConnection(config), u)

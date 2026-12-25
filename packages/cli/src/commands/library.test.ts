@@ -202,7 +202,7 @@ describe('erdd library', () => {
     expect(await libraryImport({ ...common, create: 'b', scope: 'org' })).toBe(2) // --org 없음
   })
 
-  it('import — 미리보기가 0건이면 묻지 않고 「바뀐 항목이 없습니다」로 끝난다(적용 호출 없음)', async () => {
+  it('import — 미리보기가 0건이면 묻지 않고 「변경된 항목이 없습니다」로 끝난다(적용 호출 없음)', async () => {
     const path = join(dir, 'a.erdd-lib.yaml')
     await writeFile(
       path,
@@ -234,7 +234,7 @@ describe('erdd library', () => {
     expect(imports).toHaveLength(1)
     expect(imports[0]!.input).toMatchObject({ dryRun: true })
     expect(confirm).not.toHaveBeenCalled()
-    expect(out.join('')).toContain('바뀐 항목이 없습니다')
+    expect(out.join('')).toContain('변경된 항목이 없습니다')
   })
 
   it('import --dry-run — 미리보기만 하고 적용하지 않는다', async () => {

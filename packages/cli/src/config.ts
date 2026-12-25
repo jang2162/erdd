@@ -280,7 +280,7 @@ function warnWholeErddIgnore(cwd: string, raw: string): void {
   warnedIgnore.add(cwd)
   note(
     `경고: .gitignore 의 '${whole}' 줄이 .erdd/ 를 통째로 가려 ${CONFIG_FILE} 과 ${TREE_ROOT}/ 이 커밋에서 빠집니다. ` +
-      `그 줄을 지우세요 — 가려야 할 것은 ${STATE_DIR}/ 뿐입니다`,
+      `그 줄을 삭제하세요 — 가려야 할 것은 ${STATE_DIR}/ 뿐입니다`,
   )
 }
 

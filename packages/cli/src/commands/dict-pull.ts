@@ -212,7 +212,7 @@ function render(
     dryRun
       ? '미리보기입니다 — 파일을 쓰지 않았습니다'
       : changed.length === 0
-        ? '바뀐 파일이 없습니다'
+        ? '변경된 파일이 없습니다'
         : `반영했습니다 — ${changed.join(', ')}`,
   )
   return lines.join('\n')
@@ -275,7 +275,7 @@ export function dictPull(ctx: DictPullCtx): Promise<number> {
         if (doc.library.id !== target.id) {
           throw new CliError(
             'VALIDATION',
-            `구독 ${target.name}(${target.id}) 의 파일 ${target.file} 은 다른 라이브러리(${doc.library.id})입니다 — 다른 라이브러리로 바꾸려면 구독 줄을 지우고 --file 로 다시 받으세요`,
+            `구독 ${target.name}(${target.id}) 의 파일 ${target.file} 은 다른 라이브러리(${doc.library.id})입니다 — 다른 라이브러리로 변경하려면 구독 줄을 삭제하고 --file 로 다시 받으세요`,
           )
         }
         docs.set(target.id, doc)

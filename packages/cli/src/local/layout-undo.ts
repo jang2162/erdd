@@ -38,7 +38,7 @@ export async function readLayoutUndo(cwd: string): Promise<LayoutUndo | null> {
   if (!r.success) {
     throw new CliError(
       'VALIDATION',
-      `${LAYOUT_UNDO_FILE} 의 형식이 올바르지 않습니다 — 되돌릴 수 없으면 이 파일을 지우세요`,
+      `${LAYOUT_UNDO_FILE} 의 형식이 올바르지 않습니다 — 되돌릴 수 없으면 이 파일을 삭제하세요`,
     )
   }
   return r.data

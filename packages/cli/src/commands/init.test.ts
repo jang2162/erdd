@@ -631,12 +631,12 @@ describe('init --create', () => {
   })
 
   // 토큰이 틀린 줄 알고 재발급하는 헛수고를 막는다 — 고칠 수 있는 것은 서버 업그레이드뿐이다.
-  it('옛 서버가 토큰의 프로젝트 생성을 막으면 서버를 업그레이드하라고 안내하고 로컬에 아무것도 쓰지 않는다', async () => {
+  it('옛 서버가 토큰의 프로젝트 생성을 막으면 서버를 업데이트하라고 안내하고 로컬에 아무것도 쓰지 않는다', async () => {
     const { client } = createClient({ oldServer: true })
     expect(await init({ ...base, cwd: dir, client })).toBe(1)
     const err = JSON.parse(out.join('')).error
     expect(err.code).toBe('UNAUTHORIZED')
-    expect(err.message).toBe('서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요')
+    expect(err.message).toBe('서버가 이 기능을 지원하지 않습니다 — 서버를 업데이트하세요')
     expect(existsSync(join(dir, '.erdd/config.yaml'))).toBe(false)
     expect(existsSync(join(dir, '.erdd'))).toBe(false)
     expect(existsSync(join(dir, '.erdd/model'))).toBe(false)

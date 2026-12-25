@@ -60,7 +60,7 @@ function normalizeServerUrl(url: string): string {
 
 async function ask(ctx: InitCtx, question: string): Promise<string> {
   if (ctx.prompt === undefined)
-    throw new CliError('USAGE', `${question} — 비대화형에서는 인자로 주세요`)
+    throw new CliError('USAGE', `${question} — 비대화형에서는 인수로 지정하세요`)
   return (await ctx.prompt(question)).trim()
 }
 
@@ -70,7 +70,7 @@ export function init(ctx: InitCtx): Promise<number> {
     // --local 은 --yes 로도 덮어쓰지 않는다 — 연결된 초기화와 달리 재확인할 서버 프로젝트가
     // 없어서, 뒤덮으면 기존 로컬 config(방언·명명 규칙)를 조용히 잃는다.
     if (configExists && ctx.local === true) {
-      throw new CliError('CANCELLED', `${CONFIG_FILE}이 이미 있습니다. 지우고 다시 실행하세요`)
+      throw new CliError('CANCELLED', `${CONFIG_FILE}이 이미 있습니다. 삭제하고 다시 실행하세요`)
     }
     if (ctx.create === true) return createAndConnect(ctx, configExists)
     if (configExists && !ctx.yes) {
@@ -110,13 +110,13 @@ export function init(ctx: InitCtx): Promise<number> {
       const orgs = await client.query<{ id: string; name: string }[]>('org.list', {})
       if (orgs.length === 0) throw new CliError('NOT_FOUND', '접근 가능한 조직이 없습니다')
       const orgId = await ctx.choose(
-        '조직을 고르세요',
+        '조직을 선택하세요',
         orgs.map((o) => ({ id: o.id, label: o.name })),
       )
       const projects = await client.query<{ id: string; name: string }[]>('project.list', { orgId })
       if (projects.length === 0) throw new CliError('NOT_FOUND', '접근 가능한 프로젝트가 없습니다')
       projectId = await ctx.choose(
-        '프로젝트를 고르세요',
+        '프로젝트를 선택하세요',
         projects.map((p) => ({ id: p.id, label: p.name })),
       )
     }
@@ -199,13 +199,13 @@ async function createAndConnect(ctx: InitCtx, configExists: boolean): Promise<nu
   if (existing !== null && existing.projectId !== null) {
     throw new CliError(
       'VALIDATION',
-      '이미 서버 프로젝트에 연결돼 있습니다 — 다른 프로젝트로 바꾸려면 erdd init --project <id> --yes',
+      '이미 서버 프로젝트에 연결돼 있습니다 — 다른 프로젝트로 변경하려면 erdd init --project <id> --yes',
     )
   }
   if (existing !== null && (ctx.dialect !== undefined || ctx.namingCase !== undefined)) {
     throw new CliError(
       'USAGE',
-      `로컬 프로젝트를 이관할 때는 ${CONFIG_FILE}의 방언·명명 규칙을 씁니다 — --dialect·--case를 빼세요`,
+      `로컬 프로젝트를 이관할 때는 ${CONFIG_FILE}의 방언·명명 규칙을 씁니다 — --dialect·--case를 지정하지 마세요`,
     )
   }
   // 서버 입력은 strict 스키마(모든 키 필수)다. 이관 쪽은 readConfig 가 옛 config 의 누락 키
@@ -268,7 +268,7 @@ async function createAndConnect(ctx: InitCtx, configExists: boolean): Promise<nu
       throw new CliError('USAGE', '--org를 주거나 대화형으로 실행하세요')
     if (orgs.length === 0) throw new CliError('NOT_FOUND', '접근 가능한 조직이 없습니다')
     orgId = await ctx.choose(
-      '조직을 고르세요',
+      '조직을 선택하세요',
       orgs.map((o) => ({ id: o.id, label: o.name })),
     )
   }

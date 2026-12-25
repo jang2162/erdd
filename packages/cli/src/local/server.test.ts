@@ -730,7 +730,7 @@ describe('변경 기록 엔드포인트', () => {
     const cwd = await projectWithTable()
     await writeFile(join(cwd, '.erdd/model/tables/BROKEN.yaml'), 'name: [불완전\n', 'utf8')
     const s = await start(cwd)
-    const message = '파일을 읽지 못해 편집할 수 없습니다. 파일을 고친 뒤 다시 시도하세요.'
+    const message = '파일을 읽지 못해 편집할 수 없습니다. 파일을 수정한 뒤 다시 시도하세요.'
     expect(await postJson(s.url, LOCAL_CHANGES_PATH)).toMatchObject({
       pending: null,
       error: { file: null, line: null, message },

@@ -452,7 +452,7 @@ describe('dict push', () => {
     expect(out.join('')).toBe(
       [
         '승격 요청을 만들었습니다 (1건). 조직 관리자가 웹에서 승인하면 반영됩니다',
-        '(1건은 그 사이 사라져 빠졌습니다)',
+        '(1건은 그 사이 사라져 제외했습니다)',
         '',
       ].join('\n'),
     )
@@ -557,7 +557,7 @@ describe('dict push', () => {
         [
           '신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)',
           '  + 단어 주문',
-          '라이브러리 원본이 마지막 dict pull 이후 바뀐 항목 1건은 제외했습니다 — erdd dict pull 로 먼저 받으세요',
+          '라이브러리 원본이 마지막 dict pull 이후 변경된 항목 1건은 제외했습니다 — erdd dict pull 로 먼저 받으세요',
           '  ~ 단어 고객  (abbreviation)',
           '',
         ].join('\n'),
@@ -572,7 +572,7 @@ describe('dict push', () => {
       expect(calls).toEqual([])
       expect(err.join('')).toBe(
         [
-          '라이브러리 원본이 마지막 dict pull 이후 바뀐 항목 1건은 제외했습니다 — erdd dict pull 로 먼저 받으세요',
+          '라이브러리 원본이 마지막 dict pull 이후 변경된 항목 1건은 제외했습니다 — erdd dict pull 로 먼저 받으세요',
           '  ~ 단어 고객  (abbreviation)',
           '',
         ].join('\n'),
@@ -713,7 +713,9 @@ describe('dict push', () => {
     })
     expect(await dictPush(ctx(c, { json: false, includeNameMatch: true }))).toBe(0)
     expect(out.join('')).toBe(
-      ['승격했습니다 — 신규 1 · 갱신 0', '  건너뜀 단어 고객 (그 사이 계획이 바뀜)', ''].join('\n'),
+      ['승격했습니다 — 신규 1 · 갱신 0', '  건너뜀 단어 고객 (그 사이 계획이 변경됨)', ''].join(
+        '\n',
+      ),
     )
   })
 

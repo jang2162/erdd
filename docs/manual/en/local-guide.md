@@ -216,7 +216,7 @@ An invalid value stops with a usage error (`2`):
 
 > [!WARNING]
 > **`--local` does not overwrite, even with `--yes`.** If `.erdd/config.yaml` already exists, it stops with
-> `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again")
+> `.erdd/config.yaml이 이미 있습니다. 삭제하고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again")
 > (exit code `1`). There is no server project to fall back on, so overwriting would silently lose the dialects and
 > naming rules you carefully set.
 
@@ -828,7 +828,7 @@ The output names the library ("데모 사전", from the file). It counts 14 adde
 | `sh: tsx: command not found` (exit code 127) | The project has no `tsx`. **The symptom of leaving it out differs by package manager.** With pnpm, `npx` fetches it on demand, so it usually runs, but it fails without a network. The flat npm layout fails with `ENOTCACHED` when there is no cache | `pnpm add -D tsx` (→ [2.1](#21-what-you-need--there-are-two-paths)) |
 | `pnpm exec erdd …` fails with `ERR_PNPM_IGNORED_BUILDS` (`esbuild`) | **This is pnpm 11's behavior.** `pnpm exec` first checks the dependency state by running `pnpm install`. That install fails when there is a package whose build script is not approved (`esbuild`, which `tsx` pulls in). It is unrelated to `@erdd/cli` and does not happen with pnpm 10 | Approve `esbuild` with `pnpm approve-builds`, as pnpm suggests. Even before that, **calling `./node_modules/.bin/erdd` directly works** (verified) |
 | `.erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요` (".erdd/config.yaml not found. Run erdd init first") | You ran it outside the project root | Move to the project root, or run `erdd init --local` |
-| `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it either |
+| `.erdd/config.yaml이 이미 있습니다. 삭제하고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it either |
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port`. Not picking the next port automatically is intentional |
 | `--port abc` fails with a usage error (`2`) | It is not an integer | Pass a port number |
 | The browser shows the **파일을 읽지 못해 편집할 수 없습니다** (A file could not be read, so you cannot edit) banner, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically (→ [4.5](#45-a-broken-file-locks-editing)) |

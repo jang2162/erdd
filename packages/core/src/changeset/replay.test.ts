@@ -157,12 +157,12 @@ describe('replay', () => {
     expect(p.tables['t2']!.columnIds).toEqual(['c2', 'c3', 'c4', 'c77'])
   })
 
-  it('한 블록 안에서 두 컬럼이 같은 자리를 가리키면 여전히 멈춘다', () => {
+  it('한 블록 안에서 두 컬럼이 같은 위치를 가리키면 여전히 멈춘다', () => {
     const bad = parseChangeset(
       `${HEAD}alter table MBR {  @t2\n  add column X INT [null, after: MBR_NO]  @c77\n  add column Y INT [null, after: MBR_NO]  @c78\n}\n`,
     )
     if (!bad.ok) throw new Error(bad.message)
-    expect(() => applyChangeset(proj(buildSampleModel()), bad.changeset)).toThrow('같은 자리')
+    expect(() => applyChangeset(proj(buildSampleModel()), bad.changeset)).toThrow('같은 위치')
   })
 
   it('두 브랜치가 같은 컬럼을 지우면 뒤 기록에서 경고 1건이고 멈추지 않는다', () => {

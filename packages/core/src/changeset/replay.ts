@@ -83,13 +83,13 @@ function applyStatement(p: SchemaProjection, s: Statement, warnings: ReplayWarni
   switch (s.kind) {
     case 'dropForeignKey': {
       if (p.foreignKeys[s.fk.id] === undefined)
-        return skip(`지울 FK @${s.fk.id}(${s.fk.name}) 이(가) 없습니다`)
+        return skip(`삭제할 FK @${s.fk.id}(${s.fk.name}) 이(가) 없습니다`)
       delete p.foreignKeys[s.fk.id]
       return
     }
     case 'dropIndex': {
       if (p.indexes[s.index.id] === undefined)
-        return skip(`지울 인덱스 @${s.index.id}(${s.index.name}) 이(가) 없습니다`)
+        return skip(`삭제할 인덱스 @${s.index.id}(${s.index.name}) 이(가) 없습니다`)
       delete p.indexes[s.index.id]
       return
     }
@@ -104,14 +104,14 @@ function applyStatement(p: SchemaProjection, s: Statement, warnings: ReplayWarni
     case 'dropTable': {
       const t = p.tables[s.table.id]
       if (t === undefined)
-        return skip(`지울 테이블 @${s.table.id}(${s.table.name}) 이(가) 없습니다`)
+        return skip(`삭제할 테이블 @${s.table.id}(${s.table.name}) 이(가) 없습니다`)
       for (const cid of t.columnIds) delete p.columns[cid]
       for (const ix of Object.values(p.indexes)) if (ix.tableId === t.id) delete p.indexes[ix.id]
       for (const fk of Object.values(p.foreignKeys)) {
         if (fk.childTableId !== t.id && fk.parentTableId !== t.id) continue
         delete p.foreignKeys[fk.id]
         warn(
-          `${t.name} 테이블과 함께 FK ${fk.name} 도 지웠습니다 — 앞선 기록이 그 FK 를 지우지 않았습니다`,
+          `${t.name} 테이블과 함께 FK ${fk.name} 도 삭제했습니다 — 앞선 기록이 그 FK 를 삭제하지 않았습니다`,
         )
       }
       delete p.tables[t.id]
@@ -209,7 +209,7 @@ function applyAlter(
   if (t === undefined) {
     warnings.push({
       line: headLine,
-      message: `고칠 테이블 @${s.id}(${s.name}) 이(가) 없습니다 — 이 블록을 건너뜁니다`,
+      message: `수정할 테이블 @${s.id}(${s.name}) 이(가) 없습니다 — 이 블록을 건너뜁니다`,
     })
     return
   }
@@ -264,14 +264,14 @@ function applyAction(
         if (!ix.columns.some((c) => c.columnId === col.id)) continue
         delete p.indexes[ix.id]
         warn(
-          `${t.name}.${col.name} 컬럼과 함께 인덱스 ${ix.name} 도 지웠습니다 — 앞선 기록이 그 인덱스를 지우지 않았습니다`,
+          `${t.name}.${col.name} 컬럼과 함께 인덱스 ${ix.name} 도 삭제했습니다 — 앞선 기록이 그 인덱스를 삭제하지 않았습니다`,
         )
       }
       for (const fk of Object.values(p.foreignKeys)) {
         if (!fk.childColumnIds.includes(col.id) && !fk.parentColumnIds.includes(col.id)) continue
         delete p.foreignKeys[fk.id]
         warn(
-          `${t.name}.${col.name} 컬럼과 함께 FK ${fk.name} 도 지웠습니다 — 앞선 기록이 그 FK 를 지우지 않았습니다`,
+          `${t.name}.${col.name} 컬럼과 함께 FK ${fk.name} 도 삭제했습니다 — 앞선 기록이 그 FK 를 삭제하지 않았습니다`,
         )
       }
       return
@@ -407,7 +407,7 @@ function resolveOrder(
       key = found.value
     }
     if (children.has(key))
-      fail(`${t.name} 테이블에서 두 컬럼이 같은 자리(${x.after ?? 'first'})를 가리킵니다`)
+      fail(`${t.name} 테이블에서 두 컬럼이 같은 위치(${x.after ?? 'first'})를 가리킵니다`)
     children.set(key, x.id)
   }
   const order: string[] = []
@@ -463,7 +463,7 @@ function primaryKeyIds(
   for (const n of names) {
     const found = findColumn(p, t, n)
     if (found.ok) ids.push(found.value)
-    else warn(`${t.name} 기본 키에서 ${n} 을(를) 뺐습니다 — ${found.reason}`)
+    else warn(`${t.name} 기본 키에서 ${n} 을(를) 제외했습니다 — ${found.reason}`)
   }
   return ids
 }

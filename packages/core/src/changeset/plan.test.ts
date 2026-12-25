@@ -188,7 +188,7 @@ describe('planChanges', () => {
       )
       expect(plan.error).toBeNull()
       expect(plan.warnings.map((w) => w.message)).toEqual([
-        '지울 FK @r1(FK_MBR_MBR_GRD) 이(가) 없습니다 — 건너뜁니다',
+        '삭제할 FK @r1(FK_MBR_MBR_GRD) 이(가) 없습니다 — 건너뜁니다',
         'MBR 테이블에 컬럼 @c4(GRD_CD) 이(가) 없습니다 — 건너뜁니다',
       ])
       expect(plan.pending).toEqual([])

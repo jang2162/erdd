@@ -50,12 +50,12 @@ describe('resolveLibrary', () => {
 
 describe('guardFeature', () => {
   // 문구는 서버 trpc.ts 의 authedProcedure 가 던지는 것 그대로다.
-  it('세션 전용 거절(옛 서버)을 업그레이드 안내로 바꾼다', async () => {
+  it('세션 전용 거절(옛 서버)을 업데이트 안내로 바꾼다', async () => {
     await expect(
       guardFeature(async () => {
         throw new CliError('UNAUTHORIZED', '이 작업은 액세스 토큰으로 할 수 없습니다')
       }),
-    ).rejects.toMatchObject({ message: expect.stringContaining('서버를 업그레이드') })
+    ).rejects.toMatchObject({ message: expect.stringContaining('서버를 업데이트') })
   })
   // 문구는 @trpc/server 의 callProcedure 가 만드는 것 그대로다.
   it('프로시저가 없는 서버도 같은 안내다', async () => {
@@ -63,7 +63,7 @@ describe('guardFeature', () => {
       guardFeature(async () => {
         throw new CliError('NOT_FOUND', 'No "query"-procedure on path "resource.items.list"')
       }),
-    ).rejects.toMatchObject({ message: expect.stringContaining('서버를 업그레이드') })
+    ).rejects.toMatchObject({ message: expect.stringContaining('서버를 업데이트') })
   })
   it('토큰 자체가 틀린 401 은 그대로 올린다', async () => {
     await expect(
@@ -180,7 +180,7 @@ describe('dict list', () => {
   })
 
   // guardFeature 를 거치는 배선 잠금 — listLibraries 가 그것을 벗으면 옛 서버의 거절이 날것으로 나간다.
-  it('옛 서버의 세션 전용 거절은 업그레이드 안내로 나간다', async () => {
+  it('옛 서버의 세션 전용 거절은 업데이트 안내로 나간다', async () => {
     await writeConfig(dir, { ...TEST_CONFIG, dialects: [...TEST_CONFIG.dialects] })
     const old: ApiClient = {
       query: (async () => {
@@ -192,7 +192,7 @@ describe('dict list', () => {
     }
     expect(await dictList({ cwd: dir, json: true, yes: false, strict: false, client: old })).toBe(1)
     expect(JSON.parse(out.join(''))).toMatchObject({
-      error: { code: 'UNAUTHORIZED', message: expect.stringContaining('서버를 업그레이드') },
+      error: { code: 'UNAUTHORIZED', message: expect.stringContaining('서버를 업데이트') },
     })
   })
 

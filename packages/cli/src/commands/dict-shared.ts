@@ -56,7 +56,7 @@ export async function guardFeature<T>(call: () => Promise<T>): Promise<T> {
       ((err.code === 'UNAUTHORIZED' && err.message.includes('액세스 토큰으로 할 수 없습니다')) ||
         (err.code === 'NOT_FOUND' && /procedure on path/i.test(err.message)))
     ) {
-      throw new CliError(err.code, '서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요')
+      throw new CliError(err.code, '서버가 이 기능을 지원하지 않습니다 — 서버를 업데이트하세요')
     }
     throw err
   }

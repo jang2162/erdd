@@ -179,7 +179,7 @@ export function push(ctx: PushCtx): Promise<number> {
       const detachedOrigins = countDetachedOrigins(plan.ops)
       if (detachedOrigins > 0) {
         note(
-          `공용 사전 출처를 떼는 변경 ${detachedOrigins}건이 포함됩니다 — 의도하지 않았다면 erdd pull 로 되돌리세요`,
+          `공용 사전 출처를 제거하는 변경 ${detachedOrigins}건이 포함됩니다 — 의도하지 않았다면 erdd pull 로 되돌리세요`,
         )
       }
       await confirmDeletes(ctx, plan)
@@ -243,10 +243,10 @@ export function push(ctx: PushCtx): Promise<number> {
           reservedFiles.length > 0
             ? '신규 항목의 id를 파일에 기록해 두었으므로 그대로 다시 push하면 중복 없이 수렴합니다. ' +
               '먼저 확인하려면 erdd diff를 실행하세요 — erdd pull은 반영되지 않았을 경우 ' +
-              '그 id까지 서버 상태로 덮어써 지웁니다. '
+              '그 id까지 서버 상태로 덮어써 삭제합니다. '
             : '그대로 다시 push하면 중복 없이 수렴합니다. ' +
               '먼저 확인하려면 erdd diff를 실행하세요 — erdd pull은 반영되지 않았을 경우 ' +
-              '이번 로컬 변경을 서버 상태로 덮어써 지웁니다. '
+              '이번 로컬 변경을 서버 상태로 덮어써 삭제합니다. '
         emit(
           ctx.json,
           `반영 여부를 확인할 수 없습니다 (변경 ${plan.ops.length}건) — ${resumeHint}(${detail})`,
