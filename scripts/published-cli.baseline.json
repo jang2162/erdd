@@ -1,0 +1,1234 @@
+{
+  "0.4.0": [
+    {
+      "name": "init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":0,\"written\":5,\"deleted\":0,\"tables\":0,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 2개 테이블(컬럼 4 · 인덱스 0 · 관계 1)\n경고 6건\n  [unknown-word] member: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member\n  [unknown-word] member.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] member.name: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: name\n  [unknown-word] orders: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: orders\n  [unknown-word] orders.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] orders.member_id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member, id\n파일 7개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "code": 0,
+      "stdout": "올릴 변경 7건\n  + 테이블 member\n  + 테이블 orders\n  + 컬럼 member.id\n  + 컬럼 member.name\n  + 컬럼 orders.id\n  + 컬럼 orders.member_id\n  + 관계 member → orders\n\n내려올 변경 없음\n\n충돌 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "push",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":1,\"ops\":7,\"created\":{\"table\":2,\"column\":4,\"relationship\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "status",
+      "code": 0,
+      "stdout": "서버   <base>\n프로젝트 <id>\n마지막 pull 리비전 1 (<time>)\n로컬 변경 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull again",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":1,\"written\":7,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "export",
+      "code": 0,
+      "stdout": "CREATE TABLE member (\n  id bigint NOT NULL,\n  name varchar(100) NOT NULL,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE orders (\n  id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE orders ADD CONSTRAINT FK_orders_member FOREIGN KEY (member_id) REFERENCES member (id);\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict pull",
+      "code": 0,
+      "stdout": "{\"libraries\":[{\"id\":\"<id>\",\"name\":\"조직 사전\",\"scope\":\"org\",\"missing\":false,\"added\":1,\"autoUpdated\":0,\"adopted\":0,\"nameClashSkipped\":[],\"adoptDiffers\":[],\"unlinkable\":[],\"conflicts\":[],\"kept\":0,\"detached\":0}],\"written\":[\"erdd/origins.yaml\",\"erdd/words.yaml\"],\"deleted\":[],\"dryRun\":false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "push dict",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":2,\"ops\":1,\"created\":{\"word\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "layout",
+      "code": 2,
+      "stdout": "{\"error\":{\"code\":\"USAGE\",\"message\":\"알 수 없는 명령: layout\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "library list",
+      "code": 2,
+      "stdout": "",
+      "stderr": "알 수 없는 명령: library\n사용법: erdd <명령> [옵션]\n\n명령\n  init         서버·토큰·프로젝트를 연결하고 erdd.config.yaml을 만든다\n  pull         서버 스키마를 파일로 내려받는다\n  push         로컬 파일의 변경을 서버에 반영한다\n  diff         로컬 파일과 서버의 차이를 미리 본다\n  status       연결 정보와 로컬 변경을 보여준다\n  validate     서버 없이 파일을 검사한다\n  export       로컬 파일을 DDL·DBML로 내보낸다(stdout 또는 -o 파일)\n  import <파일> DDL·DBML 파일을 로컬 파일에 가져온다(머지 — 서버 반영은 push)\n  serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)\n  skill install 에이전트 스킬 문서를 프로젝트에 설치한다\n  changes      변경 기록 상태 — 미기록 변경 미리보기(로컬 모드 전용)\n  changes new <이름> 미기록 변경을 erdd/changes/ 에 기록한다\n  dict <list|pull|push|requests>  공용 사전을 주고받는다\n\n옵션\n  --json                기계용 JSON 출력\n  --yes                 확인 프롬프트를 건너뛴다\n  --strict              validate·diff에서 경고·충돌도 실패로 본다\n  -m, --message <요약>  push의 Revision 요약, dict push의 승격 요청 메모\n  --dir <경로>          skill install 전용 — 설치 위치\n  --force               skill install 전용 — 기존 파일 덮어쓰기\n  --server <url>        init 전용\n  --token <token>       init 전용\n  --project <id>        init 전용\n  --local               init 전용 — 서버 연결 없이 로컬 전용 프로젝트를 만든다\n  --create              init 전용 — 서버에 프로젝트를 만들어 연결한다(로컬 전용 프로젝트면 이관한다)\n  --org <이름|id>        init --create 전용 — 프로젝트를 만들 조직\n  --case <대소문자>      init --local·--create 전용 — UPPER_SNAKE(기본) 또는 lower_snake\n  --format <ddl|dbml>   export·import 전용 — export 기본 ddl, import 기본 확장자 판별\n  --dialect <방언>       export·import·init --local·--create 전용\n                        export·import는 기본이 erdd.config.yaml의 dialects[0], init --local·--create는 postgresql\n  -o <경로>             export 전용 — 산출물을 쓸 파일(없으면 stdout)\n  --dry-run             import·dict pull 전용 — 계획만 보고 파일을 쓰지 않는다\n  --library <이름|id>   dict pull·push 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)\n                        push는 올릴 라이브러리(필수)\n  --adopt               dict pull 전용 — 이름이 같은 로컬 항목에 출처를 연결한다(내용이 같을 때만)\n                        내용이 달라도 로컬 값을 유지한 채 연결하려면 --conflicts ours 를 함께 준다\n  --conflicts <theirs|ours>  dict pull 전용 — 충돌을 원본(theirs)·로컬(ours)로 정리한다(기본 보류)\n  --kind <종류,…>        dict push 전용 — domain·word·term·customField 중 올릴 종류\n  --name <이름>          dict push 전용 — 올릴 항목 이름(반복 가능)\n                        init --create 전용 — 서버에 만들 프로젝트 이름\n  --include-name-match  dict push 전용 — 라이브러리에 같은 이름이 있는 항목도 올린다(기본 제외)\n  --status <상태>        dict requests 전용 — pending·resolved·rejected·cancelled\n  --port <번호>          serve 전용 — 기본 4300\n  --no-open             serve 전용 — 브라우저를 자동으로 열지 않는다\n  --check               changes 전용 — 미기록 변경이 있으면 종료 코드 1\n  --baseline            changes new 전용 — 첫 기록을 「이미 DB 에 있음」으로 표시\n  --help                이 도움말\n"
+    },
+    {
+      "name": "library export",
+      "code": 2,
+      "stdout": "",
+      "stderr": "알 수 없는 명령: library\n사용법: erdd <명령> [옵션]\n\n명령\n  init         서버·토큰·프로젝트를 연결하고 erdd.config.yaml을 만든다\n  pull         서버 스키마를 파일로 내려받는다\n  push         로컬 파일의 변경을 서버에 반영한다\n  diff         로컬 파일과 서버의 차이를 미리 본다\n  status       연결 정보와 로컬 변경을 보여준다\n  validate     서버 없이 파일을 검사한다\n  export       로컬 파일을 DDL·DBML로 내보낸다(stdout 또는 -o 파일)\n  import <파일> DDL·DBML 파일을 로컬 파일에 가져온다(머지 — 서버 반영은 push)\n  serve        로컬 서버를 띄워 브라우저에서 편집한다(서버 연결 불필요)\n  skill install 에이전트 스킬 문서를 프로젝트에 설치한다\n  changes      변경 기록 상태 — 미기록 변경 미리보기(로컬 모드 전용)\n  changes new <이름> 미기록 변경을 erdd/changes/ 에 기록한다\n  dict <list|pull|push|requests>  공용 사전을 주고받는다\n\n옵션\n  --json                기계용 JSON 출력\n  --yes                 확인 프롬프트를 건너뛴다\n  --strict              validate·diff에서 경고·충돌도 실패로 본다\n  -m, --message <요약>  push의 Revision 요약, dict push의 승격 요청 메모\n  --dir <경로>          skill install 전용 — 설치 위치\n  --force               skill install 전용 — 기존 파일 덮어쓰기\n  --server <url>        init 전용\n  --token <token>       init 전용\n  --project <id>        init 전용\n  --local               init 전용 — 서버 연결 없이 로컬 전용 프로젝트를 만든다\n  --create              init 전용 — 서버에 프로젝트를 만들어 연결한다(로컬 전용 프로젝트면 이관한다)\n  --org <이름|id>        init --create 전용 — 프로젝트를 만들 조직\n  --case <대소문자>      init --local·--create 전용 — UPPER_SNAKE(기본) 또는 lower_snake\n  --format <ddl|dbml>   export·import 전용 — export 기본 ddl, import 기본 확장자 판별\n  --dialect <방언>       export·import·init --local·--create 전용\n                        export·import는 기본이 erdd.config.yaml의 dialects[0], init --local·--create는 postgresql\n  -o <경로>             export 전용 — 산출물을 쓸 파일(없으면 stdout)\n  --dry-run             import·dict pull 전용 — 계획만 보고 파일을 쓰지 않는다\n  --library <이름|id>   dict pull·push 전용 — pull은 받을 라이브러리(구독에 없으면 더한다, 없으면 구독 전부)\n                        push는 올릴 라이브러리(필수)\n  --adopt               dict pull 전용 — 이름이 같은 로컬 항목에 출처를 연결한다(내용이 같을 때만)\n                        내용이 달라도 로컬 값을 유지한 채 연결하려면 --conflicts ours 를 함께 준다\n  --conflicts <theirs|ours>  dict pull 전용 — 충돌을 원본(theirs)·로컬(ours)로 정리한다(기본 보류)\n  --kind <종류,…>        dict push 전용 — domain·word·term·customField 중 올릴 종류\n  --name <이름>          dict push 전용 — 올릴 항목 이름(반복 가능)\n                        init --create 전용 — 서버에 만들 프로젝트 이름\n  --include-name-match  dict push 전용 — 라이브러리에 같은 이름이 있는 항목도 올린다(기본 제외)\n  --status <상태>        dict requests 전용 — pending·resolved·rejected·cancelled\n  --port <번호>          serve 전용 — 기본 4300\n  --no-open             serve 전용 — 브라우저를 자동으로 열지 않는다\n  --check               changes 전용 — 미기록 변경이 있으면 종료 코드 1\n  --baseline            changes new 전용 — 첫 기록을 「이미 DB 에 있음」으로 표시\n  --help                이 도움말\n"
+    },
+    {
+      "name": "library import",
+      "code": 2,
+      "stdout": "{\"error\":{\"code\":\"USAGE\",\"message\":\"알 수 없는 명령: library\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (요청)",
+      "code": 0,
+      "stdout": "{\"mode\":\"request\",\"id\":\"<id>\",\"requested\":1,\"dropped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어w\n"
+    },
+    {
+      "name": "dict requests",
+      "code": 0,
+      "stdout": "[대기] 2026-12-25 조직 사전 — 1건 · editor-<tag>@t.dev\n  메모: 올려 주세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "owner pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (승격)",
+      "code": 0,
+      "stdout": "{\"mode\":\"promote\",\"ok\":true,\"seq\":4,\"inserted\":1,\"updated\":0,\"skipped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어x\n"
+    },
+    {
+      "name": "viewer init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 1개 테이블(컬럼 1 · 인덱스 0 · 관계 0)\n경고 2건\n  [unknown-word] denied: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: denied\n  [unknown-word] denied.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n파일 9개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer push (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider init",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"프로젝트를 찾을 수 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider pull (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NO_CONFIG\",\"message\":\"erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "bad token",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "init --create",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"새 프로젝트\",\"migrated\":false,\"hasLocalFiles\":false}\n",
+      "stderr": ""
+    }
+  ],
+  "0.5.0": [
+    {
+      "name": "init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":0,\"written\":5,\"deleted\":0,\"tables\":0,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 2개 테이블(컬럼 4 · 인덱스 0 · 관계 1)\n경고 6건\n  [unknown-word] member: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member\n  [unknown-word] member.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] member.name: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: name\n  [unknown-word] orders: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: orders\n  [unknown-word] orders.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] orders.member_id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member, id\n파일 7개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "code": 0,
+      "stdout": "올릴 변경 7건\n  + 테이블 member\n  + 테이블 orders\n  + 컬럼 member.id\n  + 컬럼 member.name\n  + 컬럼 orders.id\n  + 컬럼 orders.member_id\n  + 관계 member → orders\n\n내려올 변경 없음\n\n충돌 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "push",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":1,\"ops\":7,\"created\":{\"table\":2,\"column\":4,\"relationship\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "status",
+      "code": 0,
+      "stdout": "서버   <base>\n프로젝트 <id>\n마지막 pull 리비전 1 (<time>)\n로컬 변경 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull again",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":1,\"written\":7,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "export",
+      "code": 0,
+      "stdout": "CREATE TABLE member (\n  id bigint NOT NULL,\n  name varchar(100) NOT NULL,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE orders (\n  id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE orders ADD CONSTRAINT FK_orders_member FOREIGN KEY (member_id) REFERENCES member (id);\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict pull",
+      "code": 0,
+      "stdout": "{\"libraries\":[{\"id\":\"<id>\",\"name\":\"조직 사전\",\"scope\":\"org\",\"file\":null,\"missing\":false,\"missingReason\":null,\"added\":1,\"autoUpdated\":0,\"adopted\":0,\"nameClashSkipped\":[],\"adoptDiffers\":[],\"unlinkable\":[],\"conflicts\":[],\"kept\":0,\"detached\":0}],\"written\":[\"erdd/origins.yaml\",\"erdd/words.yaml\"],\"deleted\":[],\"dryRun\":false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "push dict",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":2,\"ops\":1,\"created\":{\"word\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "layout",
+      "code": 2,
+      "stdout": "{\"error\":{\"code\":\"USAGE\",\"message\":\"알 수 없는 명령: layout\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "library list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 팀 <tag> · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "library export",
+      "code": 0,
+      "stdout": "내보냈습니다 — lib.yaml\n",
+      "stderr": ""
+    },
+    {
+      "name": "library import",
+      "code": 0,
+      "stdout": "{\"libraryId\":\"<id>\",\"applied\":true,\"stateHash\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"summary\":{\"counts\":{\"add\":1,\"update\":0,\"unchanged\":0,\"stale\":0,\"remove\":0,\"removeBlocked\":0},\"warnings\":[],\"entries\":[{\"status\":\"add\",\"kind\":\"word\",\"name\":\"상품\",\"currentVersion\":null,\"fileVersion\":1,\"referencedBy\":0,\"changes\":[]}]}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (요청)",
+      "code": 0,
+      "stdout": "{\"mode\":\"request\",\"id\":\"<id>\",\"requested\":1,\"dropped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어w\n"
+    },
+    {
+      "name": "dict requests",
+      "code": 0,
+      "stdout": "[대기] 2026-12-25 조직 사전 — 1건 · editor-<tag>@t.dev\n  메모: 올려 주세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "owner pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (승격)",
+      "code": 0,
+      "stdout": "{\"mode\":\"promote\",\"ok\":true,\"seq\":4,\"inserted\":1,\"updated\":0,\"skipped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어x\n"
+    },
+    {
+      "name": "viewer init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 1개 테이블(컬럼 1 · 인덱스 0 · 관계 0)\n경고 2건\n  [unknown-word] denied: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: denied\n  [unknown-word] denied.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n파일 9개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer push (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider init",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"프로젝트를 찾을 수 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider pull (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NO_CONFIG\",\"message\":\"erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "bad token",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "init --create",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"새 프로젝트\",\"migrated\":false,\"hasLocalFiles\":false}\n",
+      "stderr": ""
+    }
+  ],
+  "0.6.0": [
+    {
+      "name": "init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":0,\"written\":5,\"deleted\":0,\"tables\":0,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 2개 테이블(컬럼 4 · 인덱스 0 · 관계 1)\n경고 6건\n  [unknown-word] member: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member\n  [unknown-word] member.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] member.name: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: name\n  [unknown-word] orders: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: orders\n  [unknown-word] orders.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] orders.member_id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member, id\n파일 7개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "code": 0,
+      "stdout": "올릴 변경 7건\n  + 테이블 member\n  + 테이블 orders\n  + 컬럼 member.id\n  + 컬럼 member.name\n  + 컬럼 orders.id\n  + 컬럼 orders.member_id\n  + 관계 member → orders\n\n내려올 변경 없음\n\n충돌 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "push",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":1,\"ops\":7,\"created\":{\"table\":2,\"column\":4,\"relationship\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "status",
+      "code": 0,
+      "stdout": "서버   <base>\n프로젝트 <id>\n마지막 pull 리비전 1 (<time>)\n로컬 변경 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull again",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":1,\"written\":7,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "export",
+      "code": 0,
+      "stdout": "CREATE TABLE member (\n  id bigint NOT NULL,\n  name varchar(100) NOT NULL,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE orders (\n  id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE orders ADD CONSTRAINT FK_orders_member FOREIGN KEY (member_id) REFERENCES member (id);\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict pull",
+      "code": 0,
+      "stdout": "{\"libraries\":[{\"id\":\"<id>\",\"name\":\"조직 사전\",\"scope\":\"org\",\"file\":null,\"missing\":false,\"missingReason\":null,\"added\":1,\"autoUpdated\":0,\"adopted\":0,\"nameClashSkipped\":[],\"adoptDiffers\":[],\"unlinkable\":[],\"conflicts\":[],\"kept\":0,\"detached\":0}],\"written\":[\"erdd/origins.yaml\",\"erdd/words.yaml\"],\"deleted\":[],\"dryRun\":false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "push dict",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":2,\"ops\":1,\"created\":{\"word\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "layout",
+      "code": 2,
+      "stdout": "{\"error\":{\"code\":\"USAGE\",\"message\":\"알 수 없는 명령: layout\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "library list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 팀 <tag> · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "library export",
+      "code": 0,
+      "stdout": "내보냈습니다 — lib.yaml\n",
+      "stderr": ""
+    },
+    {
+      "name": "library import",
+      "code": 0,
+      "stdout": "{\"libraryId\":\"<id>\",\"applied\":true,\"stateHash\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"summary\":{\"counts\":{\"add\":1,\"update\":0,\"unchanged\":0,\"stale\":0,\"remove\":0,\"removeBlocked\":0},\"warnings\":[],\"entries\":[{\"status\":\"add\",\"kind\":\"word\",\"name\":\"상품\",\"currentVersion\":null,\"fileVersion\":1,\"referencedBy\":0,\"changes\":[]}]}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (요청)",
+      "code": 0,
+      "stdout": "{\"mode\":\"request\",\"id\":\"<id>\",\"requested\":1,\"dropped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어w\n"
+    },
+    {
+      "name": "dict requests",
+      "code": 0,
+      "stdout": "[대기] 2026-12-25 조직 사전 — 1건 · editor-<tag>@t.dev\n  메모: 올려 주세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "owner pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (승격)",
+      "code": 0,
+      "stdout": "{\"mode\":\"promote\",\"ok\":true,\"seq\":4,\"inserted\":1,\"updated\":0,\"skipped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어x\n"
+    },
+    {
+      "name": "viewer init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 1개 테이블(컬럼 1 · 인덱스 0 · 관계 0)\n경고 2건\n  [unknown-word] denied: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: denied\n  [unknown-word] denied.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n파일 9개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer push (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider init",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"프로젝트를 찾을 수 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider pull (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NO_CONFIG\",\"message\":\"erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "bad token",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "init --create",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"새 프로젝트\",\"migrated\":false,\"hasLocalFiles\":false}\n",
+      "stderr": ""
+    }
+  ],
+  "0.7.0": [
+    {
+      "name": "init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":0,\"written\":5,\"deleted\":0,\"tables\":0,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 2개 테이블(컬럼 4 · 인덱스 0 · 관계 1)\n경고 6건\n  [unknown-word] member: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member\n  [unknown-word] member.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] member.name: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: name\n  [unknown-word] orders: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: orders\n  [unknown-word] orders.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] orders.member_id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member, id\n파일 7개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "code": 0,
+      "stdout": "올릴 변경 7건\n  + 테이블 member\n  + 테이블 orders\n  + 컬럼 member.id\n  + 컬럼 member.name\n  + 컬럼 orders.id\n  + 컬럼 orders.member_id\n  + 관계 member → orders\n\n내려올 변경 없음\n\n충돌 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "push",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":1,\"ops\":7,\"created\":{\"table\":2,\"column\":4,\"relationship\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "status",
+      "code": 0,
+      "stdout": "서버   <base>\n프로젝트 <id>\n마지막 pull 리비전 1 (<time>)\n로컬 변경 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull again",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":1,\"written\":7,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "export",
+      "code": 0,
+      "stdout": "CREATE TABLE member (\n  id bigint NOT NULL,\n  name varchar(100) NOT NULL,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE orders (\n  id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE orders ADD CONSTRAINT FK_orders_member FOREIGN KEY (member_id) REFERENCES member (id);\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict pull",
+      "code": 0,
+      "stdout": "{\"libraries\":[{\"id\":\"<id>\",\"name\":\"조직 사전\",\"scope\":\"org\",\"file\":null,\"missing\":false,\"missingReason\":null,\"added\":1,\"autoUpdated\":0,\"adopted\":0,\"nameClashSkipped\":[],\"adoptDiffers\":[],\"unlinkable\":[],\"conflicts\":[],\"kept\":0,\"detached\":0}],\"written\":[\"erdd/origins.yaml\",\"erdd/words.yaml\"],\"deleted\":[],\"dryRun\":false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "push dict",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":2,\"ops\":1,\"created\":{\"word\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "layout",
+      "code": 2,
+      "stdout": "{\"error\":{\"code\":\"USAGE\",\"message\":\"알 수 없는 명령: layout\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "library list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 팀 <tag> · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "library export",
+      "code": 0,
+      "stdout": "내보냈습니다 — lib.yaml\n",
+      "stderr": ""
+    },
+    {
+      "name": "library import",
+      "code": 0,
+      "stdout": "{\"libraryId\":\"<id>\",\"applied\":true,\"stateHash\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"summary\":{\"counts\":{\"add\":1,\"update\":0,\"unchanged\":0,\"stale\":0,\"remove\":0,\"removeBlocked\":0},\"warnings\":[],\"entries\":[{\"status\":\"add\",\"kind\":\"word\",\"name\":\"상품\",\"currentVersion\":null,\"fileVersion\":1,\"referencedBy\":0,\"changes\":[]}]}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (요청)",
+      "code": 0,
+      "stdout": "{\"mode\":\"request\",\"id\":\"<id>\",\"requested\":1,\"dropped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어w\n"
+    },
+    {
+      "name": "dict requests",
+      "code": 0,
+      "stdout": "[대기] 2026-12-25 조직 사전 — 1건 · editor-<tag>@t.dev\n  메모: 올려 주세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "owner pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":3,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (승격)",
+      "code": 0,
+      "stdout": "{\"mode\":\"promote\",\"ok\":true,\"seq\":4,\"inserted\":1,\"updated\":0,\"skipped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어x\n"
+    },
+    {
+      "name": "viewer init",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(erdd.config.yaml의 dialects[0]) · 추가 1개 테이블(컬럼 1 · 인덱스 0 · 관계 0)\n경고 2건\n  [unknown-word] denied: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: denied\n  [unknown-word] denied.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n파일 9개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer push (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider init",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"프로젝트를 찾을 수 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider pull (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NO_CONFIG\",\"message\":\"erdd.config.yaml이 없습니다. erdd init을 먼저 실행하세요\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "bad token",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "init --create",
+      "code": 0,
+      "stdout": "{\"configPath\":\"erdd.config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"새 프로젝트\",\"migrated\":false,\"hasLocalFiles\":false}\n",
+      "stderr": ""
+    }
+  ],
+  "0.8.0": [
+    {
+      "name": "init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":0,\"written\":5,\"deleted\":0,\"tables\":0,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(.erdd/config.yaml의 dialects[0]) · 추가 2개 테이블(컬럼 4 · 인덱스 0 · 관계 1)\n경고 6건\n  [unknown-word] member: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member\n  [unknown-word] member.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] member.name: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: name\n  [unknown-word] orders: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: orders\n  [unknown-word] orders.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] orders.member_id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member, id\n파일 7개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "code": 0,
+      "stdout": "올릴 변경 7건\n  + 테이블 member\n  + 테이블 orders\n  + 컬럼 member.id\n  + 컬럼 member.name\n  + 컬럼 orders.id\n  + 컬럼 orders.member_id\n  + 관계 member → orders\n\n내려올 변경 없음\n\n충돌 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "push",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":1,\"ops\":7,\"created\":{\"table\":2,\"column\":4,\"relationship\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "status",
+      "code": 0,
+      "stdout": "서버   <base>\n프로젝트 <id>\n마지막 pull 리비전 1 (<time>)\n로컬 변경 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull again",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":1,\"written\":7,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "export",
+      "code": 0,
+      "stdout": "CREATE TABLE member (\n  id bigint NOT NULL,\n  name varchar(100) NOT NULL,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE orders (\n  id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE orders ADD CONSTRAINT FK_orders_member FOREIGN KEY (member_id) REFERENCES member (id);\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict pull",
+      "code": 0,
+      "stdout": "{\"libraries\":[{\"id\":\"<id>\",\"name\":\"조직 사전\",\"scope\":\"org\",\"file\":null,\"missing\":false,\"missingReason\":null,\"added\":1,\"autoUpdated\":0,\"adopted\":0,\"nameClashSkipped\":[],\"adoptDiffers\":[],\"unlinkable\":[],\"conflicts\":[],\"kept\":0,\"detached\":0}],\"written\":[\".erdd/model/origins.yaml\",\".erdd/model/words.yaml\"],\"deleted\":[],\"dryRun\":false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "push dict",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":2,\"ops\":1,\"created\":{\"word\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "layout",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"target\":\"server\",\"moved\":2,\"revisionSeq\":3,\"area\":{\"width\":276,\"height\":304},\"pulled\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "library list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 팀 <tag> · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "library export",
+      "code": 0,
+      "stdout": "내보냈습니다 — lib.yaml\n",
+      "stderr": ""
+    },
+    {
+      "name": "library import",
+      "code": 0,
+      "stdout": "{\"libraryId\":\"<id>\",\"applied\":true,\"stateHash\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"summary\":{\"counts\":{\"add\":1,\"update\":0,\"unchanged\":0,\"stale\":0,\"remove\":0,\"removeBlocked\":0},\"warnings\":[],\"entries\":[{\"status\":\"add\",\"kind\":\"word\",\"name\":\"상품\",\"currentVersion\":null,\"fileVersion\":1,\"referencedBy\":0,\"changes\":[]}]}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (요청)",
+      "code": 0,
+      "stdout": "{\"mode\":\"request\",\"id\":\"<id>\",\"requested\":1,\"dropped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어w\n"
+    },
+    {
+      "name": "dict requests",
+      "code": 0,
+      "stdout": "[대기] 2026-12-25 조직 사전 — 1건 · editor-<tag>@t.dev\n  메모: 올려 주세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "owner pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (승격)",
+      "code": 0,
+      "stdout": "{\"mode\":\"promote\",\"ok\":true,\"seq\":5,\"inserted\":1,\"updated\":0,\"skipped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어x\n"
+    },
+    {
+      "name": "viewer init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":5,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(.erdd/config.yaml의 dialects[0]) · 추가 1개 테이블(컬럼 1 · 인덱스 0 · 관계 0)\n경고 2건\n  [unknown-word] denied: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: denied\n  [unknown-word] denied.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n파일 9개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer push (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider init",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"프로젝트를 찾을 수 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider pull (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NO_CONFIG\",\"message\":\".erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "bad token",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "init --create",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"새 프로젝트\",\"migrated\":false,\"hasLocalFiles\":false}\n",
+      "stderr": ""
+    }
+  ],
+  "0.8.1": [
+    {
+      "name": "init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":0,\"written\":5,\"deleted\":0,\"tables\":0,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(.erdd/config.yaml의 dialects[0]) · 추가 2개 테이블(컬럼 4 · 인덱스 0 · 관계 1)\n경고 6건\n  [unknown-word] member: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member\n  [unknown-word] member.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] member.name: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: name\n  [unknown-word] orders: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: orders\n  [unknown-word] orders.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] orders.member_id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member, id\n파일 7개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "code": 0,
+      "stdout": "올릴 변경 7건\n  + 테이블 member\n  + 테이블 orders\n  + 컬럼 member.id\n  + 컬럼 member.name\n  + 컬럼 orders.id\n  + 컬럼 orders.member_id\n  + 관계 member → orders\n\n내려올 변경 없음\n\n충돌 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "push",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":1,\"ops\":7,\"created\":{\"table\":2,\"column\":4,\"relationship\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "status",
+      "code": 0,
+      "stdout": "서버   <base>\n프로젝트 <id>\n마지막 pull 리비전 1 (<time>)\n로컬 변경 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull again",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":1,\"written\":7,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "export",
+      "code": 0,
+      "stdout": "CREATE TABLE member (\n  id bigint NOT NULL,\n  name varchar(100) NOT NULL,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE orders (\n  id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE orders ADD CONSTRAINT FK_orders_member FOREIGN KEY (member_id) REFERENCES member (id);\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict pull",
+      "code": 0,
+      "stdout": "{\"libraries\":[{\"id\":\"<id>\",\"name\":\"조직 사전\",\"scope\":\"org\",\"file\":null,\"missing\":false,\"missingReason\":null,\"added\":1,\"autoUpdated\":0,\"adopted\":0,\"nameClashSkipped\":[],\"adoptDiffers\":[],\"unlinkable\":[],\"conflicts\":[],\"kept\":0,\"detached\":0}],\"written\":[\".erdd/model/origins.yaml\",\".erdd/model/words.yaml\"],\"deleted\":[],\"dryRun\":false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "push dict",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":2,\"ops\":1,\"created\":{\"word\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "layout",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"target\":\"server\",\"moved\":2,\"revisionSeq\":3,\"area\":{\"width\":276,\"height\":304},\"pulled\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "library list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 팀 <tag> · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "library export",
+      "code": 0,
+      "stdout": "내보냈습니다 — lib.yaml\n",
+      "stderr": ""
+    },
+    {
+      "name": "library import",
+      "code": 0,
+      "stdout": "{\"libraryId\":\"<id>\",\"applied\":true,\"stateHash\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"summary\":{\"counts\":{\"add\":1,\"update\":0,\"unchanged\":0,\"stale\":0,\"remove\":0,\"removeBlocked\":0},\"warnings\":[],\"entries\":[{\"status\":\"add\",\"kind\":\"word\",\"name\":\"상품\",\"currentVersion\":null,\"fileVersion\":1,\"referencedBy\":0,\"changes\":[]}]}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (요청)",
+      "code": 0,
+      "stdout": "{\"mode\":\"request\",\"id\":\"<id>\",\"requested\":1,\"dropped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어w\n"
+    },
+    {
+      "name": "dict requests",
+      "code": 0,
+      "stdout": "[대기] 2026-12-25 조직 사전 — 1건 · editor-<tag>@t.dev\n  메모: 올려 주세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "owner pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (승격)",
+      "code": 0,
+      "stdout": "{\"mode\":\"promote\",\"ok\":true,\"seq\":5,\"inserted\":1,\"updated\":0,\"skipped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어x\n"
+    },
+    {
+      "name": "viewer init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":5,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(.erdd/config.yaml의 dialects[0]) · 추가 1개 테이블(컬럼 1 · 인덱스 0 · 관계 0)\n경고 2건\n  [unknown-word] denied: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: denied\n  [unknown-word] denied.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n파일 9개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer push (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider init",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"프로젝트를 찾을 수 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider pull (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NO_CONFIG\",\"message\":\".erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "bad token",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "init --create",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"새 프로젝트\",\"migrated\":false,\"hasLocalFiles\":false}\n",
+      "stderr": ""
+    }
+  ],
+  "0.9.0": [
+    {
+      "name": "init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":0,\"written\":5,\"deleted\":0,\"tables\":0,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(.erdd/config.yaml의 dialects[0]) · 추가 2개 테이블(컬럼 4 · 인덱스 0 · 관계 1)\n경고 6건\n  [unknown-word] member: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member\n  [unknown-word] member.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] member.name: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: name\n  [unknown-word] orders: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: orders\n  [unknown-word] orders.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n  [unknown-word] orders.member_id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: member, id\n파일 7개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "diff",
+      "code": 0,
+      "stdout": "올릴 변경 7건\n  + 테이블 member\n  + 테이블 orders\n  + 컬럼 member.id\n  + 컬럼 member.name\n  + 컬럼 orders.id\n  + 컬럼 orders.member_id\n  + 관계 member → orders\n\n내려올 변경 없음\n\n충돌 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "push",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":1,\"ops\":7,\"created\":{\"table\":2,\"column\":4,\"relationship\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "status",
+      "code": 0,
+      "stdout": "서버   <base>\n프로젝트 <id>\n마지막 pull 리비전 1 (<time>)\n로컬 변경 없음\n",
+      "stderr": ""
+    },
+    {
+      "name": "pull again",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":1,\"written\":7,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "export",
+      "code": 0,
+      "stdout": "CREATE TABLE member (\n  id bigint NOT NULL,\n  name varchar(100) NOT NULL,\n  PRIMARY KEY (id)\n);\n\nCREATE TABLE orders (\n  id bigint NOT NULL,\n  member_id bigint NOT NULL,\n  PRIMARY KEY (id)\n);\n\nALTER TABLE orders ADD CONSTRAINT FK_orders_member FOREIGN KEY (member_id) REFERENCES member (id);\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict pull",
+      "code": 0,
+      "stdout": "{\"libraries\":[{\"id\":\"<id>\",\"name\":\"조직 사전\",\"scope\":\"org\",\"file\":null,\"missing\":false,\"missingReason\":null,\"added\":1,\"autoUpdated\":0,\"adopted\":0,\"nameClashSkipped\":[],\"adoptDiffers\":[],\"unlinkable\":[],\"conflicts\":[],\"kept\":0,\"detached\":0}],\"written\":[\".erdd/model/origins.yaml\",\".erdd/model/words.yaml\"],\"deleted\":[],\"dryRun\":false}\n",
+      "stderr": ""
+    },
+    {
+      "name": "push dict",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"revisionSeq\":2,\"ops\":1,\"created\":{\"word\":1},\"updated\":{},\"deleted\":{},\"pruned\":[],\"retried\":false,\"reservedFiles\":[],\"detachedOrigins\":0}\n",
+      "stderr": ""
+    },
+    {
+      "name": "layout",
+      "code": 0,
+      "stdout": "{\"ok\":true,\"target\":\"server\",\"moved\":2,\"revisionSeq\":3,\"area\":{\"width\":276,\"height\":304},\"pulled\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "library list",
+      "code": 0,
+      "stdout": "  표준 사전(예시) — 전역 · 항목 14 · <id>\n  조직 사전 — 조직 팀 <tag> · 항목 1 · 쓰기 가능 · <id>\n",
+      "stderr": ""
+    },
+    {
+      "name": "library export",
+      "code": 0,
+      "stdout": "내보냈습니다 — lib.yaml\n",
+      "stderr": ""
+    },
+    {
+      "name": "library import",
+      "code": 0,
+      "stdout": "{\"libraryId\":\"<id>\",\"applied\":true,\"stateHash\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"summary\":{\"counts\":{\"add\":1,\"update\":0,\"unchanged\":0,\"stale\":0,\"remove\":0,\"removeBlocked\":0},\"warnings\":[],\"entries\":[{\"status\":\"add\",\"kind\":\"word\",\"name\":\"상품\",\"currentVersion\":null,\"fileVersion\":1,\"referencedBy\":0,\"changes\":[]}]}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "editor pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (요청)",
+      "code": 0,
+      "stdout": "{\"mode\":\"request\",\"id\":\"<id>\",\"requested\":1,\"dropped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어w\n"
+    },
+    {
+      "name": "dict requests",
+      "code": 0,
+      "stdout": "[대기] 2026-12-25 조직 사전 — 1건 · editor-<tag>@t.dev\n  메모: 올려 주세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "owner pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":4,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "dict push (승격)",
+      "code": 0,
+      "stdout": "{\"mode\":\"promote\",\"ok\":true,\"seq\":5,\"inserted\":1,\"updated\":0,\"skipped\":[],\"behind\":[],\"danglingDomain\":[]}\n",
+      "stderr": "신규 추가 1 · 원본 갱신 0 · 동명 발견 0(제외 — --include-name-match)\n  + 단어 단어x\n"
+    },
+    {
+      "name": "viewer init",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"커머스\"}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer pull",
+      "code": 0,
+      "stdout": "{\"revisionSeq\":5,\"written\":8,\"deleted\":0,\"tables\":2,\"warnings\":[]}\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer import",
+      "code": 0,
+      "stdout": "ddl · 방언 postgresql(.erdd/config.yaml의 dialects[0]) · 추가 1개 테이블(컬럼 1 · 인덱스 0 · 관계 0)\n경고 2건\n  [unknown-word] denied: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: denied\n  [unknown-word] denied.id: 논리명을 복원하지 못했습니다 — 사전에 없는 단어: id\n파일 9개를 썼습니다. erdd push로 서버에 반영하세요\n",
+      "stderr": ""
+    },
+    {
+      "name": "viewer push (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider init",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"프로젝트를 찾을 수 없습니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "outsider pull (거절)",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"NO_CONFIG\",\"message\":\".erdd/config.yaml이 없습니다. erdd init을 먼저 실행하세요\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "bad token",
+      "code": 1,
+      "stdout": "{\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"로그인이 필요합니다\"}}\n",
+      "stderr": ""
+    },
+    {
+      "name": "init --create",
+      "code": 0,
+      "stdout": "{\"configPath\":\".erdd/config.yaml\",\"projectId\":\"<id>\",\"projectName\":\"새 프로젝트\",\"migrated\":false,\"hasLocalFiles\":false}\n",
+      "stderr": ""
+    }
+  ]
+}
