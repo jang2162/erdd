@@ -10,6 +10,7 @@ import fastifyWebsocket from '@fastify/websocket'
 import { fastifyTRPCPlugin, type CreateFastifyContextOptions } from '@trpc/server/adapters/fastify'
 import { appRouter } from './router.js'
 import { createContext, sessionCookieName } from './context.js'
+import { rejectsForeignRequest } from './auth/request-origin.js'
 import { createDb, type Db } from './db/client.js'
 import { internalErrorMessage, logInternalError, safeError } from './log.js'
 import { RealtimeHub } from './services/realtime.js'
@@ -54,6 +55,12 @@ export function buildServer({
 
   app.addHook('onRequest', async (req, reply) => {
     reply.header('x-request-id', req.id)
+    if (!rejectsForeignRequest(req)) return
+    // tRPC 의 오류 모양이다 — 화면이 잘못 막혔을 때 이 문구가 그대로 보인다.
+    const message = '다른 주소의 화면에서 보낸 요청이라 거절했습니다'
+    return reply
+      .code(403)
+      .send({ error: { message, code: -32003, data: { code: 'FORBIDDEN', httpStatus: 403 } } })
   })
   // tRPC 밖의 오류. 4xx 는 프레임워크가 정한 문구라 그대로 두고, 5xx 는 tRPC 와 같은 규칙으로 가린다.
   app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
