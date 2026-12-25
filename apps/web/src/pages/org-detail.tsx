@@ -335,6 +335,9 @@ export function OrgDetailPage() {
   const projects = useQuery(trpc.project.list.queryOptions({ orgId }))
   const org = orgs.data?.find((o) => o.id === orgId)
 
+  // 서버(`project.create`)가 받는 역할과 같다. 멤버에게 보이면 창을 다 채운 뒤에야 거절된다.
+  const canCreate = org?.role === 'owner' || org?.role === 'admin'
+
   if (orgs.isSuccess && !org) {
     return (
       <EmptyState
@@ -350,7 +353,7 @@ export function OrgDetailPage() {
       <PageHeader
         size="md"
         title={org?.name ?? '조직'}
-        end={<CreateProjectDialog orgId={orgId} />}
+        end={canCreate && <CreateProjectDialog orgId={orgId} />}
       />
 
       {projects.isError ? (
@@ -359,7 +362,7 @@ export function OrgDetailPage() {
         <Loading />
       ) : projects.data.length === 0 ? (
         <EmptyState variant="outlined" title="프로젝트가 없습니다">
-          DB 스키마마다 프로젝트를 하나씩 만드세요.
+          {canCreate && 'DB 스키마마다 프로젝트를 하나씩 만드세요.'}
         </EmptyState>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

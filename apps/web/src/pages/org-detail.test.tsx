@@ -242,3 +242,20 @@ describe('OrgDetailPage 초대 섹션', () => {
     expect(listForOrg).not.toHaveBeenCalled()
   })
 })
+
+describe('OrgDetailPage 프로젝트 만들기', () => {
+  it.each(['owner', 'admin'] as const)('%s 에게는 버튼이 보인다', async (role) => {
+    renderOrg({}, role)
+    expect(await screen.findByRole('button', { name: '프로젝트 만들기' })).toBeInTheDocument()
+    expect(await screen.findByText(/프로젝트를 하나씩 만드세요/)).toBeInTheDocument()
+  })
+
+  it('만들 권한이 없는 멤버에게는 버튼도, 만들라는 안내도 보이지 않는다', async () => {
+    renderOrg({}, 'member')
+    // 조직과 빈 목록이 모두 도착한 뒤에 본다.
+    expect(await screen.findByRole('heading', { name: '팀 조직' })).toBeInTheDocument()
+    expect(await screen.findByText('프로젝트가 없습니다')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '프로젝트 만들기' })).toBeNull()
+    expect(screen.queryByText(/프로젝트를 하나씩 만드세요/)).toBeNull()
+  })
+})
