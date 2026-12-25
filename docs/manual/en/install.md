@@ -100,7 +100,7 @@ This one command does the following, in order.
 1. **Build the image.** `migrate` builds it, and `grant` and `app` use the same image. The first build takes a
    long time because it installs dependencies and builds the web app.
 2. **Start `db`.** Compose waits until the `pg_isready` healthcheck passes and the service is healthy.
-3. **Run `backup`.** When you upgrade from 0.9.0 or earlier, it dumps the DB into the `backups` volume before
+3. **Run `backup`.** When you upgrade from 0.10.0 or earlier, it dumps the DB into the `backups` volume before
    anything changes (8.2). Otherwise it does nothing.
 4. **Run `migrate`.** It brings the DB to the latest schema and exits. If there is nothing to apply, it does
    nothing, so running it again on every `up` is harmless.
@@ -470,8 +470,12 @@ it starts the new `app`. **The old `app` is already stopped before `backup` star
 between the dump and the migration (verified with `docker events`, Docker Compose v5.1.4).
 
 - **If one of the three fails, the service stays down.** Fix the cause and run the same command again.
-- **To go back one version, deploy the old code again.** Leave the DB as it is. 0.9.0 runs on the 0.10.0 schema,
-  and what you wrote in the meantime stays (verified). To go back further, restore a dump (8.2).
+- **To go back one version, deploy the old code again.** Leave the DB as it is. 0.10.0 runs on the 0.11.0 schema,
+  and what you wrote in the meantime stays (verified). **0.9.0 does not run on it.** To go back that far, restore a
+  dump (8.2). You lose what was written after the dump.
+- **If `migrate` stops with `다른 조직의 데이터를 가리키는 행이 있어 올리지 않았습니다`** ("Not upgraded because some rows
+  refer to another organization's data"), the DB is unchanged. The message lists the tables and the number of rows.
+  Deploy the old code again to bring the service back, and fix those rows before you retry.
 - **If the image is unchanged** (the code did not change), compose leaves the `app` container alone
   and only runs the three services again.
 
@@ -505,17 +509,22 @@ docker compose up -d app
   commands keep working after you change `POSTGRES_PASSWORD`.
 - The target DB must be empty. To restore over an existing DB, drop and recreate it, or use
   `pg_dump -Fc` + `pg_restore --clean --if-exists`.
-- **The dump that `backup` made before the 0.10.0 upgrade** is `before-0.10.0.dump` in the `backups` volume. It is
+- **On a new server, run `docker compose up -d` once before you restore.** It creates the DB roles, which a dump does
+  not contain. Then drop and recreate the DB and restore into it. If you restore first, the server fails with
+  permission errors.
+- **In Method B, dump with a superuser login.** Since 0.11.0 the tables have row-level security, and `pg_dump` with the
+  server's own login fails with `query would be affected by row-level security policy`.
+- **The dump that `backup` made before the 0.11.0 upgrade** is `before-0.11.0.dump` in the `backups` volume. It is
   on the same disk as the DB, so it does not replace your own backups. To restore it:
 
   ```bash
   docker compose stop app
   docker compose run --rm --no-deps --entrypoint sh backup -euc '
     psql -d postgres -c "DROP DATABASE erdd WITH (FORCE)" -c "CREATE DATABASE erdd"
-    pg_restore --exit-on-error -d erdd /backups/before-0.10.0.dump'
+    pg_restore --exit-on-error -d erdd /backups/before-0.11.0.dump'
   ```
 
-  Then start the version you want. 0.9.0 starts as is, and 0.10.0 migrates the DB again.
+  Then start the version you want. The version you upgraded from starts as is, and 0.11.0 migrates the DB again.
 - You can also snapshot the whole compose volume (`<project>_pgdata`), but you must copy it **with the
   containers stopped**.
 
@@ -743,7 +752,7 @@ Compose syntax and the variable substitution result. In addition:
   environment. Result: `backup`, `migrate`, and `grant` at `Exited (0)`, `app` at `(healthy)`, the three lines from 3.3 in
   the `app` log, `/ready` 200, and login. Running the same command again leaves the `app` container as is and
   keeps the data. `scripts/compose-smoke.sh` repeats this, and CI runs it.
-- **Upgrade from 0.9.0, back, and forward again.** With real data in the volume: row counts and the model stay the
+- **Upgrade from 0.10.0 to 0.11.0, back, and forward again.** With real data in the volume: row counts and the model stay the
   same, logins survive, and the dump restores.
 - **Upgrade order.** The `docker events` observation in 8.1 (Docker Compose v5.1.4).
 - **DB port.** `docker port <project>-db-1` shows only `5432/tcp -> 127.0.0.1:<port>`. From the host,

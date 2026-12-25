@@ -99,7 +99,7 @@ docker compose ps -a
    웹 앱 빌드 때문에 오래 걸립니다.
 2. **`db` 를 기동합니다.** compose 는 `pg_isready` healthcheck 가 통과해 서비스가 healthy 가 될 때까지
    기다립니다.
-3. **`backup` 을 실행합니다.** 0.9.0 이하에서 올릴 때, 무엇이든 바뀌기 전에 DB 를 `backups` 볼륨에 덤프합니다(8.2).
+3. **`backup` 을 실행합니다.** 0.10.0 이하에서 올릴 때, 무엇이든 바뀌기 전에 DB 를 `backups` 볼륨에 덤프합니다(8.2).
    그 밖에는 아무것도 하지 않습니다.
 4. **`migrate` 를 실행합니다.** DB 를 최신 스키마로 올리고 끝납니다. 적용할 것이 없으면 아무것도 하지 않으므로
    `up` 할 때마다 다시 실행돼도 무해합니다.
@@ -456,8 +456,11 @@ docker compose logs app | tail -3
 (`docker events` 로 확인, Docker Compose v5.1.4).
 
 - **셋 중 하나라도 실패하면 서비스는 내려간 채로 남습니다.** 원인을 고치고 같은 명령을 다시 실행하세요.
-- **한 버전 앞으로 되돌리려면 옛 코드를 다시 배포하세요.** DB 는 그대로 둡니다. 0.9.0 은 0.10.0 의 스키마에서 돌고,
-  그사이에 쓴 것도 남습니다(실측 확인). 더 앞으로 가려면 덤프를 복구하세요(8.2).
+- **한 버전 앞으로 되돌리려면 옛 코드를 다시 배포하세요.** DB 는 그대로 둡니다. 0.10.0 은 0.11.0 의 스키마에서 돌고,
+  그사이에 쓴 것도 남습니다(실측 확인). **0.9.0 은 이 스키마에서 돌지 않습니다.** 거기까지 되돌리려면 덤프를
+  복구하세요(8.2). 덤프 뒤에 쓴 것은 잃습니다.
+- **`migrate` 가 `다른 조직의 데이터를 가리키는 행이 있어 올리지 않았습니다` 로 멈추면** DB 는 그대로입니다. 메시지에
+  테이블과 행의 수가 나옵니다. 옛 코드를 다시 배포해 서비스를 살리고, 그 행을 고친 뒤 다시 올리세요.
 - **이미지가 그대로면**(코드가 바뀌지 않았으면) compose 는 `app` 컨테이너를 그대로 두고 앞의 셋만
   다시 실행합니다.
 
@@ -491,17 +494,21 @@ docker compose up -d app
   를 바꾼 뒤에도 이 명령은 계속 동작합니다.
 - 대상 DB 는 비어 있어야 합니다. 기존 DB 위에 복구하려면 지우고 다시 만들거나
   `pg_dump -Fc` + `pg_restore --clean --if-exists` 를 쓰세요.
-- **0.10.0 으로 올리기 전에 `backup` 이 뜬 덤프**는 `backups` 볼륨의 `before-0.10.0.dump` 입니다. DB 와 같은 디스크에
+- **새 서버에서는 복구하기 전에 `docker compose up -d` 를 한 번 실행하세요.** 덤프에 들어 있지 않은 DB 역할이 이때
+  만들어집니다. 그다음 DB 를 지우고 다시 만들어 복구하세요. 복구를 먼저 하면 서버가 권한 오류를 냅니다.
+- **방법 B 에서는 슈퍼유저 로그인으로 덤프하세요.** 0.11.0 부터 테이블에 행 수준 보안이 걸려 있어, 서버의 로그인으로
+  `pg_dump` 를 실행하면 `query would be affected by row-level security policy` 로 실패합니다.
+- **0.11.0 으로 올리기 전에 `backup` 이 뜬 덤프**는 `backups` 볼륨의 `before-0.11.0.dump` 입니다. DB 와 같은 디스크에
   있으므로 직접 하는 백업을 대신하지 못합니다. 복구하려면:
 
   ```bash
   docker compose stop app
   docker compose run --rm --no-deps --entrypoint sh backup -euc '
     psql -d postgres -c "DROP DATABASE erdd WITH (FORCE)" -c "CREATE DATABASE erdd"
-    pg_restore --exit-on-error -d erdd /backups/before-0.10.0.dump'
+    pg_restore --exit-on-error -d erdd /backups/before-0.11.0.dump'
   ```
 
-  그다음 원하는 버전을 띄우세요. 0.9.0 은 그대로 뜨고, 0.10.0 은 DB 를 다시 올립니다.
+  그다음 원하는 버전을 띄우세요. 올리기 전의 버전은 그대로 뜨고, 0.11.0 은 DB 를 다시 올립니다.
 - compose 볼륨(`<project>_pgdata`) 전체를 스냅숏으로 떠도 되지만, 반드시 **컨테이너를 멈춘 상태에서**
   복사해야 합니다.
 
@@ -721,7 +728,7 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
   볼륨에 `docker compose up -d --build` 를 한 번 실행했습니다. 결과: `backup`, `migrate`, `grant` 는
   `Exited (0)`, `app` 은 `(healthy)`, `app` 로그에 3.3 의 세 줄, `/ready` 200, 로그인. 같은 명령을 다시 실행하면 `app`
   컨테이너는 그대로 두고 데이터도 남습니다. `scripts/compose-smoke.sh` 가 이것을 되풀이하고 CI 가 실행합니다.
-- **0.9.0 에서 올리고, 되돌리고, 다시 올리기.** 데이터가 든 볼륨에서 행의 수와 모델이 그대로이고, 로그인이 유지되고,
+- **0.10.0 에서 0.11.0 으로 올리고, 되돌리고, 다시 올리기.** 데이터가 든 볼륨에서 행의 수와 모델이 그대로이고, 로그인이 유지되고,
   덤프가 복구됩니다.
 - **업그레이드 순서.** 8.1 의 `docker events` 관찰(Docker Compose v5.1.4).
 - **DB 포트.** `docker port <project>-db-1` 은 `5432/tcp -> 127.0.0.1:<port>` 만 보여 줍니다. 호스트에서

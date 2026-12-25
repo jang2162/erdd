@@ -9,6 +9,16 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Server
+
+These changes are in the ERDD server, not in the npm packages.
+
+- The database itself keeps organizations apart. A query can no longer read or change another organization's data, and
+  a row can no longer refer to it.
+- **You can go back to 0.10.0, but not to 0.9.0, without restoring a dump.** Docker Compose dumps the database once
+  before this upgrade.
+- If old data refers to another organization, the migration stops, lists the tables, and changes nothing.
+
 ## [0.10.0] - 2026-12-25
 
 ### Added
