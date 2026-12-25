@@ -1,5 +1,6 @@
 import { initTRPC, TRPCError } from '@trpc/server'
 import type { Context } from './context.js'
+import { internalErrorMessage } from './log.js'
 import { LinkDeadError } from './services/one-time-token.js'
 
 /**
@@ -17,16 +18,28 @@ import { LinkDeadError } from './services/one-time-token.js'
  *
  * **필드를 조건부로 넣지 않고 항상 넣는 것이 의도다.** 없을 수도 있는 필드면 화면이 `undefined`를
  * 만나 "모르겠다"를 스스로 해석해야 하고, 클라이언트 타입도 optional로 흐려진다.
+ *
+ * **예상하지 못한 오류(`INTERNAL_SERVER_ERROR`)는 문구를 바꿔 내보낸다.** tRPC 는 던져진 오류의 message 를 그대로 싣는데
+ * 거기에는 SQL 과 매개변수가 들어 있다. 내용은 `server.ts` 의 `onError` 가 로그에 남기고, 답에는 그 줄을 찾을 번호만 준다.
+ * `ctx` 가 없는 것은 컨텍스트를 만들다 던진 경우다 — 번호는 응답 헤더 `x-request-id` 에 있다.
  */
 const t = initTRPC.context<Context>().create({
-  errorFormatter: ({ shape, error }) => ({
-    ...shape,
-    data: {
-      ...shape.data,
-      linkDead: error instanceof LinkDeadError,
-      linkReissuable: error instanceof LinkDeadError ? error.reissuable : true,
-    },
-  }),
+  errorFormatter: ({ shape, error, ctx }) => {
+    const internal = error.code === 'INTERNAL_SERVER_ERROR'
+    const requestId = ctx?.req.id ?? null
+    const { stack, ...data } = shape.data
+    return {
+      ...shape,
+      message: internal ? internalErrorMessage(requestId ?? '-') : shape.message,
+      data: {
+        ...data,
+        ...(internal || stack === undefined ? {} : { stack }),
+        requestId,
+        linkDead: error instanceof LinkDeadError,
+        linkReissuable: error instanceof LinkDeadError ? error.reissuable : true,
+      },
+    }
+  },
 })
 
 export const router = t.router

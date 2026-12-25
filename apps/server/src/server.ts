@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
+import type { TRPCError } from '@trpc/server'
 import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
@@ -9,6 +11,7 @@ import { fastifyTRPCPlugin, type CreateFastifyContextOptions } from '@trpc/serve
 import { appRouter } from './router.js'
 import { createContext, sessionCookieName } from './context.js'
 import { createDb, type Db } from './db/client.js'
+import { internalErrorMessage, logInternalError, safeError } from './log.js'
 import { RealtimeHub } from './services/realtime.js'
 import { wsPlugin } from './ws.js'
 import type pg from 'pg'
@@ -30,15 +33,33 @@ const webDist = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../.
 export function buildServer({
   databaseUrl,
   port,
-}: { databaseUrl?: string; port?: number } = {}): FastifyInstance {
+  logStream,
+}: {
+  databaseUrl?: string
+  port?: number
+  /** 로그를 표준 출력 대신 받을 곳(시험용). */
+  logStream?: { write: (line: string) => void }
+} = {}): FastifyInstance {
   // 기본 본문 한도 1 MiB로는 op 5000건(MAX_OPS_PER_MUTATION) 배치가 들어오지 못한다.
   // op 하나가 넉넉히 3 KB라고 봐도 16 MiB면 한도까지 꽉 채운 사전 일괄 등록이 통과한다.
   // tRPC 는 묶은 조회의 이름을 `/trpc/` 뒤에 쉼표로 잇는다. 기본 한도(100자)로는 여섯 개쯤에서 404 가 난다.
   // 5000 은 tRPC 의 Fastify 어댑터 문서가 권하는 값이다. 웹의 묶음 상한(apps/web/src/lib/trpc.ts)보다 커야 한다.
   const app = Fastify({
-    logger: false,
+    // 접근 로그(info)는 남기지 않는다. 예상하지 못한 오류와 거절만 표준 출력에 JSON 한 줄로 나온다.
+    logger: { level: 'warn', ...(logStream === undefined ? {} : { stream: logStream }) },
+    genReqId: () => randomUUID(),
     bodyLimit: 16 * 1024 * 1024,
     routerOptions: { maxParamLength: 5000 },
+  })
+
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-request-id', req.id)
+  })
+  // tRPC 밖의 오류. 4xx 는 프레임워크가 정한 문구라 그대로 두고, 5xx 는 tRPC 와 같은 규칙으로 가린다.
+  app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
+    if (err.statusCode !== undefined && err.statusCode < 500) return reply.send(err)
+    logInternalError(req.log, err, { requestId: req.id, path: req.routeOptions.url })
+    return reply.code(500).send({ statusCode: 500, message: internalErrorMessage(req.id) })
   })
 
   let db: Db | null = null
@@ -47,6 +68,8 @@ export function buildServer({
     const created = createDb(databaseUrl)
     db = created.db
     pool = created.pool
+    // 쉬던 연결이 끊긴 것(DB 재시작)이다. 듣는 이가 없으면 프로세스가 죽는다 — 다음 질의는 풀이 새로 연결한다.
+    pool.on('error', (err) => app.log.warn({ error: safeError(err) }, 'DB 연결이 끊겼습니다'))
     app.addHook('onClose', async () => {
       await pool!.end()
     })
@@ -67,6 +90,10 @@ export function buildServer({
       router: appRouter,
       createContext: ({ req, res }: CreateFastifyContextOptions) =>
         createContext({ req, res, db, hub, sessionCookie }),
+      onError: ({ error, path, req }: { error: TRPCError; path?: string; req: FastifyRequest }) => {
+        if (error.code !== 'INTERNAL_SERVER_ERROR') return
+        logInternalError(req.log, error, { requestId: req.id, path })
+      },
     },
   })
 

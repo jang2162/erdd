@@ -1,4 +1,5 @@
 import { DEFAULT_PORT } from './context.js'
+import { safeError } from './log.js'
 import { buildServer } from './server.js'
 import { ensureBootstrapAdmin } from './services/accounts.js'
 import { ensureStarterGlobalLibrary } from './services/resource-library.js'
@@ -14,7 +15,8 @@ async function start() {
 }
 
 start().catch((err) => {
-  console.error(err)
+  // 뜨다가 실패한 질의에는 최초 관리자의 이메일과 비밀번호 해시가 매개변수로 들어 있을 수 있다.
+  console.error('서버를 시작하지 못했습니다', JSON.stringify(safeError(err), null, 2))
   process.exit(1)
 })
 

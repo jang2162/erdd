@@ -3,8 +3,12 @@ import type { FastifyInstance } from 'fastify'
 import type { ProjectModel } from '@erdd/core'
 import { buildServer } from '../server.js'
 
-export async function createTestApp(): Promise<FastifyInstance> {
-  const app = buildServer({ databaseUrl: process.env.DATABASE_URL })
+/** 서버 로그는 기본으로 버린다. 로그를 보는 시험은 `log` 에 배열을 준다. */
+export async function createTestApp(log: string[] = []): Promise<FastifyInstance> {
+  const app = buildServer({
+    databaseUrl: process.env.DATABASE_URL,
+    logStream: { write: (line) => void log.push(line) },
+  })
   await app.ready()
   return app
 }
