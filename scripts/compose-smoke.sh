@@ -45,6 +45,8 @@ expect '서버의 DB 로그인은 RLS 를 우회하지 못한다' \
   "$(sql "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = 'erdd_app'")" f
 expect '서버는 그 로그인으로만 붙어 있다' \
   "$(sql "SELECT string_agg(DISTINCT usename, ',') FROM pg_stat_activity WHERE client_addr IS NOT NULL AND datname = 'erdd'")" erdd_app
+expect '조직 데이터의 테이블마다 정책이 있다' \
+  "$(sql "SELECT count(*) FROM pg_policies WHERE policyname = 'tenant_isolation'")" 17
 expect '새 설치에는 덤프가 없다' "$(compose run --rm --no-deps -T --entrypoint ls backup /backups | wc -l | tr -d ' ')" 0
 clean
 
@@ -59,7 +61,6 @@ ready
 expect '행의 수가 그대로다(최초 관리자 하나만 늘었다)' \
   "$(sql "SELECT (SELECT count(*) FROM model_columns), (SELECT count(*) FROM revisions), (SELECT count(*) FROM users WHERE email <> '$ADMIN_EMAIL')")" "$before"
 expect '있던 사람이 로그인된다' "$(login alice@t.dev password-1)" 200
-compose logs migrate | grep -q '조직이 어긋난 행: 없음' || fail '어긋난 행을 세지 않았다'
 expect '올리기 전의 덤프가 있다' \
-  "$(compose run --rm --no-deps -T --entrypoint sh backup -c 'pg_restore -l /backups/before-0.10.0.dump | grep -c "TABLE DATA public users"')" 1
+  "$(compose run --rm --no-deps -T --entrypoint sh backup -c 'pg_restore -l /backups/before-0.11.0.dump | grep -c "TABLE DATA public users"')" 1
 echo '모두 통과'

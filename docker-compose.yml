@@ -39,7 +39,8 @@ services:
       retries: 10
       start_period: 30s
 
-  # 0.10.0 의 마이그레이션을 처음 돌리기 전에 DB 를 볼륨 `backups` 에 떠 둔다. 새 설치와 이미 올린 DB 에서는 아무것도 하지 않는다.
+  # 0.11.0 의 마이그레이션(조직 사이의 격리)을 돌리기 전에 DB 를 볼륨 `backups` 에 떠 둔다. 새 설치와 이미 올린 DB 에서는 아무것도
+  # 하지 않는다. 올리지 못하고 멈췄다가 다시 하면 그때의 DB 로 새로 뜬다.
   # 실패하면 migrate 로 넘어가지 않으므로 DB 는 그대로다. 되돌리는 법은 docs/manual/en/install.md 8.2.
   backup:
     image: postgres:17
@@ -52,9 +53,9 @@ services:
     command:
       - |
         umask 077
-        file=/backups/before-0.10.0.dump
-        if [ -s "$$file" ]; then echo "이미 떠 둔 것이 있습니다: $$file"; exit 0; fi
-        todo=$$(psql -XAtc "SELECT to_regclass('public.projects') IS NOT NULL AND to_regclass('core.schema_migrations') IS NULL")
+        file=/backups/before-0.11.0.dump
+        # 0.9.0 이하에는 core 가 없고, 0.10.0 에는 0.11.0 이 지우는 함수 fill_org_id 가 있다
+        todo=$$(psql -XAtc "SELECT to_regclass('public.projects') IS NOT NULL AND (to_regclass('core.schema_migrations') IS NULL OR to_regproc('public.fill_org_id') IS NOT NULL)")
         if [ "$$todo" != t ]; then echo "뜰 것이 없습니다(새 설치이거나 이미 올린 DB)"; exit 0; fi
         pg_dump -Fc -f "$$file.part"
         mv "$$file.part" "$$file"
