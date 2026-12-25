@@ -1,5 +1,6 @@
 import { initTRPC, TRPCError } from '@trpc/server'
 import type { Context } from './context.js'
+import { toProblem } from './errors.js'
 import { internalErrorMessage } from './log.js'
 import { LinkDeadError } from './services/one-time-token.js'
 
@@ -35,6 +36,7 @@ const t = initTRPC.context<Context>().create({
         ...data,
         ...(internal || stack === undefined ? {} : { stack }),
         requestId,
+        problem: toProblem(error, requestId),
         linkDead: error instanceof LinkDeadError,
         linkReissuable: error instanceof LinkDeadError ? error.reissuable : true,
       },

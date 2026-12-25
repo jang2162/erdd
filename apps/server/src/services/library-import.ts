@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { TRPCError } from '@trpc/server'
+import { ReasonError } from '../errors.js'
 import { eq, inArray } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import {
@@ -131,8 +132,9 @@ export async function runLibraryImport(
     const items = await loadLibraryItems(tx, libraryId).for('update')
     const stateHash = libraryStateHash(items)
     if (input.expectedStateHash !== undefined && input.expectedStateHash !== stateHash) {
-      throw new TRPCError({
+      throw new ReasonError({
         code: 'CONFLICT',
+        reason: 'library_changed',
         message: '미리보기 이후 라이브러리가 바뀌었습니다 — 다시 미리보기 하세요',
       })
     }

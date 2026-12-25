@@ -192,17 +192,16 @@ After you create the first admin, you can remove `ADMIN_EMAIL`/`ADMIN_PASSWORD` 
 ### 3.4 Check the connection
 
 ```bash
-curl -s http://127.0.0.1:3000/trpc/health.ping
+curl -s http://127.0.0.1:3000/ready
 ```
 
 Expected result:
 
 ```json
-{"result":{"data":{"ok":true,"version":"0.1.0"}}}
+{"status":"ready","checks":{"db":"ok","migrations":"ok"}}
 ```
 
-`health.ping` returns 200 even without a DB. **It checks liveness only.** To check the DB as well, see
-8.3.
+`/ready` checks the DB as well. See 8.3.
 
 Now open `http://<server>:3000` in a browser. The login screen should appear. However, **login does not
 complete over plain HTTP** (9.6). Set up the reverse proxy in section 7 first.
@@ -530,11 +529,11 @@ docker compose up -d app
 
 | Purpose | Command | Healthy |
 |---|---|---|
-| Is the process alive? | `curl -s http://127.0.0.1:3000/trpc/health.ping` | `{"result":{"data":{"ok":true,"version":"0.1.0"}}}` |
-| Is the DB connected too? | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/trpc/auth.me` | Healthy **if it is not 412**. Without a login you get 401. |
+| Is the process alive? | `curl -s http://127.0.0.1:3000/health` | `{"status":"ok"}` |
+| Can it serve requests? | `curl -s http://127.0.0.1:3000/ready` | 200 with `"status":"ready"`. It answers 503 when the DB is unreachable or a migration is missing, and `checks` shows which one failed |
 
-`health.ping` is a public procedure that needs no authentication, and **it returns 200 even without a
-DB.** If you want your load balancer to reflect DB status, use the second row.
+Neither needs a login. Point your load balancer or external monitoring at `/ready`. `/trpc/health.ping` also still
+works. Like `/health`, it returns 200 even without a DB.
 
 `docker compose ps -a` shows the status of all three services at once. `db` and `app` have healthchecks.
 `migrate` runs once and exits, so `Exited (0)` is normal (without `-a` it drops out of the list).

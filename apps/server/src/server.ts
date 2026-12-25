@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +6,9 @@ import type { TRPCError } from '@trpc/server'
 import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
+import { dbReadiness, getMigrationStatus } from '@sillplate/db'
+import { problems, toProblemBody } from '@sillplate/http'
+import { fastifyRequestIdOptions, registerCore } from '@sillplate/http/fastify'
 import { fastifyTRPCPlugin, type CreateFastifyContextOptions } from '@trpc/server/adapters/fastify'
 import { appRouter } from './router.js'
 import { createContext, sessionCookieName, type Limits } from './context.js'
@@ -14,7 +16,9 @@ import { LinkLimiter, LoginLimiter } from './auth/attempt-limit.js'
 import { rejectsForeignRequest } from './auth/request-origin.js'
 import type { Config } from './config.js'
 import { openDb, type Db } from './db/client.js'
-import { createServerLogger, internalErrorMessage, logInternalError, safeError } from './log.js'
+import type { Problem } from './errors.js'
+import { CORE_SOURCES, serviceMigrator } from './db/migrate.js'
+import { createServerLogger, logInternalError, safeError } from './log.js'
 import { RealtimeHub } from './services/realtime.js'
 import { connectionVerifier, wsPlugin } from './ws.js'
 import type pg from 'pg'
@@ -34,14 +38,14 @@ const webDist = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../.
 
 export type ServerConfig = Pick<
   Config,
-  'database' | 'port' | 'trustProxy' | 'secureCookies' | 'log'
+  'database' | 'port' | 'trustProxy' | 'secureCookies' | 'log' | 'publicValues'
 >
 
-export function buildServer(
+export async function buildServer(
   config: ServerConfig,
   /** 로그를 표준 출력 대신 받을 곳(시험용). */
   logStream?: { write: (line: string) => void },
-): FastifyInstance {
+): Promise<FastifyInstance> {
   // 기본 본문 한도 1 MiB로는 op 5000건(MAX_OPS_PER_MUTATION) 배치가 들어오지 못한다.
   // op 하나가 넉넉히 3 KB라고 봐도 16 MiB면 한도까지 꽉 채운 사전 일괄 등록이 통과한다.
   // tRPC 는 묶은 조회의 이름을 `/trpc/` 뒤에 쉼표로 잇는다. 기본 한도(100자)로는 여섯 개쯤에서 404 가 난다.
@@ -50,27 +54,11 @@ export function buildServer(
     loggerInstance: createServerLogger(config.log, logStream),
     // 접근 로그는 남기지 않는다. 예상하지 못한 오류와 거절만 나온다.
     logController: new LogController({ disableRequestLogging: true }),
-    genReqId: () => randomUUID(),
+    ...fastifyRequestIdOptions,
     // 읽는 곳은 시도 제한(auth/attempt-limit.ts)과 그 로그뿐이다.
     trustProxy: config.trustProxy,
     bodyLimit: 16 * 1024 * 1024,
     routerOptions: { maxParamLength: 5000 },
-  })
-
-  app.addHook('onRequest', async (req, reply) => {
-    reply.header('x-request-id', req.id)
-    if (!rejectsForeignRequest(req)) return
-    // tRPC 의 오류 모양이다 — 화면이 잘못 막혔을 때 이 문구가 그대로 보인다.
-    const message = '다른 주소의 화면에서 보낸 요청이라 거절했습니다'
-    return reply
-      .code(403)
-      .send({ error: { message, code: -32003, data: { code: 'FORBIDDEN', httpStatus: 403 } } })
-  })
-  // tRPC 밖의 오류. 4xx 는 프레임워크가 정한 문구라 그대로 두고, 5xx 는 tRPC 와 같은 규칙으로 가린다.
-  app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
-    if (err.statusCode !== undefined && err.statusCode < 500) return reply.send(err)
-    logInternalError(req.log, err, { requestId: req.id, path: req.routeOptions.url })
-    return reply.code(500).send({ statusCode: 500, message: internalErrorMessage(req.id) })
   })
 
   const { db, pool, close } = openDb(config.database, {
@@ -78,6 +66,28 @@ export function buildServer(
     onError: (err) => app.log.warn({ error: safeError(err) }, 'DB 연결이 끊겼습니다'),
   })
   app.addHook('onClose', close)
+  // /health, /ready, /api/config 와 요청 번호. 이보다 뒤에 등록하는 라우트가 core 의 경로를 쓰면 여기서 건 검사가 막는다.
+  await registerCore(app, {
+    publicConfig: () => config.publicValues,
+    readiness: readiness(pool),
+    notFoundHandler: false,
+  })
+  app.addHook('onRequest', async (req, reply) => {
+    if (!rejectsForeignRequest(req)) return
+    // tRPC 의 오류 모양이다 — 화면이 잘못 막혔을 때 이 문구가 그대로 보인다.
+    const message = '다른 주소의 화면에서 보낸 요청이라 거절했습니다'
+    return reply.code(403).send({
+      error: {
+        message,
+        code: -32003,
+        data: {
+          code: 'FORBIDDEN',
+          httpStatus: 403,
+          problem: { code: 'permission_denied', requestId: req.id } satisfies Problem,
+        },
+      },
+    })
+  })
   app.decorate('db', db)
   app.decorate('pgPool', pool)
   const hub = new RealtimeHub(connectionVerifier(db), {
@@ -92,37 +102,69 @@ export function buildServer(
 
   app.register(fastifyCookie)
   app.register(fastifyWebsocket)
-  // 별도 register로 감싸야 fastifyWebsocket이 먼저 로드된 뒤 websocket 라우트가 등록된다.
-  app.register(wsPlugin(hub, db, sessionCookie))
-  app.register(fastifyTRPCPlugin, {
-    prefix: '/trpc',
-    trpcOptions: {
-      router: appRouter,
-      createContext: ({ req, res }: CreateFastifyContextOptions) =>
-        createContext({
+  // 라우트는 별도 register 로 감싸야 위의 둘이 먼저 로드된 뒤에 등록된다.
+  app.register(async (scope) => {
+    // 4xx 는 바깥(core)이 답한다. 5xx 를 여기서 잡는 것은 core 가 오류를 통째로 로그에 남기기 때문이다 — 값이 섞여 든다(log.ts).
+    scope.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
+      if (err.statusCode !== undefined && err.statusCode < 500) throw err
+      logInternalError(req.log, err, { requestId: req.id, path: req.routeOptions.url })
+      const { status, body } = toProblemBody(err, { requestId: req.id })
+      return reply.code(status).type('application/problem+json').send(body)
+    })
+    scope.register(wsPlugin(hub, db, sessionCookie))
+    scope.register(fastifyTRPCPlugin, {
+      prefix: '/trpc',
+      trpcOptions: {
+        router: appRouter,
+        createContext: ({ req, res }: CreateFastifyContextOptions) =>
+          createContext({
+            req,
+            res,
+            db,
+            hub,
+            limits,
+            sessionCookie,
+            secureCookies: config.secureCookies,
+          }),
+        onError: ({
+          error,
+          path,
           req,
-          res,
-          db,
-          hub,
-          limits,
-          sessionCookie,
-          secureCookies: config.secureCookies,
-        }),
-      onError: ({ error, path, req }: { error: TRPCError; path?: string; req: FastifyRequest }) => {
-        if (error.code !== 'INTERNAL_SERVER_ERROR') return
-        logInternalError(req.log, error, { requestId: req.id, path })
+        }: {
+          error: TRPCError
+          path?: string
+          req: FastifyRequest
+        }) => {
+          if (error.code !== 'INTERNAL_SERVER_ERROR') return
+          logInternalError(req.log, error, { requestId: req.id, path })
+        },
       },
-    },
+    })
   })
 
-  if (fs.existsSync(webDist)) {
-    app.register(fastifyStatic, { root: webDist })
-    app.setNotFoundHandler((req, reply) => {
-      if (req.url === '/trpc' || req.url.startsWith('/trpc/')) {
-        return reply.code(404).send({ error: 'not found' })
-      }
-      return reply.sendFile('index.html')
-    })
-  }
+  const hasWeb = fs.existsSync(webDist)
+  if (hasWeb) app.register(fastifyStatic, { root: webDist })
+  app.setNotFoundHandler((req, reply) => {
+    const under = (prefix: string) => req.url === prefix || req.url.startsWith(`${prefix}/`)
+    if (under('/trpc')) return reply.code(404).send({ error: 'not found' })
+    if (!hasWeb || under('/api')) throw problems.notFound()
+    return reply.sendFile('index.html')
+  })
   return app
 }
+
+/** `/ready` 가 보는 것. DB 에 닿는지, 이 코드가 아는 마이그레이션이 모두 적용됐는지. */
+const readiness = (pool: pg.Pool) => [
+  ...dbReadiness(pool, CORE_SOURCES).filter((check) => check.name === 'db'),
+  {
+    name: 'migrations',
+    check: async () => {
+      const status = await getMigrationStatus({
+        pool,
+        sources: CORE_SOURCES,
+        service: serviceMigrator(),
+      })
+      if (status.pending.length + (status.servicePending ?? 0) > 0) throw new Error('pending')
+    },
+  },
+]

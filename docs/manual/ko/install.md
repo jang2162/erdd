@@ -188,17 +188,16 @@ ERDD server listening on :3000
 ### 3.4 접속 확인
 
 ```bash
-curl -s http://127.0.0.1:3000/trpc/health.ping
+curl -s http://127.0.0.1:3000/ready
 ```
 
 기대 결과:
 
 ```json
-{"result":{"data":{"ok":true,"version":"0.1.0"}}}
+{"status":"ready","checks":{"db":"ok","migrations":"ok"}}
 ```
 
-`health.ping` 은 DB 가 없어도 200 을 돌려줍니다. **살아 있는지만 확인합니다.** DB 까지 확인하려면
-8.3 을 보세요.
+`/ready` 는 DB 까지 확인합니다. 8.3 을 보세요.
 
 이제 브라우저로 `http://<server>:3000` 을 여세요. 로그인 화면이 떠야 합니다. 다만 **평문 HTTP
 에서는 로그인이 완료되지 않습니다**(9.6). 먼저 7절의 리버스 프록시를 설정하세요.
@@ -516,11 +515,11 @@ docker compose up -d app
 
 | 목적 | 명령 | 정상 |
 |---|---|---|
-| 프로세스가 살아 있는가 | `curl -s http://127.0.0.1:3000/trpc/health.ping` | `{"result":{"data":{"ok":true,"version":"0.1.0"}}}` |
-| DB 까지 연결됐는가 | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/trpc/auth.me` | **412 가 아니면** 정상입니다. 로그인하지 않았으면 401 이 나옵니다. |
+| 프로세스가 살아 있는가 | `curl -s http://127.0.0.1:3000/health` | `{"status":"ok"}` |
+| 요청을 처리할 수 있는가 | `curl -s http://127.0.0.1:3000/ready` | 200 과 `"status":"ready"` 입니다. DB 에 닿지 못하거나 적용하지 않은 마이그레이션이 있으면 503 이고, `checks` 에 어느 쪽인지 나옵니다 |
 
-`health.ping` 은 인증이 필요 없는 공개 프로시저이고, **DB 가 없어도 200 을 돌려줍니다.** 로드
-밸런서에 DB 상태까지 반영하려면 둘째 행을 쓰세요.
+둘 다 로그인이 필요 없습니다. 로드 밸런서나 외부 모니터링은 `/ready` 를 보게 하세요. `/trpc/health.ping` 도 그대로
+동작합니다. `/health` 처럼 DB 가 없어도 200 을 돌려줍니다.
 
 `docker compose ps -a` 는 세 서비스의 상태를 한 번에 보여 줍니다. `db` 와 `app` 에는 healthcheck 가
 있습니다. `migrate` 는 한 번 실행하고 끝나므로 `Exited (0)` 이 정상입니다(`-a` 가 없으면 목록에서

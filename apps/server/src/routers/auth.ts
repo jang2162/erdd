@@ -29,7 +29,12 @@ async function findLiveReset(db: DbOrTx, token: string) {
       .from(passwordResetTokens)
       .where(eq(passwordResetTokens.tokenHash, hashToken(token)))
   )[0]
-  if (!row) throw new LinkDeadError({ code: 'BAD_REQUEST', message: '기한이 지난 링크입니다' })
+  if (!row)
+    throw new LinkDeadError({
+      code: 'BAD_REQUEST',
+      message: '기한이 지난 링크입니다',
+      reason: 'link_expired',
+    })
   assertLive(row, 'reset')
   return row
 }
@@ -139,7 +144,11 @@ export const authRouter = router({
           .returning({ id: passwordResetTokens.id })
         // 같은 토큰으로 동시에 들어온 두 요청 중 하나만 소비한다.
         if (used.length === 0) {
-          throw new LinkDeadError({ code: 'BAD_REQUEST', message: '이미 사용된 링크입니다' })
+          throw new LinkDeadError({
+            code: 'BAD_REQUEST',
+            message: '이미 사용된 링크입니다',
+            reason: 'link_used',
+          })
         }
         await tx.delete(sessions).where(eq(sessions.userId, row.userId))
         return row.userId

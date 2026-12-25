@@ -12,13 +12,14 @@ export function testConfig(over: Partial<ServerConfig> = {}): ServerConfig {
     trustProxy: 'loopback,linklocal,uniquelocal',
     secureCookies: false,
     log: { level: 'warn', format: 'json' },
+    publicValues: { deploymentMode: 'selfhost' },
     ...over,
   }
 }
 
 /** 서버 로그는 기본으로 버린다. 로그를 보는 시험은 `log` 에 배열을 준다. */
 export async function createTestApp(log: string[] = []): Promise<FastifyInstance> {
-  const app = buildServer(testConfig(), { write: (line) => void log.push(line) })
+  const app = await buildServer(testConfig(), { write: (line) => void log.push(line) })
   await app.ready()
   return app
 }

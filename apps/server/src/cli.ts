@@ -108,7 +108,7 @@ async function serve(config: Config, io: CliIo, hooks: ServeHooks): Promise<numb
     await using(openDb(config.database, { limits: false }), ({ pool }) => migrate(pool, io.out))
   }
   const stopped = stopSignal(hooks.stop)
-  const app = buildServer(config)
+  const app = await buildServer(config)
   try {
     await assertMigrationsApplied({
       pool: app.pgPool,

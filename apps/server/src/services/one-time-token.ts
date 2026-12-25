@@ -1,4 +1,4 @@
-import { TRPCError } from '@trpc/server'
+import { ReasonError, type Reason } from '../errors.js'
 import { INVITE_PREFIX, RESET_PREFIX, generateToken, hashToken } from '../auth/token.js'
 
 export type TokenKind = 'invitation' | 'reset'
@@ -40,7 +40,7 @@ export function tokenExpiry(kind: TokenKind): Date {
  * 것이 의도다 — 새 미들웨어가 새 `BAD_REQUEST`를 내든 zod 메시지 형식이 바뀌든 기본값이 안전한
  * 쪽(비종료성)이고, 오분류의 대가는 한쪽으로만 크기 때문이다.
  */
-export class LinkDeadError extends TRPCError {
+export class LinkDeadError extends ReasonError {
   /**
    * **이 링크를 다시 발급받을 수 있는가.** 화면의 다음 행동이 여기서 갈린다 —
    * `true`면 "관리자에게 문의해 새 링크를 받으세요", `false`면 로그인을 가리킨다.
@@ -63,6 +63,7 @@ export class LinkDeadError extends TRPCError {
     message: string
     /** 생략하면 `true` — 안전한 쪽. 위 필드 주석 참조. */
     reissuable?: boolean
+    reason?: Reason
   }) {
     super(opts)
     this.reissuable = opts.reissuable ?? true
@@ -90,10 +91,15 @@ export function assertLive(row: { expiresAt: Date; usedAt: Date | null }, kind: 
     throw new LinkDeadError({
       code: 'BAD_REQUEST',
       message: '이미 사용된 링크입니다',
+      reason: 'link_used',
       reissuable: kind !== 'invitation',
     })
   }
   if (row.expiresAt.getTime() <= Date.now()) {
-    throw new LinkDeadError({ code: 'BAD_REQUEST', message: '기한이 지난 링크입니다' })
+    throw new LinkDeadError({
+      code: 'BAD_REQUEST',
+      message: '기한이 지난 링크입니다',
+      reason: 'link_expired',
+    })
   }
 }

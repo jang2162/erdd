@@ -22,6 +22,7 @@ These changes are in the ERDD server, not in the npm packages. A migration runs 
 - The server accepts changes and real-time connections only from its own pages. The CLI is not affected.
 - The server checks its environment variables at startup and lists every problem at once. It no longer starts without
   `DATABASE_URL`.
+- `/health` and `/ready` report whether the server is alive and whether it can serve requests.
 
 ## [0.9.0] - 2026-12-25
 

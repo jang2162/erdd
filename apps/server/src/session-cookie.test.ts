@@ -46,7 +46,7 @@ describe.skipIf(!url)('기본이 아닌 포트의 서버는 포트 붙은 쿠키
   let app: FastifyInstance
 
   beforeAll(async () => {
-    app = buildServer(testConfig({ port: PORT }))
+    app = await buildServer(testConfig({ port: PORT }))
     await app.ready()
   })
   afterAll(async () => {

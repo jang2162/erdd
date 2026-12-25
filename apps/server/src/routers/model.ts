@@ -1,4 +1,5 @@
 import { TRPCError } from '@trpc/server'
+import { ReasonError } from '../errors.js'
 import { z } from 'zod'
 import { MAX_OPS_PER_MUTATION, OpApplyError, OpParseError, parseOps, type Op } from '@erdd/core'
 import { currentSeq } from '../services/mutation.js'
@@ -87,8 +88,9 @@ export const modelRouter = router({
           source: 'cli',
           deriveOps: (_model, seq) => {
             if (seq !== input.expectedSeq) {
-              throw new TRPCError({
+              throw new ReasonError({
                 code: 'CONFLICT',
+                reason: 'revision_changed',
                 message: `서버가 앞서 있습니다 (기대 ${input.expectedSeq}, 현재 ${seq})`,
               })
             }

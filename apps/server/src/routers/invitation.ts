@@ -23,7 +23,12 @@ async function findLiveInvitation(db: DbOrTx, token: string) {
       .from(invitations)
       .where(eq(invitations.tokenHash, hashToken(token)))
   )[0]
-  if (!row) throw new LinkDeadError({ code: 'BAD_REQUEST', message: '기한이 지난 링크입니다' })
+  if (!row)
+    throw new LinkDeadError({
+      code: 'BAD_REQUEST',
+      message: '기한이 지난 링크입니다',
+      reason: 'link_expired',
+    })
   assertLive(row, 'invitation')
   return row
 }
@@ -235,6 +240,7 @@ export const invitationRouter = router({
             throw new LinkDeadError({
               code: 'BAD_REQUEST',
               message: '이미 사용된 링크입니다',
+              reason: 'link_used',
               reissuable: false,
             })
           }
