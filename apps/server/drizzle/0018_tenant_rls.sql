@@ -39,7 +39,7 @@ BEGIN
   SELECT count(*) INTO n FROM public.resource_libraries WHERE (scope = 'global') <> (org_id IS NULL);
   IF n > 0 THEN found := found || format(', resource_libraries.scope %s건', n); END IF;
   IF found <> '' THEN
-    RAISE EXCEPTION '다른 조직의 데이터를 가리키는 행이 있어 올리지 않았습니다. DB는 그대로입니다: %', substr(found, 3);
+    RAISE EXCEPTION '다른 조직의 데이터를 가리키는 행이 있어 업데이트하지 않았습니다. DB는 그대로입니다: %', substr(found, 3);
   END IF;
 END
 $$;--> statement-breakpoint

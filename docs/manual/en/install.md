@@ -473,7 +473,7 @@ between the dump and the migration (verified with `docker events`, Docker Compos
 - **To go back one version, deploy the old code again.** Leave the DB as it is. 0.10.0 runs on the 0.11.0 schema,
   and what you wrote in the meantime stays (verified). **0.9.0 does not run on it.** To go back that far, restore a
   dump (8.2). You lose what was written after the dump.
-- **If `migrate` stops with `다른 조직의 데이터를 가리키는 행이 있어 올리지 않았습니다`** ("Not upgraded because some rows
+- **If `migrate` stops with `다른 조직의 데이터를 가리키는 행이 있어 업데이트하지 않았습니다`** ("Not updated because some rows
   refer to another organization's data"), the DB is unchanged. The message lists the tables and the number of rows.
   Deploy the old code again to bring the service back, and fix those rows before you retry.
 - **If the image is unchanged** (the code did not change), compose leaves the `app` container alone

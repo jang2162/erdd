@@ -143,7 +143,7 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
     )
     const before = [await schemaOf(pool), await contents(pool)]
     await expect(migrate(pool)).rejects.toThrow(
-      /^다른 조직의 데이터를 가리키는 행이 있어 올리지 않았습니다\. DB는 그대로입니다: project_members\.member_id 1건$/,
+      /^다른 조직의 데이터를 가리키는 행이 있어 업데이트하지 않았습니다\. DB는 그대로입니다: project_members\.member_id 1건$/,
     )
     expect([await schemaOf(pool), await contents(pool)]).toEqual(before)
   })
