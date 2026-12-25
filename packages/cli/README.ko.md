@@ -1,4 +1,4 @@
-<!-- source: packages/cli/README.md @ v0.9.0 -->
+<!-- source: packages/cli/README.md @ v0.10.0 -->
 <p><a href="README.md">English</a> | <b>한국어</b></p>
 
 # @erdd/cli

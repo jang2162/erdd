@@ -9,6 +9,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-25
+
 ### Added
 
 - Importing a PostgreSQL schema warns about everything the model cannot hold, such as `ON DELETE`, partial indexes,
@@ -22,11 +24,14 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 - An array default, a function body, or `COPY` data in a dump no longer hides or adds tables.
 - Tables with the same name in two schemas no longer mix their keys and indexes.
 - A dump with identity columns is no longer detected as SQL Server.
-- Exported PostgreSQL DDL creates unique indexes before the foreign keys that refer to them, and quotes more reserved
-  words such as `window` and `to`.
+- Exported PostgreSQL DDL runs when a foreign key refers to columns that are not the primary key, and it quotes more
+  reserved words such as `window` and `to`.
 
 ### Changed
 
+- Exported PostgreSQL DDL lists indexes before foreign keys. If you keep the exported file in your repository, expect a
+  one-time diff. Other dialects keep their order.
+- The editor in `erdd serve` uses shorter, reworded text.
 - `erdd validate`, `erdd import`, and library import show reworded messages. Codes, exit codes, and JSON fields are the
   same. If a script matches the message text, match the code instead.
 
@@ -159,7 +164,8 @@ These changes are in the ERDD server, not in the npm packages. A migration runs 
   manuals were previously at the top level of `docs/`.
 - The `@erdd/cli` and `@erdd/core` package READMEs and npm descriptions are now in English.
 
-[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.9.0...HEAD
+[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.10.0...HEAD
+[0.10.0]: https://github.com/jang2162/erdd/compare/cli-v0.9.0...cli-v0.10.0
 [0.9.0]: https://github.com/jang2162/erdd/compare/cli-v0.8.1...cli-v0.9.0
 [0.8.1]: https://github.com/jang2162/erdd/compare/cli-v0.8.0...cli-v0.8.1
 [0.8.0]: https://github.com/jang2162/erdd/compare/cli-v0.7.0...cli-v0.8.0

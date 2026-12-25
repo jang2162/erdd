@@ -1,4 +1,4 @@
-<!-- source: docs/manual/en/install.md @ v0.9.0 -->
+<!-- source: docs/manual/en/install.md @ v0.10.0 -->
 
 # ERDD 설치·운영 매뉴얼
 
