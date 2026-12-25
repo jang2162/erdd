@@ -70,6 +70,15 @@ export function ProjectPage() {
             {!isLocal && <UserMenu />}
           </div>
         </header>
+        {/* 트리(w-64)와 편집 패널(w-80)만으로 좁은 화면이 다 찬다. 트리는 읽을 수 있으므로 가리지 않고
+            알리기만 한다. 헤더가 넘쳐 로고가 밀려나는 폭이라 홈으로 가는 길을 여기에 둔다. */}
+        <Banner
+          color="info"
+          className="shrink-0 md:hidden"
+          action={!isLocal && <Button size="sm" color="neutral" href="/" label="홈으로 이동" />}
+        >
+          에디터는 넓은 화면에서 여세요.
+        </Banner>
         {blocked !== null && (
           <Banner color="danger" live="assertive" className="shrink-0">
             파일을 읽지 못해 편집할 수 없습니다. 파일을 고치면 다시 열립니다.{' '}

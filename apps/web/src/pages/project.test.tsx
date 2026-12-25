@@ -179,6 +179,23 @@ describe('ProjectPage 의 불러오기 실패', () => {
   })
 })
 
+describe('ProjectPage 의 좁은 화면 안내', () => {
+  // jsdom 은 폭을 모른다 — 폭에 따라 숨는 것은 클래스로, 화면을 가리지 않는 것은 나머지가 남아 있는 것으로 본다.
+  it('넓은 화면에서 열라고 알리고 홈으로 가는 길을 두되, 에디터를 가리지 않는다', async () => {
+    renderProject('server')
+    const notice = await screen.findByText('에디터는 넓은 화면에서 여세요.')
+    expect(notice.closest('.md\\:hidden')).not.toBeNull()
+    expect(screen.getByRole('link', { name: '홈으로 이동' })).toHaveAttribute('href', '/')
+    expect(await screen.findByLabelText('테이블 검색')).toBeInTheDocument()
+  })
+
+  it('로컬 모드에는 홈으로 가는 길이 없다', async () => {
+    renderProject('local')
+    expect(await screen.findByText('에디터는 넓은 화면에서 여세요.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '홈으로 이동' })).toBeNull()
+  })
+})
+
 describe('ProjectPage 의 헤더', () => {
   // 로컬 모드에는 사용자 메뉴가 없다 — 버전은 메뉴가 아니라 헤더 자체에 붙어 있어야 보인다.
   it('로컬 모드에서도 헤더에 제품 버전이 보인다', async () => {
