@@ -11,6 +11,8 @@ import { generateToken, hashToken } from '../auth/token.js'
 import { normalizeEmail } from '../services/accounts.js'
 import { LinkDeadError, assertLive } from '../services/one-time-token.js'
 import type { SessionUser } from '../context.js'
+import type { DbOrTx } from '../db/client.js'
+import { limitLinks, limitPassword } from '../services/attempts.js'
 import { apiProcedure, authedProcedure, dbProcedure, router } from '../trpc.js'
 
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000
@@ -19,19 +21,31 @@ const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000
 // 누출되지 않도록 한다(top-level await, ESM에서 허용).
 const DUMMY_HASH = await hashPassword('erdd-timing-dummy')
 
+/** 없는 토큰과 기한이 지난 토큰을 같은 문구로 거절한다 — 갈리면 그 링크가 있는지를 물을 수 있다. */
+async function findLiveReset(db: DbOrTx, token: string) {
+  const row = (
+    await db
+      .select()
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.tokenHash, hashToken(token)))
+  )[0]
+  if (!row) throw new LinkDeadError({ code: 'BAD_REQUEST', message: '기한이 지난 링크입니다' })
+  assertLive(row, 'reset')
+  return row
+}
+
 export const authRouter = router({
   login: dbProcedure
     .input(z.object({ email: z.string(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const user = (
-        await ctx.db
-          .select()
-          .from(users)
-          .where(eq(users.email, normalizeEmail(input.email)))
-      )[0]
-      const valid = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_HASH)
-      const ok = user !== undefined && user.isActive && valid
-      if (!ok) {
+      const email = normalizeEmail(input.email)
+      let user: typeof users.$inferSelect | undefined
+      const ok = await limitPassword(ctx, email, '로그인하지 못했습니다.', async () => {
+        user = (await ctx.db.select().from(users).where(eq(users.email, email)))[0]
+        const valid = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_HASH)
+        return user !== undefined && user.isActive && valid
+      })
+      if (!ok || user === undefined) {
         throw new TRPCError({
           code: 'UNAUTHORIZED',
           message: '이메일 또는 비밀번호가 올바르지 않습니다',
@@ -77,7 +91,14 @@ export const authRouter = router({
     .input(z.object({ currentPassword: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ ctx, input }) => {
       const user = (await ctx.db.select().from(users).where(eq(users.id, ctx.user.id)))[0]
-      if (!user || !(await verifyPassword(input.currentPassword, user.passwordHash))) {
+      const ok = await limitPassword(
+        ctx,
+        ctx.user.email,
+        '비밀번호를 변경하지 못했습니다.',
+        async () =>
+          user !== undefined && (await verifyPassword(input.currentPassword, user.passwordHash)),
+      )
+      if (!user || !ok) {
         throw new TRPCError({ code: 'UNAUTHORIZED', message: '현재 비밀번호가 올바르지 않습니다' })
       }
       const passwordHash = await hashPassword(input.newPassword)
@@ -101,23 +122,15 @@ export const authRouter = router({
    * 비밀번호만 바뀌고 세션이 남으면 링크를 주운 사람의 로그인 상태가 그대로 살아 있다.
    *
    * scrypt는 트랜잭션을 열기 **전에** 돌린다. 수십~수백 ms 동안 커넥션을 잡고 있지 않기 위해서다.
+   * 그 앞에서 링크가 살아 있는지 먼저 본다 — 세션 없이 닿는 곳이라 아무 토큰으로나 scrypt 를 돌리게 두지 않는다.
    */
   resetPassword: dbProcedure
     .input(z.object({ token: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ ctx, input }) => {
+      await limitLinks(ctx, () => findLiveReset(ctx.db, input.token))
       const passwordHash = await hashPassword(input.newPassword)
       const userId = await ctx.db.transaction(async (tx) => {
-        const row = (
-          await tx
-            .select()
-            .from(passwordResetTokens)
-            .where(eq(passwordResetTokens.tokenHash, hashToken(input.token)))
-        )[0]
-        // 없는 토큰과 기한이 지난 토큰을 같은 문구로 거절한다 — 갈리면 임의 토큰을 던져
-        // "그 링크가 존재하는가"를 물을 수 있게 된다(존재 오라클).
-        if (!row)
-          throw new LinkDeadError({ code: 'BAD_REQUEST', message: '기한이 지난 링크입니다' })
-        assertLive(row, 'reset')
+        const row = await findLiveReset(tx, input.token)
         await tx.update(users).set({ passwordHash }).where(eq(users.id, row.userId))
         const used = await tx
           .update(passwordResetTokens)

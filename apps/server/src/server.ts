@@ -9,7 +9,8 @@ import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
 import { fastifyTRPCPlugin, type CreateFastifyContextOptions } from '@trpc/server/adapters/fastify'
 import { appRouter } from './router.js'
-import { createContext, sessionCookieName } from './context.js'
+import { createContext, sessionCookieName, type Limits } from './context.js'
+import { LinkLimiter, LoginLimiter } from './auth/attempt-limit.js'
 import { rejectsForeignRequest } from './auth/request-origin.js'
 import { createDb, type Db } from './db/client.js'
 import { internalErrorMessage, logInternalError, safeError } from './log.js'
@@ -52,6 +53,9 @@ export function buildServer({
     // 접근 로그(info)는 남기지 않는다. 예상하지 못한 오류와 거절만 표준 출력에 JSON 한 줄로 나온다.
     logger: { level: 'warn', ...(logStream === undefined ? {} : { stream: logStream }) },
     genReqId: () => randomUUID(),
+    // 사설 주소에서 온 연결만 프록시로 보고 X-Forwarded-For 를 읽는다. 인터넷에서 바로 온 연결이 적은 값은 믿지 않는다.
+    // 읽는 곳은 시도 제한(auth/attempt-limit.ts)과 그 로그뿐이다.
+    trustProxy: ['loopback', 'linklocal', 'uniquelocal'],
     bodyLimit: 16 * 1024 * 1024,
     routerOptions: { maxParamLength: 5000 },
   })
@@ -93,6 +97,7 @@ export function buildServer({
   hub.start(REALTIME_SWEEP_MS)
   app.addHook('onClose', async () => hub.stop())
   app.decorate('hub', hub)
+  const limits: Limits = { login: new LoginLimiter(), links: new LinkLimiter() }
   const sessionCookie = sessionCookieName(port)
 
   app.register(fastifyCookie)
@@ -104,7 +109,7 @@ export function buildServer({
     trpcOptions: {
       router: appRouter,
       createContext: ({ req, res }: CreateFastifyContextOptions) =>
-        createContext({ req, res, db, hub, sessionCookie }),
+        createContext({ req, res, db, hub, limits, sessionCookie }),
       onError: ({ error, path, req }: { error: TRPCError; path?: string; req: FastifyRequest }) => {
         if (error.code !== 'INTERNAL_SERVER_ERROR') return
         logInternalError(req.log, error, { requestId: req.id, path })

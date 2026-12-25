@@ -8,6 +8,7 @@ import { invitations, members, organizations, users } from '../db/schema.js'
 import { hashToken } from '../auth/token.js'
 import { createAccount, normalizeEmail } from '../services/accounts.js'
 import { LinkDeadError, assertLive, issueToken, tokenExpiry } from '../services/one-time-token.js'
+import { limitLinks } from '../services/attempts.js'
 import { requireOrgManager } from '../services/perm.js'
 import { authedProcedure, dbProcedure, router } from '../trpc.js'
 
@@ -151,7 +152,7 @@ export const invitationRouter = router({
    * 쿼리스트링에 싣는다. 그러면 토큰이 역방향 프록시·접근 로그에 평문으로 남는다.
    */
   peek: dbProcedure.input(z.object({ token: z.string() })).mutation(async ({ ctx, input }) => {
-    const inv = await findLiveInvitation(ctx.db, input.token)
+    const inv = await limitLinks(ctx, () => findLiveInvitation(ctx.db, input.token))
     const org =
       inv.orgId === null
         ? undefined
@@ -178,65 +179,67 @@ export const invitationRouter = router({
       }),
     )
     .mutation(({ ctx, input }) =>
-      ctx.db.transaction(async (tx) => {
-        const inv = await findLiveInvitation(tx, input.token)
-        // 초대를 만든 뒤 수락 전에 그 이메일이 가입할 수 있다. 그때 초대는 소비되지 않고 남는다.
-        const existing = (
-          await tx.select({ id: users.id }).from(users).where(eq(users.email, inv.email))
-        )[0]
-        if (existing) {
-          throw new LinkDeadError({
-            code: 'CONFLICT',
-            message: '이미 가입한 이메일입니다',
-            reissuable: false,
-          })
-        }
-        // 서비스 역할은 초대 행이 정한다 — 입력으로 올릴 수 없다.
-        // 위 재검사와 users INSERT 사이에 같은 이메일이 가입할 수 있다. 최종 판정은 유니크
-        // 제약이 하고, 그 예외는 500이 아니라 재검사와 같은 CONFLICT여야 한다.
-        let user: { id: string; email: string }
-        try {
-          user = await createAccount(tx, {
-            email: inv.email,
-            name: input.name,
-            password: input.password,
-            role: inv.userRole,
-          })
-        } catch (err) {
-          if (isUniqueViolation(err)) {
+      limitLinks(ctx, () =>
+        ctx.db.transaction(async (tx) => {
+          const inv = await findLiveInvitation(tx, input.token)
+          // 초대를 만든 뒤 수락 전에 그 이메일이 가입할 수 있다. 그때 초대는 소비되지 않고 남는다.
+          const existing = (
+            await tx.select({ id: users.id }).from(users).where(eq(users.email, inv.email))
+          )[0]
+          if (existing) {
             throw new LinkDeadError({
               code: 'CONFLICT',
               message: '이미 가입한 이메일입니다',
               reissuable: false,
             })
           }
-          throw err
-        }
-        if (inv.orgId !== null) {
-          await tx.insert(members).values({
-            id: uuidv7(),
-            orgId: inv.orgId,
-            userId: user.id,
-            // orgId가 있으면 orgRole도 함께 저장된다(create가 둘을 같이 쓴다).
-            // 그래도 비어 있다면 가장 낮은 권한으로 떨어뜨린다.
-            role: inv.orgRole ?? 'member',
-          })
-        }
-        const used = await tx
-          .update(invitations)
-          .set({ usedAt: new Date() })
-          .where(and(eq(invitations.id, inv.id), isNull(invitations.usedAt)))
-          .returning({ id: invitations.id })
-        // 같은 토큰으로 동시에 들어온 두 요청 중 하나만 소비한다.
-        if (used.length === 0) {
-          // 이긴 요청이 같은 트랜잭션에서 계정을 만들었다 — 그 이메일로 새 초대는 만들 수 없다.
-          throw new LinkDeadError({
-            code: 'BAD_REQUEST',
-            message: '이미 사용된 링크입니다',
-            reissuable: false,
-          })
-        }
-        return { ok: true as const, email: user.email }
-      }),
+          // 서비스 역할은 초대 행이 정한다 — 입력으로 올릴 수 없다.
+          // 위 재검사와 users INSERT 사이에 같은 이메일이 가입할 수 있다. 최종 판정은 유니크
+          // 제약이 하고, 그 예외는 500이 아니라 재검사와 같은 CONFLICT여야 한다.
+          let user: { id: string; email: string }
+          try {
+            user = await createAccount(tx, {
+              email: inv.email,
+              name: input.name,
+              password: input.password,
+              role: inv.userRole,
+            })
+          } catch (err) {
+            if (isUniqueViolation(err)) {
+              throw new LinkDeadError({
+                code: 'CONFLICT',
+                message: '이미 가입한 이메일입니다',
+                reissuable: false,
+              })
+            }
+            throw err
+          }
+          if (inv.orgId !== null) {
+            await tx.insert(members).values({
+              id: uuidv7(),
+              orgId: inv.orgId,
+              userId: user.id,
+              // orgId가 있으면 orgRole도 함께 저장된다(create가 둘을 같이 쓴다).
+              // 그래도 비어 있다면 가장 낮은 권한으로 떨어뜨린다.
+              role: inv.orgRole ?? 'member',
+            })
+          }
+          const used = await tx
+            .update(invitations)
+            .set({ usedAt: new Date() })
+            .where(and(eq(invitations.id, inv.id), isNull(invitations.usedAt)))
+            .returning({ id: invitations.id })
+          // 같은 토큰으로 동시에 들어온 두 요청 중 하나만 소비한다.
+          if (used.length === 0) {
+            // 이긴 요청이 같은 트랜잭션에서 계정을 만들었다 — 그 이메일로 새 초대는 만들 수 없다.
+            throw new LinkDeadError({
+              code: 'BAD_REQUEST',
+              message: '이미 사용된 링크입니다',
+              reissuable: false,
+            })
+          }
+          return { ok: true as const, email: user.email }
+        }),
+      ),
     ),
 })

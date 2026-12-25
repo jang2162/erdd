@@ -6,6 +6,7 @@ import type {} from '@fastify/cookie'
 import type { Db } from './db/client.js'
 import type { RealtimeHub } from './services/realtime.js'
 import { accessTokens, sessions, users } from './db/schema.js'
+import type { LinkLimiter, LoginLimiter } from './auth/attempt-limit.js'
 import { sessionIdOf } from './auth/session.js'
 import { hashToken } from './auth/token.js'
 
@@ -22,6 +23,9 @@ export function sessionCookieName(port?: number): string {
   return port === undefined || port === DEFAULT_PORT ? 'erdd_session' : `erdd_session_${port}`
 }
 
+/** 비밀번호와 일회용 링크의 시도 기록. 서버마다 하나다. */
+export type Limits = { login: LoginLimiter; links: LinkLimiter }
+
 export type SessionUser = { id: string; email: string; name: string; role: 'admin' | 'user' }
 export type AuthKind = 'session' | 'token'
 
@@ -30,12 +34,14 @@ export async function createContext({
   res,
   db,
   hub,
+  limits,
   sessionCookie,
 }: {
   req: FastifyRequest
   res: FastifyReply
   db: Db | null
   hub: RealtimeHub
+  limits: Limits
   sessionCookie: string
 }) {
   let user: SessionUser | null = null
@@ -97,6 +103,6 @@ export async function createContext({
     }
   }
 
-  return { db, user, authKind, req, res, hub, sessionCookie }
+  return { db, user, authKind, req, res, hub, limits, sessionCookie }
 }
 export type Context = Awaited<ReturnType<typeof createContext>>
