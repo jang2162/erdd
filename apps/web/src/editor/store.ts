@@ -42,6 +42,8 @@ type EditorState = {
   localSave: { dirty: boolean; external: boolean; saving: boolean }
   /** 서버에 보내지 못해 들고 있는 편집의 수(`outbox.ts`). 0 은 되맞추기만 남은 것이고, null 이면 서버와 맞아 있다. */
   unsent: number | null
+  /** 실시간 연결이 붙어 있는가. 붙기 전과 연결을 열지 않는 로컬 모드에서는 true 다 — 끊긴 것이 아니다. */
+  connected: boolean
   viewMode: ViewMode
   /**
    * 선택된 테이블들. 순서 = 선택한 순서이고 **`[0]`이 주 선택**(presence·사이드바의 기준)이다.
@@ -81,6 +83,7 @@ type EditorState = {
   setLocalSaveStatus: (s: { dirty: boolean; external: boolean }) => void
   setSaving: (saving: boolean) => void
   setUnsent: (unsent: number | null) => void
+  setConnected: (connected: boolean) => void
   setModel: (model: ProjectModel) => void
   setSeq: (seq: number) => void
   setPeers: (peers: Peer[]) => void
@@ -192,6 +195,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   blocked: null,
   localSave: { dirty: false, external: false, saving: false },
   unsent: null,
+  connected: true,
   viewMode: 'physical',
   ...CLEARED_SELECTION,
   focusTableId: null,
@@ -228,6 +232,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set((s) => ({ localSave: { ...s.localSave, dirty, external } })),
   setSaving: (saving) => set((s) => ({ localSave: { ...s.localSave, saving } })),
   setUnsent: (unsent) => set({ unsent }),
+  setConnected: (connected) => set({ connected }),
   setModel: (model) => set({ model }),
   setSeq: (seq) => set((s) => ({ seq: Math.max(s.seq, seq) })),
   setPeers: (peers) => set({ peers }),
@@ -332,6 +337,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       blocked: null,
       localSave: { dirty: false, external: false, saving: false },
       unsent: null,
+      connected: true,
       ...CLEARED_SELECTION,
       focusTableId: null,
       activeGroupView: null,

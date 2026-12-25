@@ -126,6 +126,7 @@ export function useRealtime(projectId: string): void {
           return
         }
         if (msg.type === 'ready') {
+          s.setConnected(true)
           s.setPeers(msg.peers)
           // 서버는 역할이 바뀐 사람에게도 이것을 보낸다. 권한을 다시 읽는다.
           void queryClient.invalidateQueries({ queryKey: trpc.project.get.queryKey({ projectId }) })
@@ -206,6 +207,7 @@ export function useRealtime(projectId: string): void {
         if (disposed) return
         const again = () => {
           if (disposed) return
+          useEditorStore.getState().setConnected(false)
           const delay = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)]!
           attempt += 1
           timer = setTimeout(connect, delay)
@@ -231,6 +233,7 @@ export function useRealtime(projectId: string): void {
       socketRef.current = null
       socket?.close()
       useEditorStore.getState().setPeers([])
+      useEditorStore.getState().setConnected(true)
     }
   }, [projectId, ready, api, queryClient, trpc])
 

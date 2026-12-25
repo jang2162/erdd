@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
@@ -332,6 +332,16 @@ describe('useRealtime 수신 적용', () => {
       expect(useEditorStore.getState().peers[0]?.selections).toEqual([{ kind: 'note', id: NOTE_A }])
     })
     expect(useEditorStore.getState().seq).toBe(5)
+  })
+
+  it('끊기면 끊김을 표시하고 ready 를 받으면 거둔다', async () => {
+    renderHook()
+    const first = await socket()
+    act(() => first.closeWith(1006))
+    expect(useEditorStore.getState().connected).toBe(false)
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(2))
+    act(() => FakeSocket.instances[1]!.emit({ type: 'ready', seq: 5, peers: [] }))
+    await waitFor(() => expect(useEditorStore.getState().connected).toBe(true))
   })
 
   it('인증 실패(4401)로 닫히면 재접속하지 않는다', async () => {

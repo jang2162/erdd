@@ -9,6 +9,7 @@ import { PresenceBar } from '@/editor/presence'
 import { useEditorStore } from '@/editor/store'
 import { BottomBar } from '@/editor/bottom-bar'
 import { Canvas } from '@/editor/canvas'
+import { ConnectionBanner } from '@/editor/connection-banner'
 import { DragGhost } from '@/editor/drag-ghost'
 import { EditPanel } from '@/editor/edit-panel'
 import { HeaderTools } from '@/editor/header-tools'
@@ -86,6 +87,7 @@ export function ProjectPage() {
         >
           에디터는 넓은 화면에서 여세요.
         </Banner>
+        {loaded && <ConnectionBanner />}
         {blocked !== null && (
           <Banner color="danger" live="assertive" className="shrink-0">
             파일을 읽지 못해 편집할 수 없습니다. 파일을 고치면 다시 열립니다.{' '}

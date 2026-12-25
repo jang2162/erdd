@@ -1,5 +1,6 @@
 import { httpBatchLink } from '@trpc/client'
 import { createTRPCContext } from '@trpc/tanstack-react-query'
+import { fetchOrExplain } from './request-failure'
 import type { AppRouter } from '@erdd/server/src/router.js'
 
 export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRouter>()
@@ -13,4 +14,8 @@ export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRou
 export const MAX_BATCH_URL_LENGTH = 4000
 
 export const trpcLink = () =>
-  httpBatchLink<AppRouter>({ url: '/trpc', maxURLLength: MAX_BATCH_URL_LENGTH })
+  httpBatchLink<AppRouter>({
+    url: '/trpc',
+    maxURLLength: MAX_BATCH_URL_LENGTH,
+    fetch: fetchOrExplain,
+  })
