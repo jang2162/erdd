@@ -14,7 +14,7 @@ import { RequireAuth, useIsLocal } from '@/components/require-auth'
 import { AppShell } from '@/components/app-shell'
 import { UserMenu } from '@/components/user-menu'
 import { BrandWordmark } from '@/components/brand-mark'
-import { assignLocation } from '@/lib/browser-nav'
+import { assignLocation, reloadPage } from '@/lib/browser-nav'
 
 /**
  * `AppShell`에 `isLocal`을 prop 으로 내린다. `useIsLocal`은 `MeContext`(=RequireAuth 안)를
@@ -91,11 +91,33 @@ function NotFoundPage() {
 }
 
 /**
- * 라우트 표. **`router`가 아니라 이 배열을 export 하는 것이 의도다** — 테스트가 실제 표를
- * 그대로 렌더해 어느 경로가 `Protected` 밖에 있는지 검증한다(`routes.test.tsx`).
- * 페이지 컴포넌트를 스텁에 직접 꽂아 보면 여기서 `Protected`로 감싸도 통과해 버린다.
+ * 화면을 그리다 난 오류. 이것이 없으면 react-router 가 영문 기본 화면에 코드 위치를 그대로 보인다.
+ * 원인은 react-router 가 콘솔에 남긴다 — 화면에는 적지 않는다.
+ *
+ * 「다시 시도」는 전체를 다시 불러온다. 같은 상태로 다시 그리면 같은 오류가 난다.
  */
-export const routes: RouteObject[] = [
+function ErrorPage() {
+  return (
+    <div className="bg-dotgrid flex min-h-dvh items-center justify-center p-4">
+      <Result
+        variant="outlined"
+        status="500"
+        icon={<BrandWordmark />}
+        title={<h1>화면을 표시하지 못했습니다</h1>}
+        action={
+          <>
+            <Button label="다시 시도" onClick={reloadPage} />
+            <Button color="neutral" href="/" label="홈으로 이동" />
+          </>
+        }
+      >
+        문제가 계속되면 관리자에게 알리세요.
+      </Result>
+    </div>
+  )
+}
+
+const pages: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
   // 아래 둘은 **비보호다**. 초대받은 사람에게는 아직 계정이 없고, 비밀번호를 잊은 사람은
   // 로그인할 수 없다 — Protected로 감싸면 두 링크가 영원히 열리지 않는다.
@@ -153,4 +175,13 @@ export const routes: RouteObject[] = [
   { path: '*', element: <NotFoundPage /> },
 ]
 
+/**
+ * 라우트 표. **`router`가 아니라 이 배열을 export 하는 것이 의도다** — 테스트가 실제 표를
+ * 그대로 렌더해 어느 경로가 `Protected` 밖에 있는지 검증한다(`routes.test.tsx`).
+ * 페이지 컴포넌트를 스텁에 직접 꽂아 보면 여기서 `Protected`로 감싸도 통과해 버린다.
+ */
+export const routes: RouteObject[] = pages.map((page) => ({
+  ...page,
+  errorElement: <ErrorPage />,
+}))
 export const router = createBrowserRouter(routes)

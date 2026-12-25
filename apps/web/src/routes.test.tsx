@@ -1,5 +1,6 @@
 import { describe, expect, it, afterEach, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { RouterProvider, createMemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
@@ -8,14 +9,14 @@ import { TRPCProvider } from '@/lib/trpc'
 import type { AppRouter } from '@erdd/server/src/router.js'
 import { mockTrpcFetch } from '@/testing/trpc-mock'
 import { useEditorStore } from '@/editor/store'
-import { assignLocation } from '@/lib/browser-nav'
+import { assignLocation, reloadPage } from '@/lib/browser-nav'
 import { routes } from './routes.js'
 
 // HomeOrEditor는 로컬 모드에서 project id 를 클라이언트로 계산하지 않는다 — 로컬
 // 서버가 실제로 여는 프로젝트(config.projectId ?? LOCAL_PROJECT_ID)를 웹은 알 방법이 없어,
 // 전체 이동으로 `/`를 다시 요청해 서버의 판정을 태운다. window.location.assign 은 jsdom 에서
 // 실제 이동을 일으키지 않으므로, "이동이 요청됐다"만 목으로 잠근다.
-vi.mock('@/lib/browser-nav', () => ({ assignLocation: vi.fn() }))
+vi.mock('@/lib/browser-nav', () => ({ assignLocation: vi.fn(), reloadPage: vi.fn() }))
 
 /**
  * **실제 라우트 표를 그대로 렌더한다.** 페이지 컴포넌트를 직접 스텁에 꽂으면
@@ -128,5 +129,25 @@ describe('routes', () => {
     await screen.findByText('로컬 프로젝트')
     expect(screen.queryByRole('button', { name: '로컬' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /승격 요청/ })).not.toBeInTheDocument()
+  })
+
+  it('화면을 그리다 오류가 나면 코드 위치 없이 다시 시도와 홈으로 가는 길을 준다', async () => {
+    // react-router 와 React 가 원인을 콘솔에 남긴다 — 시험 출력에서만 끈다.
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderAt('/', {
+      'auth.me': () => ({ data: { id: 'u1', email: 'me@t.dev', name: '사용자', role: 'user' } }),
+      // 목록이 아닌 것이 오면 홈이 그리다 던진다.
+      'org.list': () => ({ data: { broken: true } }),
+      'promotion.pendingCount': () => ({ data: { total: 0, byOrg: [] } }),
+    })
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '화면을 표시하지 못했습니다' }),
+    ).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/Unexpected Application Error|TypeError|\bat /)
+    expect(screen.getByRole('link', { name: '홈으로 이동' })).toHaveAttribute('href', '/')
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalled()
+    log.mockRestore()
   })
 })

@@ -6,3 +6,8 @@
 export function assignLocation(href: string): void {
   window.location.assign(href)
 }
+
+/** 화면을 처음부터 다시 불러온다. */
+export function reloadPage(): void {
+  window.location.reload()
+}
