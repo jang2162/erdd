@@ -67,10 +67,10 @@ export function promoteSummary(
   result: { inserted: number; updated: number; skipped: readonly unknown[] },
   chunkCount = 1,
 ): string {
-  const head = `추가 ${formatCount(result.inserted)}건 · 갱신 ${formatCount(result.updated)}건을 올렸습니다`
+  const head = `추가 ${formatCount(result.inserted)}건 · 갱신 ${formatCount(result.updated)}건을 승격했습니다`
   if (result.skipped.length === 0) return head
   const skipped = formatCount(result.skipped.length)
   return chunkCount > 1
-    ? `${head} — ${skipped}건은 이미 반영됐거나 그 사이 상태가 바뀌어 건너뛰었습니다`
-    : `${head} — ${skipped}건은 그 사이 상태가 바뀌어 건너뛰었습니다`
+    ? `${head}. 이미 반영했거나 다른 곳에서 변경한 ${skipped}건은 건너뛰었습니다.`
+    : `${head}. 다른 곳에서 변경한 ${skipped}건은 건너뛰었습니다.`
 }

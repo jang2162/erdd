@@ -131,7 +131,7 @@ export function planLibraryImport(
     if (candidates.length === 0) continue
     if (candidates.length > 1) {
       warnings.push(
-        `${RESOURCE_KIND_LABEL[f.kind]} 「${resourceDisplayName(f.kind, f.entry.fields).trim()}」: 라이브러리에 같은 이름이 ${candidates.length}개 있어 먼저 만든 항목과 맞춥니다`,
+        `${RESOURCE_KIND_LABEL[f.kind]} ‘${resourceDisplayName(f.kind, f.entry.fields).trim()}’: 라이브러리에 같은 이름이 ${candidates.length}개 있어 먼저 만든 항목에 적용합니다`,
       )
     }
     const hit = candidates[0]!
@@ -170,7 +170,7 @@ export function planLibraryImport(
           : (domainByFileName.get(wanted) ?? domainByExistingName.get(wanted) ?? null)
       if (wanted !== '' && hit === null) {
         warnings.push(
-          `용어 「${resourceDisplayName('term', fields).trim()}」: 도메인 「${wanted}」을(를) 찾지 못해 비웁니다`,
+          `용어 ‘${resourceDisplayName('term', fields).trim()}’: ‘${wanted}’ 도메인이 없어 비웁니다`,
         )
       }
       fields.domainId = hit
@@ -260,7 +260,7 @@ export function planLibraryImport(
     e.referencedBy = refs.get(e.targetId!) ?? 0
     if (e.referencedBy > 0) {
       warnings.push(
-        `도메인 「${e.name}」: 파일에 없지만 남는 용어 ${e.referencedBy}건이 가리키고 있어 삭제 대상에서 뺍니다`,
+        `도메인 ‘${e.name}’: 파일에 없지만 남는 용어 ${e.referencedBy}건이 가리키고 있어 삭제 대상에서 뺍니다`,
       )
     }
   }

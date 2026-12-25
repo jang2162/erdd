@@ -233,7 +233,7 @@ describe('사전 파생 구조 재사용 — 새 레코드를 넘기면 새 답�
       computeWarnings(m3, SEP)
         .filter((w) => w.kind === 'term-mismatch')
         .map((w) => w.message),
-    ).toEqual(['용어 "회원_쿠폰"의 표준 물리명은 "MBR_COUPON"입니다(현재 "C0")'])
+    ).toEqual(['용어 ‘회원_쿠폰’의 표준 물리명과 다릅니다: C0 → MBR_COUPON'])
   })
 })
 
@@ -289,7 +289,7 @@ describe('사전 파생 구조 재사용 — 규칙이 바뀌면 같은 레코�
     const plain = { ...SEP, maxLengthBytes: 8 }
     const templated = { ...plain, tablePhysicalTemplate: 'TB_{물리명}_HIST' }
     expect(longOf(plain)).toEqual([])
-    expect(longOf(templated)).toEqual(['물리명 "TB_T0_HIST"이(가) 최대 길이(8바이트)를 초과합니다'])
+    expect(longOf(templated)).toEqual(['물리명이 최대 길이(8바이트)를 넘습니다: TB_T0_HIST'])
     expect(longOf(plain)).toEqual([])
   })
 })
@@ -308,7 +308,7 @@ describe('사전 파생 구조 재사용 — 동률은 여전히 앞엣것이 �
       computeWarnings(m, SEP)
         .filter((w) => w.kind === 'term-mismatch')
         .map((w) => w.message),
-    ).toEqual(['용어 "회원_번호"의 표준 물리명은 "A_NO"입니다(현재 "C0")'])
+    ).toEqual(['용어 ‘회원_번호’의 표준 물리명과 다릅니다: C0 → A_NO'])
   })
 
   it('같은 물리명(대소문자·공백만 다름) 용어가 둘이면 앞엣것으로 복원한다', () => {

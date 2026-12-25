@@ -121,7 +121,7 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
                   <NativeSelect
                     size="sm"
                     className="min-w-0 font-mono"
-                    aria-label={`부모 ${p?.physicalName ?? '?'} 에 잇는 자식 컬럼`}
+                    aria-label={`부모 컬럼 ${p?.physicalName ?? '?'}의 자식 컬럼`}
                     value={mm.childColumnId}
                     disabled={!canEdit}
                     onChange={(e) => {
@@ -183,19 +183,18 @@ export function RelationshipPanel({ projectId }: { projectId: string }) {
             />
             {!junctionPlan.ok && junctionPlan.reason === 'identifying' && (
               <Text as="p" size="sm" color="muted">
-                식별 관계는 풀 수 없습니다 — 위 &quot;식별 관계&quot; 체크를 먼저 해제하세요
+                식별 관계는 풀 수 없습니다. 먼저 ‘식별 관계’를 끄세요.
               </Text>
             )}
             {!junctionPlan.ok && junctionPlan.reason === 'no-pk' && (
               <Text as="p" size="sm" color="muted">
-                교차 테이블에 넘길 기본 키가 없습니다 — 부모에 기본 키가 있어야 하고, 자식에는 이
-                관계의 FK 를 뺀 기본 키가 남아야 합니다
+                교차 테이블에 넘길 기본 키가 없습니다. 부모와 자식 모두 이 관계의 FK가 아닌 기본
+                키가 필요합니다.
               </Text>
             )}
             {!junctionPlan.ok && junctionPlan.reason === 'downstream' && (
               <Text as="p" size="sm" color="muted">
-                이 관계의 FK 컬럼을 다른 관계가 참조하고 있어 풀 수 없습니다 — 먼저 그 관계를
-                정리하세요
+                다른 관계가 이 FK 컬럼을 참조하고 있습니다. 먼저 그 관계를 삭제하세요.
               </Text>
             )}
           </div>

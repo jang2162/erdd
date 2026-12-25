@@ -531,7 +531,7 @@ describe('로컬 저장 라우트', () => {
 
     expect(await post(s.url, LOCAL_KEEP_PATH)).toMatchObject({ ok: true })
     expect(await post(s.url, LOCAL_SAVE_PATH)).toMatchObject({ ok: true })
-    // 「내 편집 유지」를 골랐으므로 화면의 내용이 파일이 된다.
+    // 「내 변경 사항 사용」을 골랐으므로 화면의 내용이 파일이 된다.
     expect(await readFile(join(cwd, '.erdd/model/tables/MBR.yaml'), 'utf8')).toContain('멤버')
   }, 10_000)
 
@@ -708,7 +708,7 @@ describe('변경 기록 엔드포인트', () => {
       'utf8',
     )
     const s = await start(cwd)
-    const message = '변경 기록은 로컬 모드 전용입니다 — 서버에 연결된 프로젝트에서는 쓸 수 없습니다'
+    const message = '변경 기록은 로컬 모드 전용입니다. 서버에 연결된 프로젝트에서는 쓸 수 없습니다'
     expect(await postJson(s.url, LOCAL_CHANGES_PATH)).toEqual({
       records: [],
       pending: null,
@@ -730,7 +730,7 @@ describe('변경 기록 엔드포인트', () => {
     const cwd = await projectWithTable()
     await writeFile(join(cwd, '.erdd/model/tables/BROKEN.yaml'), 'name: [불완전\n', 'utf8')
     const s = await start(cwd)
-    const message = '파일이 깨져 편집이 잠겨 있습니다 — 파일을 고친 뒤 다시 하세요'
+    const message = '파일을 읽지 못해 편집할 수 없습니다. 파일을 고친 뒤 다시 시도하세요.'
     expect(await postJson(s.url, LOCAL_CHANGES_PATH)).toMatchObject({
       pending: null,
       error: { file: null, line: null, message },

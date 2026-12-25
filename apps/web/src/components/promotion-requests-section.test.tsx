@@ -121,7 +121,7 @@ describe('PromotionRequestsSection', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
     expect(await screen.findByRole('checkbox', { name: /회원/ })).toBeTruthy()
-    expect(screen.getByText(/1건은 이미 반영됐거나 삭제되어 처리할 수 없습니다/)).toBeTruthy()
+    expect(screen.getByText(/1건은 이미 반영했거나 삭제한 항목이라 제외했습니다/)).toBeTruthy()
   })
 
   it('처리할 수 없는 항목 수를 천 단위로 끊는다', async () => {
@@ -137,7 +137,7 @@ describe('PromotionRequestsSection', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
     expect(
-      await screen.findByText(/1,234건은 이미 반영됐거나 삭제되어 처리할 수 없습니다/),
+      await screen.findByText(/1,234건은 이미 반영했거나 삭제한 항목이라 제외했습니다/),
     ).toBeTruthy()
   })
 
@@ -172,10 +172,10 @@ describe('PromotionRequestsSection', () => {
     expect(await screen.findByRole('checkbox', { name: /고객/ })).toHaveProperty('checked', false)
     expect(screen.getByRole('checkbox', { name: /회원/ })).toHaveProperty('checked', true)
     const badge = screen.getByText(
-      '원본이 요청자가 받은 버전보다 새롭습니다 — 승인하면 최신 원본을 요청자의 값으로 되돌립니다',
+      '요청한 뒤 원본이 변경되었습니다. 승인하면 최신 원본을 요청자의 값으로 덮어씁니다.',
     )
     expect(badge.closest('li')!.textContent).toContain('고객')
-    expect(screen.queryByText(/먼저 가져오기\(재동기화\)로 받으세요/)).toBeNull()
+    expect(screen.queryByText(/먼저 가져오기로 받으세요/)).toBeNull()
   })
 
   it('선택한 항목만 승인한다', async () => {
@@ -397,7 +397,7 @@ describe('PromotionRequestsSection', () => {
     expect(await screen.findByText(/올려 주세요/)).toBeTruthy()
     expect(screen.getByRole('button', { name: '검토' })).toBeTruthy()
 
-    await pickStatus('승인됨')
+    await pickStatus('승인')
 
     expect(await screen.findByText(/좋습니다 — 두 건만 올렸습니다/)).toBeTruthy()
     expect(screen.getByText('1/2건 승격')).toBeTruthy()
@@ -415,7 +415,7 @@ describe('PromotionRequestsSection', () => {
     renderSection({ 'promotion.listForOrg': listForOrg })
     await screen.findByText(/올려 주세요/)
 
-    await pickStatus('반려됨')
+    await pickStatus('반려')
 
     expect(await screen.findByText(/아직 이릅니다 — 이름부터 합의해 주세요/)).toBeTruthy()
     expect(askedStatuses(listForOrg)).toContain('rejected')
@@ -430,7 +430,7 @@ describe('PromotionRequestsSection', () => {
     renderSection({ 'promotion.listForOrg': listForOrg })
     await screen.findByText(/올려 주세요/)
 
-    await pickStatus('취소됨')
+    await pickStatus('취소')
 
     expect(await screen.findByText('2건')).toBeTruthy()
     expect(askedStatuses(listForOrg)).toContain('cancelled')
@@ -456,7 +456,7 @@ describe('PromotionRequestsSection', () => {
       }),
     })
     expect(await screen.findByText('16,565건')).toBeTruthy()
-    await pickStatus('승인됨')
+    await pickStatus('승인')
     expect(await screen.findByText('16,565/16,565건 승격')).toBeTruthy()
   })
 
@@ -509,7 +509,7 @@ describe('PromotionRequestsSection', () => {
       { stall: 'promotion.get' },
     )
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    expect(await screen.findByText(/계획을 계산하는 중입니다/)).toBeTruthy()
+    expect(await screen.findByText(/불러오는 중/)).toBeTruthy()
     // 로딩 중에 "처리할 항목이 없습니다"로 오인하게 두지 않는다.
     expect(screen.queryByText(/처리할 항목이 없습니다/)).toBeNull()
     // 구역의 「(0)」도 결과처럼 읽힌다.

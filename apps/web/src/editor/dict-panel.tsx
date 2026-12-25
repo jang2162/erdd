@@ -135,7 +135,7 @@ export function DictPanel({
     (id: string) => {
       void remove((m) => removeWord(m, id), {
         summary: '단어 삭제',
-        title: `단어 「${model.words[id]?.logicalName}」을(를) 삭제했습니다`,
+        title: `‘${model.words[id]?.logicalName}’ 단어를 삭제했습니다`,
       })
     },
     [remove, model.words],
@@ -156,7 +156,7 @@ export function DictPanel({
     (id: string) => {
       void remove((m) => removeTerm(m, id), {
         summary: '용어 삭제',
-        title: `용어 「${model.terms[id]?.logicalName}」을(를) 삭제했습니다`,
+        title: `‘${model.terms[id]?.logicalName}’ 용어를 삭제했습니다`,
       })
     },
     [remove, model.terms],
@@ -185,10 +185,7 @@ export function DictPanel({
 
           {section === 'words' && (
             <>
-              <div className="flex items-center justify-between gap-2">
-                <Text as="p" color="muted">
-                  단어의 표준 약어를 등록해 물리명 자동 생성에 사용합니다
-                </Text>
+              <div className="flex items-center justify-end gap-2">
                 {canEdit && <Button label="단어 추가" startIcon={icon(Plus)} onClick={onAddWord} />}
               </div>
               {words.length > 0 && (
@@ -203,7 +200,7 @@ export function DictPanel({
               <div ref={wordListRef} className="max-h-96 overflow-y-auto">
                 {words.length === 0 && (
                   <Text as="p" color="muted">
-                    아직 단어가 없습니다
+                    단어가 없습니다
                   </Text>
                 )}
                 {words.length > 0 && wordList.view.total === 0 && (
@@ -241,7 +238,7 @@ export function DictPanel({
             <>
               <div className="flex items-center justify-between gap-2">
                 <Text as="p" color="muted">
-                  논리명 전체가 완전일치할 때 우선 적용되는 표준 물리명을 관리합니다
+                  논리명 전체가 같으면 단어보다 먼저 적용합니다.
                 </Text>
                 {canEdit && <Button label="용어 추가" startIcon={icon(Plus)} onClick={onAddTerm} />}
               </div>
@@ -257,7 +254,7 @@ export function DictPanel({
               <div ref={termListRef} className="max-h-96 overflow-y-auto">
                 {terms.length === 0 && (
                   <Text as="p" color="muted">
-                    아직 용어가 없습니다
+                    용어가 없습니다
                   </Text>
                 )}
                 {terms.length > 0 && termList.view.total === 0 && (
@@ -415,8 +412,8 @@ function UnregisteredSection({
     <div className="grid gap-2">
       <Text as="p" color="muted">
         {toAbbr
-          ? '테이블·컬럼 논리명 분해 중 사전에 없는 단어입니다. 약어를 입력한 항목만 일괄 등록됩니다'
-          : '테이블·컬럼 물리명 분해 중 사전에 없는 약어입니다. 논리명을 입력한 항목만 일괄 등록됩니다'}
+          ? '논리명에 있지만 사전에 없는 단어입니다. 약어를 입력한 항목만 등록합니다.'
+          : '물리명에 있지만 사전에 없는 약어입니다. 논리명을 입력한 항목만 등록합니다.'}
       </Text>
       {candidates.length === 0 ? (
         <Text as="p" color="muted">
@@ -434,7 +431,7 @@ function UnregisteredSection({
                     <>
                       {reason && (
                         <Text size="xs" color="danger">
-                          {reason === 'duplicate' ? '사전에 이미 있습니다' : '위 항목과 겹칩니다'}
+                          {reason === 'duplicate' ? '사전에 이미 있습니다' : '위 항목과 중복됩니다'}
                         </Text>
                       )}
                       {canEdit && (
@@ -699,7 +696,7 @@ function TermEditDialog({
 
       {/* 하단 단추가 「취소」가 아니라 둘 다 저장이라 ConfirmDialog 를 쓰지 않는다. 닫기·Esc 는 폼으로 돌아간다. */}
       <Dialog
-        title={`"${term?.logicalName}" 용어를 쓰는 ${count}곳을 함께 갱신할까요?`}
+        title={`‘${term?.logicalName}’ 용어의 사용처 ${count}곳도 변경할까요?`}
         size="lg"
         isOpen={pending !== null}
         isDismissable
@@ -708,8 +705,8 @@ function TermEditDialog({
         }}
         footer={
           <>
-            <Button color="neutral" label="유지" onClick={() => onResolve(false)} />
-            <Button label={`${count}곳에 반영`} onClick={() => onResolve(true)} />
+            <Button color="neutral" label="용어만 변경" onClick={() => onResolve(false)} />
+            <Button label={`사용처 ${count}곳도 변경`} onClick={() => onResolve(true)} />
           </>
         }
       >

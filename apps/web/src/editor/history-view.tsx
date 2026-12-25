@@ -16,11 +16,11 @@ type RevisionItem = {
   actorName: string
 }
 
-/** source 배지: system(복원 등 시스템 작업)은 사람이 한 편집과 색으로 구분한다. */
+/** source 배지: 웹에서 한 편집이 보통이라 CLI 와 시스템 작업(복원 등)에만 붙인다. */
 function SourceBadge({ source }: { source: RevisionSource }) {
-  if (source === 'system') return <Badge color="info">system</Badge>
-  if (source === 'cli') return <Badge variant="outline">cli</Badge>
-  return <Badge>web</Badge>
+  if (source === 'system') return <Badge color="info">시스템</Badge>
+  if (source === 'cli') return <Badge variant="outline">CLI</Badge>
+  return null
 }
 
 /**
@@ -53,7 +53,7 @@ export function HistoryView({ projectId }: { projectId: string }) {
       {list.isLoading && items.length === 0 && <Loading />}
       {!list.isLoading && items.length === 0 && !list.isError && (
         <Text as="p" color="muted">
-          아직 이력이 없습니다
+          이력이 없습니다
         </Text>
       )}
       <List divider wrap>

@@ -621,7 +621,7 @@ describe('NamePair 미등록 칩', () => {
     await userEvent.click(screen.getByRole('button', { name: '쿠폰 등록' }))
     await userEvent.type(screen.getByLabelText('쿠폰 약어'), 'MBR') // w1과 겹친다
     expect(screen.getByRole('button', { name: '단어 등록' })).toBeEnabled()
-    expect(screen.getByText(/이미 쓰는 약어/)).toBeInTheDocument()
+    expect(screen.getByText(/이미 사용 중인 약어/)).toBeInTheDocument()
   })
 
   it('등록하면 반대편이 비어 있을 때만 함께 채운다', async () => {

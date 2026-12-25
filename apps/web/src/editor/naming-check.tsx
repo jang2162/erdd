@@ -75,7 +75,7 @@ export function NamingCheck({
     <Dialog title="모델 검사" size="xl" isOpen={open} onOpenChange={onOpenChange} isDismissable>
       {warnings.length === 0 && (
         <Text as="p" color="muted">
-          경고가 없습니다. 명명이 규칙에 부합합니다.
+          경고가 없습니다
         </Text>
       )}
       <div className="grid gap-4">

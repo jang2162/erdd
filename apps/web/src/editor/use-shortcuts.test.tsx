@@ -276,7 +276,7 @@ describe('useEditorShortcuts', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
 
     await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
-    expect(screen.getByText(/테이블 2개와 관계 1개가 삭제됩니다/)).toBeInTheDocument()
+    expect(screen.getByText(/관계 1개, 컬럼 \d+개.*도 삭제됩니다/)).toBeInTheDocument()
     expect(calls).toHaveLength(0)
     expect(useEditorStore.getState().model.tables['t1']).toBeDefined()
   })

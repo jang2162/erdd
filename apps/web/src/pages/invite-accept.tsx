@@ -3,12 +3,11 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Field, PasswordInput, TextInput } from '@develma/ui'
 import { useTRPC } from '@/lib/trpc'
+import { ROLE_LABEL } from '@/lib/labels'
 import { TRANSIENT_FAILURE_MESSAGE, terminalLinkFailure } from '@/lib/link-error'
 import { AuthCard } from '@/components/auth-card'
 import { LinkFailure } from '@/components/link-failure'
 import { Loading, LoadError } from '@/components/load-state'
-
-const ORG_ROLE_LABEL = { admin: '관리자', member: '멤버' } as const
 
 /**
  * 초대 수락 화면. **비보호 라우트다** — 아직 계정이 없는 사람이 여는 화면이므로 로그인을
@@ -74,14 +73,7 @@ export function InviteAcceptPage() {
   const peekStalled = failure === null && peekError !== null
 
   return (
-    <AuthCard
-      title="초대 수락"
-      description={
-        invitation && failure === null && !peekStalled
-          ? '이름과 비밀번호를 정하면 계정이 만들어집니다.'
-          : undefined
-      }
-    >
+    <AuthCard title="초대 수락">
       {failure !== null ? (
         <LinkFailure failure={failure} />
       ) : peekStalled ? (
@@ -111,8 +103,10 @@ export function InviteAcceptPage() {
             <p className="font-mono wrap-anywhere">{invitation.email}</p>
             {invitation.orgName !== null && (
               <p className="text-ui-muted">
-                조직 <span className="font-medium text-ui-fg">{invitation.orgName}</span>에{' '}
-                {ORG_ROLE_LABEL[invitation.orgRole ?? 'member']}(으)로 참여합니다
+                조직 <span className="font-medium text-ui-fg">{invitation.orgName}</span> · 역할{' '}
+                <span className="font-medium text-ui-fg">
+                  {ROLE_LABEL[invitation.orgRole ?? 'member']}
+                </span>
               </p>
             )}
           </div>
@@ -130,7 +124,7 @@ export function InviteAcceptPage() {
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <Field label="비밀번호">
+          <Field label="비밀번호" description="8자 이상">
             <PasswordInput
               required
               minLength={8}
@@ -142,7 +136,7 @@ export function InviteAcceptPage() {
           <Field
             label="비밀번호 확인"
             isInvalid={mismatch}
-            errorMessage={mismatch && <span role="alert">비밀번호가 서로 다릅니다</span>}
+            errorMessage={mismatch && <span role="alert">비밀번호가 일치하지 않습니다</span>}
           >
             <PasswordInput
               required

@@ -29,9 +29,10 @@ export function useDeleteWithUndo(projectId: string) {
         description,
         onUndo: () => {
           if (deletion === undefined || !useEditorStore.getState().undoStack.includes(deletion))
-            toast.info('이미 되살렸거나 실행 취소 기록이 비워져 되돌릴 것이 없습니다')
+            toast.info('되돌리지 못했습니다. 이미 복원했거나 실행 취소 기록이 없습니다.')
           else if (lastEdit() === deletion) void undo()
-          else toast.info('그 뒤에 다른 편집이 있습니다. Cmd/Ctrl+Z 로 차례대로 되돌리세요')
+          else
+            toast.info('되돌리지 못했습니다. 이후 편집부터 Cmd/Ctrl+Z로 차례대로 실행 취소하세요.')
         },
       })
     },

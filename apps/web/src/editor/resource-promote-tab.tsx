@@ -100,7 +100,7 @@ export function ResourcePromoteTab({
         toast.success(
           result.dropped.length === 0
             ? `${formatCount(result.requested)}건을 승격 요청했습니다`
-            : `${formatCount(result.requested)}건을 요청했습니다 — ${formatCount(result.dropped.length)}건은 이미 반영됐거나 삭제되어 빠졌습니다`,
+            : `${formatCount(result.requested)}건을 승격 요청했습니다. 이미 반영했거나 삭제한 ${formatCount(result.dropped.length)}건은 제외했습니다.`,
         )
       },
       onError: (err) => toast.error(err.message),
@@ -111,7 +111,6 @@ export function ResourcePromoteTab({
     trpc.promotion.cancel.mutationOptions({
       onSuccess: async () => {
         await invalidateRequests()
-        toast.success('요청을 취소했습니다')
       },
       onError: (err) => toast.error(err.message),
     }),
@@ -123,7 +122,7 @@ export function ResourcePromoteTab({
     // 요청은 나눠 부르지 않는다 — 서버 `promotion.create` 의 입력 상한을 넘기면 zod 원문 대신 여기서 막는다.
     if (entries.length > MAX_LIBRARY_FILE_ITEMS) {
       toast.error(
-        `한 번에 요청할 수 있는 항목은 ${formatCount(MAX_LIBRARY_FILE_ITEMS)}건까지입니다. 나눠 선택해 주세요.`,
+        `한 번에 요청할 수 있는 항목은 ${formatCount(MAX_LIBRARY_FILE_ITEMS)}건까지입니다. 나눠서 선택하세요.`,
       )
       return
     }
@@ -154,7 +153,7 @@ export function ResourcePromoteTab({
         try {
           await refreshAfterPromote()
         } catch {
-          toast.error('서버 상태를 불러오지 못했습니다. 새로고침해 주세요.')
+          toast.error('서버 상태를 불러오지 못했습니다. 새로고침하세요.')
         }
       }
       if (run.error === null) toast.success(promoteSummary(run.outcome, run.total))
@@ -231,7 +230,7 @@ export function ResourcePromoteTab({
         )}
         <div className="flex items-center justify-end gap-2">
           <Text size="xs" color="muted">
-            올릴 항목 {formatCount(selected.size)}건
+            승격할 항목 {formatCount(selected.size)}건
           </Text>
           {library.canWrite ? (
             <Button

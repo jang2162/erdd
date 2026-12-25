@@ -107,9 +107,7 @@ export function ResourcePanel({
           <div className="grid max-h-[60vh] content-start gap-4 overflow-y-auto">
             {library === null && (
               <Text as="p" color="muted">
-                {tab === 'resync'
-                  ? '라이브러리를 선택하면 가져올 항목과 갱신 내역을 보여줍니다.'
-                  : '올릴 라이브러리를 선택하면 승격할 항목을 보여줍니다.'}
+                {tab === 'resync' ? '라이브러리를 선택하세요' : '승격할 라이브러리를 선택하세요'}
               </Text>
             )}
             {library !== null && tab === 'resync' && (

@@ -1,21 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, ChevronRight } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  Field,
-  Icon,
-  TextInput,
-  PageHeader,
-  Text,
-} from '@develma/ui'
+import { ChevronRight } from 'lucide-react'
+import { Badge, Button, Card, CardHeader, Field, Icon, TextInput, PageHeader } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import { useTRPC } from '@/lib/trpc'
 import { formatCount } from '@/lib/format'
-import { useMe } from '@/components/require-auth'
+
 import { FormDialog } from '@/components/form-dialog'
 import { Loading, LoadError } from '@/components/load-state'
 
@@ -27,7 +17,6 @@ function CreateOrgDialog() {
   const create = useMutation(
     trpc.org.create.mutationOptions({
       onSuccess: async () => {
-        toast.success('조직을 만들었습니다')
         await queryClient.invalidateQueries({ queryKey: trpc.org.list.queryKey() })
         setOpen(false)
         setName('')
@@ -56,7 +45,7 @@ function CreateOrgDialog() {
 
 export function HomePage() {
   const trpc = useTRPC()
-  const me = useMe()
+
   const orgs = useQuery(trpc.org.list.queryOptions())
   // refetchInterval을 여기 걸지 않는 것은 의도다 — 헤더의 PendingPromotionsBadge가 같은
   // queryKey로 60초 폴링을 돌리고 홈은 AppShell 안이라 그 갱신을 함께 받는다. 배지를 셸에서
@@ -69,11 +58,7 @@ export function HomePage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader size="md" title={`${me.name}님의 작업 공간`} end={<CreateOrgDialog />}>
-        <Text as="p" color="muted">
-          조직을 선택해 프로젝트로 이동하세요.
-        </Text>
-      </PageHeader>
+      <PageHeader size="md" title="조직" end={<CreateOrgDialog />} />
       {orgs.isPending && <Loading />}
       {orgs.isError && (
         <LoadError message={orgs.error.message} onRetry={() => void orgs.refetch()} />
@@ -84,9 +69,6 @@ export function HomePage() {
           return (
             <Card key={org.id} href={`/org/${org.id}`}>
               <CardHeader>
-                <Icon className="text-ui-muted">
-                  <Building2 />
-                </Icon>
                 <span className="min-w-0 flex-1 wrap-anywhere">{org.name}</span>
                 {org.kind === 'personal' && <Badge>개인 공간</Badge>}
                 {pendingCount > 0 && (

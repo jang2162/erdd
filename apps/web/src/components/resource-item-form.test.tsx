@@ -111,7 +111,7 @@ describe('ResourceItemForm', () => {
     await userEvent.type(screen.getByLabelText(/이름/), '개인정보여부')
     await userEvent.selectOptions(screen.getByLabelText(/타입/), 'select')
     expect(screen.getByRole('button', { name: '저장' })).toHaveProperty('disabled', true)
-    expect(screen.getByText('선택형은 선택지를 하나 이상 입력해야 합니다')).toBeDefined()
+    expect(screen.getByText('선택지를 하나 이상 입력하세요')).toBeDefined()
   })
 
   it('이름이 비면 저장할 수 없다', () => {
@@ -173,7 +173,7 @@ describe('ResourceItemForm', () => {
     await userEvent.selectOptions(screen.getByLabelText(/타입/), 'boolean')
     await userEvent.type(screen.getByLabelText('기본값'), 'yes')
     expect(screen.getByRole('button', { name: '저장' })).toHaveProperty('disabled', true)
-    expect(screen.getByText('불리언 기본값은 true 또는 false여야 합니다')).toBeDefined()
+    expect(screen.getByText('true 또는 false를 입력하세요')).toBeDefined()
   })
 
   it('도메인의 논리 타입이 비면 저장할 수 없다', async () => {

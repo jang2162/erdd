@@ -11,7 +11,7 @@ import { planGroupMove } from './group-move.js'
 import { sizeModeOf } from './group-nodes.js'
 import { Panel } from './panel.js'
 
-/** 드롭다운에서 "미분류"를 뜻하는 값. 빈 문자열은 "여러 그룹에 걸쳐 있음"이 이미 쓴다. */
+/** 드롭다운에서 "미분류"를 뜻하는 값. 빈 문자열은 "여러 그룹"이 이미 쓴다. */
 const NO_GROUP = '__none__'
 
 /** 삭제로 함께 사라지는 것들의 수. 관계는 양끝이 모두 선택돼 있어도 한 번만 센다. */
@@ -105,6 +105,14 @@ export function BulkDeleteDialog({
   const mutate = useModelMutation(projectId)
   const tables = ids.map((id) => model.tables[id]).filter((t) => t !== undefined)
   const cascade = countCascade(model, ids)
+  const cascadeText = [
+    ['관계', cascade.relationships] as const,
+    ['컬럼', cascade.columns] as const,
+    ['인덱스', cascade.indexes] as const,
+  ]
+    .filter(([, n]) => n > 0)
+    .map(([label, n]) => `${label} ${formatCount(n)}개`)
+    .join(', ')
 
   // 선택에서 걷어내는 것은 여기서 하지 않는다 — useSubmit의 낙관적 setModel 직후 pruneSelection이
   // 모든 로컬 쓰기 경로를 덮는다. 여기서 또 비우면 규칙이 두 벌이 되고, 서버가 거절해 아무것도
@@ -126,8 +134,8 @@ export function BulkDeleteDialog({
       isOpen={open}
       onOpenChange={onOpenChange}
       tone="danger"
-      title="선택한 테이블을 삭제할까요?"
-      description={`테이블 ${formatCount(cascade.tables)}개와 관계 ${formatCount(cascade.relationships)}개가 삭제됩니다. 컬럼 ${formatCount(cascade.columns)}개와 인덱스 ${formatCount(cascade.indexes)}개도 함께 사라집니다.`}
+      title={`테이블 ${formatCount(cascade.tables)}개를 삭제할까요?`}
+      description={cascadeText === '' ? undefined : `${cascadeText}도 삭제됩니다.`}
       confirmLabel="삭제"
       onConfirm={onDelete}
     >
@@ -173,7 +181,7 @@ export function BulkPanel({ projectId }: { projectId: string }) {
         아니라 리전 자체의 삽입이라 낭독이 보장되지 않는다. 2→3처럼 이미 떠 있는 동안의 변경은 읽힌다.
       */}
       <Heading level={2} size="title" aria-live="polite" className="mb-3">
-        {formatCount(ids.length)}개 테이블 선택됨
+        테이블 {formatCount(ids.length)}개 선택됨
       </Heading>
 
       <ul className="mb-4 max-h-48 overflow-y-auto rounded-ui border border-ui-border">
@@ -189,7 +197,7 @@ export function BulkPanel({ projectId }: { projectId: string }) {
         ))}
       </ul>
 
-      <Field label="선택 테이블의 그룹" className="mb-4">
+      <Field label="소속 그룹" className="mb-4">
         <NativeSelect
           value={commonGroup === undefined ? '' : (commonGroup ?? NO_GROUP)}
           disabled={!canEdit}
@@ -199,7 +207,7 @@ export function BulkPanel({ projectId }: { projectId: string }) {
             applyGroupMove(mutate, ids, raw === NO_GROUP ? null : raw)
           }}
         >
-          {commonGroup === undefined && <option value="">여러 그룹에 걸쳐 있음</option>}
+          {commonGroup === undefined && <option value="">여러 그룹</option>}
           <option value={NO_GROUP}>미분류</option>
           {Object.values(model.tableGroups).map((g) => (
             <option key={g.id} value={g.id}>
@@ -217,7 +225,7 @@ export function BulkPanel({ projectId }: { projectId: string }) {
       <div className="grid gap-2">
         <Button
           color="neutral"
-          label="선택 테이블로 새 그룹"
+          label="새 그룹으로 묶기"
           disabled={!canEdit}
           onClick={() => {
             const id = createGroupWith(mutate, ids)
@@ -226,7 +234,7 @@ export function BulkPanel({ projectId }: { projectId: string }) {
         />
         <Button
           color="danger"
-          label="선택 테이블 삭제"
+          label="테이블 삭제"
           disabled={!canEdit}
           onClick={() => setConfirming(true)}
         />

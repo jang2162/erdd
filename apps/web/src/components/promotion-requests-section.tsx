@@ -31,10 +31,10 @@ type RequestStatus = 'pending' | 'resolved' | 'rejected' | 'cancelled'
  * 없지만, 대기 목록에서 사라진 요청의 행방을 확인할 유일한 자리다.
  */
 const STATUS_OPTIONS: { value: RequestStatus; label: string; empty: string }[] = [
-  { value: 'pending', label: '대기 중', empty: '대기 중인 요청이 없습니다.' },
-  { value: 'resolved', label: '승인됨', empty: '승인된 요청이 없습니다.' },
-  { value: 'rejected', label: '반려됨', empty: '반려된 요청이 없습니다.' },
-  { value: 'cancelled', label: '취소됨', empty: '취소된 요청이 없습니다.' },
+  { value: 'pending', label: '대기', empty: '대기 중인 요청이 없습니다' },
+  { value: 'resolved', label: '승인', empty: '승인한 요청이 없습니다' },
+  { value: 'rejected', label: '반려', empty: '반려한 요청이 없습니다' },
+  { value: 'cancelled', label: '취소', empty: '취소한 요청이 없습니다' },
 ]
 
 /**
@@ -133,7 +133,7 @@ function ReviewDialog({
   return (
     <Dialog
       // 프로젝트명은 목록 행이 이미 갖고 있다 — 계획 조회 전에도 어느 요청인지 보인다.
-      title={`승격 요청 검토 — ${projectName}`}
+      title={`승격 요청 검토: ${projectName}`}
       size="xl"
       isOpen
       isDismissable
@@ -175,14 +175,14 @@ function ReviewDialog({
         )}
         {unavailable.length > 0 && (
           <Text as="p" color="muted">
-            {formatCount(unavailable.length)}건은 이미 반영됐거나 삭제되어 처리할 수 없습니다.
+            {formatCount(unavailable.length)}건은 이미 반영했거나 삭제한 항목이라 제외했습니다.
           </Text>
         )}
-        {detail.isPending && <Loading>계획을 계산하는 중입니다…</Loading>}
+        {detail.isPending && <Loading>불러오는 중…</Loading>}
         {/* 목록의 빈 상태와 같은 규율 — 로딩·오류 중에는 "없다"고 말하지 않는다. */}
         {entries.length === 0 && !detail.isPending && !detail.isError && (
           <Text as="p" color="muted">
-            처리할 항목이 없습니다.
+            처리할 항목이 없습니다
           </Text>
         )}
         {/* 계획을 받기 전에는 구역의 「(0)」 도 보이지 않는다 — 결과처럼 읽힌다. */}

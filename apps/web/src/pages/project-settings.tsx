@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import {
   Alert,
-  Badge,
   Button,
   Cell,
   Checkbox,
@@ -23,6 +22,7 @@ import {
   useConfirm,
   PageHeader,
 } from '@develma/ui'
+import { DIALECT_LABEL, ROLE_LABEL } from '@/lib/labels'
 import { toast } from '@/lib/toast'
 import {
   DEFAULT_NAMING_RULES,
@@ -55,7 +55,6 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
   const add = useMutation(
     trpc.project.members.add.mutationOptions({
       onSuccess: async () => {
-        toast.success('멤버를 추가했습니다')
         setMemberId('')
         await invalidate()
       },
@@ -76,7 +75,7 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
           if (memberId) add.mutate({ projectId, memberId, role })
         }}
       >
-        <Field label="조직 멤버 추가" className="w-64 max-w-full">
+        <Field label="조직 멤버" className="w-64 max-w-full">
           <NativeSelect value={memberId} onChange={(e) => setMemberId(e.target.value)}>
             <option value="">멤버 선택</option>
             {candidates?.map((m) => (
@@ -88,9 +87,9 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
         </Field>
         <Field label="역할" className="w-28">
           <NativeSelect value={role} onChange={(e) => setRole(e.target.value as typeof role)}>
-            <option value="admin">Admin</option>
-            <option value="editor">Editor</option>
-            <option value="viewer">Viewer</option>
+            <option value="admin">{ROLE_LABEL.admin}</option>
+            <option value="editor">{ROLE_LABEL.editor}</option>
+            <option value="viewer">{ROLE_LABEL.viewer}</option>
           </NativeSelect>
         </Field>
         <Button type="submit" label="추가" loading={add.isPending} disabled={!memberId} />
@@ -113,7 +112,7 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
             projectMembers.isPending ? (
               <Loading className="py-8 text-center" />
             ) : projectMembers.isError ? null : (
-              <EmptyState size="sm" title="프로젝트 멤버가 없습니다." />
+              <EmptyState size="sm" title="프로젝트 멤버가 없습니다" />
             )
           }
         >
@@ -121,20 +120,18 @@ function ProjectMembers({ projectId, orgId }: { projectId: string; orgId: string
             <Row key={pm.id} id={pm.id}>
               <Cell nowrap>{pm.name}</Cell>
               <Cell className="font-mono">{pm.email}</Cell>
-              <Cell>
-                <Badge>{pm.role}</Badge>
-              </Cell>
+              <Cell>{ROLE_LABEL[pm.role]}</Cell>
               <Cell align="end" label="">
                 <Button
                   color="danger"
                   size="sm"
-                  label="제거"
+                  label="내보내기"
                   onClick={() =>
                     void confirm({
                       tone: 'danger',
-                      title: `${pm.name}님을 프로젝트에서 제거할까요?`,
-                      description: '프로젝트에서 받은 역할이 사라집니다. 조직에는 그대로 남습니다.',
-                      confirmLabel: '제거',
+                      title: `${pm.name}님을 프로젝트에서 내보낼까요?`,
+                      description: '프로젝트 역할이 사라집니다. 조직 멤버로는 남습니다.',
+                      confirmLabel: '내보내기',
                       fallbackFocusRef: heading,
                       onConfirm: () => remove.mutateAsync({ projectId, projectMemberId: pm.id }),
                     })
@@ -260,15 +257,14 @@ function NamingRulesSection({
           논리명을 밑줄로 구분
         </Checkbox>
         <Text as="p" size="xs" color="muted">
-          켜면 논리명을 「회원_주문_번호」처럼 단어마다 밑줄로 나눠 적습니다. 끄더라도 이미 저장된
-          논리명의 밑줄은 그대로 남습니다.
+          예: 회원_주문_번호. 꺼도 이미 저장한 논리명의 밑줄은 남습니다.
         </Text>
       </div>
       <Field
         label="테이블 물리명 형식"
         description={
           <>
-            비우면 입력한 물리명을 그대로 씁니다. 쓸 수 있는 변수: <TemplateVariables />
+            비워 두면 입력한 물리명을 그대로 사용합니다. 변수: <TemplateVariables />
             <TemplatePreview
               kind="physical"
               template={physicalInput.value}
@@ -283,9 +279,8 @@ function NamingRulesSection({
         label="테이블 논리명 형식"
         description={
           <>
-            비우면 입력한 논리명을 그대로 씁니다. 산출물(DDL 코멘트·DBML·Excel)에만 쓰이고 용어
-            사전·단어 검사·물리명 재생성은 입력한 논리명을 그대로 봅니다. 쓸 수 있는 변수:{' '}
-            <TemplateVariables />
+            내보낸 DDL 코멘트, DBML, Excel에만 적용합니다. 비워 두면 입력한 논리명을 그대로
+            사용합니다. 변수: <TemplateVariables />
             <TemplatePreview
               kind="logical"
               template={logicalInput.value}
@@ -348,18 +343,17 @@ function TableOptionsSection({
       title="테이블 옵션"
       description={
         <>
-          DDL 로 내보낼 때 <Code size="sm">CREATE TABLE</Code> 의 닫는 괄호 뒤에 그대로 붙습니다.
-          모든 테이블에 같은 값이 붙습니다. 예:{' '}
+          DDL로 내보낼 때 모든 <Code size="sm">CREATE TABLE</Code> 문의 끝에 붙습니다. 예:{' '}
           <Code size="sm">ENGINE=InnoDB DEFAULT CHARSET=utf8mb4</Code>
         </>
       }
     >
       <Alert color="warn">
-        여기에 <Code size="sm">COMMENT=</Code> 를 적지 마세요 — 되읽을 때 테이블 코멘트로 잘못
+        <Code size="sm">COMMENT=</Code>는 입력하지 마세요. 다시 가져올 때 테이블 코멘트로 잘못
         읽힙니다.
       </Alert>
       {DIALECTS.map((d) => (
-        <Field key={d} label={d}>
+        <Field key={d} label={DIALECT_LABEL[d]}>
           <TableOptionInput
             projectId={projectId}
             value={tableOptions[d]}
@@ -412,21 +406,15 @@ export function ProjectSettingsPage() {
           className="inline-flex items-center gap-1 justify-self-start"
         >
           {icon(ArrowLeft)}
-          에디터로
+          에디터
         </Link>
         <PageHeader size="md" title={p.name}>
+          {p.description && <Text as="p">{p.description}</Text>}
           <Text as="p" color="muted">
-            {p.description || '설명 없음'}
+            {p.dialects.map((d) => DIALECT_LABEL[d]).join(', ')}
+            {p.myRole && ` · 내 역할: ${ROLE_LABEL[p.myRole]}`}
           </Text>
         </PageHeader>
-        <div className="flex flex-wrap gap-1">
-          {p.dialects.map((d) => (
-            <Badge key={d} variant="outline" className="font-mono">
-              {d}
-            </Badge>
-          ))}
-          {p.myRole && <Badge>내 역할: {p.myRole}</Badge>}
-        </div>
       </div>
 
       {canManage && <NamingRulesSection projectId={projectId} namingRules={p.namingRules} />}

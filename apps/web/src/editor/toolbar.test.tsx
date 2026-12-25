@@ -136,7 +136,7 @@ describe('Toolbar', () => {
     renderToolbar()
 
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
-    expect(screen.getByText(/테이블 2개와 관계 1개가 삭제됩니다/)).toBeInTheDocument()
+    expect(screen.getByText(/관계 1개, 컬럼 \d+개.*도 삭제됩니다/)).toBeInTheDocument()
     expect(calls).toHaveLength(0)
   })
 

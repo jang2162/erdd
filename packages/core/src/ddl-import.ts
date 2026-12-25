@@ -219,7 +219,7 @@ export function planDdlImport(
         kind: 'table-conflict',
         target: t.name,
         message: dupRaw
-          ? 'DDL에 같은 이름의 테이블이 두 번 있어 뒤엣것을 건너뜁니다'
+          ? 'DDL에 같은 이름의 테이블이 두 번 있어 뒤의 것을 건너뜁니다'
           : `머릿말이 ${t.name}을 ${made}로 되돌렸는데 그 이름을 앞의 테이블이 이미 써서 건너뜁니다`,
       })
       continue
@@ -273,7 +273,7 @@ export function planDdlImport(
         warnings.push({
           kind: 'unknown-custom-field',
           target: warnTarget,
-          message: `커스텀 항목 정의가 없어 "${name}" 값을 버렸습니다`,
+          message: `커스텀 항목 정의가 없어 ‘${name}’ 값을 가져오지 않았습니다`,
         })
         continue
       }
@@ -294,7 +294,7 @@ export function planDdlImport(
     warnings.push({
       kind: 'unknown-word',
       target,
-      message: `논리명을 복원하지 못했습니다 — 사전에 없는 단어: ${restored.unknownTokens.join(', ')}`,
+      message: `논리명을 복원하지 못했습니다. 사전에 없는 단어: ${restored.unknownTokens.join(', ')}`,
     })
     return { logicalName: physicalName, comment: null }
   }
@@ -321,7 +321,7 @@ export function planDdlImport(
         warnings.push({
           kind: 'unknown-type',
           target,
-          message: `${mapped.raw}를 알지 못해 타입을 그대로 두었습니다`,
+          message: `알 수 없는 타입이라 그대로 두었습니다: ${mapped.raw}`,
         })
       } else {
         type = mapped.canonical
@@ -331,7 +331,7 @@ export function planDdlImport(
           warnings.push({
             kind: 'unsigned-dropped',
             target,
-            message: `${mapped.canonical}에는 부호 없음을 붙일 수 없어 떨어뜨렸습니다 (원문 ${c.rawType})`,
+            message: `${mapped.canonical}에는 부호 없음을 쓸 수 없어 제외했습니다 (원문 ${c.rawType})`,
           })
         }
         if (mapped.alternatives.length > 0) {
@@ -409,7 +409,7 @@ export function planDdlImport(
       warnings.push({
         kind: 'unresolved-index',
         target: `${ix.table}.${ix.name}`,
-        message: `소속 테이블을 찾지 못해 인덱스 ${ix.name}을 만들지 않았습니다`,
+        message: `소속 테이블이 없어 인덱스를 만들지 않았습니다: ${ix.name}`,
       })
       continue
     }
@@ -420,7 +420,7 @@ export function planDdlImport(
       warnings.push({
         kind: 'unresolved-index',
         target: `${table.physicalName}.${ix.name}`,
-        message: `컬럼 ${resolved.missing}을 찾지 못해 인덱스 ${ix.name}을 만들지 않았습니다`,
+        message: `컬럼 ${resolved.missing}이 없어 인덱스를 만들지 않았습니다: ${ix.name}`,
       })
       continue
     }
@@ -484,7 +484,7 @@ export function planDdlImport(
       warnings.push({
         kind: 'unresolved-fk',
         target: fk.table,
-        message: `참조 대상 ${fk.refTable}을 찾지 못해 관계를 만들지 않았습니다`,
+        message: `참조 대상 테이블이 없어 관계를 만들지 않았습니다: ${fk.refTable}`,
       })
       continue
     }
@@ -492,7 +492,7 @@ export function planDdlImport(
       warnings.push({
         kind: 'unresolved-fk',
         target: fk.table,
-        message: `${fk.refTable}의 참조 컬럼을 확정하지 못해 관계를 만들지 않았습니다`,
+        message: `참조 컬럼을 정할 수 없어 관계를 만들지 않았습니다: ${fk.refTable}`,
       })
       continue
     }
@@ -519,7 +519,7 @@ export function planDdlImport(
       warnings.push({
         kind: 'unresolved-fk',
         target: fk.table,
-        message: `참조 컬럼 ${unresolved}을 찾지 못해 관계를 만들지 않았습니다`,
+        message: `참조 컬럼이 없어 관계를 만들지 않았습니다: ${unresolved}`,
       })
       continue
     }
@@ -661,7 +661,7 @@ export function planDdlImport(
         // 못 찍으면 사용자가 원문에서 확인할 방법이 없다.
         kind: 'table-option-conflict',
         target: v.name,
-        message: `테이블 옵션이 '${v.value}'이라 채택값 '${best}'과 다릅니다 — 채택값을 씁니다`,
+        message: `테이블 옵션이 서로 달라 하나만 사용합니다: ${best} (이 테이블은 ${v.value})`,
       })
     }
   }

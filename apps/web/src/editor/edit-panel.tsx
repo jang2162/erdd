@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, type Ref } from 'react'
-import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Table2, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import {
-  Badge,
   Button,
   Field,
   Heading,
@@ -279,7 +278,7 @@ function EditPanelBody({ projectId }: { projectId: string }) {
                   { summary: '용어 등록' },
                 ).then((r) => {
                   // useModelMutation 의 계약 — 완료 토스트는 applied 일 때만 낸다(거절·noop 은 아니다).
-                  if (r === 'applied') toast.success(`용어 「${logicalName}」을(를) 등록했습니다`)
+                  if (r === 'applied') toast.success(`‘${logicalName}’ 용어를 등록했습니다`)
                 })
               }}
               onDomainChange={(domainId) => {
@@ -301,7 +300,7 @@ function EditPanelBody({ projectId }: { projectId: string }) {
         {columns.length === 0 && (
           <li>
             <Text size="sm" color="muted">
-              컬럼이 없습니다.
+              컬럼이 없습니다
             </Text>
           </li>
         )}
@@ -368,8 +367,8 @@ function ColumnRow(props: {
             trigger={
               <IconButton
                 size="sm"
-                label={`${columnDisplayName(c, props.viewMode) || '이름 없는 컬럼'} 더보기`}
-                tooltip="더보기"
+                label={`${columnDisplayName(c, props.viewMode) || '이름 없는 컬럼'} 더 보기`}
+                tooltip="더 보기"
                 icon={icon(MoreHorizontal)}
               />
             }
@@ -526,18 +525,9 @@ function EmptyPanel({ projectId, canEdit }: { projectId: string; canEdit: boolea
   return (
     <Panel>
       <div className="grid gap-3.5">
-        {!canEdit && <Badge className="justify-self-start">읽기 전용으로 열려 있습니다</Badge>}
-        <span className="flex size-10 items-center justify-center rounded-ui-lg bg-ui-accent-soft text-ui-accent-text">
-          <Table2 className="size-5" />
-        </span>
-        <div className="grid gap-1">
-          <Heading level={3} size="title">
-            선택한 테이블이 없습니다
-          </Heading>
-          <Text as="p" color="muted">
-            캔버스나 왼쪽 목록에서 테이블을 고르면 이름·컬럼·그룹을 여기서 편집합니다.
-          </Text>
-        </div>
+        <Heading level={3} size="title">
+          선택한 테이블이 없습니다
+        </Heading>
         {canEdit && <AddTableButton projectId={projectId} />}
         <dl aria-label="단축키" className="grid gap-1.5">
           {SHORTCUTS.filter((k) => canEdit || !k.edit).map((k) => (

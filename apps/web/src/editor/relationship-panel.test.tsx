@@ -171,7 +171,7 @@ describe('RelationshipPanel', () => {
     renderPanel()
 
     expect(screen.getByRole('button', { name: '교차 테이블로 풀기' })).toBeDisabled()
-    expect(screen.getByText(/다른 관계가 참조하고 있어 풀 수 없습니다/)).toBeInTheDocument()
+    expect(screen.getByText(/다른 관계가 이 FK 컬럼을 참조하고 있습니다/)).toBeInTheDocument()
   })
 
   it('선택이 사라진 관계에 남아 있으면 패널이 통째로 사라진다', () => {

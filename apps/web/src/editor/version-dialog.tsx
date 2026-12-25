@@ -68,7 +68,6 @@ function SnapshotRow({
   const del = useMutation(
     trpc.snapshot.delete.mutationOptions({
       onSuccess: async () => {
-        toast.success('스냅샷을 삭제했습니다')
         await invalidateList()
       },
     }),
@@ -77,17 +76,16 @@ function SnapshotRow({
   const onRestore = () =>
     void confirm({
       tone: 'danger',
-      title: `"${item.name}" 스냅샷으로 복원할까요?`,
-      description:
-        '현재 편집 중인 내용이 스냅샷의 내용으로 대체되고, 실행 취소로 되돌릴 수 없습니다.',
+      title: `‘${item.name}’ 스냅샷으로 복원할까요?`,
+      description: '현재 모델이 스냅샷의 내용으로 바뀌며 실행 취소할 수 없습니다.',
       confirmLabel: '복원',
       onConfirm: () => restore.mutateAsync({ projectId, snapshotId: item.id }),
     })
   const onDelete = () =>
     void confirm({
       tone: 'danger',
-      title: `"${item.name}" 스냅샷을 삭제할까요?`,
-      description: '되돌릴 수 없습니다. 지금 모델은 그대로 남습니다.',
+      title: `‘${item.name}’ 스냅샷을 삭제할까요?`,
+      description: '되돌릴 수 없습니다. 현재 모델은 바뀌지 않습니다.',
       confirmLabel: '삭제',
       onConfirm: () => del.mutateAsync({ projectId, snapshotId: item.id }),
     })
@@ -130,7 +128,8 @@ function SnapshotRow({
         )
       }
     >
-      {item.description || '설명 없음'} · rev {item.revisionSeq} · {formatCreatedAt(item.createdAt)}
+      {item.description && `${item.description} · `}리비전 {item.revisionSeq} ·{' '}
+      {formatCreatedAt(item.createdAt)}
     </ListItem>
   )
 }
@@ -146,7 +145,6 @@ function SnapshotSection({ projectId, onRestored }: { projectId: string; onResto
   const create = useMutation(
     trpc.snapshot.create.mutationOptions({
       onSuccess: async () => {
-        toast.success('스냅샷을 만들었습니다')
         setName('')
         await queryClient.invalidateQueries({
           queryKey: trpc.snapshot.list.queryKey({ projectId }),
@@ -194,7 +192,7 @@ function SnapshotSection({ projectId, onRestored }: { projectId: string; onResto
       {list.isPending && <Loading />}
       {list.data?.items.length === 0 && (
         <Text as="p" color="muted">
-          아직 스냅샷이 없습니다
+          스냅샷이 없습니다
         </Text>
       )}
       <div className="max-h-96 overflow-y-auto">

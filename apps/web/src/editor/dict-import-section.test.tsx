@@ -71,7 +71,7 @@ const wordsSheet = (
   rows,
 })
 
-const importButton = () => screen.getByRole('button', { name: '가져오기 실행' })
+const importButton = () => screen.getByRole('button', { name: '가져오기' })
 const fileButton = () => screen.queryByRole('button', { name: 'Excel 파일 선택' })
 /** 파일 입력은 숨어 있어 이름이 없다. 사람이 누르는 것은 `fileButton` 이다. */
 const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!
@@ -198,7 +198,7 @@ describe('DictImportSection', () => {
     await userEvent.click(importButton())
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1))
     expect(toastSuccess.mock.calls[0]![0]).toContain('단어 1')
-    expect(screen.queryByRole('button', { name: '가져오기 실행' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '가져오기' })).not.toBeInTheDocument()
   })
 
   it('mutate가 실패하면 완료 토스트 없이 미리보기를 남긴다', async () => {
@@ -235,7 +235,7 @@ describe('DictImportSection', () => {
       pending.resolve('applied')
     })
     expect(toastSuccess).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('button', { name: '가져오기 실행' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '가져오기' })).not.toBeInTheDocument()
   })
 
   it('리렌더 전에 연속으로 눌러도 mutate는 한 번만 호출된다', async () => {
@@ -283,7 +283,7 @@ describe('DictImportSection', () => {
     mutate.mockReturnValueOnce(Promise.resolve('noop'))
     await userEvent.click(importButton())
     await waitFor(() => expect(toastInfo).toHaveBeenCalledTimes(1))
-    expect(toastInfo.mock.calls[0]![0]).toBe('파일 내용이 현재 사전과 같아 바뀐 항목이 없습니다')
+    expect(toastInfo.mock.calls[0]![0]).toBe('변경된 항목이 없습니다')
     expect(toastSuccess).not.toHaveBeenCalled()
   })
 
@@ -368,6 +368,6 @@ describe('DictImportSection', () => {
     renderSection()
     expect(screen.getByRole('button', { name: /양식 다운로드/ })).toBeInTheDocument()
     expect(fileButton()).toBeNull()
-    expect(screen.queryByRole('button', { name: '가져오기 실행' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '가져오기' })).toBeNull()
   })
 })

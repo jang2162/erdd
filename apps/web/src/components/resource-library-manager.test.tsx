@@ -62,9 +62,7 @@ describe('ResourceLibraryManager', () => {
       'resource.items.page': EMPTY_PAGE,
     })
     await userEvent.click(await screen.findByRole('button', { name: /항목 16,565개/ }))
-    expect(
-      await screen.findByRole('dialog', { name: '라이브러리 조회 — 표준 사전(예시)' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: '표준 사전(예시)' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '단어 (3,280)' })).toBeInTheDocument()
     expect(list).not.toHaveBeenCalled()
   })
@@ -100,9 +98,9 @@ describe('ResourceLibraryManager', () => {
     })
     await userEvent.click(await screen.findByRole('button', { name: '표준 사전(예시) 삭제' }))
     const dialog = await screen.findByRole('alertdialog', {
-      name: '"표준 사전(예시)"을(를) 삭제할까요?',
+      name: '‘표준 사전(예시)’ 라이브러리를 삭제할까요?',
     })
-    expect(dialog).toHaveTextContent('항목 16,565개도 함께 삭제되고')
+    expect(dialog).toHaveTextContent('항목 16,565개도 삭제되며')
     expect(remove).not.toHaveBeenCalled()
     await userEvent.click(within(dialog).getByRole('button', { name: '삭제' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith({ libraryId: LIBS[0]!.id }))
@@ -162,7 +160,7 @@ describe('ResourceLibraryManager', () => {
     )
     await screen.findByRole('button', { name: '파일 선택' })
     await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, file)
-    await userEvent.click(await screen.findByRole('button', { name: '가져오기 실행' }))
+    await userEvent.click(await screen.findByRole('button', { name: '가져오기' }))
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalled())
     const invalidatedPage = (libraryId: string) =>
       invalidateSpy.mock.calls.some(

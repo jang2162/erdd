@@ -148,7 +148,7 @@ describe('ResourcePromoteTab', () => {
     await openPromoteTab()
     expect(await screen.findByText('불러오는 중…')).toBeInTheDocument()
     expect(screen.queryByText(/신규 추가/)).toBeNull()
-    expect(screen.queryByText(/올릴 항목/)).toBeNull()
+    expect(screen.queryByText(/승격할 항목/)).toBeNull()
   })
 
   it('라이브러리를 바꾸면 구역의 검색어와 쪽이 처음으로 돌아간다', async () => {
@@ -212,7 +212,7 @@ describe('ResourcePromoteTab', () => {
     await userEvent.click(section.getByRole('button', { name: '다음' }))
     await userEvent.click(section.getByRole('button', { name: '다음' }))
     await userEvent.click(section.getByRole('checkbox', { name: /단어105/ }))
-    expect(screen.getByText('올릴 항목 119건')).toBeInTheDocument()
+    expect(screen.getByText('승격할 항목 119건')).toBeInTheDocument()
     act(() => {
       useEditorStore.setState((s) => ({
         model: { ...s.model, words: { ...s.model.words, w999: word('w999', '단어999', 'W999') } },
@@ -221,7 +221,7 @@ describe('ResourcePromoteTab', () => {
     expect(await screen.findByText('신규 추가 (121)')).toBeInTheDocument()
     expect(section.getByRole('checkbox', { name: /단어105/ })).not.toBeChecked()
     expect(section.getByRole('checkbox', { name: /단어106/ })).toBeChecked()
-    expect(screen.getByText('올릴 항목 120건')).toBeInTheDocument()
+    expect(screen.getByText('승격할 항목 120건')).toBeInTheDocument()
   })
 
   it('다른 라이브러리로 옮겼다 돌아오면 선택은 처음부터다 — 같은 엔티티라도 다른 라이브러리의 결정을 잇지 않는다', async () => {
@@ -251,10 +251,10 @@ describe('ResourcePromoteTab', () => {
     await userEvent.click(screen.getByRole('button', { name: /부서 사전/ }))
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /단어000/ })).toBeChecked())
     await userEvent.click(screen.getByRole('checkbox', { name: /단어001/ }))
-    expect(screen.getByText('올릴 항목 2건')).toBeInTheDocument()
+    expect(screen.getByText('승격할 항목 2건')).toBeInTheDocument()
     // 조직 표준의 항목은 이미 캐시에 있어 계획이 곧바로(빈 계획을 거치지 않고) 다시 계산된다.
     await userEvent.click(screen.getByRole('button', { name: /조직 표준/ }))
-    await waitFor(() => expect(screen.getByText('올릴 항목 3건')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('승격할 항목 3건')).toBeInTheDocument())
     expect(screen.getByRole('checkbox', { name: /단어000/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /단어001/ })).toBeChecked()
   })
@@ -304,7 +304,7 @@ describe('ResourcePromoteTab', () => {
    * 기본 선택하면 승격 한 번에 남이 고친 원본이 이 프로젝트의 옛 값으로 되돌아간다.
    */
   it('원본이 더 새로운 원본 갱신 항목은 기본 미선택이고 배지를 달며, 직접 체크하면 선택된다', async () => {
-    const BEHIND = '원본이 더 새롭습니다 — 먼저 가져오기(재동기화)로 받으세요'
+    const BEHIND = '원본이 변경되었습니다. 먼저 가져오기로 받으세요.'
     const base = {
       logicalName: '고객',
       abbreviation: 'CSTMR',
@@ -395,7 +395,7 @@ describe('ResourcePromoteTab', () => {
     await userEvent.click(screen.getByRole('button', { name: '승격' }))
 
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('추가 1건 · 갱신 0건을 올렸습니다'),
+      expect(toast.success).toHaveBeenCalledWith('추가 1건 · 갱신 0건을 승격했습니다'),
     )
     expect(promoted).toHaveBeenCalledTimes(1)
     // resync를 썼으므로 그룹 뷰가 살아 있다(setLoaded면 null로 튕긴다)
@@ -551,7 +551,7 @@ describe('ResourcePromoteTab', () => {
     expect(await screen.findByRole('button', { name: '적용 중… 1 / 2' })).toBeDisabled()
     release()
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith('추가 5,001건 · 갱신 0건을 올렸습니다'),
+      expect(toast.success).toHaveBeenCalledWith('추가 5,001건 · 갱신 0건을 승격했습니다'),
     )
     expect(promoted).toHaveBeenCalledTimes(2)
     const chunks = promoted.mock.calls.map(
@@ -591,7 +591,7 @@ describe('ResourcePromoteTab', () => {
     await userEvent.click(screen.getByRole('button', { name: '승격' }))
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        '추가 5,000건 · 갱신 0건을 올렸습니다 — 1건은 이미 반영됐거나 그 사이 상태가 바뀌어 건너뛰었습니다',
+        '추가 5,000건 · 갱신 0건을 승격했습니다. 이미 반영했거나 다른 곳에서 변경한 1건은 건너뛰었습니다.',
       ),
     )
     expect(promoted).toHaveBeenCalledTimes(2)
@@ -624,7 +624,7 @@ describe('ResourcePromoteTab', () => {
     await screen.findByText('신규 추가 (5,001)', undefined, { timeout: 10000 })
     await userEvent.click(screen.getByRole('button', { name: '승격' }))
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('5,001건 중 5,000건 승격했습니다 — 거절'),
+      expect(toast.error).toHaveBeenCalledWith('5,001건 중 5,000건만 승격했습니다. 거절'),
     )
     expect(modelGet).toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
@@ -650,7 +650,7 @@ describe('ResourcePromoteTab', () => {
     })
     await userEvent.click(screen.getByRole('button', { name: '승격 요청' }))
     expect(toast.error).toHaveBeenCalledWith(
-      '한 번에 요청할 수 있는 항목은 50,000건까지입니다. 나눠 선택해 주세요.',
+      '한 번에 요청할 수 있는 항목은 50,000건까지입니다. 나눠서 선택하세요.',
     )
     await settle()
     expect(create).not.toHaveBeenCalled()

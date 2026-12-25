@@ -28,7 +28,7 @@ export function GhostNode({ data, isConnectable }: NodeProps) {
         }
       }}
       className="relative min-w-40 cursor-pointer rounded-lg border border-dashed border-ui-control bg-ui-card/50 px-3 py-2 text-left opacity-70 hover:opacity-100"
-      title="외부 참조 — 클릭해 이동"
+      title="외부 참조. 클릭하면 이동합니다."
     >
       <Handle
         id="l"

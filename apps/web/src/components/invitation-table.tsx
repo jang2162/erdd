@@ -58,7 +58,7 @@ export function InvitationTable<T extends InvitationRow>({
           isPending ? (
             <Loading className="py-8 text-center" />
           ) : isError ? null : (
-            <EmptyState size="sm" title="보낸 초대가 없습니다." />
+            <EmptyState size="sm" title="보낸 초대가 없습니다" />
           )
         }
       >
@@ -69,9 +69,11 @@ export function InvitationTable<T extends InvitationRow>({
               <Cell className="font-mono">{inv.email}</Cell>
               <Cell>{renderRole(inv)}</Cell>
               <Cell nowrap>
-                <Badge color={status === 'pending' ? 'info' : 'default'}>
-                  {INVITATION_STATUS_LABEL[status]}
-                </Badge>
+                {status === 'pending' ? (
+                  <Badge color="info">{INVITATION_STATUS_LABEL[status]}</Badge>
+                ) : (
+                  INVITATION_STATUS_LABEL[status]
+                )}
               </Cell>
               <Cell nowrap className="text-ui-muted">
                 {new Date(inv.expiresAt).toLocaleString('ko-KR')}
@@ -86,16 +88,16 @@ export function InvitationTable<T extends InvitationRow>({
                   <Button
                     color="neutral"
                     size="sm"
-                    label="취소"
+                    label="초대 취소"
                     onClick={() =>
                       void confirm({
                         tone: 'danger',
-                        title: `${inv.email}님의 초대를 취소할까요?`,
+                        title: `${inv.email} 초대를 취소할까요?`,
                         description:
-                          '이미 보낸 링크는 바로 막히고 다시 쓸 수 없습니다. 다시 부르려면 새 링크를 만들어 보내야 합니다.',
+                          '보낸 링크를 더 이상 쓸 수 없습니다. 다시 초대하려면 새 링크를 만들어 보내세요.',
                         confirmLabel: '초대 취소',
                         // 「취소」 로 두면 초대를 취소한다는 뜻으로도 읽힌다.
-                        cancelLabel: '그대로 두기',
+                        cancelLabel: '닫기',
                         fallbackFocusRef: headingRef,
                         onConfirm: () => onRevoke(inv),
                       })

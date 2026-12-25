@@ -87,7 +87,7 @@ describe('LibraryImportDialog', () => {
     expect((prune as HTMLInputElement).checked).toBe(false)
     expect((stale as HTMLInputElement).checked).toBe(false)
     expect(screen.getByText(/CUST → CSTMR/)).toBeDefined()
-    await userEvent.click(screen.getByRole('button', { name: '가져오기 실행' }))
+    await userEvent.click(screen.getByRole('button', { name: '가져오기' }))
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(calls.at(-1)).toMatchObject({
       dryRun: false,
@@ -109,12 +109,10 @@ describe('LibraryImportDialog', () => {
       }),
     })
     await pick()
-    expect(
-      await screen.findByText('파일 내용이 라이브러리와 같아 바뀐 항목이 없습니다'),
-    ).toBeDefined()
-    expect(
-      (screen.getByRole('button', { name: '가져오기 실행' }) as HTMLButtonElement).disabled,
-    ).toBe(true)
+    expect(await screen.findByText('변경된 항목이 없습니다')).toBeDefined()
+    expect((screen.getByRole('button', { name: '가져오기' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
   })
 
   it('미리보기의 건수는 천 단위 구분자를 붙여 보인다', async () => {
@@ -154,8 +152,8 @@ describe('LibraryImportDialog', () => {
     await pick()
     expect(await screen.findByText('추가 1,234건')).toBeDefined()
     expect(screen.getByText('외 1,184건')).toBeDefined()
-    expect(screen.getByText('그대로 12,345건')).toBeDefined()
-    expect(screen.getByText(/용어 1,500건이 가리켜 지우지 않음/)).toBeDefined()
+    expect(screen.getByText('변경 없음 12,345건')).toBeDefined()
+    expect(screen.getByText(/용어 1,500건이 사용 중이라 삭제하지 않습니다/)).toBeDefined()
     expect(screen.getByRole('checkbox', { name: /파일에 없는 항목 2,000건 삭제/ })).toBeDefined()
     expect(
       screen.getByRole('checkbox', { name: /오래된 파일 항목 1,500건 덮어쓰기/ }),
@@ -167,11 +165,16 @@ describe('LibraryImportDialog', () => {
     renderDialog({
       'resource.items.page': itemsPage,
       'resource.library.import': () => ({
-        data: { libraryId: 'l1', applied: false, stateHash: 'h', summary: summary({ add: 1 }) },
+        data: {
+          libraryId: 'l1',
+          applied: false,
+          stateHash: 'h',
+          summary: summary({ add: 1, unchanged: 5 }),
+        },
       }),
     })
     await pick()
-    await screen.findByText('그대로 0건')
+    await screen.findByText('변경 없음 5건')
     expect(itemsPage).not.toHaveBeenCalled()
   })
 
@@ -196,7 +199,7 @@ describe('LibraryImportDialog', () => {
             },
     })
     await pick()
-    await userEvent.click(await screen.findByRole('button', { name: '가져오기 실행' }))
+    await userEvent.click(await screen.findByRole('button', { name: '가져오기' }))
     expect(await screen.findByRole('button', { name: '다시 미리보기' })).toBeDefined()
   })
 

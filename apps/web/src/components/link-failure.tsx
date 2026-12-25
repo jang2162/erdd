@@ -25,13 +25,12 @@ export function LinkFailure({ failure }: { failure: TerminalLinkFailure }) {
       </Alert>
       {failure.kind === 'registered' ? (
         <Text as="p" color="muted">
-          이 이메일에는 이미 계정이 있습니다 — 새 링크를 받을 수는 없으니{' '}
-          <Link href="/login">로그인</Link>
-          하세요. 비밀번호를 모르면 관리자에게 재설정 링크를 요청하세요.
+          <Link href="/login">로그인</Link>하세요. 비밀번호를 모르면 관리자에게 재설정 링크를
+          요청하세요.
         </Text>
       ) : (
         <Text as="p" color="muted">
-          관리자에게 문의해 새 링크를 받으세요.
+          관리자에게 새 링크를 요청하세요.
         </Text>
       )}
     </div>

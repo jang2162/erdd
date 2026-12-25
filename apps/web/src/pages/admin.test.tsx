@@ -105,10 +105,11 @@ function expectNoPasswordField() {
   expect(document.querySelectorAll('input[autocomplete$="-password"]')).toHaveLength(0)
 }
 
-/** 행의 「취소」 → 확인 창의 「초대 취소」. */
+/** 행의 「초대 취소」 → 확인 창의 「초대 취소」. */
 async function cancelInvite(row: HTMLElement) {
-  await userEvent.click(within(row).getByRole('button', { name: '취소' }))
-  await userEvent.click(await screen.findByRole('button', { name: '초대 취소' }))
+  await userEvent.click(within(row).getByRole('button', { name: '초대 취소' }))
+  const dialog = await screen.findByRole('alertdialog')
+  await userEvent.click(within(dialog).getByRole('button', { name: '초대 취소' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
 }
 
@@ -126,7 +127,9 @@ describe('AdminPage', () => {
     renderAdmin({ 'admin.users.list': () => ({ data: USERS }) })
     await waitFor(() => expect(screen.getByText('admin@test.dev')).toBeDefined())
     expect(screen.getByText('비활성')).toBeDefined()
-    expect(screen.getAllByText('관리자').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('서비스 관리자').length).toBeGreaterThan(0)
+    // 정상인 계정에는 아무것도 붙이지 않는다.
+    expect(screen.queryByText('활성')).toBeNull()
   })
 
   it('계정 초대가 링크를 내고 지금만 볼 수 있다고 알린다', async () => {
@@ -140,7 +143,7 @@ describe('AdminPage', () => {
     // 서비스 역할은 초대 행이 들고 간다 — 화면이 고른 값이 실제로 실려야 한다.
     // 기본값만 단언하면 이 선택 상자가 죽어도 통과한다.
     expect(screen.getByLabelText('역할')).toHaveValue('user') // 기본은 일반 사용자다
-    await userEvent.selectOptions(screen.getByLabelText('역할'), '관리자')
+    await userEvent.selectOptions(screen.getByLabelText('역할'), '서비스 관리자')
     await userEvent.click(screen.getByRole('button', { name: '초대 링크 만들기' }))
     await waitFor(() => expect(invite).toHaveBeenCalled())
     expect(invite.mock.calls[0]![0]).toEqual({ email: 'new@test.dev', role: 'admin' })
@@ -191,14 +194,16 @@ describe('AdminPage', () => {
      * 지웠다 — 실측으로 '비밀번호가 변경되었습니다.'가 그대로 통과했다. 거짓말의 표현은
      * 무한하므로 리터럴 나열은 봉인이 아니고, 남겨 두면 "잡고 있다"는 인상만 준다.
      * 성공 토스트 부재는 이 화면이 성공을 선언하는 유일한 수단을 막고, 안내문 존재는
-     * "아직 안 바뀌었고 사용자가 열어야 한다"는 정확한 문장이 실제로 화면에 있음을 잠근다.
+     * "사용자가 정할 때까지 기존 비밀번호가 남는다"는 정확한 문장이 실제로 화면에 있음을 잠근다.
      */
     expect(vi.mocked(toast.success)).not.toHaveBeenCalled()
-    expect(screen.getByText(/링크를 열어/)).toBeDefined()
+    expect(
+      screen.getByText(/새 비밀번호를 정할 때까지 기존 비밀번호를 쓸 수 있습니다/),
+    ).toBeDefined()
   })
 
   /**
-   * 취소는 **아직 소비되지 않은 초대 전부**에 있어야 한다 — '만료됨'으로 보이는 것까지다.
+   * 취소는 **아직 소비되지 않은 초대 전부**에 있어야 한다 — '만료'로 보이는 것까지다.
    * 만료 판정은 클라이언트 시계(`Date.now()`) 기준이라, 시계가 앞서 있으면 아직 살아 있는
    * 초대가 만료로 보이고 그 행에서 취소 버튼이 사라져 그 초대를 죽일 방법이 없어진다.
    * 서버는 조건부 UPDATE라 이미 사용된 것을 되살리지도 덮어쓰지도 않는다.
@@ -212,12 +217,12 @@ describe('AdminPage', () => {
     const pending = (await screen.findByText('pending@test.dev')).closest('tr')!
     const used = screen.getByText('used@test.dev').closest('tr')!
     const expired = screen.getByText('expired@test.dev').closest('tr')!
-    expect(within(used).getByText('사용됨')).toBeDefined()
-    expect(within(expired).getByText('만료됨')).toBeDefined()
-    expect(within(pending).getByText('대기 중')).toBeDefined()
+    expect(within(used).getByText('사용 완료')).toBeDefined()
+    expect(within(expired).getByText('만료')).toBeDefined()
+    expect(within(pending).getByText('대기')).toBeDefined()
     // 이미 소비된 초대에만 취소가 없다 — 되돌릴 것이 없고 서버도 거절한다. 이 판정은 서버가
     // 보낸 usedAt이라 클라이언트 시계와 무관하다.
-    expect(within(used).queryByRole('button', { name: '취소' })).toBeNull()
+    expect(within(used).queryByRole('button', { name: '초대 취소' })).toBeNull()
 
     await cancelInvite(expired)
     await waitFor(() => expect(revoke).toHaveBeenCalled())
@@ -236,12 +241,12 @@ describe('AdminPage', () => {
       'admin.invitations.revoke': revoke,
     })
     const row = (await screen.findByText('pending@test.dev')).closest('tr')!
-    const button = within(row).getByRole('button', { name: '취소' })
+    const button = within(row).getByRole('button', { name: '초대 취소' })
 
     await userEvent.click(button)
     const dialog = await screen.findByRole('alertdialog', { name: /pending@test\.dev/ })
-    expect(within(dialog).getByText(/링크.*다시 쓸 수 없습니다/)).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: '그대로 두기' }))
+    expect(within(dialog).getByText(/링크를 더 이상 쓸 수 없습니다/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
 
     await userEvent.click(button)
@@ -265,7 +270,7 @@ describe('AdminPage', () => {
       }),
     })
     const row = (await screen.findByText('pending@test.dev')).closest('tr')!
-    await userEvent.click(within(row).getByRole('button', { name: '취소' }))
+    await userEvent.click(within(row).getByRole('button', { name: '초대 취소' }))
     const dialog = await screen.findByRole('alertdialog')
     await userEvent.click(within(dialog).getByRole('button', { name: '초대 취소' }))
     expect(await within(dialog).findByText('이미 사용된 초대입니다')).toBeInTheDocument()

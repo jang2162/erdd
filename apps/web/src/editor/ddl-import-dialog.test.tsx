@@ -90,12 +90,12 @@ describe('DdlImportDialog', () => {
     // mysql에는 CLOB 규칙이 없어 '알지 못해' 경고가 나고, oracle로 바꿔야 비로소 CLOB → TEXT
     // 모호성 경고로 바뀐다 — 오버라이드가 실제로 동작해야만 통과한다.
     await userEvent.paste('CREATE TABLE `A` (C1 CLOB) ENGINE=InnoDB;')
-    expect(await screen.findByText(/알지 못해/)).toBeInTheDocument()
+    expect(await screen.findByText(/알 수 없는 타입/)).toBeInTheDocument()
     expect(screen.queryByText(/TEXT로 읽었습니다/)).toBeNull()
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: '방언' }), 'oracle')
     expect(await screen.findByText(/TEXT로 읽었습니다/)).toBeInTheDocument()
-    expect(screen.queryByText(/알지 못해/)).toBeNull()
+    expect(screen.queryByText(/알 수 없는 타입/)).toBeNull()
   })
 
   // I-1: 경고의 target(어느 테이블·컬럼인지)이 렌더돼야 한다 — 그렇지 않으면 컬럼 여러
@@ -135,7 +135,7 @@ describe('DdlImportDialog', () => {
     await userEvent.paste('CREATE TABLE MBR (MBR_NO bigint);')
     // ⚠️ 문구까지 못 박는다 — 「이미 있는 이름」은 머릿말이 이름을 되돌리면 거짓이 된다
     // (나열되는 것은 DDL 원문 이름이고 부딪힌 것은 되돌린 이름이다).
-    expect(await screen.findByText(/건너뜀 1개 \(이름이 겹침: MBR\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/건너뜀 1개 \(이름 중복: MBR\)/)).toBeInTheDocument()
   })
 
   // A-3: 요약 줄의 「건너뜀 N개」는 **사유를 가리지 않고** 건너뛴 테이블을 다 센다.
@@ -165,7 +165,7 @@ describe('DdlImportDialog', () => {
         'CREATE TABLE ORD (C bigint);',
       ].join('\n'),
     )
-    expect(await screen.findByText(/건너뜀 2개 \(이름이 겹침: MBR, ORD\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/건너뜀 2개 \(이름 중복: MBR, ORD\)/)).toBeInTheDocument()
   })
 
   // 「편집 권한이 없으면 진입점이 없다」는 header-tools.test.tsx 가 본다 — canEdit 가드가

@@ -80,8 +80,8 @@ export function CustomFieldPanel({
     const fieldId = f.id
     void remove((m) => removeCustomField(m, fieldId), {
       summary: '커스텀 항목 삭제',
-      title: `커스텀 항목 「${f.name}」을(를) 삭제했습니다`,
-      description: used > 0 ? `입력된 값 ${formatCount(used)}건도 함께 삭제했습니다` : undefined,
+      title: `‘${f.name}’ 커스텀 항목을 삭제했습니다`,
+      description: used > 0 ? `입력한 값 ${formatCount(used)}건도 삭제했습니다` : undefined,
     })
   }
 
@@ -89,10 +89,7 @@ export function CustomFieldPanel({
     <>
       <Dialog title="커스텀 항목" size="xl" isOpen={open} onOpenChange={onOpenChange} isDismissable>
         <div className="grid gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <Text as="p" color="muted">
-              테이블·컬럼에 프로젝트 고유의 관리 항목을 정의합니다
-            </Text>
+          <div className="flex items-center justify-end gap-2">
             {canEdit && <Button label="항목 추가" startIcon={icon(Plus)} onClick={onAdd} />}
           </div>
           {ordered.length > 0 && (
@@ -124,7 +121,7 @@ export function CustomFieldPanel({
                     divider
                     emptyState={
                       <Text as="p" color="muted">
-                        아직 항목이 없습니다
+                        항목이 없습니다
                       </Text>
                     }
                   >

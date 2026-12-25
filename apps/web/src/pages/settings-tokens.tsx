@@ -43,7 +43,6 @@ export function AccessTokensCard() {
   const revoke = useMutation(
     trpc.auth.tokens.revoke.mutationOptions({
       onSuccess: async () => {
-        toast.success('토큰을 폐기했습니다')
         await queryClient.invalidateQueries({ queryKey: listOptions.queryKey })
       },
     }),
@@ -58,7 +57,7 @@ export function AccessTokensCard() {
               액세스 토큰
             </Heading>
             <Text as="p" color="muted">
-              CLI에서 쓰는 토큰입니다. 권한은 내 조직·프로젝트 역할을 그대로 따릅니다.
+              CLI에서 사용합니다. 권한은 내 조직·프로젝트 역할과 같습니다.
             </Text>
           </div>
           <form
@@ -71,7 +70,7 @@ export function AccessTokensCard() {
             <Field label="토큰 이름" className="flex-1">
               <TextInput
                 value={name}
-                placeholder="노트북"
+                placeholder="예: 노트북"
                 onChange={(e) => setName(e.target.value)}
               />
             </Field>
@@ -93,7 +92,7 @@ export function AccessTokensCard() {
                   className="font-mono"
                   copiedDuration={Infinity}
                 />
-                이 값은 지금만 보입니다 — 창을 닫으면 다시 볼 수 없습니다.
+                이 토큰은 지금만 볼 수 있습니다. 잃어버리면 새로 발급하세요.
               </div>
             </Alert>
           )}
@@ -103,7 +102,7 @@ export function AccessTokensCard() {
             wrap
             flush
             emptyState={
-              list.isPending ? undefined : <EmptyState size="sm" title="발급한 토큰이 없습니다." />
+              list.isPending ? undefined : <EmptyState size="sm" title="토큰이 없습니다" />
             }
           >
             {(list.data ?? []).map((t) => (
@@ -119,9 +118,8 @@ export function AccessTokensCard() {
                     onClick={() =>
                       void confirm({
                         tone: 'danger',
-                        title: `"${t.name}" 토큰을 폐기할까요?`,
-                        description:
-                          '이 토큰을 쓰는 CLI 는 바로 로그인이 풀립니다. 되돌릴 수 없습니다.',
+                        title: `‘${t.name}’ 토큰을 폐기할까요?`,
+                        description: '이 토큰을 쓰는 CLI의 접속이 바로 끊기며 되돌릴 수 없습니다.',
                         confirmLabel: '폐기',
                         fallbackFocusRef: heading,
                         onConfirm: () => revoke.mutateAsync({ id: t.id }),
@@ -131,7 +129,7 @@ export function AccessTokensCard() {
                 }
               >
                 {t.lastUsedAt === null
-                  ? '사용 안 함'
+                  ? '사용 기록 없음'
                   : `마지막 사용 ${new Date(t.lastUsedAt).toLocaleDateString('ko-KR')}`}
               </ListItem>
             ))}

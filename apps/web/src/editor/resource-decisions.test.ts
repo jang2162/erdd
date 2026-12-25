@@ -57,7 +57,7 @@ describe('setAllForStatus', () => {
     expect(next.a2).toBe('defer')
   })
 
-  it('신규를 모두 해제한다 (이름 중복 포함)', () => {
+  it('신규를 선택 해제한다 (이름 중복 포함)', () => {
     const next = setAllForStatus(initialDecisions(PLAN), PLAN, 'added', 'defer')
     expect(next.a1).toBe('defer')
     expect(next.a2).toBe('defer')

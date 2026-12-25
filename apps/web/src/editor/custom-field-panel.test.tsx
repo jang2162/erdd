@@ -199,7 +199,7 @@ describe('CustomFieldEditDialog', () => {
     await userEvent.type(screen.getByLabelText(/^이름/), '보존기간')
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'select')
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
-    expect(screen.getByText('선택형은 선택지를 하나 이상 입력해야 합니다')).toBeInTheDocument()
+    expect(screen.getByText('선택지를 하나 이상 입력하세요')).toBeInTheDocument()
   })
 
   it('select 타입에 선택지를 입력하면 저장 버튼이 활성화된다', async () => {
@@ -229,7 +229,7 @@ describe('CustomFieldEditDialog', () => {
     await userEvent.selectOptions(screen.getByLabelText('타입'), 'boolean')
     await userEvent.type(screen.getByLabelText('기본값'), 'yes')
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
-    expect(screen.getByText('불리언 기본값은 true 또는 false여야 합니다')).toBeInTheDocument()
+    expect(screen.getByText('true 또는 false를 입력하세요')).toBeInTheDocument()
     await userEvent.clear(screen.getByLabelText('기본값'))
     await userEvent.type(screen.getByLabelText('기본값'), 'true')
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled()

@@ -460,9 +460,9 @@ describe('DictPanel 용어 전파', () => {
     await typePhysicalName('GRADE_CD')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
 
-    expect(await screen.findByText(/함께 갱신할까요/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /2곳에 반영/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '유지' })).toBeInTheDocument()
+    expect(await screen.findByText(/사용처 \d+곳도 변경할까요/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /사용처 2곳도 변경/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '용어만 변경' })).toBeInTheDocument()
     // 무엇이 바뀌는지 대상별로 보여준다
     expect(screen.getAllByText(/GRD_CD → GRADE_CD/)).toHaveLength(2)
   })
@@ -478,8 +478,8 @@ describe('DictPanel 용어 전파', () => {
     await openTermEdit()
     await typePhysicalName('GRADE_CD')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
-    expect(await screen.findByText(/용어를 쓰는 1,002곳을 함께 갱신할까요/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '1,002곳에 반영' })).toBeInTheDocument()
+    expect(await screen.findByText(/용어의 사용처 1,002곳도 변경할까요/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '사용처 1,002곳도 변경' })).toBeInTheDocument()
   })
 
   it('확인 목록의 도메인은 UUID가 아니라 이름으로 보여준다', async () => {
@@ -511,7 +511,7 @@ describe('DictPanel 용어 전파', () => {
     await userEvent.selectOptions(screen.getByLabelText('도메인'), 'dom1')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
 
-    expect(await screen.findByText(/함께 갱신할까요/)).toBeInTheDocument()
+    expect(await screen.findByText(/사용처 \d+곳도 변경할까요/)).toBeInTheDocument()
     // 이름으로 보여야 한다 — UUID가 새어나오면 실패
     expect(screen.getAllByText(/없음 → 코드값/).length).toBeGreaterThan(0)
     expect(screen.queryByText(/dom1/)).not.toBeInTheDocument()
@@ -525,14 +525,14 @@ describe('DictPanel 용어 전파', () => {
     await userEvent.type(screen.getByLabelText('설명'), '설명만 수정')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
 
-    expect(screen.queryByText(/함께 갱신할까요/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/사용처 \d+곳도 변경할까요/)).not.toBeInTheDocument()
     // 확인 없이 '저장까지' 됐는지 확인 — 다이얼로그 부재만 보면 onSave가 즉시 리턴해도 통과한다.
     await waitFor(() =>
       expect(useEditorStore.getState().model.terms.term1!.description).toBe('설명만 수정'),
     )
   })
 
-  it('유지를 고르면 용어만 바뀌고 사용처는 그대로다', async () => {
+  it('「용어만 변경」 을 고르면 용어만 바뀌고 사용처는 그대로다', async () => {
     loadModelWithDict()
     // 스토어는 seq 1로 로드된다. 낙관적 갱신이 롤백되지 않으려면 mutation이 성공해야 하고,
     // 반환 seq는 정확히 seqBefore+1(=2)이어야 한다 — 다른 값이면 use-model의 resync 경로가
@@ -542,7 +542,7 @@ describe('DictPanel 용어 전파', () => {
     await openTermEdit()
     await typePhysicalName('GRADE_CD')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
-    await userEvent.click(await screen.findByRole('button', { name: '유지' }))
+    await userEvent.click(await screen.findByRole('button', { name: '용어만 변경' }))
 
     await waitFor(() =>
       expect(useEditorStore.getState().model.terms.term1!.physicalName).toBe('GRADE_CD'),
@@ -560,7 +560,7 @@ describe('DictPanel 용어 전파', () => {
     await openTermEdit()
     await typePhysicalName('GRADE_CD')
     await userEvent.click(screen.getByRole('button', { name: '저장' }))
-    await userEvent.click(await screen.findByRole('button', { name: /2곳에 반영/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /사용처 2곳도 변경/ }))
 
     await waitFor(() =>
       expect(useEditorStore.getState().model.columns.c1!.physicalName).toBe('GRADE_CD'),
@@ -719,7 +719,7 @@ describe('DictPanel 다이얼로그 순서·역방향 등록', () => {
     await userEvent.click(screen.getByRole('radio', { name: /물리명 → 논리명/ }))
     await userEvent.type(screen.getByLabelText('GRD 논리명'), '등급')
     await userEvent.type(screen.getByLabelText('CD 논리명'), '등급') // 같은 논리명
-    expect(screen.getByText('위 항목과 겹칩니다')).toBeInTheDocument()
+    expect(screen.getByText('위 항목과 중복됩니다')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '일괄 등록' }))
     await waitFor(() => {
       const added = Object.values(useEditorStore.getState().model.words).filter(

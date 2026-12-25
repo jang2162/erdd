@@ -73,7 +73,9 @@ describe('useDeleteWithUndo', () => {
     await click('t2 지우기')
     await screen.findByText('t2 삭제함')
     await userEvent.click(undoOf('t1 삭제함'))
-    expect(await screen.findByText(/그 뒤에 다른 편집이 있습니다/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/이후 편집부터 Cmd\/Ctrl\+Z로 차례대로 실행 취소하세요/),
+    ).toBeInTheDocument()
     expect(tables()).not.toContain('t2')
   })
 
@@ -83,7 +85,7 @@ describe('useDeleteWithUndo', () => {
     await click('실행 취소')
     await waitFor(() => expect(tables()).toContain('t1'))
     await userEvent.click(undoOf('t1 삭제함'))
-    expect(await screen.findByText(/이미 되살렸거나/)).toBeInTheDocument()
+    expect(await screen.findByText(/이미 복원했거나/)).toBeInTheDocument()
   })
 
   it('다시 읽기로 기록이 비워졌으면 실행 취소를 권하지 않는다', async () => {
@@ -91,6 +93,6 @@ describe('useDeleteWithUndo', () => {
     await screen.findByText('t1 삭제함')
     act(() => useEditorStore.setState({ undoStack: [], redoStack: [] }))
     await userEvent.click(undoOf('t1 삭제함'))
-    expect(await screen.findByText(/이미 되살렸거나/)).toBeInTheDocument()
+    expect(await screen.findByText(/이미 복원했거나/)).toBeInTheDocument()
   })
 })

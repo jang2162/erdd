@@ -173,7 +173,7 @@ export function ResourceResyncTab({
     const currentPlan = plan
     try {
       await mutate((m) => applyResyncPlan(m, currentPlan, applied, newId), {
-        summary: `공용 리소스 재동기화 — ${library.name}`,
+        summary: `공용 리소스 가져오기: ${library.name}`,
         onProgress: (done, total) => setProgress({ done, total }),
       })
     } finally {
@@ -257,7 +257,7 @@ export function ResourceResyncTab({
           canEdit ? (
             <>
               {bulk('added', '모두 선택', 'apply')}
-              {bulk('added', '모두 해제', 'defer')}
+              {bulk('added', '선택 해제', 'defer')}
             </>
           ) : undefined
         }
@@ -273,7 +273,7 @@ export function ResourceResyncTab({
           canEdit ? (
             <>
               {bulk('auto-update', '모두 선택', 'apply')}
-              {bulk('auto-update', '모두 해제', 'defer')}
+              {bulk('auto-update', '선택 해제', 'defer')}
             </>
           ) : undefined
         }
@@ -296,8 +296,7 @@ export function ResourceResyncTab({
       >
         {canEdit && sections.conflicts.length > 0 && (
           <Text as="p" size="xs" color="muted">
-            "프로젝트 유지"는 내용을 그대로 두고 이 변경을 검토했다고 기록합니다(다음에 다시 뜨지
-            않습니다). "보류"는 아무것도 기록하지 않아 다음에 다시 뜹니다.
+            ‘프로젝트 유지’를 선택한 항목은 다시 나오지 않습니다. ‘보류’는 다음에 다시 나옵니다.
           </Text>
         )}
       </PagedSection>
@@ -310,7 +309,7 @@ export function ResourceResyncTab({
         </span>
         {plan.keptDetached > 0 && (
           <span>
-            원본에서 삭제된 항목 {formatCount(plan.keptDetached)}건 — 프로젝트 사본은 그대로 둡니다.
+            원본에서 삭제된 항목 {formatCount(plan.keptDetached)}건. 프로젝트에는 남아 있습니다.
           </span>
         )}
       </section>

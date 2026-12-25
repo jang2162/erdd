@@ -312,7 +312,8 @@ export function Canvas({ projectId, selfUserId }: { projectId: string; selfUserI
   const onConnect = (conn: Connection) => {
     const plan = planConnection(model, conn, newId)
     if (!plan.ok) {
-      if (plan.reason === 'no-parent-pk') toast.error('부모 테이블에 기본 키가 없습니다')
+      if (plan.reason === 'no-parent-pk')
+        toast.error('관계를 만들지 못했습니다. 부모 테이블에 기본 키가 없습니다.')
       return
     }
     void mutate(
@@ -323,7 +324,7 @@ export function Canvas({ projectId, selfUserId }: { projectId: string; selfUserI
           childTableId: plan.childTableId,
           newColumnIds: plan.newColumnIds,
         }),
-      { summary: '관계 생성' },
+      { summary: '관계 추가' },
     )
     selectRelationship(plan.relationshipId)
   }

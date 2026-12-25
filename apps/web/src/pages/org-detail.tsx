@@ -1,9 +1,8 @@
 import { useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Database, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import {
-  Badge,
   Button,
   Card,
   CardBody,
@@ -22,6 +21,7 @@ import {
   useConfirm,
   PageHeader,
 } from '@develma/ui'
+import { DIALECT_LABEL, ROLE_LABEL } from '@/lib/labels'
 import { toast } from '@/lib/toast'
 import type { Dialect } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
@@ -46,7 +46,6 @@ function CreateProjectDialog({ orgId }: { orgId: string }) {
   const create = useMutation(
     trpc.project.create.mutationOptions({
       onSuccess: async () => {
-        toast.success('프로젝트를 만들었습니다')
         await queryClient.invalidateQueries({ queryKey: trpc.project.list.queryKey({ orgId }) })
         setOpen(false)
         setName('')
@@ -107,7 +106,6 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
   const add = useMutation(
     trpc.org.members.add.mutationOptions({
       onSuccess: async () => {
-        toast.success('멤버를 추가했습니다')
         setEmail('')
         await invalidate()
       },
@@ -132,7 +130,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
             add.mutate({ orgId, email, role })
           }}
         >
-          <Field label="이메일로 추가" className="w-64">
+          <Field label="이메일" className="w-64">
             <TextInput
               type="email"
               required
@@ -147,8 +145,8 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
               value={role}
               onChange={(e) => setRole(e.target.value as 'admin' | 'member')}
             >
-              <option value="member">Member</option>
-              <option value="admin">Admin</option>
+              <option value="member">{ROLE_LABEL.member}</option>
+              <option value="admin">{ROLE_LABEL.admin}</option>
             </NativeSelect>
           </Field>
           <Button type="submit" label="추가" loading={add.isPending} />
@@ -188,12 +186,12 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
                       })
                     }
                   >
-                    <option value="owner">Owner</option>
-                    <option value="admin">Admin</option>
-                    <option value="member">Member</option>
+                    <option value="owner">{ROLE_LABEL.owner}</option>
+                    <option value="admin">{ROLE_LABEL.admin}</option>
+                    <option value="member">{ROLE_LABEL.member}</option>
                   </NativeSelect>
                 ) : (
-                  <Badge>{m.role}</Badge>
+                  ROLE_LABEL[m.role]
                 )}
               </Cell>
               {canManage && (
@@ -201,13 +199,13 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
                   <Button
                     color="danger"
                     size="sm"
-                    label="제거"
+                    label="내보내기"
                     onClick={() =>
                       void confirm({
                         tone: 'danger',
-                        title: `${m.name}님을 조직에서 제거할까요?`,
-                        description: '이 조직의 프로젝트와 공용 리소스에 들어올 수 없게 됩니다.',
-                        confirmLabel: '제거',
+                        title: `${m.name}님을 조직에서 내보낼까요?`,
+                        description: '이 조직의 프로젝트와 공용 리소스를 사용할 수 없게 됩니다.',
+                        confirmLabel: '내보내기',
                         fallbackFocusRef: heading,
                         onConfirm: () => remove.mutateAsync({ orgId, memberId: m.id }),
                       })
@@ -261,7 +259,6 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
   const revoke = useMutation(
     trpc.invitation.revoke.mutationOptions({
       onSuccess: async () => {
-        toast.success('초대를 취소했습니다')
         // 취소된 초대의 링크는 이미 죽었다. 상자를 남겨 두면 "지금만 볼 수 있습니다"를 달고
         // 못 쓰는 링크가 화면에 서 있게 된다 — 취소한 그 초대의 것이면 특히 그렇다.
         setIssued(null)
@@ -276,7 +273,7 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
     <Section
       title="초대"
       headingRef={heading}
-      description="아직 계정이 없는 사람을 부릅니다. 이미 가입한 사람은 위 멤버 추가를 쓰세요."
+      description="계정이 없는 사람만 초대합니다. 계정이 있으면 위의 멤버에 추가하세요."
     >
       <form
         className="flex flex-wrap items-end gap-2"
@@ -300,8 +297,8 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
             value={orgRole}
             onChange={(e) => setOrgRole(e.target.value as 'admin' | 'member')}
           >
-            <option value="member">Member</option>
-            <option value="admin">Admin</option>
+            <option value="member">{ROLE_LABEL.member}</option>
+            <option value="admin">{ROLE_LABEL.admin}</option>
           </NativeSelect>
         </Field>
         <Button type="submit" label="초대 링크 만들기" loading={create.isPending} />
@@ -323,7 +320,7 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
         rows={list.data ?? []}
         isPending={list.isPending}
         isError={list.isError}
-        renderRole={(inv) => <Badge>{inv.orgRole}</Badge>}
+        renderRole={(inv) => ROLE_LABEL[inv.orgRole ?? 'member']}
         headingRef={heading}
         onRevoke={(inv) => revoke.mutateAsync({ orgId, id: inv.id })}
       />
@@ -343,26 +340,26 @@ export function OrgDetailPage() {
       <EmptyState
         variant="outlined"
         title="조직을 찾을 수 없습니다"
-        action={<Button color="neutral" href="/" label="홈으로" />}
+        action={<Button color="neutral" href="/" label="홈으로 이동" />}
       />
     )
   }
 
   return (
     <div className="grid gap-8">
-      <PageHeader size="md" title={org?.name ?? '조직'} end={<CreateProjectDialog orgId={orgId} />}>
-        <Text as="p" color="muted">
-          {org?.kind === 'personal' ? '개인 공간' : '팀 조직'}
-        </Text>
-      </PageHeader>
+      <PageHeader
+        size="md"
+        title={org?.name ?? '조직'}
+        end={<CreateProjectDialog orgId={orgId} />}
+      />
 
       {projects.isError ? (
         <LoadError message={projects.error.message} onRetry={() => void projects.refetch()} />
       ) : projects.isPending ? (
         <Loading />
       ) : projects.data.length === 0 ? (
-        <EmptyState variant="outlined" icon={icon(Database)} title="첫 프로젝트를 만들어 보세요">
-          프로젝트 하나가 DB 스키마 하나입니다.
+        <EmptyState variant="outlined" title="프로젝트가 없습니다">
+          DB 스키마마다 프로젝트를 하나씩 만드세요.
         </EmptyState>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -370,16 +367,10 @@ export function OrgDetailPage() {
             <Card key={p.id} href={`/p/${p.id}`}>
               <CardHeader className="wrap-anywhere">{p.name}</CardHeader>
               <CardBody className="grid gap-2">
+                {p.description && <Text as="p">{p.description}</Text>}
                 <Text as="p" color="muted">
-                  {p.description || '설명 없음'}
+                  {p.dialects.map((d) => DIALECT_LABEL[d]).join(', ')}
                 </Text>
-                <span className="flex flex-wrap gap-1">
-                  {p.dialects.map((d) => (
-                    <Badge key={d} variant="outline" className="font-mono">
-                      {d}
-                    </Badge>
-                  ))}
-                </span>
               </CardBody>
             </Card>
           ))}

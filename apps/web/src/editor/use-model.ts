@@ -101,7 +101,7 @@ function useSubmit(projectId: string) {
       // ⚠️ 이 가드는 useSubmit 전용이다. serializeMutation이나 use-realtime에 넣으면 수신 op까지
       // 막혀 Viewer의 실시간 화면이 얼어붙는다(Viewer도 수신·presence는 정상 동작해야 한다).
       if (!useEditorStore.getState().canEdit) {
-        toast.error('이 프로젝트에 대한 편집 권한이 없습니다')
+        toast.error('이 프로젝트를 편집할 권한이 없습니다')
         return 'error'
       }
       const store = useEditorStore.getState()
@@ -110,7 +110,7 @@ function useSubmit(projectId: string) {
       try {
         next = producer(current)
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : '변경을 적용할 수 없습니다')
+        toast.error(err instanceof Error ? err.message : '변경 사항을 적용하지 못했습니다')
         return 'error'
       }
       const ops = diffModels(current, next)
@@ -195,7 +195,7 @@ function useSubmit(projectId: string) {
           chunkFailureMessage(
             done,
             total,
-            err instanceof Error ? err.message : '변경을 저장하지 못했습니다',
+            err instanceof Error ? err.message : '변경 사항을 저장하지 못했습니다',
           ),
         )
         // 떠난 뒤 남은 조각이 실패해도 이 토스트는 띄운다 — 옛 프로젝트에 반쪽이 남았다는 유일한 알림이다.
@@ -216,7 +216,7 @@ function useSubmit(projectId: string) {
               useEditorStore.getState().resync(fresh.model, fresh.seq)
             }
           } catch {
-            toast.error('서버 상태를 복구하지 못했습니다. 새로고침해 주세요.')
+            toast.error('서버 상태를 복구하지 못했습니다. 새로고침하세요.')
           }
         }
         return 'error'

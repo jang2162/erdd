@@ -991,7 +991,7 @@ describe('TableTree 드래그 그룹 이동', () => {
     grantEditPermission()
     useEditorStore.getState().selectTables(['t1', 't2'])
     withProviders(<BulkPanel projectId={PROJECT_ID} />)
-    await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
+    await userEvent.selectOptions(screen.getByLabelText('소속 그룹'), 'g2')
     await waitFor(() => expect(useEditorStore.getState().model.tables['t2']?.groupId).toBe('g2'))
     await settle()
     const viaPanel = useEditorStore.getState().model.tables

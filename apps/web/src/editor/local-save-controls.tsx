@@ -29,9 +29,9 @@ export function LocalSaveControls() {
   const onDiscard = async () => {
     const ok = await confirm({
       tone: 'danger',
-      title: '저장하지 않은 변경을 버릴까요?',
-      description: '화면의 편집을 버리고 파일에 저장된 내용으로 되돌립니다. 되돌릴 수 없습니다.',
-      confirmLabel: '변경 버리기',
+      title: '변경 사항을 버릴까요?',
+      description: '저장하지 않은 변경 사항이 사라지며 되돌릴 수 없습니다.',
+      confirmLabel: '변경 사항 버리기',
     })
     if (ok) void discard()
   }
@@ -41,7 +41,7 @@ export function LocalSaveControls() {
       {dirty && (
         <span role="status" className="flex items-center gap-1">
           <span aria-hidden className="size-1.5 rounded-full bg-ui-warn-text" />
-          <Text size="sm" color="muted">
+          <Text size="sm" color="muted" className="whitespace-nowrap">
             미저장
           </Text>
         </span>
@@ -67,7 +67,7 @@ export function LocalSaveControls() {
       */}
       <Menu trigger={<IconButton label="저장 옵션" icon={<SystemIcon name="chevronDown" />} />}>
         <MenuItem isDisabled={!dirty} onAction={() => void onDiscard()}>
-          변경 버리기
+          변경 사항 버리기
         </MenuItem>
       </Menu>
     </>
@@ -77,7 +77,7 @@ export function LocalSaveControls() {
 /**
  * 외부 변경 배너. `blocked` 배너 **아래**에 둔다 — 편집이 잠긴 것이 더 급한 사실이다.
  *
- * ⚠️ **문구가 대가를 말해야 한다**. 「내 편집 유지」를 고르면 기준선이
+ * ⚠️ **문구가 대가를 말해야 한다**. 「내 변경 사항 사용」을 고르면 기준선이
  * 지금 디스크로 옮겨져, 이어지는 저장이 **화면 그대로** 파일을 만든다 — 밖에서 추가된 파일도
  * 지워진다. 그것을 모르고 고르면 남의 작업을 말없이 잃는다.
  */
@@ -90,10 +90,9 @@ export function LocalSaveBanner() {
   const onReload = async () => {
     const ok = await confirm({
       tone: 'danger',
-      title: '파일을 다시 읽을까요?',
-      description:
-        '저장하지 않은 편집을 버리고 파일의 내용으로 화면을 되돌립니다. 되돌릴 수 없습니다.',
-      confirmLabel: '파일 다시 읽기',
+      title: '파일 버전을 사용할까요?',
+      description: '저장하지 않은 변경 사항이 사라지며 되돌릴 수 없습니다.',
+      confirmLabel: '파일 버전 사용',
     })
     if (ok) void discard()
   }
@@ -105,18 +104,18 @@ export function LocalSaveBanner() {
       className="shrink-0"
       action={
         <>
-          <Button size="sm" color="neutral" label="내 편집 유지" onClick={() => void keep()} />
+          <Button size="sm" color="neutral" label="내 변경 사항 사용" onClick={() => void keep()} />
           <Button
             size="sm"
             color="neutral"
-            label="파일 다시 읽기"
+            label="파일 버전 사용"
             onClick={() => void onReload()}
           />
         </>
       }
     >
-      파일이 밖에서 바뀌었습니다.{' '}
-      <strong>내 편집을 유지하면 저장할 때 화면의 내용이 파일을 덮어씁니다.</strong>
+      다른 곳에서 파일을 변경했습니다.{' '}
+      <strong>내 변경 사항을 사용하면 저장할 때 파일을 덮어씁니다.</strong>
     </Banner>
   )
 }

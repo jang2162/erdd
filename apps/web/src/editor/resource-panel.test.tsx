@@ -382,7 +382,7 @@ describe('ResourcePanel', () => {
     // 선택·일괄·적용 액션은 전부 없다.
     expect(screen.queryByRole('checkbox', { name: /회원/ })).toBeNull()
     expect(screen.queryByRole('button', { name: '모두 선택' })).toBeNull()
-    expect(screen.queryByRole('button', { name: '모두 해제' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '선택 해제' })).toBeNull()
     expect(screen.queryByRole('button', { name: '적용' })).toBeNull()
     expect(mutate).not.toHaveBeenCalled()
   })
@@ -582,7 +582,7 @@ describe('ResourcePanel', () => {
     expect(screen.getByText('처리 대상 119건')).toBeInTheDocument()
   })
 
-  it('검색 중 「모두 해제」는 보이는 행이 아니라 구역 전체에 적용된다', async () => {
+  it('검색 중 「선택 해제」는 보이는 행이 아니라 구역 전체에 적용된다', async () => {
     renderPanel(
       {
         'resource.library.listForProject': () => ({ data: LIBS }),
@@ -595,8 +595,8 @@ describe('ResourcePanel', () => {
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
     await userEvent.type(section.getByRole('searchbox', { name: '신규 추가 검색' }), '단어05')
     expect(section.getAllByRole('checkbox')).toHaveLength(10)
-    expect(section.getByText('구역 전체 60건에 적용')).toBeInTheDocument()
-    await userEvent.click(section.getByRole('button', { name: '모두 해제' }))
+    expect(section.getByText('전체 60건에 적용')).toBeInTheDocument()
+    await userEvent.click(section.getByRole('button', { name: '선택 해제' }))
     expect(screen.getByText('처리 대상 0건')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '적용' })).toBeDisabled()
   })

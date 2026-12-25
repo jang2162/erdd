@@ -34,7 +34,7 @@ export function RequireAuth({ children, adminOnly }: { children: ReactNode; admi
       <div className="flex min-h-dvh items-center justify-center p-4">
         <LoadError
           className="w-full max-w-sm"
-          message="연결에 문제가 있습니다"
+          message="서버에 연결하지 못했습니다"
           onRetry={() => void me.refetch()}
         />
       </div>

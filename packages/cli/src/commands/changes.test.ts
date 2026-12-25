@@ -129,7 +129,7 @@ describe('erdd changes', () => {
     expect(JSON.parse(out.join(''))).toEqual({
       error: {
         code: 'VALIDATION',
-        message: '변경 기록은 로컬 모드 전용입니다 — 서버에 연결된 프로젝트에서는 쓸 수 없습니다',
+        message: '변경 기록은 로컬 모드 전용입니다. 서버에 연결된 프로젝트에서는 쓸 수 없습니다',
         reason: 'local-only',
       },
     })

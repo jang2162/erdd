@@ -73,7 +73,7 @@ export function ResourceLibraryManager({
       URL.revokeObjectURL(url)
       if (res.danglingDomainRefs > 0) {
         toast.info(
-          `삭제된 도메인을 가리키던 용어 ${formatCount(res.danglingDomainRefs)}건은 도메인 없이 내보냈습니다`,
+          `삭제된 도메인을 쓰던 용어 ${formatCount(res.danglingDomainRefs)}건은 도메인 없이 내보냈습니다`,
         )
       }
     } catch (err) {
@@ -84,7 +84,6 @@ export function ResourceLibraryManager({
   const createLibrary = useMutation(
     trpc.resource.library.create.mutationOptions({
       onSuccess: async () => {
-        toast.success('라이브러리를 만들었습니다')
         setCreateOpen(false)
         setNewName('')
         setNewDescription('')
@@ -108,7 +107,7 @@ export function ResourceLibraryManager({
     <Section
       headingRef={heading}
       title={scope === 'global' ? '전역 공용 리소스' : '조직 공용 리소스'}
-      description='프로젝트에서 "공용 리소스" 화면으로 가져가 쓰는 표준 단어·용어·도메인·커스텀 항목입니다.'
+      description="여러 프로젝트에서 가져다 쓰는 단어, 용어, 도메인, 커스텀 항목입니다."
       action={
         canManage && (
           <div className="flex flex-wrap gap-2">
@@ -142,11 +141,7 @@ export function ResourceLibraryManager({
         <Loading />
       ) : (
         <Card>
-          <List
-            divider
-            wrap
-            emptyState={<EmptyState size="sm" title="아직 라이브러리가 없습니다" />}
-          >
+          <List divider wrap emptyState={<EmptyState size="sm" title="라이브러리가 없습니다" />}>
             {libraries.data.map((lib) => (
               <ListItem
                 key={lib.id}
@@ -180,8 +175,8 @@ export function ResourceLibraryManager({
                         onClick={() =>
                           void confirm({
                             tone: 'danger',
-                            title: `"${lib.name}"을(를) 삭제할까요?`,
-                            description: `항목 ${formatCount(lib.itemCount)}개도 함께 삭제되고 되돌릴 수 없습니다. 이미 가져간 프로젝트의 사본은 그대로 남습니다.`,
+                            title: `‘${lib.name}’ 라이브러리를 삭제할까요?`,
+                            description: `${lib.itemCount > 0 ? `항목 ${formatCount(lib.itemCount)}개도 삭제되며 ` : ''}되돌릴 수 없습니다. 이미 가져간 프로젝트의 항목은 남습니다.`,
                             confirmLabel: '삭제',
                             fallbackFocusRef: heading,
                             onConfirm: () => removeLibrary.mutateAsync({ libraryId: lib.id }),
@@ -192,7 +187,7 @@ export function ResourceLibraryManager({
                   </>
                 }
               >
-                {lib.description || '설명 없음'} · 항목 {formatCount(lib.itemCount)}개
+                {lib.description && `${lib.description} · `}항목 {formatCount(lib.itemCount)}개
               </ListItem>
             ))}
           </List>

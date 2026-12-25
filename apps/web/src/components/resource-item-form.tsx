@@ -294,7 +294,7 @@ export function ResourceItemForm({
               label="선택지 (쉼표로 구분)"
               isRequired
               isInvalid={selectOptionsEmpty}
-              errorMessage="선택형은 선택지를 하나 이상 입력해야 합니다"
+              errorMessage="선택지를 하나 이상 입력하세요"
             >
               <TextInput value={optionsText} onChange={(e) => setOptionsText(e.target.value)} />
             </Field>
@@ -316,7 +316,7 @@ export function ResourceItemForm({
           errorMessage={
             selectDefaultInvalid
               ? '기본값은 선택지 중 하나여야 합니다'
-              : '불리언 기본값은 true 또는 false여야 합니다'
+              : 'true 또는 false를 입력하세요'
           }
         >
           <TextInput value={defaultValue} onChange={(e) => setDefaultValue(e.target.value)} />

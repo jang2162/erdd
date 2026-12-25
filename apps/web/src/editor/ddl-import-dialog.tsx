@@ -196,26 +196,24 @@ export function DdlImportDialog({
           aria-label={format === 'ddl' ? 'DDL' : 'DBML'}
           className="font-mono"
           rows={10}
-          placeholder={
-            format === 'ddl'
-              ? 'CREATE TABLE ... 형태의 DDL을 붙여넣으세요'
-              : 'Table "..." { ... } 형태의 DBML을 붙여넣으세요'
-          }
+          placeholder={format === 'ddl' ? 'CREATE TABLE ...' : 'Table "..." { ... }'}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         {shown !== null && (
           <>
             <p>
-              테이블 {formatCount(shown.tables.length)}개 · 컬럼 {formatCount(columnCount)}개 · 관계{' '}
-              {formatCount(shown.relationships.length)}개 · 인덱스 {formatCount(indexCount)}개
+              테이블 {formatCount(shown.tables.length)}개 · 컬럼 {formatCount(columnCount)}개
+              {shown.relationships.length > 0 &&
+                ` · 관계 ${formatCount(shown.relationships.length)}개`}
+              {indexCount > 0 && ` · 인덱스 ${formatCount(indexCount)}개`}
               {shown.groups.length > 0 && ` · 그룹 ${formatCount(shown.groups.length)}개`}
               {/* ⚠️ 여기 나열되는 것은 **DDL 원문 이름**이다. 머릿말이 이름을 되돌리면 실제로
                   부딪힌 이름은 그것과 다르므로(TB_MBR_ORD → ORD) 「이미 있는 이름」이라고 적으면
                   거짓이 된다 — 사용자가 사이드바에서 그 이름을 못 찾는다. 겹쳤다는 사실만 적고
                   무엇과 겹쳤는지는 아래 경고 목록이 테이블마다 정확히 말한다. */}
               {shown.skippedTables.length > 0 &&
-                ` · 건너뜀 ${formatCount(shown.skippedTables.length)}개 (이름이 겹침: ${shown.skippedTables.join(', ')})`}
+                ` · 건너뜀 ${formatCount(shown.skippedTables.length)}개 (이름 중복: ${shown.skippedTables.join(', ')})`}
             </p>
             {shown.warnings.length > 0 && (
               <Alert color="warn">
@@ -231,20 +229,17 @@ export function DdlImportDialog({
             {canApplyOption && (
               <div className="grid gap-1">
                 <Checkbox isSelected={applyOption} onChange={setApplyOption}>
-                  프로젝트의 테이블 옵션도 갱신
+                  프로젝트의 테이블 옵션도 변경
                 </Checkbox>
                 <Text as="p" size="xs" color="muted">
-                  <span className="font-mono">{dialect}</span> 칸을
-                  {currentOption.trim() === '' ? (
-                    ' '
-                  ) : (
+                  {DIALECT_LABEL[dialect]}:{' '}
+                  {currentOption.trim() !== '' && (
                     <>
-                      {' '}
-                      <span className="font-mono">{currentOption}</span> 에서{' '}
+                      <span className="font-mono">{currentOption}</span> →{' '}
                     </>
                   )}
-                  <span className="font-mono">{planOption}</span> 로 바꿉니다. ⚠️ 테이블 생성은
-                  되돌리기로 취소되지만 이 설정은 되돌아가지 않습니다.
+                  <span className="font-mono">{planOption}</span>. 테이블 만들기를 실행 취소해도 이
+                  설정은 남습니다.
                 </Text>
               </div>
             )}

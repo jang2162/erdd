@@ -515,7 +515,7 @@ describe('validate 경고 좌표', () => {
     await validate({ cwd: dir, json: false, yes: false, strict: false })
     // 경로가 줄 머리에 오고 뒤에 라벨·메시지가 붙는다 — 경로를 그대로 복사해 열 수 있어야 한다.
     expect(out.join('')).toMatch(
-      /\n {2}\.erdd\/model\/tables\/MBR\.yaml {2}MBR\.MBR_NO {2}등록되지 않은 단어가 있습니다: 회원번호(\n|$)/,
+      /\n {2}\.erdd\/model\/tables\/MBR\.yaml {2}MBR\.MBR_NO {2}사전에 없는 단어가 있습니다: 회원번호(\n|$)/,
     )
   })
 
@@ -623,7 +623,7 @@ describe('validate 경고 좌표', () => {
     out.length = 0
     await validate({ cwd: dir, json: true, yes: false, strict: false })
     const w = warningsOf().find((x) => x.kind === 'too-long' && x.scope === 'table')
-    const quoted = /물리명 "([^"]+)"/.exec(w?.message ?? '')?.[1]
+    const quoted = /넘습니다: (.+)$/.exec(w?.message ?? '')?.[1]
     expect(w?.label).toBe('MBR_REGISTRATION_HISTORY_DETAIL') // 파일에서 찾을 수 있는 부분 이름
     expect(quoted).toBe('TB_MBR_REGISTRATION_HISTORY_DETAIL') // 실제로 DB 에 나갈 최종 이름
     expect(quoted).not.toBe(w?.label) // 다리가 필요한 이유 그 자체
@@ -794,7 +794,7 @@ describe('validate 경고 좌표', () => {
       scope: 'column',
       entityId: 'c1',
       tableId: 'tb1',
-      message: '등록되지 않은 단어가 있습니다: 회원번호',
+      message: '사전에 없는 단어가 있습니다: 회원번호',
       path: '.erdd/model/tables/MBR.yaml',
       label: 'MBR.MBR_NO',
     })

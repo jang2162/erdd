@@ -254,9 +254,7 @@ describe('useModelMutation — 5,000 op 를 넘는 편집은 나눠 보낸다', 
     })
     expect(outcome).toBe('error')
     expect(sent).toHaveLength(2) // 셋째 조각은 보내지 않는다
-    expect(toast.error).toHaveBeenCalledWith(
-      '3개 묶음 중 1개를 적용했고 나머지는 적용하지 못했습니다 — 거절됨',
-    )
+    expect(toast.error).toHaveBeenCalledWith('3개 묶음 중 1개만 적용했습니다. 거절됨')
     expect(freshCalls).toHaveLength(1)
     expect(Object.keys(useEditorStore.getState().model.notes)).toHaveLength(3)
     expect(useEditorStore.getState().undoStack).toHaveLength(0)
@@ -335,9 +333,7 @@ describe('useModelMutation — 5,000 op 를 넘는 편집은 나눠 보낸다', 
     })
     expect(outcome).toBe('error')
     expect(sent.map((s) => s.projectId)).toEqual([PID, PID, PID])
-    expect(toast.error).toHaveBeenCalledWith(
-      '3개 묶음 중 2개를 적용했고 나머지는 적용하지 못했습니다 — 거절됨',
-    )
+    expect(toast.error).toHaveBeenCalledWith('3개 묶음 중 2개만 적용했습니다. 거절됨')
     expect(freshCalls).toHaveLength(0)
     expect(useEditorStore.getState().seq).toBe(7)
     expect(useEditorStore.getState().model.notes).toEqual({})

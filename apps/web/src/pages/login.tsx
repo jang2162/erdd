@@ -23,7 +23,7 @@ export function LoginPage() {
   const rejected = login.error?.data?.code === 'UNAUTHORIZED'
 
   return (
-    <AuthCard title="로그인" description="계정이 없다면 관리자에게 요청하세요.">
+    <AuthCard title="로그인" description="계정이 없으면 관리자에게 요청하세요.">
       <form
         className="grid gap-4"
         onSubmit={(e) => {

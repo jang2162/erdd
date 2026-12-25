@@ -338,8 +338,8 @@ describe('ProjectSettingsPage — 테이블 옵션', () => {
     renderSettings({
       'project.get': () => ({ data: projectFixture({ tableOptions: { mysql: 'ENGINE=InnoDB' } }) }),
     })
-    expect(await screen.findByLabelText('mysql')).toHaveValue('ENGINE=InnoDB')
-    for (const d of ['postgresql', 'oracle', 'mssql']) {
+    expect(await screen.findByLabelText('MySQL·MariaDB')).toHaveValue('ENGINE=InnoDB')
+    for (const d of ['PostgreSQL', 'Oracle', 'MSSQL']) {
       expect(screen.getByLabelText(d)).toHaveValue('')
     }
   })
@@ -356,7 +356,7 @@ describe('ProjectSettingsPage — 테이블 옵션', () => {
         return { data: { ok: true } }
       },
     })
-    const mysql = await screen.findByLabelText('mysql')
+    const mysql = await screen.findByLabelText('MySQL·MariaDB')
     await userEvent.type(mysql, 'ENGINE=InnoDB')
     await userEvent.tab()
     await waitFor(() => expect(calls).toHaveLength(1))
@@ -373,12 +373,12 @@ describe('ProjectSettingsPage — 테이블 옵션', () => {
     const { queryClient } = renderSettings({
       'project.get': () => ({ data: projectFixture({ tableOptions: options }) }),
     })
-    const mysql = await screen.findByLabelText('mysql')
+    const mysql = await screen.findByLabelText('MySQL·MariaDB')
     await userEvent.type(mysql, 'ENGINE=InnoDB')
     options = { oracle: 'TABLESPACE users', mysql: 'ENGINE=MyISAM' }
     await act(() => queryClient.invalidateQueries())
-    await waitFor(() => expect(screen.getByLabelText('oracle')).toHaveValue('TABLESPACE users'))
-    expect(screen.getByLabelText('mysql')).toHaveValue('ENGINE=InnoDB')
+    await waitFor(() => expect(screen.getByLabelText('Oracle')).toHaveValue('TABLESPACE users'))
+    expect(screen.getByLabelText('MySQL·MariaDB')).toHaveValue('ENGINE=InnoDB')
   })
 
   it('값이 그대로면 보내지 않는다', async () => {
@@ -390,7 +390,7 @@ describe('ProjectSettingsPage — 테이블 옵션', () => {
         return { data: { ok: true } }
       },
     })
-    const mysql = await screen.findByLabelText('mysql')
+    const mysql = await screen.findByLabelText('MySQL·MariaDB')
     await userEvent.click(mysql)
     await userEvent.tab()
     expect(calls).toHaveLength(0)
@@ -399,6 +399,6 @@ describe('ProjectSettingsPage — 테이블 옵션', () => {
   it('manage 권한이 없으면 섹션이 렌더되지 않는다', async () => {
     renderSettings({ 'project.get': () => ({ data: projectFixture({ canManage: false }) }) })
     await screen.findByText('주문시스템')
-    expect(screen.queryByLabelText('mysql')).toBeNull()
+    expect(screen.queryByLabelText('MySQL·MariaDB')).toBeNull()
   })
 })

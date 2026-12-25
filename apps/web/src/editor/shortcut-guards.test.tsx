@@ -63,12 +63,12 @@ afterEach(() => {
 
 // t1 = 회원등급(컬럼 c1 GRD_CD 하나), t2 = 회원(c2 MBR_NO · c3 MBR_NM · c4 GRD_CD).
 describe('단축키 가드 — 메뉴', () => {
-  it('컬럼 더보기 메뉴를 연 채 Delete 를 눌러도 테이블·컬럼이 남는다', async () => {
+  it('컬럼 더 보기 메뉴를 연 채 Delete 를 눌러도 테이블·컬럼이 남는다', async () => {
     load()
     useEditorStore.getState().select('t1')
     renderEditor()
 
-    await openMenu(screen.getByRole('button', { name: 'GRD_CD 더보기' }))
+    await openMenu(screen.getByRole('button', { name: 'GRD_CD 더 보기' }))
     expect(screen.getByRole('menu')).toBeInTheDocument()
     await userEvent.keyboard('{Delete}')
     await settle()
@@ -142,7 +142,7 @@ describe('단축키 가드 — 편집 패널 포커스', () => {
     useEditorStore.getState().select('t2')
     renderEditor()
 
-    await openMenu(screen.getByRole('button', { name: 'MBR_NM 더보기' }))
+    await openMenu(screen.getByRole('button', { name: 'MBR_NM 더 보기' }))
     await userEvent.click(screen.getByRole('menuitem', { name: '컬럼 삭제' }))
     await waitFor(() => expect(useEditorStore.getState().model.columns['c3']).toBeUndefined())
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())

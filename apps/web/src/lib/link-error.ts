@@ -23,7 +23,7 @@ export type TerminalLinkFailure = {
 }
 
 /** 비종료성 오류일 때 화면에 띄우는 문구. 폼은 그대로 두고 이것만 덧붙인다. */
-export const TRANSIENT_FAILURE_MESSAGE = '지금은 처리하지 못했습니다. 잠시 후 다시 시도하세요.'
+export const TRANSIENT_FAILURE_MESSAGE = '처리하지 못했습니다. 잠시 후 다시 시도하세요.'
 
 /**
  * 종료성 오류면 사유와 갈래를, 아니면 `null`을 준다.

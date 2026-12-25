@@ -576,7 +576,7 @@ counts are in memory, so restarting `app` clears them.
 
 ## 9. Troubleshooting
 
-### 9.1 The screen shows "연결에 문제가 있습니다" (the most common case)
+### 9.1 The screen shows "서버에 연결하지 못했습니다" (the most common case)
 
 The message means "there is a problem with the connection".
 

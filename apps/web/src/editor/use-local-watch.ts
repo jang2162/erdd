@@ -65,7 +65,7 @@ export function useLocalWatch(projectId: string, enabled: boolean): void {
           // 왔으면 이 reload는 이미 낡았다 — 그 판단을 덮어쓰지 않는다.
           if (myGeneration === generation) useEditorStore.getState().setBlocked(null)
         } catch {
-          toast.error('파일 변경을 반영하지 못했습니다. 새로고침해 주세요.')
+          toast.error('파일 변경을 반영하지 못했습니다. 새로고침하세요.')
         }
       })
     }

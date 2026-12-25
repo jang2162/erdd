@@ -147,7 +147,7 @@ export function NamePair(props: {
         toast.error(
           gen.unknownWords.length > 0
             ? `사전에 없는 단어: ${gen.unknownWords.join(', ')}`
-            : '논리명이 비어 있어 물리명을 만들 수 없습니다',
+            : '물리명을 만들지 못했습니다. 논리명을 입력하세요.',
         )
         return
       }
@@ -158,8 +158,8 @@ export function NamePair(props: {
       if (!r.ok) {
         toast.error(
           r.unknownTokens.length > 0
-            ? `등록되지 않은 약어: ${r.unknownTokens.join(', ')}`
-            : '물리명이 비어 있어 논리명을 만들 수 없습니다',
+            ? `사전에 없는 약어: ${r.unknownTokens.join(', ')}`
+            : '논리명을 만들지 못했습니다. 물리명을 입력하세요.',
         )
         return
       }
@@ -493,7 +493,7 @@ function NameField(props: {
           </div>
           {check?.abbrClash && (
             <Text size="sm" color="muted">
-              이미 쓰는 약어입니다
+              이미 사용 중인 약어입니다
             </Text>
           )}
           {check?.reason === 'duplicate' && (

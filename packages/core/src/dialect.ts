@@ -370,8 +370,8 @@ export function unsignedWarning(kind: UnsignedCapableKind, dialect: Dialect): st
   const target = UNSIGNED_TARGET[dialect][kind]
   if (target === undefined) return undefined
   return (
-    `${dialect}에는 부호 없음이 없어 CHECK (컬럼 >= 0)로 대신합니다` +
-    ` — 상한 ${UNSIGNED_LIMIT[kind]}가 ${target}를 넘습니다`
+    `${dialect}에는 부호 없음이 없어 CHECK (컬럼 >= 0)로 대신합니다.` +
+    ` 상한 ${UNSIGNED_LIMIT[kind]}가 ${target}를 넘습니다`
   )
 }
 

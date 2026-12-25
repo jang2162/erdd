@@ -50,7 +50,7 @@ export function GroupPanel({ projectId }: { projectId: string }) {
       toast.error(
         gen.unknownWords.length > 0
           ? `사전에 없는 단어: ${gen.unknownWords.join(', ')}`
-          : '그룹 이름이 비어 있어 별칭을 만들 수 없습니다',
+          : '별칭을 만들지 못했습니다. 그룹 이름을 입력하세요.',
       )
       return
     }

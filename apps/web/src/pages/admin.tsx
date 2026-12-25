@@ -69,7 +69,7 @@ function InviteAccountDialog() {
       {issued === null ? (
         <FormDialog
           title="계정 초대"
-          description="계정을 만들지 않고 초대 링크만 만듭니다. 이름과 비밀번호는 본인이 정합니다."
+          description="이름과 비밀번호는 링크를 받은 사람이 정합니다."
           isOpen={open}
           onOpenChange={close}
           submitLabel="초대 링크 만들기"
@@ -92,7 +92,7 @@ function InviteAccountDialog() {
               onChange={(e) => setRole(e.target.value as 'admin' | 'user')}
             >
               <option value="user">일반</option>
-              <option value="admin">관리자</option>
+              <option value="admin">서비스 관리자</option>
             </NativeSelect>
           </Field>
         </FormDialog>
@@ -171,14 +171,13 @@ function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
             <>
               <OneTimeLink kind="reset" token={issued.token} expiresAt={issued.expiresAt} />
               <Text as="p" color="muted">
-                이 링크를 사용자에게 전달하세요. 사용자가 링크를 열어 새 비밀번호를 정해야
-                비밀번호가 바뀝니다.
+                사용자에게 링크를 전달하세요. 새 비밀번호를 정할 때까지 기존 비밀번호를 쓸 수
+                있습니다.
               </Text>
             </>
           ) : (
             <Text as="p" color="muted">
-              링크를 만들어 사용자에게 전달합니다. 발급만으로는 비밀번호가 바뀌지 않고 로그인 세션도
-              유지됩니다.
+              링크를 받은 사용자가 새 비밀번호를 정할 때까지 기존 비밀번호와 로그인은 유지됩니다.
             </Text>
           )}
         </div>
@@ -200,7 +199,6 @@ function InvitationsSection() {
   const revoke = useMutation(
     trpc.admin.invitations.revoke.mutationOptions({
       onSuccess: async () => {
-        toast.success('초대를 취소했습니다')
         await queryClient.invalidateQueries({ queryKey: listOptions.queryKey })
       },
     }),
@@ -215,7 +213,7 @@ function InvitationsSection() {
         rows={list.data ?? []}
         isPending={list.isPending}
         isError={list.isError}
-        renderRole={(inv) => (inv.userRole === 'admin' ? '관리자' : '일반')}
+        renderRole={(inv) => (inv.userRole === 'admin' ? '서비스 관리자' : '일반')}
         headingRef={heading}
         onRevoke={(inv) => revoke.mutateAsync({ id: inv.id })}
       />
@@ -238,13 +236,7 @@ export function AdminPage() {
 
   return (
     <div className="grid gap-8">
-      <PageHeader size="md" title="계정 관리" end={<InviteAccountDialog />}>
-        {/* 초대는 계정을 만들지 않는다 — 수락자가 만든다(같은 화면의 다이얼로그 설명과 같은 말). */}
-        <Text as="p" color="muted">
-          초대 링크를 만들어 사람을 부르고, 만들어진 계정의 사용 상태를 관리합니다. 계정은 초대를
-          수락한 본인이 만들고 비밀번호도 본인만 정합니다.
-        </Text>
-      </PageHeader>
+      <PageHeader size="md" title="계정 관리" end={<InviteAccountDialog />} />
       {users.isError && (
         <LoadError message={users.error.message} onRetry={() => void users.refetch()} />
       )}
@@ -253,7 +245,6 @@ export function AdminPage() {
           <Column isRowHeader>이메일</Column>
           <Column>이름</Column>
           <Column>역할</Column>
-          <Column>상태</Column>
           <Column align="end">동작</Column>
         </TableHeader>
         <TableBody
@@ -261,24 +252,20 @@ export function AdminPage() {
             users.isPending ? (
               <Loading className="py-8 text-center" />
             ) : users.isError ? null : (
-              <EmptyState size="sm" title="아직 계정이 없습니다." />
+              <EmptyState size="sm" title="계정이 없습니다" />
             )
           }
         >
           {(users.data ?? []).map((u) => (
             <Row key={u.id} id={u.id}>
               <Cell className="font-mono">{u.email}</Cell>
-              <Cell nowrap>{u.name}</Cell>
               <Cell nowrap>
-                {u.role === 'admin' ? <Badge color="primary">관리자</Badge> : <Badge>일반</Badge>}
+                <span className="inline-flex items-center gap-2">
+                  {u.name}
+                  {!u.isActive && <Badge color="danger">비활성</Badge>}
+                </span>
               </Cell>
-              <Cell nowrap>
-                {u.isActive ? (
-                  <Badge color="success">활성</Badge>
-                ) : (
-                  <Badge color="danger">비활성</Badge>
-                )}
-              </Cell>
+              <Cell nowrap>{u.role === 'admin' ? '서비스 관리자' : '일반'}</Cell>
               <Cell align="end" label="">
                 <span className="inline-flex gap-2">
                   <ResetLinkDialog userId={u.id} email={u.email} />

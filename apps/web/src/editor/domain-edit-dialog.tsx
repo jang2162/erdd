@@ -103,8 +103,8 @@ export function DomainEditDialog({
     if (
       affected > 0 &&
       !(await confirm({
-        title: `${formatCount(affected)}개 컬럼에 영향을 줍니다`,
-        description: '이 도메인을 쓰는 컬럼의 타입·기본값·허용값이 함께 바뀝니다. 계속할까요?',
+        title: `컬럼 ${formatCount(affected)}개도 변경할까요?`,
+        description: '이 도메인을 쓰는 컬럼의 타입, 기본값, 허용값이 함께 변경됩니다.',
         confirmLabel: '저장',
       }))
     )

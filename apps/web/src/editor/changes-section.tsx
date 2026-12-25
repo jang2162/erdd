@@ -70,14 +70,17 @@ export function ChangesSection() {
         toast.error(r.message)
       }
     } catch {
-      toast.error('변경 기록을 만들지 못했습니다')
+      toast.error('변경 기록을 만들지 못했습니다. 다시 시도하세요.')
     }
   }
 
   return (
     <div className="grid gap-4">
       {status.isError && (
-        <LoadError message="변경 기록을 읽지 못했습니다" onRetry={() => void status.refetch()} />
+        <LoadError
+          message="변경 기록을 불러오지 못했습니다"
+          onRetry={() => void status.refetch()}
+        />
       )}
       {data?.error && (
         <Alert color="danger" live="assertive">
@@ -86,7 +89,7 @@ export function ChangesSection() {
       )}
       {data?.warnings.map((w, i) => (
         <Alert key={i} color="warn">
-          기록 간 경합 — {formatChangeIssue(w)}
+          기록 간 경합: {formatChangeIssue(w)}
         </Alert>
       ))}
       {data?.unsaved && (
@@ -140,7 +143,7 @@ export function ChangesSection() {
       <div className="max-h-72 overflow-y-auto">
         {data?.records.length === 0 && (
           <Text as="p" color="muted">
-            아직 변경 기록이 없습니다
+            변경 기록이 없습니다
           </Text>
         )}
         <List divider>

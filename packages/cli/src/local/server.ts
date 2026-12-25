@@ -241,7 +241,7 @@ export async function startLocalServer(opts: {
    * (스냅샷과 같은 규칙 — 파일 어디에도 없는 상태를 가리키는 기록이 생기면 안 된다).
    * ⚠️ `dirty` 가 아니라 `unsaved` 를 본다 — 스냅샷 생성 가드와 같은 이유(디바운스 창).
    */
-  const BLOCKED_MESSAGE = '파일이 깨져 편집이 잠겨 있습니다 — 파일을 고친 뒤 다시 하세요'
+  const BLOCKED_MESSAGE = '파일을 읽지 못해 편집할 수 없습니다. 파일을 고친 뒤 다시 시도하세요.'
   // `erdd serve` 는 모드를 가리지 않고 뜬다 — 서버에 연결된 프로젝트면 CLI 처럼 거절한다
   // (guide 「기록을 만들 수 없는 경우」). config 는 감시가 제자리 갱신하므로 요청마다 본다.
   const serverLinked = () => config.serverUrl !== null || config.projectId !== null

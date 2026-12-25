@@ -1,7 +1,7 @@
 import { Alert, CopyField } from '@develma/ui'
 
 /** 복사에 실패했을 때 화면이 알려 줄 다음 행동 — 링크는 여전히 상자 안에 있다. */
-const COPY_FAILED = '복사할 수 없습니다 — 링크를 직접 선택해 복사하세요'
+const COPY_FAILED = '복사하지 못했습니다. 링크를 직접 선택해 복사하세요.'
 
 /**
  * 방금 발급한 일회용 링크를 보여주는 상자. 초대(`/invite/:token`)와 비밀번호 재설정
@@ -54,9 +54,7 @@ export function OneTimeLink({
           copiedDuration={Infinity}
           failedLabel={COPY_FAILED}
         />
-        <p>
-          이 링크는 지금만 볼 수 있습니다 — 창을 닫으면 다시 볼 수 없습니다. 잃으면 새로 발급하세요.
-        </p>
+        <p>이 링크는 지금만 볼 수 있습니다. 잃어버리면 새로 만드세요.</p>
         {expiresAt != null && <p>{new Date(expiresAt).toLocaleString('ko-KR')}까지 유효합니다.</p>}
       </div>
     </Alert>

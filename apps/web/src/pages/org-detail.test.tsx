@@ -72,10 +72,11 @@ function renderOrg(
   )
 }
 
-/** 행의 「취소」 → 확인 창의 「초대 취소」. */
+/** 행의 「초대 취소」 → 확인 창의 「초대 취소」. */
 async function cancelInvite(row: HTMLElement) {
-  await userEvent.click(within(row).getByRole('button', { name: '취소' }))
-  await userEvent.click(await screen.findByRole('button', { name: '초대 취소' }))
+  await userEvent.click(within(row).getByRole('button', { name: '초대 취소' }))
+  const dialog = await screen.findByRole('alertdialog')
+  await userEvent.click(within(dialog).getByRole('button', { name: '초대 취소' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
 }
 
@@ -97,8 +98,8 @@ describe('OrgDetailPage 초대 섹션', () => {
     await userEvent.type(await screen.findByLabelText('초대할 이메일'), 'new@test.dev')
     // 조직 역할은 이 폼이 정한다 — 화면이 고른 값이 실제로 실려야 한다. 기본값만 단언하면
     // 이 Select가 죽어도 통과한다(실측: onValueChange를 비워도 통과했다).
-    expect(screen.getByLabelText('초대 역할')).toHaveValue('member') // 기본은 Member다
-    await userEvent.selectOptions(screen.getByLabelText('초대 역할'), 'Admin')
+    expect(screen.getByLabelText('초대 역할')).toHaveValue('member') // 기본은 멤버다
+    await userEvent.selectOptions(screen.getByLabelText('초대 역할'), '관리자')
     await userEvent.click(screen.getByRole('button', { name: '초대 링크 만들기' }))
     await waitFor(() => expect(create).toHaveBeenCalled())
     // 서비스 역할은 서버가 항상 'user'로 고정한다 — 조직 초대로 관리자가 되지 않는다.
@@ -147,7 +148,7 @@ describe('OrgDetailPage 초대 섹션', () => {
   })
 
   /**
-   * 취소는 **아직 소비되지 않은 초대 전부**에 있어야 한다 — '만료됨'으로 보이는 것까지다.
+   * 취소는 **아직 소비되지 않은 초대 전부**에 있어야 한다 — '만료'로 보이는 것까지다.
    * 만료 판정은 클라이언트 시계(`Date.now()`) 기준이라, 시계가 앞서 있으면 아직 살아 있는
    * 초대가 만료로 보인다. 그 행에서 취소 버튼을 지우면 **그 초대를 죽일 방법이 없어진다** —
    * 화면 어디에도 다른 취소 수단이 없다. 헛되게 눌린 취소의 대가는 그보다 작다: 서버가
@@ -162,13 +163,13 @@ describe('OrgDetailPage 초대 섹션', () => {
     const pending = (await screen.findByText('pending@test.dev')).closest('tr')!
     const used = screen.getByText('used@test.dev').closest('tr')!
     const expired = screen.getByText('expired@test.dev').closest('tr')!
-    expect(within(pending).getByText('대기 중')).toBeDefined()
+    expect(within(pending).getByText('대기')).toBeDefined()
     expect(within(pending).getByText(/2099/)).toBeDefined()
-    expect(within(used).getByText('사용됨')).toBeDefined()
-    expect(within(expired).getByText('만료됨')).toBeDefined()
+    expect(within(used).getByText('사용 완료')).toBeDefined()
+    expect(within(expired).getByText('만료')).toBeDefined()
     // 이미 소비된 초대에는 취소가 없다 — 되돌릴 것이 없고 서버도 거절한다. 이 판정은 서버가
     // 보낸 usedAt이라 클라이언트 시계와 무관하다.
-    expect(within(used).queryByRole('button', { name: '취소' })).toBeNull()
+    expect(within(used).queryByRole('button', { name: '초대 취소' })).toBeNull()
 
     await cancelInvite(expired)
     await waitFor(() => expect(revoke).toHaveBeenCalled())
@@ -187,12 +188,12 @@ describe('OrgDetailPage 초대 섹션', () => {
       'invitation.revoke': revoke,
     })
     const row = (await screen.findByText('pending@test.dev')).closest('tr')!
-    const button = within(row).getByRole('button', { name: '취소' })
+    const button = within(row).getByRole('button', { name: '초대 취소' })
 
     await userEvent.click(button)
     const dialog = await screen.findByRole('alertdialog', { name: /pending@test\.dev/ })
-    expect(within(dialog).getByText(/링크.*다시 쓸 수 없습니다/)).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: '그대로 두기' }))
+    expect(within(dialog).getByText(/링크를 더 이상 쓸 수 없습니다/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
 
     await userEvent.click(button)
@@ -214,7 +215,7 @@ describe('OrgDetailPage 초대 섹션', () => {
       'invitation.revoke': () => ({ error: { code: -32600, message: '이미 사용된 초대입니다' } }),
     })
     const row = (await screen.findByText('pending@test.dev')).closest('tr')!
-    await userEvent.click(within(row).getByRole('button', { name: '취소' }))
+    await userEvent.click(within(row).getByRole('button', { name: '초대 취소' }))
     const dialog = await screen.findByRole('alertdialog')
     await userEvent.click(within(dialog).getByRole('button', { name: '초대 취소' }))
     expect(await within(dialog).findByText('이미 사용된 초대입니다')).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -120,9 +120,40 @@ describe('ProjectPage 의 로컬 가드', () => {
   it('로컬 모드에서는 같은 상태에서 배너와 저장 버튼이 뜬다', async () => {
     renderProject('local')
     await screen.findByRole('button', { name: /버전/ })
-    expect(await screen.findByRole('alert')).toHaveTextContent('파일이 밖에서 바뀌었습니다')
+    expect(await screen.findByRole('alert')).toHaveTextContent('다른 곳에서 파일을 변경했습니다')
     expect(screen.getByRole('button', { name: /저장$/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '저장 옵션' })).toBeInTheDocument()
+  })
+})
+
+describe('ProjectPage 의 손상 배너', () => {
+  async function renderBlocked(failure: { path: string; message: string }) {
+    renderProject('local')
+    await screen.findByRole('button', { name: /버전/ })
+    act(() => useEditorStore.getState().setBlocked([failure]))
+    return screen.findByText(/파일을 읽지 못해 편집할 수 없습니다/)
+  }
+
+  it('고칠 파일의 경로를 말하되, 메시지에 이미 있으면 되풀이하지 않는다', async () => {
+    const path = '.erdd/model/tables/MBR.yaml'
+    expect(await renderBlocked({ path, message: '객체가 아닙니다' })).toHaveTextContent(
+      `다시 열립니다. ${path}: 객체가 아닙니다`,
+    )
+    act(() =>
+      useEditorStore
+        .getState()
+        .setBlocked([{ path: '.erdd/model/', message: `${path}을 읽지 못했습니다` }]),
+    )
+    expect(screen.getByText(/파일을 읽지 못해/)).toHaveTextContent(
+      `다시 열립니다. ${path}을 읽지 못했습니다`,
+    )
+  })
+
+  it('잠긴 동안에는 파일 충돌 배너를 숨기고, 풀리면 다시 보인다', async () => {
+    await renderBlocked({ path: '.erdd/model/', message: '깨졌습니다' })
+    expect(screen.queryByText(/다른 곳에서 파일을 변경했습니다/)).toBeNull()
+    act(() => useEditorStore.getState().setBlocked(null))
+    expect(screen.getByText(/다른 곳에서 파일을 변경했습니다/)).toBeInTheDocument()
   })
 })
 

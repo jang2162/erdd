@@ -51,7 +51,7 @@ describe('promoteInChunks', () => {
     expect(run).toMatchObject({ done: 1, total: 3, outcome: { inserted: 4000, updated: 1000 } })
     expect(run.error).toBeInstanceOf(Error)
     expect(promoteFailureMessage(2 * MAX_OPS_PER_MUTATION + 1, run)).toBe(
-      '10,001건 중 5,000건 승격했습니다 — 거절',
+      '10,001건 중 5,000건만 승격했습니다. 거절',
     )
   })
 

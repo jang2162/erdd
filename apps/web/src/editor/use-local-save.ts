@@ -82,7 +82,7 @@ export function useLocalSave() {
       // 거절된 편집은 모델에서 되돌려졌는데 `CommitInput` 은 그 값을 그대로 보여 준다. 저장하고
       // 성공을 띄우면 「친 값이 빠진 채 성공」 그대로다 — 거절 사유 토스트는 useSubmit 이 이미 띄웠다.
       if (!(await flushPendingEdits())) {
-        toast.error('반영되지 않은 편집이 있어 저장하지 않았습니다')
+        toast.error('저장하지 못했습니다. 반영되지 않은 편집이 있습니다.')
         return
       }
       const r = (await post(LOCAL_SAVE_PATH)) as LocalSaveResult
@@ -90,7 +90,7 @@ export function useLocalSave() {
         useEditorStore.getState().setLocalSaveStatus({ dirty: false, external: false })
         toast.success(
           r.written.length + r.deleted.length === 0
-            ? '저장할 변경이 없습니다'
+            ? '저장할 변경 사항이 없습니다'
             : `저장했습니다 (파일 ${formatCount(r.written.length + r.deleted.length)}개)`,
         )
         return
@@ -115,7 +115,7 @@ export function useLocalSave() {
       // 모델 되맞춤은 SSE `reload` 가 한다 — 여기서 직접 다시 가져오면 규칙이 두 벌이 된다.
       useEditorStore.getState().setLocalSaveStatus({ dirty: false, external: false })
     } catch {
-      toast.error('되돌리지 못했습니다')
+      toast.error('변경 사항을 버리지 못했습니다')
     }
   }, [post])
 
@@ -125,7 +125,7 @@ export function useLocalSave() {
       // 배너만 닫는다. 편집은 그대로 남아 있고, 다음 저장이 화면 내용으로 파일을 덮어쓴다.
       useEditorStore.getState().setLocalSaveStatus({ dirty: true, external: false })
     } catch {
-      toast.error('처리하지 못했습니다')
+      toast.error('내 변경 사항을 적용하지 못했습니다')
     }
   }, [post])
 

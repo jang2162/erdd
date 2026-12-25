@@ -100,8 +100,8 @@ export function CustomFieldEditDialog({
     if (
       affected > 0 &&
       !(await confirm({
-        title: '쓰이는 선택지를 삭제할까요?',
-        description: `삭제하는 선택지를 ${formatCount(affected)}곳에서 사용 중입니다. 이미 입력한 값은 유지됩니다.`,
+        title: '사용 중인 선택지를 삭제할까요?',
+        description: `${formatCount(affected)}곳에서 사용 중입니다. 이미 입력한 값은 남습니다.`,
         confirmLabel: '저장',
       }))
     ) {
@@ -169,7 +169,7 @@ export function CustomFieldEditDialog({
         </div>
         {isEdit && (
           <Text as="p" size="xs" color="muted">
-            타입과 적용 대상은 변경할 수 없습니다. 바꾸려면 삭제 후 다시 만드세요.
+            타입과 적용 대상은 변경할 수 없습니다. 삭제하고 다시 만드세요.
           </Text>
         )}
       </div>
@@ -178,7 +178,7 @@ export function CustomFieldEditDialog({
           label="선택지 (쉼표로 구분)"
           isRequired
           isInvalid={selectOptionsEmpty}
-          errorMessage="선택형은 선택지를 하나 이상 입력해야 합니다"
+          errorMessage="선택지를 하나 이상 입력하세요"
         >
           <TextInput
             value={optionsText}
@@ -193,14 +193,12 @@ export function CustomFieldEditDialog({
         errorMessage={
           selectDefaultInvalid
             ? '기본값은 선택지 중 하나여야 합니다'
-            : '불리언 기본값은 true 또는 false여야 합니다'
+            : 'true 또는 false를 입력하세요'
         }
       >
         <TextInput
           value={defaultValue}
-          placeholder={
-            type === 'boolean' ? 'true 또는 false' : '값을 입력하지 않은 항목에 쓰입니다'
-          }
+          placeholder={type === 'boolean' ? 'true 또는 false' : '값을 입력하지 않으면 사용합니다'}
           onChange={(e) => setDefaultValue(e.target.value)}
         />
       </Field>
@@ -214,13 +212,13 @@ export function CustomFieldEditDialog({
         </Checkbox>
         {requiredLocked && (
           <Text as="p" size="xs" color="muted">
-            불리언은 항상 값이 있으므로 필수로 지정할 수 없습니다.
+            불리언은 필수로 지정할 수 없습니다.
           </Text>
         )}
       </div>
       {isEdit && customFieldUsageCount(model, field.id) > 0 && (
         <Text as="p" size="xs" color="muted">
-          현재 {formatCount(customFieldUsageCount(model, field.id))}곳에서 값을 사용 중입니다.
+          사용처 {formatCount(customFieldUsageCount(model, field.id))}곳
         </Text>
       )}
     </FormDialog>

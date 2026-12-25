@@ -1,9 +1,9 @@
 export type InvitationStatus = 'pending' | 'used' | 'expired'
 
 export const INVITATION_STATUS_LABEL: Record<InvitationStatus, string> = {
-  pending: '대기 중',
-  used: '사용됨',
-  expired: '만료됨',
+  pending: '대기',
+  used: '사용 완료',
+  expired: '만료',
 }
 
 /**

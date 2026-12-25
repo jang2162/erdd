@@ -57,20 +57,20 @@ describe('setAllForStatus', () => {
 describe('promoteSummary', () => {
   it('추가·갱신 건수를 알리고, 건너뛴 항목이 있으면 덧붙인다', () => {
     expect(promoteSummary({ inserted: 2, updated: 1, skipped: [] })).toBe(
-      '추가 2건 · 갱신 1건을 올렸습니다',
+      '추가 2건 · 갱신 1건을 승격했습니다',
     )
     expect(
       promoteSummary({ inserted: 0, updated: 0, skipped: [{ entityId: 'a', reason: 'missing' }] }),
-    ).toBe('추가 0건 · 갱신 0건을 올렸습니다 — 1건은 그 사이 상태가 바뀌어 건너뛰었습니다')
+    ).toBe('추가 0건 · 갱신 0건을 승격했습니다. 다른 곳에서 변경한 1건은 건너뛰었습니다.')
   })
 
   it('나눠 부른 승격의 건너뜀은 앞 조각이 이미 반영했을 수 있다고 말한다 — 한 조각이면 기존 문구 그대로', () => {
     const result = { inserted: 5000, updated: 0, skipped: [{ entityId: 't', reason: 'missing' }] }
     expect(promoteSummary(result, 2)).toBe(
-      '추가 5,000건 · 갱신 0건을 올렸습니다 — 1건은 이미 반영됐거나 그 사이 상태가 바뀌어 건너뛰었습니다',
+      '추가 5,000건 · 갱신 0건을 승격했습니다. 이미 반영했거나 다른 곳에서 변경한 1건은 건너뛰었습니다.',
     )
     expect(promoteSummary(result, 1)).toBe(
-      '추가 5,000건 · 갱신 0건을 올렸습니다 — 1건은 그 사이 상태가 바뀌어 건너뛰었습니다',
+      '추가 5,000건 · 갱신 0건을 승격했습니다. 다른 곳에서 변경한 1건은 건너뛰었습니다.',
     )
   })
 
@@ -80,10 +80,10 @@ describe('promoteSummary', () => {
       reason: 'missing',
     }))
     expect(promoteSummary({ inserted: 0, updated: 0, skipped }, 2)).toBe(
-      '추가 0건 · 갱신 0건을 올렸습니다 — 1,234건은 이미 반영됐거나 그 사이 상태가 바뀌어 건너뛰었습니다',
+      '추가 0건 · 갱신 0건을 승격했습니다. 이미 반영했거나 다른 곳에서 변경한 1,234건은 건너뛰었습니다.',
     )
     expect(promoteSummary({ inserted: 0, updated: 0, skipped })).toBe(
-      '추가 0건 · 갱신 0건을 올렸습니다 — 1,234건은 그 사이 상태가 바뀌어 건너뛰었습니다',
+      '추가 0건 · 갱신 0건을 승격했습니다. 다른 곳에서 변경한 1,234건은 건너뛰었습니다.',
     )
   })
 })
@@ -119,7 +119,7 @@ describe('carrySelection', () => {
     expect([...carrySelection(before, new Set(['u1']), next)]).toEqual([])
   })
 
-  it('계획에서 빠진 항목은 선택에서 빠진다 — 올릴 항목 건수에 남지 않는다', () => {
+  it('계획에서 빠진 항목은 선택에서 빠진다 — 승격할 항목 건수에 남지 않는다', () => {
     const out = carrySelection(before, new Set(['n1', 'n2', 'u1']), [before[0]!])
     expect([...out]).toEqual(['n1'])
   })

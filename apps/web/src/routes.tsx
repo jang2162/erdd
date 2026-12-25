@@ -84,7 +84,7 @@ function NotFoundPage() {
         status="404"
         icon={<BrandWordmark />}
         title={<h1>페이지를 찾을 수 없습니다</h1>}
-        action={<Button href="/" label="홈으로" />}
+        action={<Button href="/" label="홈으로 이동" />}
       />
     </div>
   )

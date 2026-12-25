@@ -9,7 +9,7 @@ import { Pagination } from '@/components/pagination'
  *
  * **선택 상태는 이 부품이 갖지 않는다.** 부모의 결정(`Decisions`)·선택(`selected`)이 구역 전체를 들고 있어
  * 쪽을 넘기거나 검색해도 체크가 남는다. 일괄 버튼(`actions`)도 보이는 쪽이 아니라 **구역 전체**에 적용된다 —
- * 그래서 검색 중이거나 쪽이 여럿이면 버튼 옆에 「구역 전체 N건에 적용」을 적어 오해를 막는다.
+ * 그래서 검색 중이거나 쪽이 여럿이면 버튼 옆에 「전체 N건에 적용」을 적어 오해를 막는다.
  */
 export function PagedSection<T>({
   title,
@@ -33,6 +33,8 @@ export function PagedSection<T>({
   const sectionRef = useRef<HTMLElement>(null)
   const { view } = list
   const searching = list.query.trim() !== ''
+  // 볼 것이 없는 구역은 제목도 보이지 않는다.
+  if (rows.length === 0) return null
   return (
     <section ref={sectionRef} aria-label={title} className="grid gap-1.5">
       <div className="flex items-center justify-between gap-2">
@@ -43,7 +45,7 @@ export function PagedSection<T>({
           <span className="flex items-center gap-1">
             {(searching || view.pageCount > 1) && (
               <Text size="xs" color="muted">
-                구역 전체 {formatCount(rows.length)}건에 적용
+                전체 {formatCount(rows.length)}건에 적용
               </Text>
             )}
             {actions}

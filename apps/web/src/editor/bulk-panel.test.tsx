@@ -96,7 +96,7 @@ describe('BulkPanel', () => {
     grantEditPermission()
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
-    expect(screen.getByText('2개 테이블 선택됨')).toBeInTheDocument()
+    expect(screen.getByText('테이블 2개 선택됨')).toBeInTheDocument()
     expect(screen.getByText('MBR')).toBeInTheDocument()
     expect(screen.getByText('MBR_GRD')).toBeInTheDocument()
   })
@@ -109,7 +109,7 @@ describe('BulkPanel', () => {
     grantEditPermission()
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
-    expect(screen.getByText('2개 테이블 선택됨')).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByText('테이블 2개 선택됨')).toHaveAttribute('aria-live', 'polite')
   })
 
   it('그룹 드롭다운으로 옮기면 op 배치 한 건으로 나간다(undo 1회)', async () => {
@@ -128,7 +128,7 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
+    await userEvent.selectOptions(screen.getByLabelText('소속 그룹'), 'g2')
     await waitFor(() => {
       const tables = useEditorStore.getState().model.tables
       expect(tables['t1']?.groupId).toBe('g2')
@@ -153,7 +153,7 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
+    await userEvent.selectOptions(screen.getByLabelText('소속 그룹'), 'g2')
     await waitFor(() =>
       expect(useEditorStore.getState().model.tables['t1']?.position).toEqual({
         x: 1000 + 192 + 60,
@@ -175,7 +175,7 @@ describe('BulkPanel', () => {
     renderPanel()
     const x = 1000 + estimateTableSize(modelWithAnchoredG2(), 't3').width + 60
 
-    await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
+    await userEvent.selectOptions(screen.getByLabelText('소속 그룹'), 'g2')
     await waitFor(() => {
       const tables = useEditorStore.getState().model.tables
       expect(tables['t1']?.position).toEqual({ x, y: 500 })
@@ -195,7 +195,7 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
+    await userEvent.selectOptions(screen.getByLabelText('소속 그룹'), 'g2')
     await waitFor(() => {
       const tables = useEditorStore.getState().model.tables
       expect(tables['t1']?.groupPosition).toBeNull()
@@ -216,8 +216,8 @@ describe('BulkPanel', () => {
     renderPanel()
 
     // 섞인 선택이라 드롭다운은 "여러 그룹에 걸쳐 있음"에서 시작한다.
-    expect(screen.getByLabelText('선택 테이블의 그룹')).toHaveValue('')
-    await userEvent.selectOptions(screen.getByLabelText('선택 테이블의 그룹'), 'g2')
+    expect(screen.getByLabelText('소속 그룹')).toHaveValue('')
+    await userEvent.selectOptions(screen.getByLabelText('소속 그룹'), 'g2')
     await waitFor(() => {
       expect(useEditorStore.getState().model.tables['t1']?.groupPosition).toBeNull()
     })
@@ -226,7 +226,7 @@ describe('BulkPanel', () => {
     expect(t2?.groupPosition).toBeNull() // 그래도 비운다
   })
 
-  it('「선택 테이블로 새 그룹」이 선택 전원을 담는 그룹을 만들고 그 그룹을 연다', async () => {
+  it('「새 그룹으로 묶기」이 선택 전원을 담는 그룹을 만들고 그 그룹을 연다', async () => {
     const calls: unknown[] = []
     mockTrpcFetch({
       'model.mutate': (input) => {
@@ -239,7 +239,7 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.click(screen.getByRole('button', { name: '선택 테이블로 새 그룹' }))
+    await userEvent.click(screen.getByRole('button', { name: '새 그룹으로 묶기' }))
 
     await waitFor(() => {
       expect(Object.values(useEditorStore.getState().model.tableGroups)).toHaveLength(2)
@@ -271,7 +271,7 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.click(screen.getByRole('button', { name: '선택 테이블로 새 그룹' }))
+    await userEvent.click(screen.getByRole('button', { name: '새 그룹으로 묶기' }))
 
     await waitFor(() => {
       const tables = useEditorStore.getState().model.tables
@@ -297,8 +297,8 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.click(screen.getByRole('button', { name: '선택 테이블 삭제' }))
-    expect(screen.getByText(/테이블 2개와 관계 1개가 삭제됩니다/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '테이블 삭제' }))
+    expect(screen.getByText(/관계 1개, 컬럼 \d+개.*도 삭제됩니다/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '취소' }))
     expect(calls).toHaveLength(0)
     expect(Object.keys(useEditorStore.getState().model.tables)).toHaveLength(2)
@@ -317,7 +317,7 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.click(screen.getByRole('button', { name: '선택 테이블 삭제' }))
+    await userEvent.click(screen.getByRole('button', { name: '테이블 삭제' }))
     await userEvent.click(screen.getByRole('button', { name: '삭제' }))
     await waitFor(() => {
       expect(Object.keys(useEditorStore.getState().model.tables)).toHaveLength(0)
@@ -332,9 +332,9 @@ describe('BulkPanel', () => {
     // grantEditPermission을 부르지 않는다 — Viewer.
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
-    expect(screen.getByLabelText('선택 테이블의 그룹')).toBeDisabled()
-    expect(screen.getByRole('button', { name: '선택 테이블로 새 그룹' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '선택 테이블 삭제' })).toBeDisabled()
+    expect(screen.getByLabelText('소속 그룹')).toBeDisabled()
+    expect(screen.getByRole('button', { name: '새 그룹으로 묶기' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '테이블 삭제' })).toBeDisabled()
   })
 
   it('삭제 op 가 상한을 넘어도 막지 않고 조각으로 나눠 보내며 진행을 토스트로 알린다', async () => {
@@ -354,7 +354,7 @@ describe('BulkPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    await userEvent.click(screen.getByRole('button', { name: '선택 테이블 삭제' }))
+    await userEvent.click(screen.getByRole('button', { name: '테이블 삭제' }))
     const dialog = within(screen.getByRole('alertdialog'))
     expect(dialog.queryByText(/한 번에 지우기에 너무 많습니다/)).toBeNull()
     await userEvent.click(dialog.getByRole('button', { name: '삭제' }))

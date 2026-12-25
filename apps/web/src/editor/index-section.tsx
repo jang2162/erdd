@@ -73,7 +73,7 @@ export function IndexSection({ projectId, tableId }: { projectId: string; tableI
         {indexes.length === 0 && (
           <li>
             <Text size="sm" color="muted">
-              인덱스가 없습니다.
+              인덱스가 없습니다
             </Text>
           </li>
         )}
@@ -169,7 +169,7 @@ function IndexRow(props: {
         {cols.length === 0 && (
           <li>
             <Text size="sm" color="muted">
-              구성 컬럼 없음
+              컬럼이 없습니다
             </Text>
           </li>
         )}

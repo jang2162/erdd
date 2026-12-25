@@ -324,10 +324,10 @@ describe('planDdlImport', () => {
     )
   })
 
-  // I-2(c): 같은 이름의 CREATE TABLE이 두 번 오면 뒤엣것을 버리고 경고한다.
+  // I-2(c): 같은 이름의 CREATE TABLE이 두 번 오면 뒤의 것을 버리고 경고한다.
   // ⚠️ 문구까지 못 박는다 — 만들어질 이름이 겹치는 사유는 둘이고(진짜 중복 / 머릿말 복원이
   // 겹침) 각자 다른 문구를 내야 한다. kind 만 보면 두 갈래가 뒤바뀌어도 초록이다.
-  it('DDL에 같은 이름의 테이블이 두 번 오면 뒤엣것을 건너뛰고 경고한다', () => {
+  it('DDL에 같은 이름의 테이블이 두 번 오면 뒤의 것을 건너뛰고 경고한다', () => {
     const p = plan(`
       CREATE TABLE MBR (A bigint);
       CREATE TABLE MBR (B bigint);`)
@@ -336,7 +336,7 @@ describe('planDdlImport', () => {
     expect(p.warnings).toContainEqual({
       kind: 'table-conflict',
       target: 'MBR',
-      message: 'DDL에 같은 이름의 테이블이 두 번 있어 뒤엣것을 건너뜁니다',
+      message: 'DDL에 같은 이름의 테이블이 두 번 있어 뒤의 것을 건너뜁니다',
     })
   })
 
@@ -803,7 +803,7 @@ describe('planDdlImport — DBML 확장 필드', () => {
     expect(p.warnings).toContainEqual({
       kind: 'unknown-custom-field',
       target: 'MBR',
-      message: '커스텀 항목 정의가 없어 "없는항목" 값을 버렸습니다',
+      message: '커스텀 항목 정의가 없어 ‘없는항목’ 값을 가져오지 않았습니다',
     })
   })
 
@@ -1071,7 +1071,7 @@ describe('planDdlImport — DBML 확장 필드', () => {
     expect(p.groups.map((g) => g.name).sort()).toEqual(['상품', '회원'])
   })
 
-  it('같은 그룹의 같은 부분 이름은 여전히 뒤엣것을 건너뛴다', () => {
+  it('같은 그룹의 같은 부분 이름은 여전히 뒤의 것을 건너뛴다', () => {
     const ddl = [
       '-- erdd:v2 {"t":{"TB_MBR_ORD":{"p":"ORD","l":"주문A","g":"회원"},"TB_MBR_ORD2":{"p":"ORD","l":"주문B","g":"회원"}},"g":{"회원":{"a":"MBR"}}}',
       'CREATE TABLE TB_MBR_ORD (ID BIGINT NOT NULL, PRIMARY KEY (ID));',
@@ -1159,7 +1159,7 @@ describe('planDdlImport — DBML 확장 필드', () => {
     })
     // 진짜 중복 CREATE TABLE 의 문구가 새지 않는다.
     expect(p2.warnings.map((w) => w.message)).not.toContain(
-      'DDL에 같은 이름의 테이블이 두 번 있어 뒤엣것을 건너뜁니다',
+      'DDL에 같은 이름의 테이블이 두 번 있어 뒤의 것을 건너뜁니다',
     )
 
     // (3) skippedTables 에도 들어간다 — 사유가 무엇이든 건너뛴 테이블은 한 자리에서 센다.
@@ -1628,7 +1628,7 @@ describe('planDdlImport — unsigned-dropped', () => {
         kind: 'unsigned-dropped',
         target: 'ORD.AMT',
         message:
-          'DECIMAL(10,2)에는 부호 없음을 붙일 수 없어 떨어뜨렸습니다 (원문 decimal(10,2) unsigned)',
+          'DECIMAL(10,2)에는 부호 없음을 쓸 수 없어 제외했습니다 (원문 decimal(10,2) unsigned)',
       },
     ])
   })
@@ -1640,7 +1640,7 @@ describe('planDdlImport — unsigned-dropped', () => {
       {
         kind: 'unsigned-dropped',
         target: 'ORD.FLG',
-        message: 'BOOLEAN에는 부호 없음을 붙일 수 없어 떨어뜨렸습니다 (원문 tinyint(1) unsigned)',
+        message: 'BOOLEAN에는 부호 없음을 쓸 수 없어 제외했습니다 (원문 tinyint(1) unsigned)',
       },
     ])
   })
@@ -1710,8 +1710,8 @@ describe('planDdlImport — 테이블 옵션 다수결', () => {
         kind: 'table-option-conflict',
         target: 'T3',
         message:
-          "테이블 옵션이 'ENGINE=MyISAM'이라 채택값 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'과" +
-          ' 다릅니다 — 채택값을 씁니다',
+          '테이블 옵션이 서로 달라 하나만 사용합니다: ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' +
+          ' (이 테이블은 ENGINE=MyISAM)',
       },
     ])
   })

@@ -225,7 +225,7 @@ describe('useModelLoader', () => {
   it('프로젝트를 바꾸면 이전 프로젝트의 선택이 넘어오지 않는다', async () => {
     // 프로덕션에 store.reset() 호출부가 한 군데도 없다(테스트에만 있다) — 프로젝트 전환은
     // useModelLoader의 setLoaded 하나로만 이뤄진다. 거기서 비우지 않으면 이전 프로젝트의 선택
-    // 배열이 그대로 넘어와, 새 프로젝트를 열자마자 BulkPanel이 "2개 테이블 선택됨 + 빈 목록"으로
+    // 배열이 그대로 넘어와, 새 프로젝트를 열자마자 BulkPanel이 "테이블 2개 선택됨 + 빈 목록"으로
     // 뜨고 존재하지 않는 테이블의 선택이 presence로 나간다.
     const oldProjectId = 'aaaaaaaa-0000-7000-8000-000000000003'
     const newProjectId = 'bbbbbbbb-0000-7000-8000-000000000004'

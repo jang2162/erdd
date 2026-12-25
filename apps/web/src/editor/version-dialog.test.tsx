@@ -68,7 +68,7 @@ describe('VersionDialog', () => {
   it('opening the dialog renders the snapshot.list result', async () => {
     renderDialog({ 'snapshot.list': () => ({ data: { items: [SNAPSHOT_ITEM] } }) })
     expect(await screen.findByText('배포 전 백업')).toBeInTheDocument()
-    expect(screen.getByText(/rev 3/)).toBeInTheDocument()
+    expect(screen.getByText(/리비전 3/)).toBeInTheDocument()
     expect(screen.getByText(/릴리즈 직전 상태/)).toBeInTheDocument()
   })
 
@@ -81,7 +81,7 @@ describe('VersionDialog', () => {
         return { data: { id: 'new-snap' } }
       },
     })
-    await screen.findByText('아직 스냅샷이 없습니다')
+    await screen.findByText('스냅샷이 없습니다')
     await userEvent.type(screen.getByLabelText('이름'), '새 스냅샷')
     await userEvent.click(screen.getByRole('button', { name: '스냅샷 만들기' }))
 
@@ -134,6 +134,25 @@ describe('VersionDialog', () => {
     })
     await waitFor(() => expect(useEditorStore.getState().loadedProjectId).toBe(PROJECT_ID))
     expect(useEditorStore.getState().seq).toBe(4)
+  })
+
+  it('이력의 출처는 CLI 와 시스템 작업에만 붙인다 — 웹 편집은 표시하지 않는다', async () => {
+    const items = (['web', 'cli', 'system'] as const).map((source, i) => ({
+      ...REVISION_ITEM,
+      seq: i + 1,
+      summary: `편집${i + 1}`,
+      source,
+    }))
+    renderDialog({
+      'snapshot.list': () => ({ data: { items: [] } }),
+      'revision.list': () => ({ data: { items, nextCursor: null } }),
+    })
+    await userEvent.click(await screen.findByRole('radio', { name: '이력' }))
+    const rowOf = async (name: string) =>
+      (await screen.findByText(new RegExp(name))).closest('li')!.textContent
+    expect(await rowOf('편집1')).not.toMatch(/web|웹/)
+    expect(await rowOf('편집2')).toContain('CLI')
+    expect(await rowOf('편집3')).toContain('시스템')
   })
 
   it('switching to 이력 renders the revision.list result', async () => {

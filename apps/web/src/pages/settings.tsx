@@ -33,7 +33,7 @@ export function SettingsPage() {
                 비밀번호 변경
               </Heading>
               <Text as="p" color="muted">
-                변경하면 다른 기기의 로그인이 해제됩니다.
+                변경하면 다른 기기에서 로그아웃됩니다.
               </Text>
             </div>
             <form
@@ -56,7 +56,7 @@ export function SettingsPage() {
                   onChange={(e) => setCurrentPassword(e.target.value)}
                 />
               </Field>
-              <Field label="새 비밀번호">
+              <Field label="새 비밀번호" description="8자 이상">
                 <PasswordInput
                   required
                   minLength={8}
@@ -68,7 +68,7 @@ export function SettingsPage() {
               <Field
                 label="새 비밀번호 확인"
                 isInvalid={mismatch}
-                errorMessage={mismatch && <span role="alert">새 비밀번호가 서로 다릅니다</span>}
+                errorMessage={mismatch && <span role="alert">새 비밀번호가 일치하지 않습니다</span>}
               >
                 <PasswordInput
                   required
@@ -79,7 +79,7 @@ export function SettingsPage() {
               </Field>
               <Button
                 type="submit"
-                label="변경 사항 저장"
+                label="비밀번호 변경"
                 loading={change.isPending}
                 disabledMode="aria"
               />

@@ -176,7 +176,7 @@ export function LibraryImportDialog({
               {e.status === 'stale' && ` (서버 v${e.currentVersion}, 파일 v${e.fileVersion})`}
               {e.status === 'remove' &&
                 e.referencedBy > 0 &&
-                ` — 용어 ${formatCount(e.referencedBy)}건이 가리켜 지우지 않음`}
+                `: 용어 ${formatCount(e.referencedBy)}건이 사용 중이라 삭제하지 않습니다`}
               {e.changes.map((c) => (
                 <span key={c.field} className="ml-2 text-ui-muted">
                   {c.field}: {text(c.from)} → {text(c.to)}
@@ -194,9 +194,7 @@ export function LibraryImportDialog({
 
   return (
     <Dialog
-      title={
-        target.kind === 'existing' ? `라이브러리 가져오기 — ${target.name}` : '파일에서 만들기'
-      }
+      title={target.kind === 'existing' ? `라이브러리 가져오기: ${target.name}` : '파일에서 만들기'}
       size="xl"
       isOpen
       isDismissable
@@ -208,7 +206,7 @@ export function LibraryImportDialog({
         <>
           <Button color="neutral" label="취소" disabled={busy} onClick={close} />
           <Button
-            label="가져오기 실행"
+            label="가져오기"
             loading={busy}
             disabled={previewing || preview === null || changes === 0 || conflict}
             onClick={() => void onApply()}
@@ -257,7 +255,7 @@ export function LibraryImportDialog({
             )}
             {section('추가', 'add')}
             {section('갱신', 'update')}
-            <p>그대로 {formatCount(s.counts.unchanged)}건</p>
+            {s.counts.unchanged > 0 && <p>변경 없음 {formatCount(s.counts.unchanged)}건</p>}
             {section('오래된 파일', 'stale')}
             {section('파일에 없음', 'remove')}
             {removable > 0 && (
@@ -265,7 +263,7 @@ export function LibraryImportDialog({
                 파일에 없는 항목 {formatCount(removable)}건 삭제
                 {prune && (
                   <Text size="xs" color="muted" className="block">
-                    이미 가져간 프로젝트의 사본은 그대로 남습니다
+                    이미 가져간 프로젝트의 항목은 삭제하지 않습니다
                   </Text>
                 )}
               </Checkbox>
@@ -275,14 +273,14 @@ export function LibraryImportDialog({
                 오래된 파일 항목 {formatCount(s.counts.stale)}건 덮어쓰기
                 {includeStale && (
                   <Text size="xs" color="muted" className="block">
-                    서버의 더 새 값을 파일의 옛 값으로 되돌립니다
+                    서버의 최신 값을 파일의 이전 값으로 덮어씁니다
                   </Text>
                 )}
               </Checkbox>
             )}
             {changes === 0 && (
               <Text as="p" color="muted">
-                파일 내용이 라이브러리와 같아 바뀐 항목이 없습니다
+                변경된 항목이 없습니다
               </Text>
             )}
           </>
@@ -306,7 +304,7 @@ export function LibraryImportDialog({
               />
             }
           >
-            미리보기 이후 라이브러리가 바뀌었습니다
+            다른 곳에서 라이브러리를 변경했습니다. 다시 미리보기 하세요.
           </Alert>
         )}
       </div>

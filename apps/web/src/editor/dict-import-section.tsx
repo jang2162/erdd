@@ -41,7 +41,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
   const onTemplate = () => {
     void downloadExcelWorkbook(buildDictTemplateSheets(), 'erdd_사전양식.xlsx').catch(
       (err: unknown) => {
-        toast.error(err instanceof Error ? err.message : '양식을 내려받지 못했습니다')
+        toast.error(err instanceof Error ? err.message : '양식을 다운로드하지 못했습니다')
       },
     )
   }
@@ -83,7 +83,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
       if (result === 'error') return
       setPlan(null)
       setFileName('')
-      if (result === 'noop') toast.info('파일 내용이 현재 사전과 같아 바뀐 항목이 없습니다')
+      if (result === 'noop') toast.info('변경된 항목이 없습니다')
       else toast.success(summary)
     } finally {
       importingRef.current = false
@@ -106,7 +106,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
         <Text as="p" color="muted">
-          정해진 양식의 Excel로 단어·용어·도메인을 한 번에 등록합니다
+          양식에 맞춘 Excel 파일만 가져올 수 있습니다.
         </Text>
         <Button
           color="neutral"
@@ -144,7 +144,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
 
               {recognizedSheets.length > 0 && (
                 <div className="grid gap-0.5 text-[length:var(--ui-text-sub)] text-ui-muted">
-                  <p>덮어쓰기는 파일에 있는 아래 컬럼만 갱신하고 나머지 값은 그대로 둡니다</p>
+                  <p>파일에 있는 컬럼만 덮어씁니다.</p>
                   <ul aria-label="인식한 컬럼">
                     {recognizedSheets.map(([key, cols]) => (
                       <li key={key}>
@@ -181,9 +181,7 @@ export function DictImportSection({ projectId }: { projectId: string }) {
                 <Text color="muted">적용 대상 {formatCount(appliedTotal)}건</Text>
                 <Button
                   label={
-                    progress !== null
-                      ? formatProgress(progress.done, progress.total)
-                      : '가져오기 실행'
+                    progress !== null ? formatProgress(progress.done, progress.total) : '가져오기'
                   }
                   startIcon={progress === null && icon(Upload)}
                   disabled={nothingToApply || importing}

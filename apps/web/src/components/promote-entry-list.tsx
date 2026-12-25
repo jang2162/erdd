@@ -23,9 +23,8 @@ const SECTIONS: { status: PromoteStatus; title: string }[] = [
  * 원본 버전의 비교라, 요청자가 배지를 무시하고 직접 켠(요청 당시 이미 뒤처진) 항목에도 붙는다.
  */
 const SOURCE_BEHIND_NOTICE = {
-  promote: '원본이 더 새롭습니다 — 먼저 가져오기(재동기화)로 받으세요',
-  approve:
-    '원본이 요청자가 받은 버전보다 새롭습니다 — 승인하면 최신 원본을 요청자의 값으로 되돌립니다',
+  promote: '원본이 변경되었습니다. 먼저 가져오기로 받으세요.',
+  approve: '요청한 뒤 원본이 변경되었습니다. 승인하면 최신 원본을 요청자의 값으로 덮어씁니다.',
 } as const
 
 /**
@@ -135,7 +134,7 @@ export function PromoteEntryList({
                   size="sm"
                   color="neutral"
                   buttonStyle="plain"
-                  label="모두 해제"
+                  label="선택 해제"
                   onClick={() => onSetAll(status, false)}
                 />
               </>
@@ -143,18 +142,17 @@ export function PromoteEntryList({
           >
             {status === 'name-match' && rows.length > 0 && (
               <p className="text-xs text-ui-muted">
-                대상 라이브러리에 같은 이름의 항목이 있습니다. 선택하면 그 항목을 이 프로젝트의
-                값으로 갱신하고 연결합니다.
+                라이브러리에 같은 이름의 항목이 있습니다. 선택하면 이 프로젝트의 값으로 덮어씁니다.
               </p>
             )}
           </PagedSection>
         )
       })}
 
-      {syncedCount !== undefined && (
+      {syncedCount !== undefined && syncedCount > 0 && (
         <section className="grid gap-1 text-xs text-ui-muted">
           <Heading level={4}>유지</Heading>
-          <span>이미 이 라이브러리와 같은 항목 {formatCount(syncedCount)}건</span>
+          <span>라이브러리와 같은 항목 {formatCount(syncedCount)}건</span>
         </section>
       )}
     </>

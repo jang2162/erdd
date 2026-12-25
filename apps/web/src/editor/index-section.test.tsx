@@ -51,7 +51,7 @@ describe('IndexSection', () => {
     grantEditPermission()
     renderSection('t1')
 
-    expect(screen.getByText('인덱스가 없습니다.')).toBeInTheDocument()
+    expect(screen.getByText('인덱스가 없습니다')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '인덱스 추가' }))
 
     await waitFor(() => {

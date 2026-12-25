@@ -203,7 +203,7 @@
   `promoteInChunks`) — 입력 `entries` 상한(`MAX_OPS_PER_MUTATION`)은 그대로다. **자르는 순서는 계획의 항목
   순서(도메인 → 단어 → 용어 → 커스텀)다** — 용어 조각을 서버가 락 안에서 다시 계획할 때 앞 조각에서 올라간
   도메인을 보게 하려는 것이다. 순서를 바꾸면 용어가 도메인 없이 올라간다. 결과는 조각별 응답을 합쳐 토스트
-  하나로 보이고(`promoteSummary`), 중간 실패면 「N건 중 M건 승격했습니다 — 〈오류〉」(`promoteFailureMessage`)
+  하나로 보이고(`promoteSummary`), 중간 실패면 「N건 중 M건만 승격했습니다. 〈오류〉」(`promoteFailureMessage`)
   뒤 계획을 다시 불러온다. 조각마다 한 트랜잭션이라 중간 실패는 원자적이지 않다. CLI `dict push` 는 나누지
   않는다(범위 밖으로 미뤘다 — [../ops/known-issues.md](../ops/known-issues.md)).
 - **`sourceBehind` 인 항목은 기본 선택하지 않는다.** `planPromote` 의 `status` 는 payload 비교라
@@ -261,7 +261,7 @@
 - **요청(`promotion.create`)·승인(`promotion.resolve`)의 항목 상한은 `MAX_LIBRARY_FILE_ITEMS`(50,000)다** —
   라이브러리 파일 상한과 같은 공유 상수다. 요청은 id 목록을 저장할 뿐이고 승인은 한 트랜잭션이라 모델 op
   상한과 무관하다. **나누지 않는다** — 요청을 쪼개면 승인자가 같은 요청을 여러 번 검토해야 한다. 웹 승격
-  탭은 넘는 선택을 보내지 않고 「한 번에 요청할 수 있는 항목은 50,000건까지입니다. 나눠 선택해 주세요.」를
+  탭은 넘는 선택을 보내지 않고 「한 번에 요청할 수 있는 항목은 50,000건까지입니다. 나눠서 선택하세요.」를
   띄운다(`resource-promote-tab.test.tsx` 「승격 요청이 50000건을 넘으면 서버에 보내지 않고 나눠 선택하라고
   알린다」).
 

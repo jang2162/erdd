@@ -82,7 +82,7 @@ afterEach(() => {
 describe('LibraryViewDialog', () => {
   it('제목과 종류별 탭에 개수를 천 단위로 보이고 처음에는 단어 탭이다 — 행에 물리명 칸이 있다', async () => {
     renderDialog({ 'resource.items.page': pageHandler(() => words(3)) })
-    expect(screen.getByRole('dialog', { name: '라이브러리 조회 — 표준 사전' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '표준 사전' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '단어 (3,280)' })).toHaveAttribute(
       'aria-checked',
       'true',

@@ -40,9 +40,7 @@ export function ResetPasswordPage() {
   return (
     <AuthCard
       title="비밀번호 재설정"
-      description={
-        failure === null ? '새 비밀번호를 정하면 다른 기기의 로그인이 모두 해제됩니다.' : undefined
-      }
+      description={failure === null ? '변경하면 다른 기기에서 로그아웃됩니다.' : undefined}
     >
       {failure !== null ? (
         <LinkFailure failure={failure} />
@@ -59,7 +57,7 @@ export function ResetPasswordPage() {
             reset.mutate({ token, newPassword: password })
           }}
         >
-          <Field label="새 비밀번호">
+          <Field label="새 비밀번호" description="8자 이상">
             <PasswordInput
               required
               minLength={8}
@@ -71,7 +69,7 @@ export function ResetPasswordPage() {
           <Field
             label="새 비밀번호 확인"
             isInvalid={mismatch}
-            errorMessage={mismatch && <span role="alert">비밀번호가 서로 다릅니다</span>}
+            errorMessage={mismatch && <span role="alert">비밀번호가 일치하지 않습니다</span>}
           >
             <PasswordInput
               required
@@ -84,7 +82,7 @@ export function ResetPasswordPage() {
           {reset.error && <LoadError message={TRANSIENT_FAILURE_MESSAGE} />}
           <Button
             type="submit"
-            label="비밀번호 설정"
+            label="비밀번호 변경"
             loading={reset.isPending}
             disabledMode="aria"
           />

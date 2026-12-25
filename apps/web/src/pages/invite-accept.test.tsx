@@ -114,7 +114,7 @@ describe('InviteAcceptPage', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-2')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
-    await waitFor(() => expect(screen.getByText('비밀번호가 서로 다릅니다')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('비밀번호가 일치하지 않습니다')).toBeDefined())
     expect(accepted).not.toHaveBeenCalled()
   })
 

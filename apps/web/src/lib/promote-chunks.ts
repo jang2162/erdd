@@ -75,5 +75,5 @@ export async function promoteInChunks(
 export function promoteFailureMessage(requested: number, run: PromoteRunResult): string {
   const message = run.error instanceof Error ? run.error.message : '승격하지 못했습니다'
   if (run.done === 0) return message
-  return `${formatCount(requested)}건 중 ${formatCount(run.outcome.inserted + run.outcome.updated)}건 승격했습니다 — ${message}`
+  return `${formatCount(requested)}건 중 ${formatCount(run.outcome.inserted + run.outcome.updated)}건만 승격했습니다. ${message}`
 }

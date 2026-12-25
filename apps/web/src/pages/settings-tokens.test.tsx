@@ -39,16 +39,16 @@ describe('AccessTokensCard', () => {
       }),
     })
     expect(await screen.findByText('노트북')).toBeDefined()
-    expect(screen.getByText('사용 안 함')).toBeDefined()
+    expect(screen.getByText('사용 기록 없음')).toBeDefined()
   })
 
-  it('발급하면 평문을 한 번 보여주고 다시 볼 수 없다고 알린다', async () => {
+  it('발급하면 평문을 한 번 보여주고 지금만 볼 수 있다고 알린다', async () => {
     const create = vi.fn(() => ({ data: { token: 'erdd_pat_SECRET' } }))
     renderCard({ 'auth.tokens.list': () => ({ data: [] }), 'auth.tokens.create': create })
     await userEvent.type(await screen.findByLabelText('토큰 이름'), 'CI')
     await userEvent.click(screen.getByRole('button', { name: '발급' }))
     expect(await screen.findByText('erdd_pat_SECRET')).toBeDefined()
-    expect(screen.getByText(/다시 볼 수 없습니다/)).toBeDefined()
+    expect(screen.getByText(/지금만 볼 수 있습니다/)).toBeDefined()
     expect(create).toHaveBeenCalled()
   })
 

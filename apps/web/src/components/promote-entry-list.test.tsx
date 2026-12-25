@@ -33,7 +33,7 @@ describe('PromoteEntryList', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: '모두 선택' }))
     expect(onSetAll).toHaveBeenCalledWith('new', true)
-    await userEvent.click(screen.getByRole('button', { name: '모두 해제' }))
+    await userEvent.click(screen.getByRole('button', { name: '선택 해제' }))
     expect(onSetAll).toHaveBeenCalledWith('new', false)
   })
 
@@ -48,7 +48,7 @@ describe('PromoteEntryList', () => {
         syncedCount={3}
       />,
     )
-    expect(screen.getByText(/이미 이 라이브러리와 같은 항목 3건/)).toBeTruthy()
+    expect(screen.getByText(/라이브러리와 같은 항목 3건/)).toBeTruthy()
   })
 
   it('syncedCount를 주지 않으면 유지 섹션이 없다', () => {
@@ -105,7 +105,7 @@ describe('PromoteEntryList', () => {
     )
     const section = within(screen.getByRole('region', { name: '신규 추가' }))
     await userEvent.type(section.getByRole('searchbox', { name: '신규 추가 검색' }), 'w05')
-    expect(section.getByText('구역 전체 60건에 적용')).toBeInTheDocument()
+    expect(section.getByText('전체 60건에 적용')).toBeInTheDocument()
     await userEvent.click(section.getByRole('button', { name: '모두 선택' }))
     expect(onSetAll).toHaveBeenCalledWith('new', true)
   })

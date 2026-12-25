@@ -49,7 +49,7 @@ describe('EditPanel', () => {
       .setLoaded(buildSampleModel(), 1, '018f6b0e-0000-7000-8000-0000000000aa')
     renderPanel()
     expect(screen.getByRole('heading', { name: '선택한 테이블이 없습니다' })).toBeInTheDocument()
-    expect(screen.getByText(/캔버스나 왼쪽 목록에서 테이블을 고르면/)).toBeInTheDocument()
+    expect(screen.queryByText(/캔버스나 왼쪽 목록/)).toBeNull()
   })
 
   it('edits the table physical name and sends a mutation', async () => {
@@ -441,8 +441,8 @@ describe('EditPanel', () => {
     expect(screen.getByLabelText('도메인')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'PK' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'NN' })).toBeDisabled()
-    // 읽기 전용에는 더보기(위로·아래로·컬럼 삭제) 버튼 자체가 없다.
-    expect(screen.queryByRole('button', { name: /더보기$/ })).toBeNull()
+    // 읽기 전용에는 더 보기(위로·아래로·컬럼 삭제) 버튼 자체가 없다.
+    expect(screen.queryByRole('button', { name: /더 보기$/ })).toBeNull()
   })
 
   it('컬럼 행은 물리명 입력이 논리명 입력보다 앞에 온다', () => {
@@ -578,7 +578,7 @@ describe('EditPanel', () => {
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderPanel()
 
-    expect(screen.getByText('2개 테이블 선택됨')).toBeInTheDocument()
+    expect(screen.getByText('테이블 2개 선택됨')).toBeInTheDocument()
     expect(screen.queryByLabelText(/테이블 물리명/)).toBeNull()
   })
 
@@ -953,7 +953,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     if (opts.edit !== false) grantEditPermission()
     useEditorStore.getState().setViewMode('physical')
   }
-  /** 컬럼 행의 펼침 버튼. 접근 이름에 이름이 들어 있다(같은 이름이 든 더보기 트리거는 메뉴 버튼이라 뺀다). */
+  /** 컬럼 행의 펼침 버튼. 접근 이름에 이름이 들어 있다(같은 이름이 든 더 보기 트리거는 메뉴 버튼이라 뺀다). */
   const rowButton = (name: string) => {
     const found = screen
       .getAllByRole('button', { name: new RegExp(name) })
@@ -1072,7 +1072,7 @@ describe('EditPanel — 컬럼 압축 행', () => {
     expect(screen.queryByRole('button', { name: /MBR_NM/ })).toBeNull()
   })
 
-  it('더보기 메뉴의 위로·아래로가 순서를 바꾸고, 끝에서는 비활성이다', async () => {
+  it('더 보기 메뉴의 위로·아래로가 순서를 바꾸고, 끝에서는 비활성이다', async () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     load()
     useEditorStore.getState().select('t2')
@@ -1083,57 +1083,57 @@ describe('EditPanel — 컬럼 압축 행', () => {
         .sort((a, b) => a.order - b.order)
         .map((c) => c.id)
 
-    await openMenu(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('MBR_NO')).getByRole('button', { name: /더 보기$/ }))
     expect(screen.getByRole('menuitem', { name: '위로' })).toHaveAttribute('data-disabled')
     expect(screen.getByRole('menuitem', { name: '아래로' })).not.toHaveAttribute('data-disabled')
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
-    await openMenu(within(rowOf('GRD_CD')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('GRD_CD')).getByRole('button', { name: /더 보기$/ }))
     expect(screen.getByRole('menuitem', { name: '아래로' })).toHaveAttribute('data-disabled')
     await userEvent.click(screen.getByRole('menuitem', { name: '위로' }))
     await waitFor(() => expect(order()).toEqual(['c2', 'c4', 'c3']))
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
-    await openMenu(within(rowOf('MBR_NO')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('MBR_NO')).getByRole('button', { name: /더 보기$/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: '아래로' }))
     await waitFor(() => expect(order()).toEqual(['c4', 'c2', 'c3']))
   })
 
-  it('더보기 트리거의 접근 이름은 행이 보이는 이름으로 컬럼마다 다르다', () => {
+  it('더 보기 트리거의 접근 이름은 행이 보이는 이름으로 컬럼마다 다르다', () => {
     load()
     useEditorStore.getState().select('t2')
     renderPanel()
 
     const names = screen
-      .getAllByRole('button', { name: /더보기$/ })
+      .getAllByRole('button', { name: /더 보기$/ })
       .map((b) => b.getAttribute('aria-label'))
-    expect(names).toEqual(['MBR_NO 더보기', 'MBR_NM 더보기', 'GRD_CD 더보기'])
+    expect(names).toEqual(['MBR_NO 더 보기', 'MBR_NM 더 보기', 'GRD_CD 더 보기'])
     cleanup()
     useEditorStore.getState().setViewMode('logical')
     renderPanel()
-    expect(screen.getByRole('button', { name: '회원명 더보기' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '회원명 더 보기' })).toBeInTheDocument()
   })
 
-  it('더보기 메뉴의 「컬럼 삭제」가 그 컬럼을 지운다', async () => {
+  it('더 보기 메뉴의 「컬럼 삭제」가 그 컬럼을 지운다', async () => {
     mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: 2 } }) })
     load()
     useEditorStore.getState().select('t2')
     renderPanel()
 
-    await openMenu(within(rowOf('MBR_NM')).getByRole('button', { name: /더보기$/ }))
+    await openMenu(within(rowOf('MBR_NM')).getByRole('button', { name: /더 보기$/ }))
     const del = screen.getByRole('menuitem', { name: '컬럼 삭제' })
     await userEvent.click(del)
     await waitFor(() => expect(useEditorStore.getState().model.columns['c3']).toBeUndefined())
     expect(useEditorStore.getState().model.columns['c2']).toBeDefined()
   })
 
-  it('읽기 전용이면 더보기 버튼이 없고, 행은 펼칠 수 있다', async () => {
+  it('읽기 전용이면 더 보기 버튼이 없고, 행은 펼칠 수 있다', async () => {
     load({ edit: false })
     useEditorStore.getState().select('t2')
     renderPanel()
 
-    expect(screen.queryByRole('button', { name: /더보기$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /더 보기$/ })).toBeNull()
     await userEvent.click(rowButton('MBR_NM'))
     expect(useEditorStore.getState().selectedColumnIds).toEqual(['c3'])
     expect(screen.getByDisplayValue('회원명')).toHaveAttribute('readonly')
@@ -1178,7 +1178,7 @@ describe('EditPanel — 빈 상태', () => {
       '실행 취소',
       '다시 실행',
     ])
-    expect(screen.queryByText('읽기 전용으로 열려 있습니다')).toBeNull()
+    expect(screen.queryByText(/읽기 전용/)).toBeNull()
   })
 
   it('「테이블 추가」는 하단 바와 같이 테이블을 만들고 고른다', async () => {
@@ -1196,14 +1196,13 @@ describe('EditPanel — 빈 상태', () => {
     expect(useEditorStore.getState().model.tables[id!]!.groupId).toBe('g1')
   })
 
-  it('읽기 전용이면 안내를 앞세우고 버튼·편집 단축키를 뺀다', () => {
+  it('읽기 전용이면 버튼·편집 단축키를 빼고, 하단 바에 있는 「읽기 전용」 을 되풀이하지 않는다', () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT)
     // grantEditPermission 을 부르지 않는다 — Viewer 상태.
     renderPanel()
 
-    const notice = screen.getByText('읽기 전용으로 열려 있습니다')
-    const heading = screen.getByRole('heading', { name: '선택한 테이블이 없습니다' })
-    expect(notice.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '선택한 테이블이 없습니다' })).toBeInTheDocument()
+    expect(screen.queryByText(/읽기 전용/)).toBeNull()
     expect(screen.queryByRole('button', { name: '테이블 추가' })).toBeNull()
     expect(shortcutLabels()).toEqual(['복사'])
   })

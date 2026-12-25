@@ -31,5 +31,5 @@ export function chunkSummary(
  */
 export function chunkFailureMessage(done: number, total: number, message: string): string {
   if (done === 0 || done >= total) return message
-  return `${formatCount(total)}개 묶음 중 ${formatCount(done)}개를 적용했고 나머지는 적용하지 못했습니다 — ${message}`
+  return `${formatCount(total)}개 묶음 중 ${formatCount(done)}개만 적용했습니다. ${message}`
 }

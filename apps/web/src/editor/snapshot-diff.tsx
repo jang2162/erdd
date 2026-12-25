@@ -13,7 +13,7 @@ import {
   type ProjectModel,
 } from '@erdd/core'
 import { useTRPC } from '@/lib/trpc'
-import { formatCreatedAt } from '@/lib/format'
+import { formatCount, formatCreatedAt } from '@/lib/format'
 import { icon } from '@/components/icon'
 import { Loading, LoadError } from '@/components/load-state'
 import { useEditorStore } from './store.js'
@@ -111,7 +111,7 @@ export function SnapshotDiff({
       targetLabel: labelOfSide(target),
     })
     void downloadExcelWorkbook([sheet], 'erdd_변경분정의서.xlsx').catch(() =>
-      toast.error('변경분 정의서를 만들지 못했습니다'),
+      toast.error('변경분 정의서를 다운로드하지 못했습니다'),
     )
   }
 
@@ -124,7 +124,7 @@ export function SnapshotDiff({
   if (items.length === 0) {
     return (
       <Text as="p" color="muted">
-        비교하려면 스냅샷이 하나 이상 필요합니다. 아직 스냅샷이 없습니다
+        비교할 스냅샷이 없습니다
       </Text>
     )
   }
@@ -166,7 +166,7 @@ export function SnapshotDiff({
 
       {effectiveBase === target && (
         <Text as="p" color="muted">
-          같은 시점을 비교하고 있습니다
+          서로 다른 시점을 선택하세요
         </Text>
       )}
       {loadFailed && (
@@ -184,7 +184,16 @@ export function SnapshotDiff({
         <>
           <div className="flex items-center justify-between gap-2">
             <p>
-              추가 {diff.counts.added} · 삭제 {diff.counts.removed} · 변경 {diff.counts.changed}
+              {(
+                [
+                  ['추가', diff.counts.added],
+                  ['삭제', diff.counts.removed],
+                  ['변경', diff.counts.changed],
+                ] as const
+              )
+                .filter(([, n]) => n > 0)
+                .map(([label, n]) => `${label} ${formatCount(n)}`)
+                .join(' · ')}
             </p>
             <Button
               size="sm"
@@ -197,7 +206,7 @@ export function SnapshotDiff({
           </div>
           {diff.entries.length === 0 ? (
             <Text as="p" color="muted">
-              차이가 없습니다
+              변경된 항목이 없습니다
             </Text>
           ) : (
             <ul className="grid max-h-96 gap-1 overflow-y-auto text-[length:var(--ui-text-sub)]">

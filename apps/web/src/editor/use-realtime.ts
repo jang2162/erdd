@@ -115,7 +115,7 @@ export function useRealtime(projectId: string): void {
           useEditorStore.getState().resync(fresh.model, fresh.seq)
         }
       } catch {
-        toast.error('서버 상태를 불러오지 못했습니다. 새로고침해 주세요.')
+        toast.error('서버 상태를 불러오지 못했습니다. 새로고침하세요.')
       }
     }
 

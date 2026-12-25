@@ -61,20 +61,20 @@ describe('LocalSaveControls', () => {
   })
 
   /** 「버릴 시도」가 피드백의 동기다 — 버리는 수단이 없으면 드래프트가 재시작을 넘어 살아남는다. */
-  it('변경 버리기는 확인을 한 번 받고 나서야 요청을 보낸다', async () => {
+  it('변경 사항 버리기는 확인을 한 번 받고 나서야 요청을 보낸다', async () => {
     const user = userEvent.setup()
     const calls = mockPost()
     setStatus(true, false)
     render(<LocalSaveControls />, { wrapper: UIProvider })
 
     await openMenu(screen.getByRole('button', { name: '저장 옵션' }))
-    await user.click(await screen.findByRole('menuitem', { name: '변경 버리기' }))
+    await user.click(await screen.findByRole('menuitem', { name: '변경 사항 버리기' }))
     // 확인 전에는 아무것도 보내지 않는다.
     expect(calls).toEqual([])
 
     const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('저장하지 않은 변경을 버릴까요?')
-    await user.click(within(dialog).getByRole('button', { name: '변경 버리기' }))
+    expect(dialog).toHaveTextContent('변경 사항을 버릴까요?')
+    await user.click(within(dialog).getByRole('button', { name: '변경 사항 버리기' }))
     expect(calls).toEqual([`POST ${LOCAL_DISCARD_PATH}`])
   })
 })
@@ -87,7 +87,7 @@ describe('LocalSaveBanner', () => {
   })
 
   /**
-   * ⚠️ **배너 문구가 대가를 말해야 한다**— 「내 편집 유지」를 고르면
+   * ⚠️ **배너 문구가 대가를 말해야 한다**— 「내 변경 사항 사용」을 고르면
    * 저장할 때 화면의 내용이 파일을 덮어쓰고, 밖에서 추가된 파일도 지워진다.
    */
   it('external 이면 두 선택지와 그 대가를 보여 준다', () => {
@@ -95,30 +95,30 @@ describe('LocalSaveBanner', () => {
     setStatus(true, true)
     render(<LocalSaveBanner />, { wrapper: UIProvider })
     expect(screen.getByRole('alert')).toHaveTextContent('덮어씁니다')
-    expect(screen.getByRole('button', { name: '내 편집 유지' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '파일 다시 읽기' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '내 변경 사항 사용' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '파일 버전 사용' })).toBeInTheDocument()
   })
 
-  it('내 편집 유지는 확인 없이 곧바로 보낸다 — 잃는 것이 없다', async () => {
+  it('내 변경 사항 사용는 확인 없이 곧바로 보낸다 — 잃는 것이 없다', async () => {
     const user = userEvent.setup()
     const calls = mockPost()
     setStatus(true, true)
     render(<LocalSaveBanner />, { wrapper: UIProvider })
-    await user.click(screen.getByRole('button', { name: '내 편집 유지' }))
+    await user.click(screen.getByRole('button', { name: '내 변경 사항 사용' }))
     expect(calls).toEqual([`POST ${LOCAL_KEEP_PATH}`])
   })
 
-  it('파일 다시 읽기는 확인을 받는다 — 미저장 작업을 버리는 동작이다', async () => {
+  it('파일 버전 사용는 확인을 받는다 — 미저장 작업을 버리는 동작이다', async () => {
     const user = userEvent.setup()
     const calls = mockPost()
     setStatus(true, true)
     render(<LocalSaveBanner />, { wrapper: UIProvider })
 
-    await user.click(screen.getByRole('button', { name: '파일 다시 읽기' }))
+    await user.click(screen.getByRole('button', { name: '파일 버전 사용' }))
     expect(calls).toEqual([])
 
     const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: '파일 다시 읽기' }))
+    await user.click(within(dialog).getByRole('button', { name: '파일 버전 사용' }))
     expect(calls).toEqual([`POST ${LOCAL_DISCARD_PATH}`])
   })
 })

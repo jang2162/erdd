@@ -108,7 +108,7 @@ describe('ChangesSection', () => {
       '오류: erdd/changes/b.erddc 5행: 없습니다',
     )
     expect(
-      screen.getByText('기록 간 경합 — erdd/changes/a.erddc 3행: 이전 값이'),
+      screen.getByText('기록 간 경합: erdd/changes/a.erddc 3행: 이전 값이'),
     ).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('이름'), 'x')
     expect(screen.getByRole('button', { name: '변경 기록 만들기' })).toBeDisabled()

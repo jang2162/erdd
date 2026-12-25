@@ -212,11 +212,11 @@ export function ExportDialog({
           <>
             <div className="grid gap-1">
               <Text size="xs" weight="semibold">
-                포맷
+                파일 형식
               </Text>
               <SegmentedControl
                 size="sm"
-                aria-label="포맷"
+                aria-label="파일 형식"
                 value={imageFormat}
                 onChange={(value) => setImageFormat(value as ImageFormat)}
               >
@@ -225,7 +225,7 @@ export function ExportDialog({
               </SegmentedControl>
             </div>
             <Text as="p" color="muted">
-              현재 화면(뷰·보기 모드)이 그대로 저장됩니다
+              현재 뷰와 표시 모드로 저장합니다.
             </Text>
           </>
         )}
@@ -242,7 +242,7 @@ export function ExportDialog({
               </CheckboxGroup>
             </Field>
             <Text as="p" color="muted">
-              범위는 테이블 목록·테이블정의서에만 적용됩니다. 사전 3종은 항상 전체를 내보냅니다
+              범위는 테이블 목록과 테이블정의서에만 적용합니다. 사전은 항상 전체를 내보냅니다.
             </Text>
           </>
         )}

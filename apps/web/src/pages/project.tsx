@@ -65,11 +65,14 @@ export function ProjectPage() {
         </header>
         {blocked !== null && (
           <Banner color="danger" live="assertive" className="shrink-0">
-            파일을 읽을 수 없어 편집이 잠겼습니다 — {blocked[0]!.path}: {blocked[0]!.message}
+            파일을 읽지 못해 편집할 수 없습니다. 파일을 고치면 다시 열립니다.{' '}
+            {/* 읽기에 실패한 파일은 메시지가 경로를 이미 말한다. 그 밖의 오류는 경로를 붙여야 고칠 파일을 안다. */}
+            {!blocked[0]!.message.includes(blocked[0]!.path) && `${blocked[0]!.path}: `}
+            {blocked[0]!.message}
           </Banner>
         )}
-        {/* 손상 배너 아래다 — 편집이 잠긴 것이 더 급한 사실이다. */}
-        {isLocal && <LocalSaveBanner />}
+        {/* 편집이 잠긴 동안에는 손상 배너만 보인다 — 파일이 고쳐지면 다시 나온다. */}
+        {isLocal && blocked === null && <LocalSaveBanner />}
         <div className="flex min-h-0 flex-1">
           {loaded ? (
             <>

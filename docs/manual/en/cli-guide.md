@@ -769,7 +769,7 @@ notes:
 - ⚠️ **If the whole file does not parse, editing is locked, the same as for any other `.erdd/model/`
   file.** The file holds not only coordinates but also the text of notes. Leaving it open while broken
   would make the next save erase the notes with `notes: []`. A red banner
-  (`파일을 읽을 수 없어 편집이 잠겼습니다 — .erdd/model/layout.yaml: …`, "Editing is locked because a file cannot be
+  (`파일을 읽지 못해 편집할 수 없습니다. 파일을 고치면 다시 열립니다. .erdd/model/layout.yaml: …`, "Editing is locked because a file cannot be
   read") appears, and fixing the file unlocks it (→ [3.4](#34-local-mode--using-it-without-a-server)).
 - **A single broken entry is different.** Only that entry, whose coordinates are not numbers or whose
   fields are missing, is filtered out. That table falls into the grid, and the rest open as is. A missing
@@ -1082,9 +1082,9 @@ Checks only the local files, **without calling the server**. It is a good fit fo
 $ erdd validate
 정합성 문제 없음
 명명 경고 3건
-  등록되지 않은 단어가 있습니다: 회원
-  등록되지 않은 단어가 있습니다: 회원번호
-  등록되지 않은 단어가 있습니다: 회원명
+  사전에 없는 단어가 있습니다: 회원
+  사전에 없는 단어가 있습니다: 회원번호
+  사전에 없는 단어가 있습니다: 회원명
 ```
 
 The output reports no consistency problems and 3 naming warnings (unregistered words). The check has three stages.
@@ -1429,8 +1429,8 @@ $ erdd import mixed.sql --yes
 ddl · 방언 mysql(본문에서 감지) · 추가 3개 테이블(컬럼 3 · 인덱스 0 · 관계 0)
 경고 8건
   ...
-  [unsigned-dropped] ORD_LOG.C: DECIMAL(10,2)에는 부호 없음을 붙일 수 없어 떨어뜨렸습니다 (원문 decimal(10,2) unsigned)
-  [table-option-conflict] ORD_LOG: 테이블 옵션이 'ENGINE=MyISAM DEFAULT CHARSET=latin1'이라 채택값 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'과 다릅니다 — 채택값을 씁니다
+  [unsigned-dropped] ORD_LOG.C: DECIMAL(10,2)에는 부호 없음을 쓸 수 없어 제외했습니다 (원문 decimal(10,2) unsigned)
+  [table-option-conflict] ORD_LOG: 테이블 옵션이 서로 달라 하나만 사용합니다: ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 (이 테이블은 ENGINE=MyISAM DEFAULT CHARSET=latin1)
 테이블 옵션 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'을 .erdd/config.yaml 의 mysql 칸에 반영합니다
 파일 8개를 썼습니다. erdd push로 서버에 반영하세요
 ```
@@ -1458,8 +1458,8 @@ $ erdd import ../a/schema.sql --yes --json | jq '{added, skipped, warnings}'   #
   "warnings": [
     { "kind": "table-conflict", "target": "mbr", "message": "같은 이름의 테이블이 이미 있어 건너뜁니다" },
     { "kind": "table-conflict", "target": "ord", "message": "같은 이름의 테이블이 이미 있어 건너뜁니다" },
-    { "kind": "unresolved-index", "target": "mbr.ix_mbr_nm", "message": "소속 테이블을 찾지 못해 인덱스 ix_mbr_nm을 만들지 않았습니다" },
-    { "kind": "unresolved-fk", "target": "ord", "message": "참조 대상 mbr을 찾지 못해 관계를 만들지 않았습니다" }
+    { "kind": "unresolved-index", "target": "mbr.ix_mbr_nm", "message": "소속 테이블이 없어 인덱스를 만들지 않았습니다: ix_mbr_nm" },
+    { "kind": "unresolved-fk", "target": "ord", "message": "참조 대상 테이블이 없어 관계를 만들지 않았습니다: mbr" }
   ]
 }
 ```
@@ -1626,7 +1626,7 @@ the files it applied (반영했습니다), or reports that no file changed (바�
   get one from this command (the same as `push` fills them in).
 - If the local files are broken, it refuses (`1`, with a message telling you to check with `erdd validate`).
 - It is fine if `erdd serve` is running; the file watcher picks it up. If there are unsaved edits, the
-  **파일이 밖에서 바뀌었습니다** (The files changed from outside) banner appears on screen.
+  **다른 곳에서 파일을 변경했습니다** (The files were changed elsewhere) banner appears on screen.
 - **The resync is based on the files (saved values).** If `erdd serve` has unsaved edits, `⚠️ 저장하지 않은 편집이
   있습니다 — erdd serve 화면에서 저장해야 파일에 반영됩니다` ("⚠️ There are unsaved edits. Save on the erdd serve screen to
   write them to the files") appears on stderr first. It is only a notice, so the decisions, exit code, and `--json`
@@ -1995,7 +1995,7 @@ The output reports the file it exported to.
 
 - Without `-o`, it writes to stdout (one JSON envelope with `--json`).
 - If there were terms pointing to a deleted domain (they are exported without a domain), stderr shows
-  `삭제된 도메인을 가리키던 용어 N건은 도메인 없이 내보냈습니다` ("N terms that pointed to a deleted domain were exported
+  `삭제된 도메인을 쓰던 용어 N건은 도메인 없이 내보냈습니다` ("N terms that pointed to a deleted domain were exported
   without a domain").
 - When the name matches several or the library cannot be found, the error text is the same as `dict pull`
   (→ [6.11](#611-erdd-dict--shared-dictionaries)). Only the suggested command differs: it is
@@ -2059,7 +2059,7 @@ deletes it and overwrites the stale item. Both are previews that apply nothing.
   ```
 
   **If someone else applied first while it was waiting for this confirmation**, it is refused with `CONFLICT`
-  (`미리보기 이후 라이브러리가 바뀌었습니다 — 다시 미리보기 하세요 — 아무것도 반영하지 않았습니다`, "The library changed
+  (`다른 곳에서 라이브러리를 변경했습니다. 다시 미리보기 하세요. — 다시 미리보기 하세요 — 아무것도 반영하지 않았습니다`, "The library changed
   after the preview. Preview again. Nothing was applied", `1`). Run it again and start from the new preview. The `--yes`
   path, which applies right away without a preview, has no such check.
 - **`--create <name> --scope <global|org>`** — Creates a new library and applies the whole file as additions (this is a
@@ -2676,7 +2676,7 @@ erdd push --json --yes -m "CI: ${GIT_COMMIT:0:8}"
 | `erdd serve` started, but the browser shows only `{"message":"Route GET:/p/… not found"…}` | The web bundle is missing (this happens only when you use the repository layout; registry installs have the bundle included) | In the ERDD checkout, `pnpm -C apps/web build` |
 | You changed and rebuilt the web app, but the screen does not change | The browser or vite cache, or you did not restart `erdd serve`. **It is not because of leftovers in `packages/cli/web`.** In the repository, `apps/web/dist` always wins | Restart `erdd serve` and reload |
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port` |
-| The **파일을 읽을 수 없어 편집이 잠겼습니다** (Editing is locked because a file cannot be read) banner appears at the top of the browser, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically |
+| The **파일을 읽지 못해 편집할 수 없습니다** (Editing is locked because a file cannot be read) banner appears at the top of the browser, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically |
 | Tables sit side by side in a grid on the `erdd serve` screen (in any mode) | `.erdd/model/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables or running **자동 정렬** (Auto layout) saves coordinates to that file |
 | `변경 기록은 로컬 모드 전용입니다 …` ("Change records are only for local mode …") | You ran `erdd changes` in a server-connected project | Server mode has no change records |
 | `서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요` ("The server does not support this feature. Upgrade the server") | The server is older than the CLI and does not open the features that `erdd dict` and `init --create` call to tokens | Ask the server admin to upgrade the server. Reissuing the token does not help |

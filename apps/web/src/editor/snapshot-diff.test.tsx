@@ -85,7 +85,7 @@ describe('SnapshotDiff', () => {
     mockSnapshot(structuredClone(buildSampleModel()))
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     renderDiff()
-    expect(await screen.findByText(/차이가 없습니다/)).toBeInTheDocument()
+    expect(await screen.findByText(/변경된 항목이 없습니다/)).toBeInTheDocument()
   })
 
   it('테이블·컬럼 항목을 클릭하면 해당 테이블을 선택하고 onNavigate를 부른다', async () => {
@@ -156,7 +156,7 @@ describe('SnapshotDiff', () => {
     expect(item.closest('button')).toBeNull()
   })
 
-  it('스냅샷을 불러오지 못하면 에러를 보여주고 "차이가 없습니다"라고 하지 않는다', async () => {
+  it('스냅샷을 불러오지 못하면 에러를 보여주고 "변경된 항목이 없습니다"라고 하지 않는다', async () => {
     mockTrpcFetch({
       'snapshot.list': () => ({
         data: {
@@ -176,7 +176,7 @@ describe('SnapshotDiff', () => {
     useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
     renderDiff()
     expect(await screen.findByText('스냅샷을 불러오지 못했습니다')).toBeInTheDocument()
-    expect(screen.queryByText('차이가 없습니다')).not.toBeInTheDocument()
+    expect(screen.queryByText('변경된 항목이 없습니다')).not.toBeInTheDocument()
   })
 
   it('기준과 비교로 같은 시점을 고르면 안내를 보여준다', async () => {
@@ -185,6 +185,6 @@ describe('SnapshotDiff', () => {
     renderDiff()
     const targetSelect = await screen.findByLabelText('비교')
     await userEvent.selectOptions(targetSelect, SNAP_ID)
-    expect(await screen.findByText('같은 시점을 비교하고 있습니다')).toBeInTheDocument()
+    expect(await screen.findByText('서로 다른 시점을 선택하세요')).toBeInTheDocument()
   })
 })

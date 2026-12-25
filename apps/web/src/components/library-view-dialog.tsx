@@ -181,8 +181,8 @@ export function LibraryViewDialog({
     const name = resourceDisplayName(item.kind, item.payload)
     void confirm({
       tone: 'danger',
-      title: `"${name}"을(를) 삭제할까요?`,
-      description: '되돌릴 수 없습니다. 이미 가져간 프로젝트의 사본은 그대로 남습니다.',
+      title: `‘${name}’ 항목을 삭제할까요?`,
+      description: '되돌릴 수 없습니다. 이미 가져간 프로젝트의 항목은 남습니다.',
       confirmLabel: '삭제',
       onConfirm: () => removeItem.mutateAsync({ itemId: item.id }),
     })
@@ -190,7 +190,7 @@ export function LibraryViewDialog({
 
   return (
     <Dialog
-      title={`라이브러리 조회 — ${library.name}`}
+      title={library.name}
       size="2xl"
       isOpen
       isDismissable

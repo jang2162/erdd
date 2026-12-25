@@ -70,7 +70,7 @@ export function DomainPanel({
   const onRemove = (d: Domain) => {
     void remove((m) => removeDomain(m, d.id), {
       summary: '도메인 삭제',
-      title: `도메인 「${d.name}」을(를) 삭제했습니다`,
+      title: `‘${d.name}’ 도메인을 삭제했습니다`,
     })
   }
 
@@ -78,10 +78,7 @@ export function DomainPanel({
     <>
       <Dialog title="도메인" size="xl" isOpen={open} onOpenChange={onOpenChange} isDismissable>
         <div className="grid gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <Text as="p" color="muted">
-              공통 컬럼 타입·기본값·허용값을 재사용 단위로 관리합니다
-            </Text>
+          <div className="flex items-center justify-end gap-2">
             {canEdit && <Button label="도메인 추가" startIcon={icon(Plus)} onClick={onAdd} />}
           </div>
           {ordered.length > 0 && (
@@ -96,7 +93,7 @@ export function DomainPanel({
           <div ref={listRef} className="grid max-h-96 gap-4 overflow-y-auto">
             {ordered.length === 0 && (
               <Text as="p" color="muted">
-                아직 도메인이 없습니다
+                도메인이 없습니다
               </Text>
             )}
             {ordered.length > 0 && list.view.total === 0 && (

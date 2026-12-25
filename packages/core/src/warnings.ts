@@ -72,7 +72,7 @@ export function computeWarnings(
           scope: 'column',
           entityId: id,
           tableId,
-          message: `물리명 "${physicalName}"이(가) 같은 테이블에서 중복됩니다`,
+          message: `같은 테이블에 같은 물리명이 있습니다: ${physicalName}`,
           severity: 'error',
         })
       }
@@ -127,7 +127,7 @@ export function computeWarnings(
             scope,
             entityId,
             tableId,
-            message: `등록되지 않은 단어가 있습니다: ${gen.unknownWords.join(', ')}`,
+            message: `사전에 없는 단어가 있습니다: ${gen.unknownWords.join(', ')}`,
           })
         }
         const term = findMatchingTerm(logical, model.terms, rules)
@@ -137,7 +137,7 @@ export function computeWarnings(
             scope,
             entityId,
             tableId,
-            message: `용어 "${term.logicalName}"의 표준 물리명은 "${term.physicalName}"입니다(현재 "${physicalName}")`,
+            message: `용어 ‘${term.logicalName}’의 표준 물리명과 다릅니다: ${physicalName} → ${term.physicalName}`,
           })
         }
         // 구분자가 의미를 갖는 것은 단어가 둘 이상일 때뿐이다 — 단일 단어에까지 붙이면
@@ -154,8 +154,8 @@ export function computeWarnings(
               entityId,
               tableId,
               message:
-                `논리명 "${logical}"에 단어 구분자(${rules.logicalSeparator})가 없습니다` +
-                ` — "${segments.map((s) => s.text).join(rules.logicalSeparator)}"`,
+                `논리명에 단어 구분자(${rules.logicalSeparator})가 없습니다: ` +
+                `${logical} → ${segments.map((s) => s.text).join(rules.logicalSeparator)}`,
             })
           }
         }
@@ -166,7 +166,7 @@ export function computeWarnings(
           scope,
           entityId,
           tableId,
-          message: `물리명 "${finalName}"이(가) 최대 길이(${rules.maxLengthBytes}바이트)를 초과합니다`,
+          message: `물리명이 최대 길이(${rules.maxLengthBytes}바이트)를 넘습니다: ${finalName}`,
         })
       }
       if (dialects?.some((d) => isReservedWord(finalName, d))) {
@@ -175,7 +175,7 @@ export function computeWarnings(
           scope,
           entityId,
           tableId,
-          message: `물리명 "${finalName}"은(는) 예약어입니다`,
+          message: `물리명이 예약어입니다: ${finalName}`,
         })
       }
     }
@@ -212,7 +212,7 @@ export function computeWarnings(
           scope: 'table',
           entityId: id,
           severity: 'error',
-          message: `테이블 물리명 "${finalName}"이(가) 중복됩니다`,
+          message: `같은 물리명의 테이블이 있습니다: ${finalName}`,
         })
       }
     }
@@ -232,7 +232,7 @@ export function computeWarnings(
       scope,
       entityId,
       tableId,
-      message: `필수 항목 "${label}"이(가) 비어 있습니다`,
+      message: `필수 항목이 비어 있습니다: ${label}`,
     })
   }
   for (const t of Object.values(model.tables)) {
@@ -264,7 +264,7 @@ export function computeWarnings(
         scope,
         entityId,
         tableId,
-        message: `필수 항목 "${field.name}"이(가) 비어 있습니다`,
+        message: `필수 항목이 비어 있습니다: ${field.name}`,
       })
     }
   }

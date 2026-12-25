@@ -53,20 +53,20 @@ describe('PagedSection', () => {
     expect(section.queryByRole('button', { name: '다음' })).toBeNull()
   })
 
-  it('검색 중이거나 쪽이 여럿이면 일괄 버튼 옆에 「구역 전체 N건에 적용」을 보인다', async () => {
+  it('검색 중이거나 쪽이 여럿이면 일괄 버튼 옆에 「전체 N건에 적용」을 보인다', async () => {
     const small = renderSection(rows(3))
-    expect(small.queryByText(/구역 전체/)).toBeNull()
+    expect(small.queryByText(/건에 적용/)).toBeNull()
     await userEvent.type(small.getByRole('searchbox', { name: '신규 추가 검색' }), '이름0')
-    expect(small.getByText('구역 전체 3건에 적용')).toBeInTheDocument()
+    expect(small.getByText('전체 3건에 적용')).toBeInTheDocument()
     cleanup()
-    expect(renderSection(rows(60)).getByText('구역 전체 60건에 적용')).toBeInTheDocument()
+    expect(renderSection(rows(60)).getByText('전체 60건에 적용')).toBeInTheDocument()
   })
 
-  it('행이 없으면 일괄 버튼과 검색창을 숨긴다', () => {
-    const section = renderSection([])
-    expect(section.getByText('신규 추가 (0)')).toBeInTheDocument()
-    expect(section.queryByRole('button', { name: '모두 선택' })).toBeNull()
-    expect(section.queryByRole('textbox')).toBeNull()
+  it('행이 없으면 구역을 제목까지 그리지 않는다', () => {
+    const { container } = render(
+      <PagedSection title="신규 추가" rows={[]} fields={FIELDS} renderRow={() => null} />,
+    )
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('쪽을 넘길 때 구역 머리가 바깥 스크롤 영역 위로 벗어나 있으면 머리를 영역 위에 맞춘다', async () => {

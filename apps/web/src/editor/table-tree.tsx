@@ -240,7 +240,7 @@ export function TableTree({ projectId }: { projectId: string }) {
 
         {allTables.length === 0 && (
           <Text as="p" size="sm" color="muted" align="center" className="p-3">
-            {totalTables === 0 ? '테이블을 추가해 설계를 시작하세요.' : '검색 결과가 없습니다.'}
+            {totalTables === 0 ? '테이블이 없습니다' : '검색 결과가 없습니다'}
           </Text>
         )}
       </div>
