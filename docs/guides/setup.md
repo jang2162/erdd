@@ -107,7 +107,7 @@ pnpm db studio      # 임의 drizzle-kit 서브커맨드도 같은 .env 로딩�
 
 ```bash
 docker exec -i erdd-db-1 createdb -U postgres erdd_test
-DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm -C apps/server exec drizzle-kit migrate
+DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm -C apps/server db:migrate
 ```
 
 ---
@@ -154,7 +154,7 @@ pnpm -r typecheck; echo "EXIT=$?"
 
 `.github/workflows/ci.yml` 의 `server` 잡이 `apps/server` 스위트를 돈다. 잡마다 새로 뜨는
 `postgres:17` 서비스에 test DB `erdd_test` 를 만들고, 잡 환경의 `DATABASE_URL` 로 **원시 호출**
-`pnpm -C apps/server exec drizzle-kit migrate` 를 적용한 뒤 테스트를 돌린다(`pnpm db:migrate` 를 쓰지
+`pnpm -C apps/server db:migrate` 를 적용한 뒤 테스트를 돌린다(`pnpm db:migrate` 를 쓰지
 않는 이유는 위 「마이그레이션」의 🔥 항목이다).
 
 - **통과만으로 판정하지 않는다.** vitest 의 JSON 리포트에서 skip·todo 수를 읽어 **0 이 아니면 잡을

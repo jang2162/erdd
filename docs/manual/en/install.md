@@ -109,7 +109,7 @@ This one command does the following, in order.
    then starts without the new schema, which causes the symptom in 9.3. Always build without naming a
    service (`up -d --build`, `docker compose build`).
 2. **Start `db`.** Compose waits until the `pg_isready` healthcheck passes and the service is healthy.
-3. **Run `migrate`.** It runs `pnpm --filter @erdd/server db:migrate` (drizzle-kit) once and exits. If
+3. **Run `migrate`.** It runs `pnpm --filter @erdd/server db:migrate` once and exits. If
    there is nothing to apply, it does nothing and exits with 0, so running it again on every `up` is
    harmless.
 4. **Start `app`.** It starts only after `migrate` exits with 0

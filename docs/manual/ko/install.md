@@ -108,7 +108,7 @@ docker compose ps -a
    증상이 납니다. 빌드는 늘 서비스를 지정하지 않고 실행하세요(`up -d --build`, `docker compose build`).
 2. **`db` 를 기동합니다.** compose 는 `pg_isready` healthcheck 가 통과해 서비스가 healthy 가 될 때까지
    기다립니다.
-3. **`migrate` 를 실행합니다.** `pnpm --filter @erdd/server db:migrate`(drizzle-kit)를 한 번 실행하고
+3. **`migrate` 를 실행합니다.** `pnpm --filter @erdd/server db:migrate` 를 한 번 실행하고
    끝납니다. 적용할 것이 없으면 아무것도 하지 않고 0 으로 끝나므로 `up` 할 때마다 다시 실행돼도
    무해합니다.
 4. **`app` 을 기동합니다.** `migrate` 가 0 으로 끝난 뒤에만 뜹니다

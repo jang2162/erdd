@@ -59,7 +59,7 @@ database.
 
    ```bash
    docker compose exec -T db createdb -U postgres erdd_test
-   DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm -C apps/server exec drizzle-kit migrate
+   DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm -C apps/server db:migrate
    ```
 
 6. Choose the admin account for your development database. Uncomment `ADMIN_EMAIL` and `ADMIN_PASSWORD` in

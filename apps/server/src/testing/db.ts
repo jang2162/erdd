@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import pg from 'pg'
 
 export const TEST_TABLES = [
@@ -30,4 +32,40 @@ export const TEST_TABLES = [
 /** 통합 테스트용 초기화 — 전 테이블 TRUNCATE. */
 export async function resetDb(pool: pg.Pool): Promise<void> {
   await pool.query(`TRUNCATE TABLE ${TEST_TABLES.join(', ')} CASCADE`)
+}
+
+/** 0.9.0 서버가 만든 DB. 조직 셋 이상, 모델, 이력, 라이브러리, 세션이 들어 있다. */
+export const FIXTURE_090 = new URL('./fixtures/0.9.0.sql', import.meta.url)
+
+export type ScratchDb = { url: string; pool: pg.Pool; drop: () => Promise<void> }
+
+/**
+ * 이 시험만 쓰는 DB 를 새로 만든다. `DATABASE_URL` 과 같은 서버에 만들고 `drop` 으로 지운다.
+ * 스키마를 올리거나 권한을 바꾸는 시험이 쓴다 — 그 밖의 시험은 `resetDb` 로 충분하다.
+ */
+export async function createScratchDb(sqlFile?: URL): Promise<ScratchDb> {
+  const url = new URL(process.env.DATABASE_URL!)
+  const name = `erdd_scratch_${randomUUID().replaceAll('-', '')}`
+  const admin = async (statement: string) => {
+    const client = new pg.Client({ connectionString: process.env.DATABASE_URL! })
+    await client.connect()
+    await client.query(statement).finally(() => client.end())
+  }
+  await admin(`CREATE DATABASE ${name}`)
+  url.pathname = `/${name}`
+  const pool = new pg.Pool({ connectionString: url.href })
+  if (sqlFile) {
+    // 덤프는 search_path 를 비운다. 그 연결을 다른 질의가 다시 쓰지 않게 따로 연다.
+    const client = new pg.Client({ connectionString: url.href })
+    await client.connect()
+    await client.query(readFileSync(sqlFile, 'utf8')).finally(() => client.end())
+  }
+  return {
+    url: url.href,
+    pool,
+    drop: async () => {
+      await pool.end()
+      await admin(`DROP DATABASE ${name} WITH (FORCE)`)
+    },
+  }
 }
