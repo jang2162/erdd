@@ -814,3 +814,24 @@ describe('DictPanel 사용처 계산의 명명 규칙', () => {
     expect(screen.queryByText(/사용처 \d+개/)).not.toBeInTheDocument()
   })
 })
+
+describe('DictPanel 의 높이', () => {
+  // jsdom 은 배치를 하지 않는다 — 목록 구역의 높이를 정해 두고, 찾는 동안 그 높이를 지키는지만 본다.
+  it.each([
+    ['단어', '단어 검색'],
+    ['용어', '용어 검색'],
+  ])('%s를 찾는 동안 결과가 줄어도 줄지 않고, 지우면 풀린다', async (section, label) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(321)
+    loadModelWithDict()
+    renderPanel()
+    await userEvent.click(screen.getByRole('radio', { name: new RegExp(`^${section}`) }))
+    const input = screen.getByLabelText(label)
+    const held = () => document.querySelector<HTMLElement>('[style*="min-height"]')
+    expect(held()).toBeNull()
+    await userEvent.type(input, '없는말')
+    expect(held()?.style.minHeight).toBe('321px')
+    expect(held()).toHaveTextContent('검색 결과가 없습니다')
+    await userEvent.clear(input)
+    expect(held()).toBeNull()
+  })
+})

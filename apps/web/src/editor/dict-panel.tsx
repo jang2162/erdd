@@ -37,6 +37,7 @@ import {
 import { DictImportSection } from './dict-import-section.js'
 import { formatCount } from '@/lib/format'
 import { useListPage } from '@/lib/use-list-page'
+import { SteadyHeight } from '@/components/steady-height'
 import { FormDialog } from '@/components/form-dialog'
 import { icon } from '@/components/icon'
 import { DeleteButton, EditButton } from '@/components/icon-buttons'
@@ -197,40 +198,42 @@ export function DictPanel({
                   onClear={() => wordList.setQuery('')}
                 />
               )}
-              <div ref={wordListRef} className="max-h-96 overflow-y-auto">
-                {words.length === 0 && (
-                  <Text as="p" color="muted">
-                    단어가 없습니다
-                  </Text>
-                )}
-                {words.length > 0 && wordList.view.total === 0 && (
-                  <Text as="p" color="muted">
-                    검색 결과가 없습니다
-                  </Text>
-                )}
-                <List divider>
-                  {wordList.view.rows.map((w) => (
-                    <DictRow
-                      key={w.id}
-                      id={w.id}
-                      logical={w.logicalName}
-                      physical={w.abbreviation}
-                      usage={usage?.words.get(w.id)?.length ?? 0}
-                      canEdit={canEdit}
-                      onEdit={onEditWord}
-                      onRemove={onRemoveWord}
-                    />
-                  ))}
-                </List>
-              </div>
-              <Pagination
-                label="단어"
-                page={wordList.view.page}
-                pageCount={wordList.view.pageCount}
-                total={wordList.view.total}
-                onPageChange={wordList.setPage}
-                listRef={wordListRef}
-              />
+              <SteadyHeight filtering={wordList.query !== ''} className="grid content-start gap-3">
+                <div ref={wordListRef} className="max-h-96 overflow-y-auto">
+                  {words.length === 0 && (
+                    <Text as="p" color="muted">
+                      단어가 없습니다
+                    </Text>
+                  )}
+                  {words.length > 0 && wordList.view.total === 0 && (
+                    <Text as="p" color="muted">
+                      검색 결과가 없습니다
+                    </Text>
+                  )}
+                  <List divider>
+                    {wordList.view.rows.map((w) => (
+                      <DictRow
+                        key={w.id}
+                        id={w.id}
+                        logical={w.logicalName}
+                        physical={w.abbreviation}
+                        usage={usage?.words.get(w.id)?.length ?? 0}
+                        canEdit={canEdit}
+                        onEdit={onEditWord}
+                        onRemove={onRemoveWord}
+                      />
+                    ))}
+                  </List>
+                </div>
+                <Pagination
+                  label="단어"
+                  page={wordList.view.page}
+                  pageCount={wordList.view.pageCount}
+                  total={wordList.view.total}
+                  onPageChange={wordList.setPage}
+                  listRef={wordListRef}
+                />
+              </SteadyHeight>
             </>
           )}
 
@@ -251,40 +254,42 @@ export function DictPanel({
                   onClear={() => termList.setQuery('')}
                 />
               )}
-              <div ref={termListRef} className="max-h-96 overflow-y-auto">
-                {terms.length === 0 && (
-                  <Text as="p" color="muted">
-                    용어가 없습니다
-                  </Text>
-                )}
-                {terms.length > 0 && termList.view.total === 0 && (
-                  <Text as="p" color="muted">
-                    검색 결과가 없습니다
-                  </Text>
-                )}
-                <List divider>
-                  {termList.view.rows.map((t) => (
-                    <DictRow
-                      key={t.id}
-                      id={t.id}
-                      logical={t.logicalName}
-                      physical={t.physicalName}
-                      usage={usage?.terms.get(t.id)?.length ?? 0}
-                      canEdit={canEdit}
-                      onEdit={onEditTerm}
-                      onRemove={onRemoveTerm}
-                    />
-                  ))}
-                </List>
-              </div>
-              <Pagination
-                label="용어"
-                page={termList.view.page}
-                pageCount={termList.view.pageCount}
-                total={termList.view.total}
-                onPageChange={termList.setPage}
-                listRef={termListRef}
-              />
+              <SteadyHeight filtering={termList.query !== ''} className="grid content-start gap-3">
+                <div ref={termListRef} className="max-h-96 overflow-y-auto">
+                  {terms.length === 0 && (
+                    <Text as="p" color="muted">
+                      용어가 없습니다
+                    </Text>
+                  )}
+                  {terms.length > 0 && termList.view.total === 0 && (
+                    <Text as="p" color="muted">
+                      검색 결과가 없습니다
+                    </Text>
+                  )}
+                  <List divider>
+                    {termList.view.rows.map((t) => (
+                      <DictRow
+                        key={t.id}
+                        id={t.id}
+                        logical={t.logicalName}
+                        physical={t.physicalName}
+                        usage={usage?.terms.get(t.id)?.length ?? 0}
+                        canEdit={canEdit}
+                        onEdit={onEditTerm}
+                        onRemove={onRemoveTerm}
+                      />
+                    ))}
+                  </List>
+                </div>
+                <Pagination
+                  label="용어"
+                  page={termList.view.page}
+                  pageCount={termList.view.pageCount}
+                  total={termList.view.total}
+                  onPageChange={termList.setPage}
+                  listRef={termListRef}
+                />
+              </SteadyHeight>
             </>
           )}
 
