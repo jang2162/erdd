@@ -1995,7 +1995,7 @@ The output reports the file it exported to.
 
 - Without `-o`, it writes to stdout (one JSON envelope with `--json`).
 - If there were terms pointing to a deleted domain (they are exported without a domain), stderr shows
-  `삭제된 도메인을 쓰던 용어 N건은 도메인 없이 내보냈습니다` ("N terms that pointed to a deleted domain were exported
+  `삭제된 도메인을 가리키던 용어 N건은 도메인 없이 내보냈습니다` ("N terms that pointed to a deleted domain were exported
   without a domain").
 - When the name matches several or the library cannot be found, the error text is the same as `dict pull`
   (→ [6.11](#611-erdd-dict--shared-dictionaries)). Only the suggested command differs: it is
@@ -2059,7 +2059,7 @@ deletes it and overwrites the stale item. Both are previews that apply nothing.
   ```
 
   **If someone else applied first while it was waiting for this confirmation**, it is refused with `CONFLICT`
-  (`다른 곳에서 라이브러리를 변경했습니다. 다시 미리보기 하세요. — 다시 미리보기 하세요 — 아무것도 반영하지 않았습니다`, "The library changed
+  (`미리보기 이후 라이브러리가 바뀌었습니다 — 다시 미리보기 하세요 — 아무것도 반영하지 않았습니다`, "The library changed
   after the preview. Preview again. Nothing was applied", `1`). Run it again and start from the new preview. The `--yes`
   path, which applies right away without a preview, has no such check.
 - **`--create <name> --scope <global|org>`** — Creates a new library and applies the whole file as additions (this is a
@@ -2676,7 +2676,7 @@ erdd push --json --yes -m "CI: ${GIT_COMMIT:0:8}"
 | `erdd serve` started, but the browser shows only `{"message":"Route GET:/p/… not found"…}` | The web bundle is missing (this happens only when you use the repository layout; registry installs have the bundle included) | In the ERDD checkout, `pnpm -C apps/web build` |
 | You changed and rebuilt the web app, but the screen does not change | The browser or vite cache, or you did not restart `erdd serve`. **It is not because of leftovers in `packages/cli/web`.** In the repository, `apps/web/dist` always wins | Restart `erdd serve` and reload |
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port` |
-| The **파일을 읽지 못해 편집할 수 없습니다** (Editing is locked because a file cannot be read) banner appears at the top of the browser, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically |
+| The **파일을 읽지 못해 편집할 수 없습니다** (A file could not be read, so you cannot edit) banner appears at the top of the browser, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically |
 | Tables sit side by side in a grid on the `erdd serve` screen (in any mode) | `.erdd/model/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables or running **자동 정렬** (Auto layout) saves coordinates to that file |
 | `변경 기록은 로컬 모드 전용입니다 …` ("Change records are only for local mode …") | You ran `erdd changes` in a server-connected project | Server mode has no change records |
 | `서버가 이 기능을 지원하지 않습니다 — 서버를 업그레이드하세요` ("The server does not support this feature. Upgrade the server") | The server is older than the CLI and does not open the features that `erdd dict` and `init --create` call to tokens | Ask the server admin to upgrade the server. Reissuing the token does not help |

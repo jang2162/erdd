@@ -578,7 +578,7 @@ counts are in memory, so restarting `app` clears them.
 
 ### 9.1 The screen shows "서버에 연결하지 못했습니다" (the most common case)
 
-The message means "there is a problem with the connection".
+The message means "could not connect to the server".
 
 **Cause:** `DATABASE_URL` did not reach the server process. In this case the server **starts normally**.
 The log shows only `ERDD server listening on :3000` with no error, which makes it confusing. A server

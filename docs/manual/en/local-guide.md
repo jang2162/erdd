@@ -347,7 +347,7 @@ Click the gear icon (**설정**, Settings) in the editor header.
 and they are written to `.erdd/model/` only when you press `Cmd+S` (or **저장** in the header). If the cursor is in an
 input field, the value typed in that field is applied first, then saved. You do not need to move focus away, and
 the cursor stays in the field after saving. If the edit being applied is rejected (an error toast appears first),
-**저장하지 못했습니다. 반영되지 않은 편집이 있습니다.** ("Not saved because there is an edit that was not applied") appears
+**저장하지 못했습니다. 반영되지 않은 편집이 있습니다.** ("Not saved. There is an edit that was not applied.") appears
 and nothing is written to the files.
 
 | Header | |
@@ -374,7 +374,7 @@ git checkout feature/orders      # the screen switches to the branch's schema
 ```
 
 > [!WARNING]
-> **If the files change from outside while you have unsaved edits**, the screen is not replaced automatically.
+> **If the files are changed elsewhere while you have unsaved edits**, the screen is not replaced automatically.
 > A banner asks you instead.
 
 ```text
@@ -382,8 +382,7 @@ git checkout feature/orders      # the screen switches to the branch's schema
                                             [내 변경 사항 사용]  [파일 버전 사용]
 ```
 
-The banner says "The files changed from outside. If you keep your edits, saving overwrites the files with what is on
-screen."
+The banner says "The files were changed elsewhere. If you use your changes, saving overwrites the files."
 
 - **내 변경 사항 사용** (Use my changes) — Closes the banner and lets you keep editing. From then on, **저장** writes the
   files exactly as the screen shows. Files newly created from outside are **deleted.** Nothing is merged
@@ -401,8 +400,8 @@ screen."
 If YAML in `.erdd/model/` fails parsing, schema, or integrity checks, the screen keeps the last valid model and only editing
 is locked.
 
-- A red banner at the top: `파일을 읽지 못해 편집할 수 없습니다. 파일을 고치면 다시 열립니다. <경로>: <사유>` ("Editing is locked because a file
-  cannot be read: <path>: <reason>")
+- A red banner at the top: `파일을 읽지 못해 편집할 수 없습니다. 파일을 고치면 다시 열립니다. <경로>: <사유>` ("A file could
+  not be read, so you cannot edit. Fixing the file unlocks editing. <path>: <reason>")
 - The bottom bar changes to **읽기 전용** (Read-only), and the import items disappear from the **파일** (File) menu
 - **Fixing the file unlocks it automatically.** You do not need to restart the server
 
@@ -832,11 +831,11 @@ The output names the library ("데모 사전", from the file). It counts 14 adde
 | `.erdd/config.yaml이 이미 있습니다. 지우고 다시 실행하세요` (".erdd/config.yaml already exists. Delete it and run again") | You ran `init --local`, but a config already exists | Delete the existing file and run again. `--yes` does not overwrite it either |
 | `포트 4300이 이미 사용 중입니다 …` ("Port 4300 is already in use …") | Another `erdd serve` or another program holds that port | Pass a different port with `--port`. Not picking the next port automatically is intentional |
 | `--port abc` fails with a usage error (`2`) | It is not an integer | Pass a port number |
-| The browser shows the **파일을 읽지 못해 편집할 수 없습니다** (Editing is locked because a file cannot be read) banner, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically (→ [4.5](#45-a-broken-file-locks-editing)) |
+| The browser shows the **파일을 읽지 못해 편집할 수 없습니다** (A file could not be read, so you cannot edit) banner, and you cannot edit | YAML in `.erdd/model/` is broken | Fix the file the banner points to. Fixing it unlocks automatically (→ [4.5](#45-a-broken-file-locks-editing)) |
 | Tables sit side by side in a grid | `.erdd/model/layout.yaml` is missing, or has no entry for that table | This is normal. Moving the tables, running **자동 정렬** (Auto layout), or running `erdd layout` (→ [CLI manual 6.14](cli-guide.md#614-erdd-layout)) saves coordinates |
 | Another tab does not follow the edit you made | An edit shows only in the tab that made it | Reload (→ [4.6](#46-opening-several-tabs)) |
 | You edited on screen, but `git status` shows nothing | **You did not save.** The edits are only in `.erdd/local/draft.json` (gitignored) | **저장** (Save) in the header, or `Cmd+S`. From the terminal, `erdd status` tells you (→ [4.4](#44-edits-stay-in-a-draft-until-you-save)) |
-| The **다른 곳에서 파일을 변경했습니다** (The files were changed elsewhere) banner appears | You have unsaved edits, and `git pull`, an agent, or something else changed `.erdd/model/` | **내 변경 사항 사용** (Keep my edits; saving overwrites the files with the screen) or **파일 버전 사용** (Reload files; discards your edits) (→ [4.4](#44-edits-stay-in-a-draft-until-you-save)) |
+| The **다른 곳에서 파일을 변경했습니다** (The files were changed elsewhere) banner appears | You have unsaved edits, and `git pull`, an agent, or something else changed `.erdd/model/` | **내 변경 사항 사용** (Use my changes; saving overwrites the files with the screen) or **파일 버전 사용** (Use the file version; discards your edits) (→ [4.4](#44-edits-stay-in-a-draft-until-you-save)) |
 | **저장하지 않은 편집이 있습니다. 먼저 저장한 뒤 스냅샷을 만드세요** (There are unsaved edits. Save first, then create the snapshot) | A snapshot holds only the saved state | Save first (→ [section 6](#6-snapshots)) |
 | After stopping and restarting `erdd serve`, your edits are still there | This is normal. Unsaved edits remain in the draft | Keep working, or discard them with **변경 사항 버리기** (Discard changes) (→ [4.4](#44-edits-stay-in-a-draft-until-you-save)) |
 | You edited a file in the terminal, but the screen does not change | Registering the file watcher failed (platform, permissions, `EMFILE`) | Reload. The terminal running `serve` shows a `[watchProject] …` warning |
