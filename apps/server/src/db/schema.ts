@@ -6,6 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
@@ -19,6 +20,12 @@ import {
   type ProjectModel,
   type TableOptions,
 } from '@erdd/core'
+
+/**
+ * 조직 데이터의 주인. 프로젝트의 `org_id` 와 늘 같다 — 넣을 때 적고 고치지 않는다(docs/guides/tenancy.md).
+ * 비울 수 있는 것은 이 열을 모르는 0.9.0 으로 되돌릴 수 있게 하기 위해서다. 그 버전이 넣는 행은 DB 의 트리거 `fill_org_id` 가 채운다.
+ */
+const ownerOrg = () => uuid('org_id')
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey(),
@@ -52,30 +59,38 @@ export const members = pgTable(
     role: text('role', { enum: ['owner', 'admin', 'member'] }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('ux_members_org_user').on(t.orgId, t.userId)],
+  (t) => [
+    uniqueIndex('ux_members_org_user').on(t.orgId, t.userId),
+    unique('members_org_id_id_key').on(t.orgId, t.id),
+  ],
 )
 
-export const projects = pgTable('projects', {
-  id: uuid('id').primaryKey(),
-  orgId: uuid('org_id')
-    .notNull()
-    .references(() => organizations.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  description: text('description').notNull().default(''),
-  dialects: jsonb('dialects').$type<Dialect[]>().notNull(),
-  namingRules: jsonb('naming_rules').$type<NamingRules>().notNull().default(DEFAULT_NAMING_RULES),
-  // 프로젝트 수준 테이블 옵션(방언 4키 × 자유 문자열). naming_rules(0005)와 같은 모양이다.
-  tableOptions: jsonb('table_options')
-    .$type<TableOptions>()
-    .notNull()
-    .default(DEFAULT_TABLE_OPTIONS),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+export const projects = pgTable(
+  'projects',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    dialects: jsonb('dialects').$type<Dialect[]>().notNull(),
+    namingRules: jsonb('naming_rules').$type<NamingRules>().notNull().default(DEFAULT_NAMING_RULES),
+    // 프로젝트 수준 테이블 옵션(방언 4키 × 자유 문자열). naming_rules(0005)와 같은 모양이다.
+    tableOptions: jsonb('table_options')
+      .$type<TableOptions>()
+      .notNull()
+      .default(DEFAULT_TABLE_OPTIONS),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('projects_org_id_id_key').on(t.orgId, t.id)],
+)
 
 export const projectMembers = pgTable(
   'project_members',
   {
     id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
@@ -146,34 +161,45 @@ export const passwordResetTokens = pgTable('password_reset_tokens', {
 
 // ─── 프로젝트 모델 상태 테이블 (packages/core ProjectModel과 1:1) ───
 
-export const modelTableGroups = pgTable('model_table_groups', {
-  id: uuid('id').primaryKey(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  color: text('color').notNull(),
-  comment: text('comment'),
-  // 물리명 조합용 별칭. 선택 입력이라 null 이 아니라 빈 문자열이다.
-  alias: text('alias').notNull().default(''),
-})
+export const modelTableGroups = pgTable(
+  'model_table_groups',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+    comment: text('comment'),
+    // 물리명 조합용 별칭. 선택 입력이라 null 이 아니라 빈 문자열이다.
+    alias: text('alias').notNull().default(''),
+  },
+  (t) => [unique('model_table_groups_org_id_id_key').on(t.orgId, t.id)],
+)
 
-export const modelTables = pgTable('model_tables', {
-  id: uuid('id').primaryKey(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  logicalName: text('logical_name').notNull(),
-  physicalName: text('physical_name').notNull(),
-  comment: text('comment'),
-  groupId: uuid('group_id').references(() => modelTableGroups.id),
-  position: jsonb('position').$type<{ x: number; y: number }>().notNull(),
-  groupPosition: jsonb('group_position').$type<{ x: number; y: number }>(),
-  custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
-})
+export const modelTables = pgTable(
+  'model_tables',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    logicalName: text('logical_name').notNull(),
+    physicalName: text('physical_name').notNull(),
+    comment: text('comment'),
+    groupId: uuid('group_id').references(() => modelTableGroups.id),
+    position: jsonb('position').$type<{ x: number; y: number }>().notNull(),
+    groupPosition: jsonb('group_position').$type<{ x: number; y: number }>(),
+    custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
+  },
+  (t) => [unique('model_tables_org_id_id_key').on(t.orgId, t.id)],
+)
 
 export const modelColumns = pgTable('model_columns', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -193,30 +219,36 @@ export const modelColumns = pgTable('model_columns', {
   custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
 })
 
-export const modelDomains = pgTable('model_domains', {
-  id: uuid('id').primaryKey(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  category: text('category'),
-  logicalType: text('logical_type').notNull(),
-  dialectTypes: jsonb('dialect_types')
-    .$type<{
-      postgresql: string | null
-      mysql: string | null
-      oracle: string | null
-      mssql: string | null
-    }>()
-    .notNull(),
-  defaultValue: text('default_value'),
-  allowedValues: jsonb('allowed_values').$type<string[]>().notNull(),
-  description: text('description'),
-  origin: jsonb('origin').$type<Origin>(),
-})
+export const modelDomains = pgTable(
+  'model_domains',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    category: text('category'),
+    logicalType: text('logical_type').notNull(),
+    dialectTypes: jsonb('dialect_types')
+      .$type<{
+        postgresql: string | null
+        mysql: string | null
+        oracle: string | null
+        mssql: string | null
+      }>()
+      .notNull(),
+    defaultValue: text('default_value'),
+    allowedValues: jsonb('allowed_values').$type<string[]>().notNull(),
+    description: text('description'),
+    origin: jsonb('origin').$type<Origin>(),
+  },
+  (t) => [unique('model_domains_org_id_id_key').on(t.orgId, t.id)],
+)
 
 export const modelWords = pgTable('model_words', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -229,6 +261,7 @@ export const modelWords = pgTable('model_words', {
 
 export const modelTerms = pgTable('model_terms', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -241,6 +274,7 @@ export const modelTerms = pgTable('model_terms', {
 
 export const modelCustomFields = pgTable('model_custom_fields', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -256,6 +290,7 @@ export const modelCustomFields = pgTable('model_custom_fields', {
 
 export const modelRelationships = pgTable('model_relationships', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -275,6 +310,7 @@ export const modelRelationships = pgTable('model_relationships', {
 
 export const modelIndexes = pgTable('model_indexes', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -290,6 +326,7 @@ export const modelIndexes = pgTable('model_indexes', {
 
 export const modelNotes = pgTable('model_notes', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -302,6 +339,7 @@ export const revisions = pgTable(
   'revisions',
   {
     id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
@@ -319,6 +357,7 @@ export const revisions = pgTable(
 
 export const snapshots = pgTable('snapshots', {
   id: uuid('id').primaryKey(),
+  orgId: ownerOrg(),
   projectId: uuid('project_id')
     .notNull()
     .references(() => projects.id, { onDelete: 'cascade' }),
@@ -343,13 +382,18 @@ export const resourceLibraries = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('ix_resource_libraries_org_id').on(t.orgId)],
+  (t) => [
+    index('ix_resource_libraries_org_id').on(t.orgId),
+    unique('resource_libraries_org_id_id_key').on(t.orgId, t.id),
+  ],
 )
 
 export const resourceItems = pgTable(
   'resource_items',
   {
     id: uuid('id').primaryKey(),
+    /** 라이브러리의 조직. 전역 라이브러리의 항목은 비어 있다. */
+    orgId: uuid('org_id'),
     libraryId: uuid('library_id')
       .notNull()
       .references(() => resourceLibraries.id, { onDelete: 'cascade' }),
@@ -371,14 +415,14 @@ export const resourceItems = pgTable(
  * 승격 요청 큐 — op 로그 밖의 일반 테이블이다(resource_libraries와 같은 계층).
  *
  * 요청은 **엔티티 포인터만** 담는다. payload를 동결하지 않으므로 승인 시점에 planPromote를
- * 다시 돌려 최신 값으로 승격한다. orgId 비정규화 컬럼을 두지 않는 것은 의도다 —
- * 조직 단위 조회는 resource_libraries.orgId 조인으로 얻고, 요청 생성이
- * library.orgId === project.orgId를 강제하므로 두 경로가 같은 값을 가리킨다.
+ * 다시 돌려 최신 값으로 승격한다. 요청 생성이 library.orgId === project.orgId 를 강제하므로
+ * `orgId` 는 프로젝트의 조직이면서 라이브러리의 조직이다.
  */
 export const promotionRequests = pgTable(
   'promotion_requests',
   {
     id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),

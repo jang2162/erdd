@@ -9,7 +9,7 @@ import {
 import { check, loadConfig, schema, type Config } from './config.js'
 import { hashLegacySessions } from './auth/session.js'
 import { openDb, type DbHandle } from './db/client.js'
-import { CORE_SOURCES, migrate, serviceMigrator } from './db/migrate.js'
+import { CORE_SOURCES, grantAppLogin, migrate, serviceMigrator } from './db/migrate.js'
 import { safeError } from './log.js'
 import { buildServer } from './server.js'
 import { ensureBootstrapAdmin } from './services/accounts.js'
@@ -24,7 +24,10 @@ const USAGE = `사용법: erdd-server [명령]
   serve            서버를 시작합니다(기본값)
   migrate          DB를 최신 스키마로 올립니다
   migrate status   DB 모드와 남은 마이그레이션을 표시합니다
-  config check     환경 변수를 검사하고 최종 값을 표시합니다(비밀값은 가립니다)`
+  config check     환경 변수를 검사하고 최종 값을 표시합니다(비밀값은 가립니다)
+  grant-app-login <로그인>
+                   서버 전용 DB 로그인에 필요한 권한을 줍니다. migrate와 같은 로그인으로 실행하세요
+                   DATABASE_URL에 비밀번호가 없으면 로그인을 만들고 비밀번호를 PGPASSWORD로 맞춥니다`
 
 const describeMode = (mode: string | null) => mode ?? '정해지지 않음(마이그레이션 전)'
 
@@ -52,6 +55,17 @@ export async function runCli(
       return 0
     }
     if (command === 'migrate status') return await migrationStatus(config(), io)
+    const [name, login] = args
+    if (name === 'grant-app-login' && login !== undefined && args.length === 2) {
+      const { database } = config()
+      // 두 로그인이 비밀번호 하나를 쓴다. 주소에 비밀번호가 있으면 앱의 주소도 따로 있는 설치라 로그인을 건드리지 않는다.
+      const password = new URL(database.url).password === '' ? env['PGPASSWORD'] : undefined
+      await using(openDb(database, { limits: false }), ({ pool }) =>
+        grantAppLogin(pool, login, password || undefined),
+      )
+      io.out(`권한을 주었습니다: ${login}`)
+      return 0
+    }
     if (command === 'config check') return await configCheck(env, io)
   } catch (err) {
     // 앞의 셋은 고치는 법을 담고 비밀값은 담지 않는다. 그 밖의 오류에는 질의의 매개변수(최초 관리자의 비밀번호 해시 등)가
