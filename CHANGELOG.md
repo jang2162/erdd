@@ -9,6 +9,22 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Added
+
+- Importing a PostgreSQL schema warns about everything the model cannot hold, such as `ON DELETE`, partial indexes,
+  `CHECK`, and a primary key whose order differs from the column order. The new warning kind is `not-preserved`, and
+  skipped statements show their text.
+
+### Fixed
+
+- Importing a `pg_dump` file keeps indexes (`USING btree`), index sort directions, array and enum types, time zones
+  after a precision, foreign key names, and auto-increment columns.
+- An array default, a function body, or `COPY` data in a dump no longer hides or adds tables.
+- Tables with the same name in two schemas no longer mix their keys and indexes.
+- A dump with identity columns is no longer detected as SQL Server.
+- Exported PostgreSQL DDL creates unique indexes before the foreign keys that refer to them, and quotes more reserved
+  words such as `window` and `to`.
+
 ### Changed
 
 - `erdd validate`, `erdd import`, and library import show reworded messages. Codes, exit codes, and JSON fields are the

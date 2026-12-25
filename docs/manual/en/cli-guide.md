@@ -1407,6 +1407,23 @@ no files. `--yes` reports how many files it wrote and suggests `erdd push`.
 - `id`s for new entities are issued as `uuidv7` on the spot and **written into the files right away** (the same
   convention as `push`).
 
+**A `pg_dump` file works as is.** Run `pg_dump --schema-only` and pass the file. What the model cannot hold is dropped or
+changed, and each case is reported. See the table in [section 16 of the user guide](user-guide.md#16-import) for the full list.
+
+```bash
+$ erdd import dump.sql --dry-run
+ddl · 방언 postgresql(본문에서 감지) · 추가 2개 테이블(컬럼 5 · 인덱스 1 · 관계 1)
+경고 3건
+  [not-preserved] loan: 기본 키의 컬럼 순서를 저장할 수 없어 테이블의 컬럼 순서로 바꿨습니다: (org_id, id) → (id, org_id)
+  [not-preserved] loan: 외래 키의 동작을 저장할 수 없어 제외했습니다: loan_org_id_fkey ON DELETE CASCADE
+  [skipped-statement] OWNER TO: 소유자 지정 2개를 건너뛰었습니다
+--dry-run이라 파일을 쓰지 않았습니다
+```
+
+The warnings report that the primary key now follows the column order, that `ON DELETE CASCADE` was left out, and that
+two ownership statements were skipped. In `--json`, filter `warnings` by `kind`: `not-preserved` (left out or changed),
+`unresolved-index` and `unresolved-fk` (not created), and `skipped-statement` (statement not read).
+
 **It also looks at table options.** From the trailing clause, it extracts only `ENGINE`, `DEFAULT CHARSET`
 (`CHARACTER SET`), and `COLLATE` and normalizes them into one line. If tables differ, the most frequently used value
 is adopted (on a tie, the one that appears first in the DDL). The `AUTO_INCREMENT=` start value, `ROW_FORMAT`, and
@@ -1537,8 +1554,8 @@ CREATE TABLE ORD (
 ```
 
 > [!WARNING]
-> **That `CHECK` is not read back.** The parser does not look at inline column `CHECK`s, so importing the PostgreSQL
-> dump again gives a plain `INT`. Unsigned round-trips through the text only in MySQL DDL.
+> **That `CHECK` is not read back.** The model has no place for a `CHECK`, so importing the PostgreSQL
+> dump again gives a plain `INT` and a warning. Unsigned round-trips through the text only in MySQL DDL.
 
 ### 6.11 `erdd dict` — shared dictionaries
 

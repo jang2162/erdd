@@ -1308,6 +1308,22 @@ dbml · 방언 mysql(Project의 database_type) · 추가 2개 테이블(컬럼 5
 - 가져온 파일에 없는 기존 테이블은 **지우지 않습니다.**
 - 새 엔티티의 `id` 는 그 자리에서 `uuidv7` 로 발급해 **파일에 바로 씁니다**(`push` 와 같은 관례).
 
+**`pg_dump` 파일을 그대로 씁니다.** `pg_dump --schema-only` 로 받은 파일을 주세요. 모델이 담지 못하는 것은 빠지거나
+바뀌며, 그때마다 알립니다. 전체 목록은 [사용 매뉴얼 16절](user-guide.md#16-가져오기)의 표에 있습니다.
+
+```bash
+$ erdd import dump.sql --dry-run
+ddl · 방언 postgresql(본문에서 감지) · 추가 2개 테이블(컬럼 5 · 인덱스 1 · 관계 1)
+경고 3건
+  [not-preserved] loan: 기본 키의 컬럼 순서를 저장할 수 없어 테이블의 컬럼 순서로 바꿨습니다: (org_id, id) → (id, org_id)
+  [not-preserved] loan: 외래 키의 동작을 저장할 수 없어 제외했습니다: loan_org_id_fkey ON DELETE CASCADE
+  [skipped-statement] OWNER TO: 소유자 지정 2개를 건너뛰었습니다
+--dry-run이라 파일을 쓰지 않았습니다
+```
+
+`--json` 에서는 `warnings` 를 `kind` 로 고르세요. `not-preserved`(빠지거나 바뀐 것), `unresolved-index` 와
+`unresolved-fk`(만들지 않은 것), `skipped-statement`(읽지 않은 문장)입니다.
+
 **테이블 옵션도 봅니다.** 꼬리 절에서 `ENGINE`, `DEFAULT CHARSET`(`CHARACTER SET`), `COLLATE` 만 뽑아 한 줄로
 정규화합니다. 테이블마다 다르면 가장 많이 쓰인 값을 채택합니다(같으면 DDL 에 먼저 나온 것).
 `AUTO_INCREMENT=` 시작값, `ROW_FORMAT`, 파티션은 테이블별이거나 범위 밖이라 버립니다. 옵션이 없는 테이블은
@@ -1428,8 +1444,8 @@ CREATE TABLE ORD (
 ```
 
 > [!WARNING]
-> **그 `CHECK` 는 되읽지 않습니다.** 파서는 컬럼 인라인 `CHECK` 를 보지 않으므로, PostgreSQL 덤프를 다시
-> 가져오면 그냥 `INT` 가 됩니다. 부호 없음이 글로 왕복하는 것은 MySQL DDL 에서만입니다.
+> **그 `CHECK` 는 되읽지 않습니다.** 모델에는 `CHECK` 를 담을 자리가 없어, PostgreSQL 덤프를 다시
+> 가져오면 경고와 함께 그냥 `INT` 가 됩니다. 부호 없음이 글로 왕복하는 것은 MySQL DDL 에서만입니다.
 
 ### 6.11 `erdd dict` — 공용 사전
 

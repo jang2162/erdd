@@ -37,6 +37,29 @@
 (인용 안의 괄호가 먼저 덮여야 깊이 계산이 맞는다 — `COLLATE "a(b"` 가 실증한다).
 **이 순서를 바꾸지 마라.**
 
+### `[` 는 배열일 수 있다 — 대괄호를 보는 스캔은 전부 `isArrayBracket` 을 먼저 묻는다
+
+MSSQL 의 `[이름]` 과 PostgreSQL 의 `text[]`·`ARRAY['a]b']` 는 같은 문자로 시작한다. 배열을 식별자로 읽으면 안의
+`]` 에서 끝난 줄 알고 따옴표의 짝이 어긋나 **뒤의 `CREATE TABLE` 이 경고도 없이 통째로 사라진다.** 같은 이유로
+`splitStatements` 는 달러 인용(`$$ … $$`), psql 명령 줄(`\restrict`), `COPY … FROM stdin;` 의 자료 줄을 따로 넘긴다.
+
+---
+
+## 담지 못하는 것은 파서가 적고, 알릴지는 `ddl-import.ts` 가 방언을 보고 정한다
+
+파서는 방언을 모른다. 모델에 자리가 없는 것을 만나면 `losses`(외래 키 동작, 생성 컬럼…), `keys`·`where`·`options`
+(인덱스), `fullType`(타입 원문 전체), `skipped[].alter`(`ALTER COLUMN`)에 **사실만** 적는다. `planDdlImport` 가 그것을
+PostgreSQL 일 때만 읽어 `not-preserved` 경고를 내거나 컬럼에 반영한다.
+
+- ⚠️ **`rawType` 을 넓히지 마라.** Oracle `TIMESTAMP(6) WITH TIME ZONE` 처럼 다른 방언의 해석이 짧은 원문에 맞춰져 있다.
+  PostgreSQL 만 `fullType` 을 본다.
+- ⚠️ **담으면 뜻이 달라지는 인덱스는 만들지 않는다**(식, `btree` 가 아닌 방식, 조건이 있는 유니크). 조건을 뺀 유니크는
+  원본에서 되던 저장을 막는다.
+- **스키마가 다른 동명 테이블은 `dropShadowedSchemas` 가 먼저 가른다.** 가르지 않으면 뒤 테이블의 기본 키와 인덱스가
+  앞 테이블에 붙는다.
+- **새로 버리는 것이 생기면 경고도 함께 넣는다.** `apps/server/src/import-roundtrip.test.ts` 가 `pg_dump` 표본을 가져와
+  내보낸 DDL 로 빈 PostgreSQL 을 만들고, 원본과 다른 줄마다 짝이 되는 경고가 있는지 본다.
+
 ### 인라인 제약은 속성 구간에서만 읽는다
 
 **컬럼 정의의 인라인 제약은 `parseColumnDef` 가 함께 내주는 속성 구간(`attrs`)에서만 읽는다.**
@@ -107,9 +130,6 @@ DDL 에 있다) 그것을 제약으로 오인한다. **정규식 가드로 막�
 - **`detectDialect` 가 실물 DDL 에서 `null` 을 내는 경우가 있다.** 컬럼 **이름**에 든 단어가 방언
   시그니처에 걸려 두 방언이 동점이 되고, **동점이면 `null`** 이다. 화면에서 방언을 직접 고르면 되므로
   동작은 한다. 고치려면 시그니처 스캔을 컬럼 이름 구간 밖에서만 돌리거나, 동점 시 2차 신호로 가른다.
-- **`ALTER TABLE … OWNER TO …` 가 테이블마다 `skipped-statement` 경고를 낸다.** 정상 동작이지만
-  사용자 눈에는 경고 수십 건으로 보인다. `OWNER TO`·`GRANT` 처럼 모델과 무관한 것이 확실한 문장은
-  **조용히 버리는 화이트리스트**를 두면 노이즈가 준다.
 - **인라인 제약 스캔이 같은 문자열을 두 번 마스킹한다**(`parseInlineColumnConstraints` 가 만든 뒤
   `parseReferencesClause` 가 자기 입력을 또 마스킹한다). 성능 문제는 없고
   (700KB DDL 25ms — `ddl-parse` 벤치 기준), **`parseReferencesClause` 가 자기 입력을 스스로 마스킹해야
@@ -133,8 +153,11 @@ DDL 에 있다) 그것을 제약으로 오인한다. **정규식 가드로 막�
   MySQL 8.0.17 부터 deprecated 라 모델에 담지 않는다 — `int(11)` 도 `int` 도 똑같이 `INT` 다.
 - **가져온 컬럼의 도메인이 비어 있다.** 내보내기가 도메인을 타입으로 풀어 쓰므로 DDL 에 도메인의
   흔적이 없다. 타입만 채우고 `domainId` 는 `null` 이다 — 도메인 자동 매칭은 후속이다.
-- **인덱스 컬럼의 정렬 방향(`ASC`/`DESC`)이 유실된다.** 파서의 `identifierList` 가 방향 토큰을 버려
-  계획 타입에 자리가 없고, 적용 시 전부 `'asc'` 로 고정된다.
+- **PostgreSQL 이 아닌 방언에서는 인덱스 컬럼의 정렬 방향(`ASC`/`DESC`)이 유실된다.** 파서는 `keys` 에 방향을 적지만
+  `planDdlImport` 가 PostgreSQL 에서만 읽는다. 전부 `'asc'` 가 된다.
+- **모델에 자리가 없어 경고만 내는 것**: 기본 키의 컬럼 순서, 외래 키의 `ON DELETE`/`ON UPDATE`, 인덱스의 조건과 식,
+  `UNIQUE` 제약과 유니크 인덱스의 구별, `CHECK`, 따옴표로 감싼 대문자 이름. 담으려면 모델에 필드가 늘어야 하는데
+  `strictObject` 라 **이미 배포된 CLI 가 새 필드를 거절한다.**
 - **DDL 경로의 관계 카디널리티가 항상 `1:N` 이다.** 자식 FK 컬럼에 `UNIQUE` 가 걸린 1:1 관계도
   `1:N` 으로 저장된다 — 계획 단계가 UNIQUE 제약을 관계 판정에 쓰지 않는다(DBML 은
   `oneToOne` 을 채우므로 그쪽만 1:1 이 나온다).
