@@ -290,7 +290,7 @@ describe.skipIf(!url)('resource', () => {
     expect(ids).not.toContain(libB.id)
 
     const denied = await get(app, 'resource.library.listForProject', outsiderToken, { projectId })
-    expect(denied.statusCode).toBe(403)
+    expect(denied.statusCode).toBe(404)
   })
 
   it('조직 라이브러리 항목은 조직 쓰기 권한이 없으면 수정·삭제가 거부되고, 외부인은 목록도 볼 수 없다', async () => {
@@ -347,7 +347,7 @@ describe.skipIf(!url)('resource', () => {
     expect(memberRemove.statusCode).toBe(403)
 
     const outsiderList = await get(app, 'resource.items.list', outsiderToken, { libraryId: lib.id })
-    expect(outsiderList.statusCode).toBe(403)
+    expect(outsiderList.statusCode).toBe(404)
 
     const memberList = await get(app, 'resource.items.list', memberToken, { libraryId: lib.id })
     expect(memberList.statusCode).toBe(200)

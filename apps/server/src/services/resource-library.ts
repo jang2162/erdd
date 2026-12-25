@@ -4,7 +4,7 @@ import { uuidv7 } from 'uuidv7'
 import { RESOURCE_PAYLOAD_SCHEMAS, type ResourceKind } from '@erdd/core'
 import type { Db } from '../db/client.js'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
-import { getOrgMember } from './perm.js'
+import { getOrgMember, hideAs } from './perm.js'
 
 export type LibraryRow = typeof resourceLibraries.$inferSelect
 type Actor = { id: string; role: 'admin' | 'user' }
@@ -19,14 +19,6 @@ export function parsePayload(kind: ResourceKind, payload: unknown): Record<strin
     })
   }
   return parsed.data as Record<string, unknown>
-}
-
-async function loadLibrary(db: Db, libraryId: string): Promise<LibraryRow> {
-  const row = (
-    await db.select().from(resourceLibraries).where(eq(resourceLibraries.id, libraryId))
-  )[0]
-  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: '라이브러리를 찾을 수 없습니다' })
-  return row
 }
 
 /** 전역은 인증 사용자 전체, 조직은 해당 조직 멤버만 읽는다. */
@@ -64,14 +56,23 @@ export async function requireScopeWrite(
   }
 }
 
+/** 읽을 수 없는 라이브러리는 없는 것과 똑같이 답한다 — perm.ts 의 `requireProjectAccess` 와 같은 규칙이다. */
 export async function requireLibraryRead(
   db: Db,
   libraryId: string,
   actor: Actor,
 ): Promise<LibraryRow> {
-  const library = await loadLibrary(db, libraryId)
-  await requireScopeRead(db, library.scope, library.orgId, actor)
-  return library
+  const row = (
+    await db.select().from(resourceLibraries).where(eq(resourceLibraries.id, libraryId))
+  )[0]
+  const readable =
+    row !== undefined &&
+    (row.scope === 'global' ||
+      (row.orgId !== null && (await getOrgMember(db, row.orgId, actor.id)) !== undefined))
+  if (!readable) {
+    throw new TRPCError({ code: 'NOT_FOUND', message: '라이브러리를 찾을 수 없습니다' })
+  }
+  return row
 }
 
 export async function requireLibraryWrite(
@@ -79,9 +80,22 @@ export async function requireLibraryWrite(
   libraryId: string,
   actor: Actor,
 ): Promise<LibraryRow> {
-  const library = await loadLibrary(db, libraryId)
+  const library = await requireLibraryRead(db, libraryId, actor)
   await requireScopeWrite(db, library.scope, library.orgId, actor)
   return library
+}
+
+/** 고칠 항목을 찾는다. 읽을 수 없는 라이브러리의 항목은 없는 항목과 똑같이 답한다. */
+export async function requireItemWrite(
+  db: Db,
+  itemId: string,
+  actor: Actor,
+): Promise<typeof resourceItems.$inferSelect> {
+  const message = '항목을 찾을 수 없습니다'
+  const item = (await db.select().from(resourceItems).where(eq(resourceItems.id, itemId)))[0]
+  if (!item) throw new TRPCError({ code: 'NOT_FOUND', message })
+  await hideAs(message, requireLibraryWrite(db, item.libraryId, actor))
+  return item
 }
 
 const STARTER_WORDS = [

@@ -74,7 +74,7 @@ describe.skipIf(!url)('project', () => {
     expect(memberList).toHaveLength(0)
 
     const denied = await get(app, 'project.get', memberToken, { projectId })
-    expect(denied.statusCode).toBe(403)
+    expect(denied.statusCode).toBe(404)
   })
 
   it('plain org member cannot create a project', async () => {

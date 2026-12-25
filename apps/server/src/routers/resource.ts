@@ -18,6 +18,7 @@ import { getOrgMember, requireProjectAccess } from '../services/perm.js'
 import {
   loadLibraryItemPage,
   parsePayload,
+  requireItemWrite,
   requireLibraryRead,
   requireLibraryWrite,
   requireScopeRead,
@@ -272,11 +273,7 @@ export const resourceRouter = router({
     update: authedProcedure
       .input(z.object({ itemId: z.string().uuid(), payload: z.unknown() }))
       .mutation(async ({ ctx, input }) => {
-        const item = (
-          await ctx.db.select().from(resourceItems).where(eq(resourceItems.id, input.itemId))
-        )[0]
-        if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: '항목을 찾을 수 없습니다' })
-        await requireLibraryWrite(ctx.db, item.libraryId, ctx.user)
+        const item = await requireItemWrite(ctx.db, input.itemId, ctx.user)
         const payload = parsePayload(item.kind, input.payload)
         // 같은 값 저장이 전 프로젝트에 재동기화 알림을 뿌리지 않도록 실제 변경일 때만 올린다.
         if (deepEqual(item.payload, payload)) return { ok: true as const, version: item.version }
@@ -295,11 +292,7 @@ export const resourceRouter = router({
     remove: authedProcedure
       .input(z.object({ itemId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        const item = (
-          await ctx.db.select().from(resourceItems).where(eq(resourceItems.id, input.itemId))
-        )[0]
-        if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: '항목을 찾을 수 없습니다' })
-        await requireLibraryWrite(ctx.db, item.libraryId, ctx.user)
+        await requireItemWrite(ctx.db, input.itemId, ctx.user)
         await ctx.db.delete(resourceItems).where(eq(resourceItems.id, input.itemId))
         return { ok: true as const }
       }),

@@ -280,8 +280,8 @@ describe.skipIf(!url)('resource.items.page', () => {
       offset: 0,
       limit: 50,
     })
-    expect(outsider.statusCode).toBe(403)
-    expect((await get(app, 'resource.items.list', token, { libraryId })).statusCode).toBe(403)
+    expect(outsider.statusCode).toBe(404)
+    expect((await get(app, 'resource.items.list', token, { libraryId })).statusCode).toBe(404)
 
     const member = await page(app, ownerToken, { libraryId, kind: 'word', offset: 0, limit: 50 })
     expect(member.status).toBe(200)

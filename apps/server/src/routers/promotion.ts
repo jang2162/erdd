@@ -12,7 +12,7 @@ import {
 import { members, projects, promotionRequests, resourceLibraries, users } from '../db/schema.js'
 import { loadProjectModel } from '../services/model-store.js'
 import { mutateAndPublish } from '../services/mutate-publish.js'
-import { requireProjectAccess } from '../services/perm.js'
+import { hideAs, requireProjectAccess } from '../services/perm.js'
 import {
   emptyOutcome,
   loadLibraryItems,
@@ -27,12 +27,15 @@ import {
 import { apiProcedure, authedProcedure, router } from '../trpc.js'
 import type { Db } from '../db/client.js'
 
+/** 볼 수 없는 프로젝트·라이브러리의 요청도 이 문구로 답한다(perm.ts 의 `hideAs`). */
+const REQUEST_NOT_FOUND = '요청을 찾을 수 없습니다'
+
 /** 요청 행 하나. 없으면 NOT_FOUND. */
 async function loadRequest(db: Db, requestId: string) {
   const row = (
     await db.select().from(promotionRequests).where(eq(promotionRequests.id, requestId))
   )[0]
-  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: '요청을 찾을 수 없습니다' })
+  if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: REQUEST_NOT_FOUND })
   return row
 }
 
@@ -146,11 +149,11 @@ export const promotionRouter = router({
     .input(z.object({ requestId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const request = await loadRequest(ctx.db, input.requestId)
-      if (request.requesterId !== ctx.user.id) {
-        await requireProjectAccess(ctx.db, request.projectId, ctx.user.id, 'manage')
-      } else {
-        await requireProjectAccess(ctx.db, request.projectId, ctx.user.id, 'view')
-      }
+      const level = request.requesterId === ctx.user.id ? 'view' : 'manage'
+      await hideAs(
+        REQUEST_NOT_FOUND,
+        requireProjectAccess(ctx.db, request.projectId, ctx.user.id, level),
+      )
       // 싼 사전 거르기 — 권위 있는 판정은 아래 UPDATE의 status 조건이다.
       if (request.status !== 'pending') {
         throw new TRPCError({ code: 'CONFLICT', message: '이미 처리된 요청입니다' })
@@ -231,7 +234,7 @@ export const promotionRouter = router({
     .input(z.object({ requestId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const request = await loadRequest(ctx.db, input.requestId)
-      await requireLibraryWrite(ctx.db, request.libraryId, ctx.user)
+      await hideAs(REQUEST_NOT_FOUND, requireLibraryWrite(ctx.db, request.libraryId, ctx.user))
 
       const project = (
         await ctx.db
@@ -298,7 +301,7 @@ export const promotionRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const request = await loadRequest(ctx.db, input.requestId)
-      await requireLibraryWrite(ctx.db, request.libraryId, ctx.user)
+      await hideAs(REQUEST_NOT_FOUND, requireLibraryWrite(ctx.db, request.libraryId, ctx.user))
       // 이 게이트는 다중 방어다 — 거부로 도달할 수 있는 호출자를 구성할 수 없다.
       // 위 requireLibraryWrite가 org 라이브러리에 대해 그 조직의 owner/admin을 요구하고,
       // create가 library.orgId === project.orgId를 강제하며 전역 라이브러리 요청은 400으로

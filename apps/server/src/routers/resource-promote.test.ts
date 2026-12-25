@@ -376,9 +376,8 @@ describe.skipIf(!url)('resource.promote', () => {
         },
       ],
     })
-    // 프로젝트는 존재하므로 NOT_FOUND가 아니라 FORBIDDEN이다(getProjectAccess가 access를 돌려주고
-    // canEdit이 false라 requireProjectAccess가 FORBIDDEN을 던진다).
-    expect(res.statusCode).toBe(403)
+    // 볼 수도 없는 프로젝트라 없는 것과 똑같이 답한다(requireProjectAccess).
+    expect(res.statusCode).toBe(404)
   })
 
   it('시스템 관리자이지만 이 프로젝트에서는 viewer면 거절한다 (라이브러리 쓰기는 통과, 프로젝트 편집만 막는다)', async () => {
