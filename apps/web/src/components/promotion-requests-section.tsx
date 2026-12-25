@@ -13,6 +13,7 @@ import {
   TableHeader,
   Text,
   TextInput,
+  useConfirm,
 } from '@develma/ui'
 import { toast } from '@/lib/toast'
 import type { PromoteEntry, PromoteStatus } from '@erdd/core'
@@ -69,6 +70,7 @@ function ReviewDialog({
 }) {
   const trpc = useTRPC()
   const queryClient = useQueryClient()
+  const confirm = useConfirm()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [note, setNote] = useState('')
 
@@ -116,7 +118,7 @@ function ReviewDialog({
     }),
   )
 
-  const submit = () =>
+  const onApprove = () =>
     resolve.mutate({
       requestId,
       approve: entries
@@ -129,6 +131,16 @@ function ReviewDialog({
         })),
       note,
     })
+
+  const onReject = async () => {
+    const ok = await confirm({
+      tone: 'danger',
+      title: '승격 요청을 반려할까요?',
+      description: '요청한 항목을 모두 승격하지 않으며 되돌릴 수 없습니다.',
+      confirmLabel: '반려',
+    })
+    if (ok) resolve.mutate({ requestId, approve: [], note })
+  }
 
   return (
     <Dialog
@@ -151,15 +163,21 @@ function ReviewDialog({
             onChange={(e) => setNote(e.target.value)}
           />
           {/*
-            계획을 아직 못 봤거나 조회가 실패한 상태에서는 누를 수 없다. 그때는 selected가
-            비어 라벨이 "반려"인데, 그대로 누르면 빈 approve가 나가 서버가 요청을 rejected로
-            닫아 버린다 — 승인자가 내용을 한 번도 보지 못한 채 되돌릴 수 없게 닫는 셈이다.
+            반려는 버튼을 따로 두고 묻는다. 빈 approve 는 서버가 요청을 rejected 로 닫는 약속이라
+            되돌릴 수 없다 — 선택이 0개가 됐다고 승격 버튼이 그 일을 하게 두지 않는다.
+            계획을 못 본 동안에는 둘 다 누를 수 없다. 내용을 보지 않고 닫는 셈이 된다.
           */}
           <Button
-            label={selected.size === 0 ? '반려' : `${formatCount(selected.size)}건 승격`}
+            color="danger"
+            label="반려"
+            disabled={detail.isPending || detail.isError || resolve.isPending}
+            onClick={() => void onReject()}
+          />
+          <Button
+            label={selected.size === 0 ? '승격' : `${formatCount(selected.size)}건 승격`}
             loading={resolve.isPending}
-            disabled={detail.isPending || detail.isError}
-            onClick={submit}
+            disabled={detail.isPending || detail.isError || selected.size === 0}
+            onClick={onApprove}
           />
         </>
       }

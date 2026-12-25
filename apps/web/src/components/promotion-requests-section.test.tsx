@@ -1,5 +1,5 @@
 import { describe, expect, it, afterEach, beforeEach, vi } from 'vitest'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
@@ -279,7 +279,7 @@ describe('PromotionRequestsSection', () => {
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
     await userEvent.click(await screen.findByRole('checkbox', { name: /회원/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: /고객/ }))
-    expect(screen.getByRole('button', { name: '반려' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '승격' })).toBeDisabled()
     await act(async () => {
       await queryClient.invalidateQueries()
     })
@@ -460,15 +460,10 @@ describe('PromotionRequestsSection', () => {
     expect(await screen.findByText('16,565/16,565건 승격')).toBeTruthy()
   })
 
-  it('선택을 모두 풀면 버튼이 반려로 바뀌고 빈 approve를 보낸다', async () => {
+  /** 검토 창을 열고 `promotion.resolve` 로 나간 것을 돌려준다. */
+  async function openReview() {
     const resolve = vi.fn((_input: unknown) => ({
-      data: {
-        status: 'rejected',
-        seq: null,
-        inserted: 0,
-        updated: 0,
-        skipped: [],
-      },
+      data: { status: 'rejected', seq: null, inserted: 0, updated: 0, skipped: [] },
     }))
     renderSection({
       'promotion.listForOrg': () => ({ data: [ROW] }),
@@ -482,15 +477,47 @@ describe('PromotionRequestsSection', () => {
       'promotion.resolve': resolve,
     })
     await userEvent.click(await screen.findByRole('button', { name: '검토' }))
-    await userEvent.click(await screen.findByRole('checkbox', { name: /회원/ })) // 기본 선택을 해제
-    await userEvent.click(screen.getByRole('button', { name: '반려' }))
-    await waitFor(() => expect(resolve).toHaveBeenCalled())
-    expect(resolve.mock.calls[0]![0]).toMatchObject({ requestId: 'r1', approve: [] })
+    return { resolve, item: await screen.findByRole('checkbox', { name: /회원/ }) }
+  }
+
+  it('선택을 모두 해제하면 승격 버튼이 비활성일 뿐, 반려로 바뀌지 않는다', async () => {
+    const { resolve, item } = await openReview()
+    const approve = screen.getByRole('button', { name: '1건 승격' })
+    await userEvent.click(item)
+    // 같은 자리의 같은 버튼이 이름만 「승격」 이 되고 눌리지 않는다.
+    expect(approve).toHaveAccessibleName('승격')
+    expect(approve).toBeDisabled()
+    await userEvent.click(approve)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(resolve).not.toHaveBeenCalled()
   })
 
-  it('계획을 아직 못 받았으면 반려 버튼이 비활성이다', async () => {
-    // promotion.get을 영원히 붙들어 로딩 상태를 유지한다. 이때 selected가 비어 라벨은
-    // '반려'인데, 누를 수 있으면 승인자가 내용을 보지 못한 채 요청을 닫아 버린다.
+  it('반려는 따로 있는 버튼이고, 확인해야 빈 approve 를 보낸다', async () => {
+    const { resolve } = await openReview()
+    // 선택이 남아 있어도 반려는 요청 전체를 닫는다.
+    await userEvent.type(screen.getByLabelText('처리 메모'), '이름부터 합의')
+    await userEvent.click(screen.getByRole('button', { name: '반려' }))
+    const dialog = await screen.findByRole('alertdialog', { name: '승격 요청을 반려할까요?' })
+    expect(resolve).not.toHaveBeenCalled()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: '취소' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(resolve).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: '반려' }))
+    const again = await screen.findByRole('alertdialog')
+    await userEvent.click(within(again).getByRole('button', { name: '반려' }))
+    await waitFor(() => expect(resolve).toHaveBeenCalledTimes(1))
+    expect(resolve.mock.calls[0]![0]).toEqual({
+      requestId: 'r1',
+      approve: [],
+      note: '이름부터 합의',
+    })
+  })
+
+  it('계획을 아직 못 받았으면 반려와 승격 버튼이 비활성이다', async () => {
+    // promotion.get을 영원히 붙들어 로딩 상태를 유지한다. 이때 누를 수 있으면 승인자가 내용을 보지
+    // 못한 채 요청을 닫아 버린다.
     const resolve = vi.fn((_input: unknown) => ({
       data: {
         status: 'rejected',
@@ -515,9 +542,10 @@ describe('PromotionRequestsSection', () => {
     // 구역의 「(0)」도 결과처럼 읽힌다.
     expect(screen.queryByText(/신규 추가/)).toBeNull()
     expect(screen.getByRole('button', { name: '반려' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: '승격' })).toHaveProperty('disabled', true)
   })
 
-  it('계획 조회가 실패하면 오류를 알리고 반려 버튼이 비활성이다', async () => {
+  it('계획 조회가 실패하면 오류를 알리고 반려와 승격 버튼이 비활성이다', async () => {
     renderSection({
       'promotion.listForOrg': () => ({ data: [ROW] }),
       'promotion.get': () => ({ error: { code: -32001, message: '승인 권한이 없습니다' } }),
@@ -528,5 +556,6 @@ describe('PromotionRequestsSection', () => {
     // 구역의 「(0)」도 결과처럼 읽힌다.
     expect(screen.queryByText(/신규 추가/)).toBeNull()
     expect(screen.getByRole('button', { name: '반려' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: '승격' })).toHaveProperty('disabled', true)
   })
 })

@@ -573,11 +573,12 @@ Each area has a search box and paging, and **모두 선택** / **선택 해제**
 1. A **승격 요청 N건** (N promotion requests) badge appears in the top bar. **This badge is the only way a request reaches the approver** (there are no email notifications). It refreshes every 60 seconds. If you belong to one organization, it takes you to that organization; if several, to the home screen. The organization cards on the home screen carry the same badge.
 2. In the **승격 요청** (Promotion requests) section of the organization details screen, view the list with the status filter (**대기** Pending, **승인** Approved, **반려** Rejected, **취소** Cancelled). The table shows project, library, requester, items, and note.
 3. Click **검토** (Review) on a pending row to open the **승격 요청 검토: 〈프로젝트명〉** (Review promotion request: 〈project name〉) dialog. The server computes the plan at that moment.
-4. Choose the items to promote and leave a **처리 메모 (선택)** (Processing note, optional). The button changes
-   with the number of items you choose: **N건 승격** (Promote N) if you choose at least one, and **반려**
-   (Reject) if you choose none. **Rejecting closes the request.** The library item may have changed after
-   the requester last received it (before or after the request). In that case the badge **요청한 뒤 원본이 변경되었습니다. 승인하면 최신 원본을 요청자의 값으로 덮어씁니다.** ("The source is newer than the version the requester
-   received. Approving reverts the latest source to the requester's value") appears and the item is
+4. Choose the items to promote and leave a **처리 메모 (선택)** (Processing note, optional). **N건 승격** (Promote N)
+   promotes only the items you chose, and is disabled when you choose none. **반려** (Reject) closes the
+   whole request no matter what is chosen. It asks **승격 요청을 반려할까요?** ("Reject the promotion
+   request?") first, and **it cannot be undone.** The library item may have changed after
+   the requester last received it (before or after the request). In that case the badge **요청한 뒤 원본이 변경되었습니다. 승인하면 최신 원본을 요청자의 값으로 덮어씁니다.** ("The source
+   changed after the request. Approving overwrites the latest source with the requester's value.") appears and the item is
    cleared by default. It means the value the requester saw is older than the latest source. Checking and
    approving it overwrites the latest source, so usually you approve without it. Or use the processing
    note to ask the requester to resync and request again.
