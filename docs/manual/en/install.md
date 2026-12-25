@@ -18,7 +18,7 @@ You install **two things**.
 
 ```text
   Browser ──HTTPS──▶ [ Reverse proxy ] ──HTTP :3000──▶ ┌─────────────────────────┐
-                      TLS termination (9.6)            │ ERDD server (Node 22)    │
+                      TLS termination (9.6)            │ ERDD server (Node 24)    │
                                                        │  /        static web(SPA)│
                                                        │  /trpc/*  API            │
                                                        │  /ws      real-time      │
@@ -43,12 +43,12 @@ Method A unless you already run Postgres or cannot use Docker.
 | Item | Method A | Method B | Source |
 |---|---|---|---|
 | Docker | Engine + Compose v2 | — | |
-| Node.js | (included in the image) | 22 | `mise.toml` |
+| Node.js | (included in the image) | 24 | `mise.toml` |
 | pnpm | (included in the image) | 10.4.1 — set it with `corepack enable` | `packageManager` in `package.json` |
 | PostgreSQL | (`db` in compose) | 17 | `docker-compose.yml` |
 | Ports to open | `3000` (app; change the host side with `ERDD_PORT`). The DB binds only to the host loopback, so do not open it | `3000` (app; change with `PORT`) · `5432` (DB) | |
 
-Supported architectures are those of the base image `node:22-slim` (x86_64 / arm64). The build needs
+Supported architectures are those of the base image `node:24-slim` (x86_64 / arm64). The build needs
 access to the npm registry. On an air-gapped network, build the image elsewhere and move it with
 `docker save`/`load`.
 
@@ -767,7 +767,7 @@ variable, write it in the compose file's `environment:` first, then add it to En
 
 ## Appendix: Verification status
 
-**Verified with real commands.** The image build and, inside the image, Node 22 · pnpm 10.4.1 ·
+**Verified with real commands.** The image build and, inside the image, Node 24 · pnpm 10.4.1 ·
 `apps/web/dist` · `apps/server/drizzle/`. The `db:migrate` execution path, the `health.ping` response,
 and 412 without `DATABASE_URL`. Static serving and the SPA fallback. The `app` healthcheck command.
 Compose syntax and the variable substitution result. In addition:

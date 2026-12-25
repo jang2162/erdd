@@ -1,4 +1,4 @@
-FROM node:22-slim
+FROM node:24-slim
 RUN corepack enable
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./

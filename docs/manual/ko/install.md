@@ -19,7 +19,7 @@
 
 ```text
   Browser ──HTTPS──▶ [ Reverse proxy ] ──HTTP :3000──▶ ┌─────────────────────────┐
-                      TLS termination (9.6)            │ ERDD server (Node 22)    │
+                      TLS termination (9.6)            │ ERDD server (Node 24)    │
                                                        │  /        static web(SPA)│
                                                        │  /trpc/*  API            │
                                                        │  /ws      real-time      │
@@ -43,12 +43,12 @@ Postgres 를 운영 중이거나 Docker 를 쓸 수 없는 환경이 아니면 �
 | 항목 | 방법 A | 방법 B | 근거 |
 |---|---|---|---|
 | Docker | Engine + Compose v2 | — | |
-| Node.js | (이미지에 포함) | 22 | `mise.toml` |
+| Node.js | (이미지에 포함) | 24 | `mise.toml` |
 | pnpm | (이미지에 포함) | 10.4.1 — `corepack enable` 로 맞춥니다 | `package.json` 의 `packageManager` |
 | PostgreSQL | (compose 의 `db`) | 17 | `docker-compose.yml` |
 | 열어야 할 포트 | `3000`(앱. 호스트 쪽은 `ERDD_PORT` 로 바꿉니다). DB 는 호스트 루프백에만 붙으므로 열지 않습니다 | `3000`(앱. `PORT` 로 바꿉니다) · `5432`(DB) | |
 
-지원하는 아키텍처는 베이스 이미지 `node:22-slim` 이 지원하는 범위(x86_64 / arm64)입니다. 빌드에는
+지원하는 아키텍처는 베이스 이미지 `node:24-slim` 이 지원하는 범위(x86_64 / arm64)입니다. 빌드에는
 npm 레지스트리 접근이 필요합니다. 폐쇄망이면 다른 곳에서 이미지를 빌드해 `docker save`/`load` 로
 옮기세요.
 
@@ -746,7 +746,7 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
 
 ## 부록: 검증 상태
 
-**실제 명령으로 확인한 것.** 이미지 빌드와 이미지 안의 Node 22 · pnpm 10.4.1 · `apps/web/dist` ·
+**실제 명령으로 확인한 것.** 이미지 빌드와 이미지 안의 Node 24 · pnpm 10.4.1 · `apps/web/dist` ·
 `apps/server/drizzle/`, `db:migrate` 실행 경로, `health.ping` 응답, `DATABASE_URL` 이 없을 때의 412,
 정적 서빙과 SPA fallback, `app` healthcheck 명령, compose 문법과 변수 치환 결과. 그 밖에:
 

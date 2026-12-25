@@ -25,7 +25,7 @@ rule, edit its source under `.ruler/` or `.guideline/overrides/` and run `pnpm e
 
 ## Set up the development environment
 
-Requirements: Node.js 22 and pnpm 10.4.1, as pinned in `mise.toml`, and Docker for the PostgreSQL
+Requirements: Node.js 24 and pnpm 10.4.1, as pinned in `mise.toml`, and Docker for the PostgreSQL
 database.
 
 1. Install the pinned runtimes with [mise](https://mise.jdx.dev/).

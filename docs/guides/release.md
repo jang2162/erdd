@@ -272,9 +272,7 @@ pack 잡이 두 패키지를 각각 `pnpm -C packages/<이름> pack --pack-desti
   디렉터리에 바로 쓰면 `workspace:^` 가 그대로 나가 설치가 깨진다. `pnpm pack` 은 의존성이 설치돼
   있어야 그 치환을 한다(설치 전에는 `ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOCOL`) — 그래서 pack
   잡도 `pnpm install --frozen-lockfile` 을 한다.
-- **trusted publishing 의 OIDC 교환은 npm CLI 11.5.1 이상이 한다.** Node 22 에 딸린 npm 은 그보다
-  낮아 publish 잡만 `node-version: 24` 를 쓰고(저장소 코드를 돌리지 않으므로 `mise.toml` 의 22 와 맞출 이유가
-  없다), 첫 단계가 npm 버전을 확인해 모자라면 죽는다.
+- **trusted publishing 의 OIDC 교환은 npm CLI 11.5.1 이상이 한다.** publish 잡의 첫 단계가 npm 버전을 확인해 모자라면 죽는다.
 - ⚠️ **`pnpm --filter <패키지> publish` 로 바꾸지 마라.** `--filter` 는 pnpm 의 재귀 게시 경로를 타는데,
   그 경로는 **이미 있는 버전을 조용히 건너뛰고**(「There are no new packages that should be published」,
   종료 코드 `0`) npm 에 넘기는 인자에서 `--provenance` 를 떨어뜨린다(`--access`·`--otp`·`--dry-run`
@@ -547,9 +545,9 @@ npm 은 `files` 와 무관하게 **패키지 루트의** `LICENSE` 를 tarball �
 - **게시본에 죽은 항목이 남는다.** tarball 의 `package.json` 에 `scripts.bundle:web`·
   `scripts.bundle:docs` 가 남는데 `scripts/` 는 동봉되지 않는다. `devDependencies` 의
   `@erdd/server` 버전도 npm 에 없다(`private` 패키지다). 둘 다 소비처에 실질 피해는 없다.
-- **떠 있는 버전이 셋 있다.** 워크플로의 `node-version: 22` 는 실행 시점의 최신 22.x 로, publish 잡의 `24` 는
-  최신 24.x 와 거기 딸린 npm 으로, 러너 이미지 `ubuntu-24.04` 는 GitHub 가 갱신하는 대로 풀린다. 재현 가능한 파이프라인을
-  원하면 워크플로의 `node-version` 과 `mise.toml` 의 node 를 `22.x.y` 로, publish 잡의 것도 정확한 버전으로 고정한다. 액션은 커밋 SHA 로 고정돼 있다.
+- **떠 있는 버전이 둘 있다.** 워크플로의 `node-version: 24`(공개 패키지를 시험하는 `packages-node22` 잡은 `22`)는 실행 시점의
+  최신 버전과 거기 딸린 npm 으로, 러너 이미지 `ubuntu-24.04` 는 GitHub 가 갱신하는 대로 풀린다. 재현 가능한 파이프라인을
+  원하면 워크플로의 `node-version` 과 `mise.toml` 의 node 를 정확한 버전으로 고정한다. 액션은 커밋 SHA 로 고정돼 있다.
 - **publish 잡을 다시 돌릴 수 있는 창은 7일이다.** pack 이 올린 tarball artifact 의 보존 기간이다.
   지나서 「Re-run failed jobs」를 누르면 download 단계가 죽는다(시끄럽게) — 그때는 실행 전체를 다시 돌린다.
 - **태그 필터가 빌드 메타데이터를 잡지 않는다.** `cli-v0.1.0+build.1` 형태는 워크플로를 띄우지

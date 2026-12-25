@@ -52,7 +52,7 @@ differ. The only difference is what you must have in place beforehand.
 | | **[Path A: install from npm](#22-path-a-install-from-npm-recommended)** | [Path B: repository checkout](#23-path-b-erdd-repository-checkout--build-the-web-bundle-once) |
 |---|---|---|
 | When | **This is the usual one** | You cannot reach npm (offline), or you are changing ERDD itself |
-| Node.js | **22 or later** (enforced by the package's `engines`) | **22 or later** (the ERDD repository's `mise.toml` is also `22`) |
+| Node.js | **22 or later** (enforced by the package's `engines`) | **22 or later** (24 in the ERDD repository, as pinned in `mise.toml`) |
 | ERDD repository checkout | **Not needed** | Needed |
 | `tsx` | Needed (`pnpm add -D tsx`). **`@erdd/cli` does not pull it in for you** | Needed |
 | **Web bundle** | **Not needed. It is bundled in the package** | **Build it yourself** → [2.3](#23-path-b-erdd-repository-checkout--build-the-web-bundle-once) |

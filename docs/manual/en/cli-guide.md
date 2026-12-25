@@ -62,7 +62,7 @@ If you plan to use only local mode, the [local mode manual](local-guide.md) alon
 
 | Item | Value | Source |
 |---|---|---|
-| Node.js | **22 or later** | `mise.toml`, and **the packages enforce it**. Both packages have `engines.node: ">=22"`, so installing with a mismatched Node makes the package manager warn or refuse |
+| Node.js | **22 or later** | **The packages enforce it**. Both packages have `engines.node: ">=22"`, so installing with a mismatched Node makes the package manager warn or refuse |
 | Packages | `@erdd/cli` (binary `erdd`) · dependency `@erdd/core` | `packages/cli/package.json` |
 | Runner | `tsx`. **The consumer installs it directly** | The package contains the original TypeScript as is, and the binary's shebang is `npx tsx` (see the warning below) |
 | ERDD repository checkout | **Only for methods B and C.** Method A does not need it | |

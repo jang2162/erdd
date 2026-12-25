@@ -83,7 +83,7 @@ services:
       - '${ERDD_PORT:-3000}:3000'
     restart: unless-stopped
     healthcheck:
-      # 이미지에 curl·wget 이 없다. Node 22 의 전역 fetch 를 쓴다.
+      # 이미지에 curl·wget 이 없다. Node 의 전역 fetch 를 쓴다.
       test:
         [
           'CMD',
