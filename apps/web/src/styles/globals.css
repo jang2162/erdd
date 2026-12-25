@@ -25,8 +25,8 @@
 }
 
 /*
- * ui 는 부품 안의 요소마다 `font-family: var(--ui-font)` 를 다시 걸어, 부품에 준 `font-mono` 가 안쪽 입력칸까지
- * 내려가지 않는다. 변수를 함께 바꿔 내려보낸다.
+ * `CopyField` 의 값과 `Button` 의 라벨은 `font-family: var(--ui-font)` 를 다시 걸어, 부품에 준 `font-mono` 가
+ * 내려가지 않는다(입력칸은 내려간다). 변수를 함께 바꿔 내려보낸다.
  */
 @utility font-mono {
   --ui-font: var(--ui-font-mono);
