@@ -2,12 +2,15 @@ import type { FastifyInstance } from 'fastify'
 import { and, eq, gt, inArray } from 'drizzle-orm'
 import { parseClientMessage, WS_CLOSE_FORBIDDEN, WS_CLOSE_UNAUTHORIZED } from '@erdd/core'
 import { sessionIdOf } from './auth/session.js'
+import { TRPCError } from '@trpc/server'
 import type { Db } from './db/client.js'
 import { members, projectMembers, projects, sessions, users } from './db/schema.js'
 import { safeError } from './log.js'
 import { currentSeq } from './services/mutation.js'
 import { getProjectAccess, projectRights } from './services/perm.js'
 import type { RealtimeHub, VerifyConnections } from './services/realtime.js'
+import { tenantsFor } from './system.js'
+import type { Tenancy, Tenant } from './tenant.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -15,8 +18,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const HEARTBEAT_MS = 30_000
 const MAX_MISSED_PONGS = 2
 
+/** 로그인은 `loginDb` 로, 프로젝트의 역할은 조직의 트랜잭션으로 본다. */
+export type SocketDeps = { loginDb: Db; tenancy: Tenancy }
+
 export type SocketAuth =
-  | { ok: true; orgId: string; sessionId: string; userId: string; name: string; expiresAt: Date }
+  | { ok: true; tenant: Tenant; sessionId: string; userId: string; name: string; expiresAt: Date }
   | { ok: false; code: number }
 
 /**
@@ -25,7 +31,7 @@ export type SocketAuth =
  * 판정 기준은 tRPC의 createContext + requireProjectAccess('view')와 동일하다.
  */
 export async function authorizeSocket(
-  db: Db,
+  { loginDb, tenancy }: SocketDeps,
   token: string | undefined,
   projectId: string | undefined,
 ): Promise<SocketAuth> {
@@ -35,7 +41,7 @@ export async function authorizeSocket(
 
   const sessionId = sessionIdOf(token)
   const row = (
-    await db
+    await loginDb
       .select({ userId: users.id, name: users.name, expiresAt: sessions.expiresAt })
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
@@ -43,21 +49,28 @@ export async function authorizeSocket(
   )[0]
   if (!row) return { ok: false, code: WS_CLOSE_UNAUTHORIZED }
 
-  const access = await getProjectAccess(db, projectId, row.userId)
+  let tenant: Tenant
+  try {
+    tenant = await tenantsFor(tenancy, loginDb, row.userId).forProject(projectId)
+  } catch (err) {
+    if (err instanceof TRPCError) return { ok: false, code: WS_CLOSE_FORBIDDEN }
+    throw err
+  }
+  const access = await tenant.run((tx) => getProjectAccess(tx, projectId, row.userId))
   if (!access?.canView) return { ok: false, code: WS_CLOSE_FORBIDDEN }
-  return { ok: true, orgId: access.project.orgId, sessionId, ...row }
+  return { ok: true, tenant, sessionId, ...row }
 }
 
 /** 살아 있는 세션인가 — 만료되지 않았고 계정이 켜져 있다. `sessions` 와 `users` 를 조인한 질의에 쓴다. */
 const liveSession = () => and(gt(sessions.expiresAt, new Date()), eq(users.isActive, true))
 
 /**
- * 붙어 있는 연결들을 다시 확인한다. `authorizeSocket` 과 같은 판정이고, 연결 수와 상관없이 질의 둘이다.
+ * 붙어 있는 연결들을 다시 확인한다. `authorizeSocket` 과 같은 판정이고, 연결 수와 상관없이 질의는 둘이다.
  * 질의가 실패하면 그대로 던진다 — 허브가 「모른다」로 다룬다.
  */
-export function connectionVerifier(db: Db): VerifyConnections {
+export function connectionVerifier({ loginDb, tenancy }: SocketDeps): VerifyConnections {
   return async (channel, conns) => {
-    const live = await db
+    const live = await loginDb
       .select({ id: sessions.id })
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
@@ -70,28 +83,30 @@ export function connectionVerifier(db: Db): VerifyConnections {
           liveSession(),
         ),
       )
-    const roles = await db
-      .select({
-        userId: members.userId,
-        orgRole: members.role,
-        projectRole: projectMembers.role,
-      })
-      .from(projects)
-      .innerJoin(members, eq(members.orgId, projects.orgId))
-      .leftJoin(
-        projectMembers,
-        and(eq(projectMembers.projectId, projects.id), eq(projectMembers.memberId, members.id)),
-      )
-      .where(
-        and(
-          eq(projects.id, channel.projectId),
-          eq(projects.orgId, channel.orgId),
-          inArray(
-            members.userId,
-            conns.map((c) => c.userId),
+    const roles = await tenancy.org(channel.orgId).run((tx) =>
+      tx
+        .select({
+          userId: members.userId,
+          orgRole: members.role,
+          projectRole: projectMembers.role,
+        })
+        .from(projects)
+        .innerJoin(members, eq(members.orgId, projects.orgId))
+        .leftJoin(
+          projectMembers,
+          and(eq(projectMembers.projectId, projects.id), eq(projectMembers.memberId, members.id)),
+        )
+        .where(
+          and(
+            eq(projects.id, channel.projectId),
+            eq(projects.orgId, channel.orgId),
+            inArray(
+              members.userId,
+              conns.map((c) => c.userId),
+            ),
           ),
         ),
-      )
+    )
     const sessionIds = new Set(live.map((r) => r.id))
     const viewers = new Set(
       roles
@@ -109,7 +124,7 @@ export function connectionVerifier(db: Db): VerifyConnections {
  * `/ws?projectId=<uuid>` 라우트. 편집 권한은 여기서 판정하지 않는다 —
  * Viewer도 수신·presence는 되고, 편집 차단은 model.mutate의 'edit' 게이트가 담당한다.
  */
-export function wsPlugin(hub: RealtimeHub, db: Db, sessionCookie: string) {
+export function wsPlugin(hub: RealtimeHub, deps: SocketDeps, sessionCookie: string) {
   return async function register(app: FastifyInstance): Promise<void> {
     app.get('/ws', { websocket: true }, async (socket, req) => {
       const projectId = (req.query as { projectId?: string }).projectId
@@ -121,7 +136,7 @@ export function wsPlugin(hub: RealtimeHub, db: Db, sessionCookie: string) {
       }
       let auth: SocketAuth
       try {
-        auth = await authorizeSocket(db, req.cookies[sessionCookie], projectId)
+        auth = await authorizeSocket(deps, req.cookies[sessionCookie], projectId)
       } catch (err) {
         req.log.warn({ error: safeError(err) }, '실시간 연결을 확인하지 못했습니다')
         socket.close(1011)
@@ -135,9 +150,9 @@ export function wsPlugin(hub: RealtimeHub, db: Db, sessionCookie: string) {
       // 이 경우 구독하면 아무도 정리하지 않는 유령 항목이 남는다.
       if (socket.readyState !== socket.OPEN) return
 
-      const { orgId, sessionId, userId, name, expiresAt } = auth
+      const { tenant, sessionId, userId, name, expiresAt } = auth
       const handle = hub.subscribe(
-        { orgId, projectId },
+        { orgId: tenant.orgId, projectId },
         {
           sessionId,
           userId,
@@ -157,7 +172,7 @@ export function wsPlugin(hub: RealtimeHub, db: Db, sessionCookie: string) {
 
       let missed = 0
       try {
-        await handle.open(() => currentSeq(db, projectId))
+        await handle.open(() => tenant.run((tx) => currentSeq(tx, projectId)))
       } catch {
         // 준비 중 DB 실패 — close 리스너는 이미 걸려 있으니 close()가 정리를 보장한다.
         socket.close(1011)

@@ -2,6 +2,8 @@ import { uuidv7 } from 'uuidv7'
 import type { FastifyInstance } from 'fastify'
 import type { ProjectModel, ServerMessage } from '@erdd/core'
 import { buildServer, type ServerConfig } from '../server.js'
+import { openDb } from '../db/client.js'
+import { appDatabaseUrl } from './db.js'
 import { authorizeSocket } from '../ws.js'
 
 /** 시험 서버의 설정. `DATABASE_URL` 이 없으면 닿지 않는 주소다 — DB 를 쓰지 않는 시험만 돈다. */
@@ -19,7 +21,17 @@ export function testConfig(over: Partial<ServerConfig> = {}): ServerConfig {
 
 /** 서버 로그는 기본으로 버린다. 로그를 보는 시험은 `log` 에 배열을 준다. */
 export async function createTestApp(log: string[] = []): Promise<FastifyInstance> {
-  const app = await buildServer(testConfig(), { write: (line) => void log.push(line) })
+  const ownerUrl = process.env.DATABASE_URL
+  const config = testConfig()
+  if (ownerUrl) config.database = { ...config.database, url: await appDatabaseUrl(ownerUrl) }
+  const app = await buildServer(config, { write: (line) => void log.push(line) })
+  if (ownerUrl) {
+    // 라우터는 이 둘을 쓰지 않는다(앱의 풀을 따로 쥔다). 시험이 자료를 넣고 들여다보는 자리다.
+    const owner = openDb({ url: ownerUrl, poolMax: 5 })
+    app.db = owner.db
+    app.pgPool = owner.pool
+    app.addHook('onClose', owner.close)
+  }
   await app.ready()
   return app
 }
@@ -42,14 +54,17 @@ export async function loginAs(
   return cookie.value
 }
 
+/** `ws.ts` 의 함수를 직접 부를 때 준다. */
+export const socketDeps = (app: FastifyInstance) => ({ loginDb: app.db, tenancy: app.tenancy })
+
 /** 소켓 없이 그 세션으로 프로젝트의 실시간 채널에 붙는다. 권한 확인은 진짜다. `ops` 는 op 프레임을 기다린다. */
 export async function watchProject(app: FastifyInstance, session: string, projectId: string) {
-  const auth = await authorizeSocket(app.db, session, projectId)
+  const auth = await authorizeSocket(socketDeps(app), session, projectId)
   if (!auth.ok) throw new Error(`채널에 붙지 못했다: ${auth.code}`)
   const received: ServerMessage[] = []
   const closed: number[] = []
   const handle = app.hub.subscribe(
-    { orgId: auth.orgId, projectId },
+    { orgId: auth.tenant.orgId, projectId },
     {
       ...auth,
       send: (text) => received.push(JSON.parse(text) as ServerMessage),

@@ -132,7 +132,7 @@ async function serve(config: Config, io: CliIo, hooks: ServeHooks): Promise<numb
     })
     await hashLegacySessions(app.db)
     await ensureBootstrapAdmin(app.db, config.bootstrapAdmin)
-    await ensureStarterGlobalLibrary(app.db)
+    await ensureStarterGlobalLibrary(app.tenancy.system)
     await app.listen({ port: config.port, host: config.host })
     io.out(`ERDD server listening on :${config.port}`)
     hooks.onListening?.()

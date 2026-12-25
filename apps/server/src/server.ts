@@ -20,12 +20,14 @@ import type { Problem } from './errors.js'
 import { CORE_SOURCES, serviceMigrator } from './db/migrate.js'
 import { createServerLogger, logInternalError, safeError } from './log.js'
 import { RealtimeHub } from './services/realtime.js'
+import { createTenancy, type Tenancy } from './tenant.js'
 import { connectionVerifier, wsPlugin } from './ws.js'
 import type pg from 'pg'
 
 declare module 'fastify' {
   interface FastifyInstance {
     db: Db
+    tenancy: Tenancy
     pgPool: pg.Pool
     hub: RealtimeHub
   }
@@ -88,9 +90,12 @@ export async function buildServer(
       },
     })
   })
+  const tenancy = createTenancy(pool)
+  const socketDeps = { loginDb: db, tenancy }
   app.decorate('db', db)
+  app.decorate('tenancy', tenancy)
   app.decorate('pgPool', pool)
-  const hub = new RealtimeHub(connectionVerifier(db), {
+  const hub = new RealtimeHub(connectionVerifier(socketDeps), {
     onVerifyError: (err) =>
       app.log.warn({ error: safeError(err) }, '실시간 연결의 권한을 확인하지 못해 전송을 미룹니다'),
   })
@@ -111,7 +116,7 @@ export async function buildServer(
       const { status, body } = toProblemBody(err, { requestId: req.id })
       return reply.code(status).type('application/problem+json').send(body)
     })
-    scope.register(wsPlugin(hub, db, sessionCookie))
+    scope.register(wsPlugin(hub, socketDeps, sessionCookie))
     scope.register(fastifyTRPCPlugin, {
       prefix: '/trpc',
       trpcOptions: {
@@ -120,7 +125,8 @@ export async function buildServer(
           createContext({
             req,
             res,
-            db,
+            loginDb: db,
+            tenancy,
             hub,
             limits,
             sessionCookie,

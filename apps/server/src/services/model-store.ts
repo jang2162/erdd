@@ -1,5 +1,4 @@
 import { and, eq } from 'drizzle-orm'
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import {
   type Column,
   type CustomField,
@@ -14,7 +13,6 @@ import {
   type Term,
   type Word,
 } from '@erdd/core'
-import * as schema from '../db/schema.js'
 import {
   modelColumns,
   modelCustomFields,
@@ -27,12 +25,7 @@ import {
   modelTerms,
   modelWords,
 } from '../db/schema.js'
-
-/** Db와 drizzle 트랜잭션 객체가 공유하는 쿼리 인터페이스. */
-export type DbLike = Pick<
-  NodePgDatabase<typeof schema>,
-  'select' | 'insert' | 'update' | 'delete' | 'execute'
->
+import type { OrgTx } from '../tenant.js'
 
 const TABLE_BY_KIND = {
   tableGroup: modelTableGroups,
@@ -51,7 +44,7 @@ function keyed<T extends { id: string }>(rows: T[]): Record<string, T> {
   return Object.fromEntries(rows.map((r) => [r.id, r]))
 }
 
-export async function loadProjectModel(db: DbLike, projectId: string): Promise<ProjectModel> {
+export async function loadProjectModel(db: OrgTx, projectId: string): Promise<ProjectModel> {
   const groupRows = await db
     .select()
     .from(modelTableGroups)
@@ -202,18 +195,23 @@ export async function loadProjectModel(db: DbLike, projectId: string): Promise<P
  * 계약: 호출 전에 반드시 core `applyOps`로 같은 배치가 검증(스키마·무결성)되어 있어야 한다.
  * 모든 조건에 projectId 스코프를 포함해 타 프로젝트 행 접근을 차단한다.
  */
-export async function persistOps(db: DbLike, projectId: string, ops: readonly Op[]): Promise<void> {
+export async function persistOps(
+  db: OrgTx,
+  { orgId, projectId }: { orgId: string; projectId: string },
+  ops: readonly Op[],
+): Promise<void> {
   for (const op of ops) {
     // 유니언 테이블에 대한 캐스트 — 필드명이 모델 속성과 1:1이고 applyOps가 선검증한다.
     const table = TABLE_BY_KIND[op.entity] as typeof modelNotes
     if (op.action === 'create') {
-      await db.insert(table).values({ ...(op.data as object), projectId } as never)
+      await db.insert(table).values({ ...(op.data as object), orgId, projectId } as never)
     } else if (op.action === 'update') {
       const patch: Record<string, unknown> = {}
       for (const [prop, change] of Object.entries(op.changes)) patch[prop] = change.to
       // 심층 방어 — applyOps 계약을 우회한 호출이 있어도 소유권/identity 필드는 불변
       delete patch.id
       delete patch.projectId
+      delete patch.orgId
       await db
         .update(table)
         .set(patch as never)

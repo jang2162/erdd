@@ -12,15 +12,14 @@ export const modelRouter = router({
   get: apiProcedure
     .input(z.object({ projectId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'view')
-      const { model, seq } = await ctx.db.transaction(
-        async (tx) => ({
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      return tenant.snapshot(async (tx) => {
+        await requireProjectAccess(tx, input.projectId, ctx.user.id, 'view')
+        return {
           model: await loadProjectModel(tx, input.projectId),
           seq: await currentSeq(tx, input.projectId),
-        }),
-        { isolationLevel: 'repeatable read' },
-      )
-      return { model, seq }
+        }
+      })
     }),
 
   mutate: authedProcedure
@@ -32,7 +31,8 @@ export const modelRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'edit')
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      await tenant.run((tx) => requireProjectAccess(tx, input.projectId, ctx.user.id, 'edit'))
       let ops: Op[]
       try {
         ops = parseOps(input.ops)
@@ -42,7 +42,7 @@ export const modelRouter = router({
         throw err
       }
       try {
-        return await mutateAndPublish(ctx.db, ctx.hub, {
+        return await mutateAndPublish(tenant, ctx.hub, {
           projectId: input.projectId,
           actorUserId: ctx.user.id,
           actorName: ctx.user.name,
@@ -71,7 +71,8 @@ export const modelRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'edit')
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      await tenant.run((tx) => requireProjectAccess(tx, input.projectId, ctx.user.id, 'edit'))
       let ops: Op[]
       try {
         ops = parseOps(input.ops)
@@ -81,7 +82,7 @@ export const modelRouter = router({
         throw err
       }
       try {
-        return await mutateAndPublish(ctx.db, ctx.hub, {
+        return await mutateAndPublish(tenant, ctx.hub, {
           projectId: input.projectId,
           actorUserId: ctx.user.id,
           actorName: ctx.user.name,

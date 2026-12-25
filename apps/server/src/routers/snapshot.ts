@@ -8,7 +8,29 @@ import { loadProjectModel } from '../services/model-store.js'
 import { currentSeq } from '../services/mutation.js'
 import { mutateAndPublish } from '../services/mutate-publish.js'
 import { requireProjectAccess } from '../services/perm.js'
+import type { OrgTx } from '../tenant.js'
 import { authedProcedure, router } from '../trpc.js'
+
+const snapshotNotFound = () =>
+  new TRPCError({ code: 'NOT_FOUND', message: '스냅샷을 찾을 수 없습니다' })
+
+/** 답에 그대로 나가므로 열을 적는다. */
+async function requireSnapshot(tx: OrgTx, at: { projectId: string; snapshotId: string }) {
+  const [row] = await tx
+    .select({
+      id: snapshots.id,
+      projectId: snapshots.projectId,
+      name: snapshots.name,
+      description: snapshots.description,
+      revisionSeq: snapshots.revisionSeq,
+      model: snapshots.model,
+      createdAt: snapshots.createdAt,
+    })
+    .from(snapshots)
+    .where(and(eq(snapshots.id, at.snapshotId), eq(snapshots.projectId, at.projectId)))
+  if (!row) throw snapshotNotFound()
+  return row
+}
 
 export const snapshotRouter = router({
   create: authedProcedure
@@ -20,88 +42,85 @@ export const snapshotRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'edit')
-      const { model, seq } = await ctx.db.transaction(
-        async (tx) => ({
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      const { model, seq } = await tenant.snapshot(async (tx) => {
+        await requireProjectAccess(tx, input.projectId, ctx.user.id, 'edit')
+        return {
           model: await loadProjectModel(tx, input.projectId),
           seq: await currentSeq(tx, input.projectId),
-        }),
-        { isolationLevel: 'repeatable read' },
-      )
-      const id = uuidv7()
-      await ctx.db.insert(snapshots).values({
-        id,
-        projectId: input.projectId,
-        name: input.name,
-        description: input.description ?? '',
-        revisionSeq: seq,
-        model,
+        }
       })
+      const id = uuidv7()
+      await tenant.run((tx) =>
+        tx.insert(snapshots).values({
+          id,
+          orgId: tenant.orgId,
+          projectId: input.projectId,
+          name: input.name,
+          description: input.description ?? '',
+          revisionSeq: seq,
+          model,
+        }),
+      )
       return { id }
     }),
 
   list: authedProcedure
     .input(z.object({ projectId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'view')
-      const items = await ctx.db
-        .select({
-          id: snapshots.id,
-          name: snapshots.name,
-          description: snapshots.description,
-          revisionSeq: snapshots.revisionSeq,
-          createdAt: snapshots.createdAt,
-        })
-        .from(snapshots)
-        .where(eq(snapshots.projectId, input.projectId))
-        .orderBy(desc(snapshots.createdAt))
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      const items = await tenant.run(async (tx) => {
+        await requireProjectAccess(tx, input.projectId, ctx.user.id, 'view')
+        return tx
+          .select({
+            id: snapshots.id,
+            name: snapshots.name,
+            description: snapshots.description,
+            revisionSeq: snapshots.revisionSeq,
+            createdAt: snapshots.createdAt,
+          })
+          .from(snapshots)
+          .where(eq(snapshots.projectId, input.projectId))
+          .orderBy(desc(snapshots.createdAt))
+      })
       return { items }
     }),
 
   get: authedProcedure
     .input(z.object({ projectId: z.string().uuid(), snapshotId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'view')
-      const snap = (
-        await ctx.db
-          .select()
-          .from(snapshots)
-          .where(and(eq(snapshots.id, input.snapshotId), eq(snapshots.projectId, input.projectId)))
-      )[0]
-      if (!snap) throw new TRPCError({ code: 'NOT_FOUND', message: '스냅샷을 찾을 수 없습니다' })
-      return snap
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      return tenant.run(async (tx) => {
+        await requireProjectAccess(tx, input.projectId, ctx.user.id, 'view')
+        return requireSnapshot(tx, input)
+      })
     }),
 
   delete: authedProcedure
     .input(z.object({ projectId: z.string().uuid(), snapshotId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
-      const snap = (
-        await ctx.db
-          .select({ id: snapshots.id })
-          .from(snapshots)
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      await tenant.run(async (tx) => {
+        await requireProjectAccess(tx, input.projectId, ctx.user.id, 'manage')
+        const removed = await tx
+          .delete(snapshots)
           .where(and(eq(snapshots.id, input.snapshotId), eq(snapshots.projectId, input.projectId)))
-      )[0]
-      if (!snap) throw new TRPCError({ code: 'NOT_FOUND', message: '스냅샷을 찾을 수 없습니다' })
-      await ctx.db
-        .delete(snapshots)
-        .where(and(eq(snapshots.id, input.snapshotId), eq(snapshots.projectId, input.projectId)))
+          .returning({ id: snapshots.id })
+        if (removed.length === 0) throw snapshotNotFound()
+      })
       return { ok: true as const }
     }),
 
   restore: authedProcedure
     .input(z.object({ projectId: z.string().uuid(), snapshotId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
-      const snap = (
-        await ctx.db
-          .select()
-          .from(snapshots)
-          .where(and(eq(snapshots.id, input.snapshotId), eq(snapshots.projectId, input.projectId)))
-      )[0]
-      if (!snap) throw new TRPCError({ code: 'NOT_FOUND', message: '스냅샷을 찾을 수 없습니다' })
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      const snap = await tenant.run(async (tx) => {
+        await requireProjectAccess(tx, input.projectId, ctx.user.id, 'manage')
+        return requireSnapshot(tx, input)
+      })
       try {
-        return await mutateAndPublish(ctx.db, ctx.hub, {
+        return await mutateAndPublish(tenant, ctx.hub, {
           projectId: input.projectId,
           actorUserId: ctx.user.id,
           actorName: ctx.user.name,

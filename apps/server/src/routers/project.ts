@@ -12,7 +12,7 @@ import {
   TableOptionsStrictSchema,
 } from '@erdd/core'
 import { members, projectMembers, projects, users } from '../db/schema.js'
-import { getOrgMember, requireProjectAccess } from '../services/perm.js'
+import { requireProjectAccess } from '../services/perm.js'
 import { apiProcedure, authedProcedure, router } from '../trpc.js'
 
 const dialectSchema = z.array(z.enum(DIALECTS)).min(1)
@@ -33,11 +33,13 @@ export const projectRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const me = await getOrgMember(ctx.db, input.orgId, ctx.user.id)
-      if (!me || (me.role !== 'owner' && me.role !== 'admin')) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: '프로젝트 생성 권한이 없습니다' })
+      const message = '프로젝트 생성 권한이 없습니다'
+      const tenant = await ctx.tenants.forOrg(input.orgId, message)
+      const { member } = tenant
+      if (member.role !== 'owner' && member.role !== 'admin') {
+        throw new TRPCError({ code: 'FORBIDDEN', message })
       }
-      return ctx.db.transaction(async (tx) => {
+      return tenant.run(async (tx) => {
         const project = (
           await tx
             .insert(projects)
@@ -54,8 +56,9 @@ export const projectRouter = router({
         )[0]!
         await tx.insert(projectMembers).values({
           id: uuidv7(),
+          orgId: project.orgId,
           projectId: project.id,
-          memberId: me.id,
+          memberId: member.id,
           role: 'admin',
         })
         return project
@@ -63,34 +66,41 @@ export const projectRouter = router({
     }),
 
   list: apiProcedure.input(z.object({ orgId: z.string().uuid() })).query(async ({ ctx, input }) => {
-    const me = await getOrgMember(ctx.db, input.orgId, ctx.user.id)
-    if (!me) throw new TRPCError({ code: 'FORBIDDEN', message: '조직 멤버가 아닙니다' })
-    if (me.role === 'owner' || me.role === 'admin') {
-      return ctx.db
-        .select()
-        .from(projects)
-        .where(eq(projects.orgId, input.orgId))
-        .orderBy(projects.createdAt)
+    const tenant = await ctx.tenants.forOrg(input.orgId, '조직 멤버가 아닙니다')
+    const { member } = tenant
+    if (member.role === 'owner' || member.role === 'admin') {
+      return tenant.run((tx) =>
+        tx
+          .select()
+          .from(projects)
+          .where(eq(projects.orgId, input.orgId))
+          .orderBy(projects.createdAt),
+      )
     }
-    return ctx.db
-      .select({
-        id: projects.id,
-        orgId: projects.orgId,
-        name: projects.name,
-        description: projects.description,
-        dialects: projects.dialects,
-        createdAt: projects.createdAt,
-      })
-      .from(projectMembers)
-      .innerJoin(projects, eq(projectMembers.projectId, projects.id))
-      .where(and(eq(projectMembers.memberId, me.id), eq(projects.orgId, input.orgId)))
-      .orderBy(projects.createdAt)
+    return tenant.run((tx) =>
+      tx
+        .select({
+          id: projects.id,
+          orgId: projects.orgId,
+          name: projects.name,
+          description: projects.description,
+          dialects: projects.dialects,
+          createdAt: projects.createdAt,
+        })
+        .from(projectMembers)
+        .innerJoin(projects, eq(projectMembers.projectId, projects.id))
+        .where(and(eq(projectMembers.memberId, member.id), eq(projects.orgId, input.orgId)))
+        .orderBy(projects.createdAt),
+    )
   }),
 
   get: apiProcedure
     .input(z.object({ projectId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'view')
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      const access = await tenant.run((tx) =>
+        requireProjectAccess(tx, input.projectId, ctx.user.id, 'view'),
+      )
       return {
         ...access.project,
         // ⚠️ DB jsonb 를 스키마로 파싱해야 키가 없는 기존 행에 기본값이 주입된다.
@@ -125,19 +135,25 @@ export const projectRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
       const { projectId, ...patch } = input
-      if (Object.keys(patch).length === 0) return { ok: true as const }
-      await ctx.db.update(projects).set(patch).where(eq(projects.id, projectId))
+      const tenant = await ctx.tenants.forProject(projectId)
+      await tenant.run(async (tx) => {
+        await requireProjectAccess(tx, projectId, ctx.user.id, 'manage')
+        if (Object.keys(patch).length === 0) return
+        await tx.update(projects).set(patch).where(eq(projects.id, projectId))
+      })
       return { ok: true as const }
     }),
 
   delete: authedProcedure
     .input(z.object({ projectId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
-      await ctx.db.delete(projects).where(eq(projects.id, input.projectId))
-      await ctx.hub.recheckChannel({ orgId: access.project.orgId, projectId: input.projectId })
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      await tenant.run(async (tx) => {
+        await requireProjectAccess(tx, input.projectId, ctx.user.id, 'manage')
+        await tx.delete(projects).where(eq(projects.id, input.projectId))
+      })
+      await ctx.hub.recheckChannel({ orgId: tenant.orgId, projectId: input.projectId })
       return { ok: true as const }
     }),
 
@@ -145,20 +161,23 @@ export const projectRouter = router({
     list: authedProcedure
       .input(z.object({ projectId: z.string().uuid() }))
       .query(async ({ ctx, input }) => {
-        await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'view')
-        return ctx.db
-          .select({
-            id: projectMembers.id,
-            role: projectMembers.role,
-            memberId: members.id,
-            email: users.email,
-            name: users.name,
-          })
-          .from(projectMembers)
-          .innerJoin(members, eq(projectMembers.memberId, members.id))
-          .innerJoin(users, eq(members.userId, users.id))
-          .where(eq(projectMembers.projectId, input.projectId))
-          .orderBy(projectMembers.createdAt)
+        const tenant = await ctx.tenants.forProject(input.projectId)
+        return tenant.run(async (tx) => {
+          await requireProjectAccess(tx, input.projectId, ctx.user.id, 'view')
+          return tx
+            .select({
+              id: projectMembers.id,
+              role: projectMembers.role,
+              memberId: members.id,
+              email: users.email,
+              name: users.name,
+            })
+            .from(projectMembers)
+            .innerJoin(members, eq(projectMembers.memberId, members.id))
+            .innerJoin(users, eq(members.userId, users.id))
+            .where(eq(projectMembers.projectId, input.projectId))
+            .orderBy(projectMembers.createdAt)
+        })
       }),
 
     add: authedProcedure
@@ -170,50 +189,58 @@ export const projectRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
-        const orgMember = (
-          await ctx.db
-            .select()
-            .from(members)
-            .where(and(eq(members.id, input.memberId), eq(members.orgId, access.project.orgId)))
-        )[0]
-        if (!orgMember) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: '조직 멤버를 찾을 수 없습니다' })
-        }
-        const existing = (
-          await ctx.db
-            .select()
-            .from(projectMembers)
-            .where(
-              and(
-                eq(projectMembers.projectId, input.projectId),
-                eq(projectMembers.memberId, input.memberId),
-              ),
-            )
-        )[0]
-        if (existing) throw new TRPCError({ code: 'CONFLICT', message: '이미 프로젝트 멤버입니다' })
-        await ctx.db.insert(projectMembers).values({
-          id: uuidv7(),
-          projectId: input.projectId,
-          memberId: input.memberId,
-          role: input.role,
+        const tenant = await ctx.tenants.forProject(input.projectId)
+        return tenant.run(async (tx) => {
+          await requireProjectAccess(tx, input.projectId, ctx.user.id, 'manage')
+          const orgMember = (
+            await tx
+              .select({ id: members.id })
+              .from(members)
+              .where(and(eq(members.id, input.memberId), eq(members.orgId, tenant.orgId)))
+          )[0]
+          if (!orgMember) {
+            throw new TRPCError({ code: 'NOT_FOUND', message: '조직 멤버를 찾을 수 없습니다' })
+          }
+          const existing = (
+            await tx
+              .select({ id: projectMembers.id })
+              .from(projectMembers)
+              .where(
+                and(
+                  eq(projectMembers.projectId, input.projectId),
+                  eq(projectMembers.memberId, input.memberId),
+                ),
+              )
+          )[0]
+          if (existing)
+            throw new TRPCError({ code: 'CONFLICT', message: '이미 프로젝트 멤버입니다' })
+          await tx.insert(projectMembers).values({
+            id: uuidv7(),
+            orgId: tenant.orgId,
+            projectId: input.projectId,
+            memberId: input.memberId,
+            role: input.role,
+          })
+          return { ok: true as const }
         })
-        return { ok: true as const }
       }),
 
     remove: authedProcedure
       .input(z.object({ projectId: z.string().uuid(), projectMemberId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'manage')
-        await ctx.db
-          .delete(projectMembers)
-          .where(
-            and(
-              eq(projectMembers.id, input.projectMemberId),
-              eq(projectMembers.projectId, input.projectId),
-            ),
-          )
-        await ctx.hub.recheckChannel({ orgId: access.project.orgId, projectId: input.projectId })
+        const tenant = await ctx.tenants.forProject(input.projectId)
+        await tenant.run(async (tx) => {
+          await requireProjectAccess(tx, input.projectId, ctx.user.id, 'manage')
+          await tx
+            .delete(projectMembers)
+            .where(
+              and(
+                eq(projectMembers.id, input.projectMemberId),
+                eq(projectMembers.projectId, input.projectId),
+              ),
+            )
+        })
+        await ctx.hub.recheckChannel({ orgId: tenant.orgId, projectId: input.projectId })
         return { ok: true as const }
       }),
   }),

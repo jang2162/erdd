@@ -43,19 +43,19 @@ export const invitationRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      await requireOrgManager(ctx.db, input.orgId, ctx.user.id)
+      await requireOrgManager(ctx.loginDb, input.orgId, ctx.user.id)
       // 없는 조직은 여기 도달하지 않는다 — requireOrgManager가 멤버를 못 찾아 FORBIDDEN을 먼저
       // 던진다. 404를 따로 두지 않는 것이 의도다: 404와 403이 갈리면 임의 orgId를 던져
       // "그 조직이 존재하는가"를 물을 수 있게 된다(존재 오라클).
       const org = (
-        await ctx.db.select().from(organizations).where(eq(organizations.id, input.orgId))
+        await ctx.loginDb.select().from(organizations).where(eq(organizations.id, input.orgId))
       )[0]
       if (org?.kind === 'personal') {
         throw new TRPCError({ code: 'FORBIDDEN', message: '개인 조직에는 초대를 만들 수 없습니다' })
       }
       const email = normalizeEmail(input.email)
       const existing = (
-        await ctx.db
+        await ctx.loginDb
           .select({ id: users.id, isActive: users.isActive })
           .from(users)
           .where(eq(users.email, email))
@@ -77,7 +77,7 @@ export const invitationRouter = router({
       const { plain, hash } = issueToken('invitation')
       const id = uuidv7()
       const expiresAt = tokenExpiry('invitation')
-      await ctx.db.transaction(async (tx) => {
+      await ctx.loginDb.transaction(async (tx) => {
         // 재발급은 이전 링크를 죽인다. 두 링크가 동시에 살아 있으면 첫 것이 어디로 갔는지
         // 아무도 모른다.
         await tx
@@ -112,9 +112,9 @@ export const invitationRouter = router({
   listForOrg: authedProcedure
     .input(z.object({ orgId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      await requireOrgManager(ctx.db, input.orgId, ctx.user.id)
+      await requireOrgManager(ctx.loginDb, input.orgId, ctx.user.id)
       // tokenHash는 select에 넣지 않는다 — 해시도 목록으로 나갈 이유가 없다.
-      return ctx.db
+      return ctx.loginDb
         .select({
           id: invitations.id,
           email: invitations.email,
@@ -131,10 +131,10 @@ export const invitationRouter = router({
   revoke: authedProcedure
     .input(z.object({ orgId: z.string().uuid(), id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      await requireOrgManager(ctx.db, input.orgId, ctx.user.id)
+      await requireOrgManager(ctx.loginDb, input.orgId, ctx.user.id)
       // 조건부 UPDATE다 — 이미 사용된 초대를 되살리거나 덮어쓰지 않고,
       // 다른 조직의 초대도 건드리지 못한다.
-      const revoked = await ctx.db
+      const revoked = await ctx.loginDb
         .update(invitations)
         .set({ expiresAt: new Date() })
         .where(
@@ -157,12 +157,12 @@ export const invitationRouter = router({
    * 쿼리스트링에 싣는다. 그러면 토큰이 역방향 프록시·접근 로그에 평문으로 남는다.
    */
   peek: publicProcedure.input(z.object({ token: z.string() })).mutation(async ({ ctx, input }) => {
-    const inv = await limitLinks(ctx, () => findLiveInvitation(ctx.db, input.token))
+    const inv = await limitLinks(ctx, () => findLiveInvitation(ctx.loginDb, input.token))
     const org =
       inv.orgId === null
         ? undefined
         : (
-            await ctx.db
+            await ctx.loginDb
               .select({ name: organizations.name })
               .from(organizations)
               .where(eq(organizations.id, inv.orgId))
@@ -185,7 +185,7 @@ export const invitationRouter = router({
     )
     .mutation(({ ctx, input }) =>
       limitLinks(ctx, () =>
-        ctx.db.transaction(async (tx) => {
+        ctx.loginDb.transaction(async (tx) => {
           const inv = await findLiveInvitation(tx, input.token)
           // 초대를 만든 뒤 수락 전에 그 이메일이 가입할 수 있다. 그때 초대는 소비되지 않고 남는다.
           const existing = (

@@ -2,7 +2,7 @@ import { TRPCError } from '@trpc/server'
 import { and, asc, count, eq, or, sql, type SQL } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { RESOURCE_PAYLOAD_SCHEMAS, type ResourceKind } from '@erdd/core'
-import type { Db } from '../db/client.js'
+import type { OrgTx, Scope } from '../tenant.js'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
 import { getOrgMember, hideAs } from './perm.js'
 
@@ -21,22 +21,9 @@ export function parsePayload(kind: ResourceKind, payload: unknown): Record<strin
   return parsed.data as Record<string, unknown>
 }
 
-/** 전역은 인증 사용자 전체, 조직은 해당 조직 멤버만 읽는다. */
-export async function requireScopeRead(
-  db: Db,
-  scope: 'global' | 'org',
-  orgId: string | null,
-  actor: Actor,
-): Promise<void> {
-  if (scope === 'global') return
-  if (!orgId || !(await getOrgMember(db, orgId, actor.id))) {
-    throw new TRPCError({ code: 'FORBIDDEN', message: '조직 리소스 접근 권한이 없습니다' })
-  }
-}
-
 /** 전역은 서비스 관리자, 조직은 Org Owner/Admin만 쓴다. */
 export async function requireScopeWrite(
-  db: Db,
+  db: OrgTx,
   scope: 'global' | 'org',
   orgId: string | null,
   actor: Actor,
@@ -58,7 +45,7 @@ export async function requireScopeWrite(
 
 /** 읽을 수 없는 라이브러리는 없는 것과 똑같이 답한다 — perm.ts 의 `requireProjectAccess` 와 같은 규칙이다. */
 export async function requireLibraryRead(
-  db: Db,
+  db: OrgTx,
   libraryId: string,
   actor: Actor,
 ): Promise<LibraryRow> {
@@ -76,7 +63,7 @@ export async function requireLibraryRead(
 }
 
 export async function requireLibraryWrite(
-  db: Db,
+  db: OrgTx,
   libraryId: string,
   actor: Actor,
 ): Promise<LibraryRow> {
@@ -87,7 +74,7 @@ export async function requireLibraryWrite(
 
 /** 고칠 항목을 찾는다. 읽을 수 없는 라이브러리의 항목은 없는 항목과 똑같이 답한다. */
 export async function requireItemWrite(
-  db: Db,
+  db: OrgTx,
   itemId: string,
   actor: Actor,
 ): Promise<typeof resourceItems.$inferSelect> {
@@ -163,8 +150,8 @@ const STARTER_CUSTOM_FIELDS = [
  * 실패하면 항목 0개짜리 라이브러리가 남고, 다음 부팅부터 existing 가드에 걸려 영원히
  * 복구되지 않기 때문이다.
  */
-export async function ensureStarterGlobalLibrary(db: Db): Promise<void> {
-  await db.transaction(async (tx) => {
+export async function ensureStarterGlobalLibrary(system: Scope): Promise<void> {
+  await system.run(async (tx) => {
     const existing = (
       await tx
         .select({ id: resourceLibraries.id })
@@ -269,7 +256,7 @@ function payloadText(field: string): SQL {
  * 이름이 jsonb 안에 있어 정렬·검색은 인덱스를 타지 않는다 — (library_id, kind) 인덱스로 좁힌 뒤 거른다.
  */
 export async function loadLibraryItemPage(
-  db: Db,
+  db: OrgTx,
   input: { libraryId: string; kind: ResourceKind; query?: string; offset: number; limit: number },
 ): Promise<{
   items: { id: string; kind: ResourceKind; payload: Record<string, unknown>; version: number }[]
@@ -284,20 +271,19 @@ export async function loadLibraryItemPage(
       ? undefined
       : or(...PAGE_SEARCH_FIELDS[input.kind].map((f) => sql`${payloadText(f)} ILIKE ${pattern}`)),
   )
-  const [items, totals] = await Promise.all([
-    db
-      .select({
-        id: resourceItems.id,
-        kind: resourceItems.kind,
-        payload: resourceItems.payload,
-        version: resourceItems.version,
-      })
-      .from(resourceItems)
-      .where(where)
-      .orderBy(asc(sql`${payloadText(NAME_FIELD[input.kind])} COLLATE "C"`), asc(resourceItems.id))
-      .limit(input.limit)
-      .offset(input.offset),
-    db.select({ total: count() }).from(resourceItems).where(where),
-  ])
+  // 한 연결 위라 차례로 묻는다.
+  const items = await db
+    .select({
+      id: resourceItems.id,
+      kind: resourceItems.kind,
+      payload: resourceItems.payload,
+      version: resourceItems.version,
+    })
+    .from(resourceItems)
+    .where(where)
+    .orderBy(asc(sql`${payloadText(NAME_FIELD[input.kind])} COLLATE "C"`), asc(resourceItems.id))
+    .limit(input.limit)
+    .offset(input.offset)
+  const totals = await db.select({ total: count() }).from(resourceItems).where(where)
   return { items, total: totals[0]?.total ?? 0 }
 }

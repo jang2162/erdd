@@ -12,21 +12,21 @@ import {
   type ProjectModel,
   type ResourceKind,
 } from '@erdd/core'
-import type { Db } from '../db/client.js'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
-import { getOrgMember, requireProjectAccess } from '../services/perm.js'
+import { requireProjectAccess } from '../services/perm.js'
 import {
   loadLibraryItemPage,
   parsePayload,
   requireItemWrite,
   requireLibraryRead,
   requireLibraryWrite,
-  requireScopeRead,
   requireScopeWrite,
 } from '../services/resource-library.js'
 import { emptyOutcome, loadLibraryItems, runPromoteInTx } from '../services/promote.js'
+import type { LibraryScope, Tenants } from '../system.js'
 import { mutateAndPublish } from '../services/mutate-publish.js'
 import { runLibraryImport } from '../services/library-import.js'
+import type { OrgTx } from '../tenant.js'
 import { apiProcedure, authedProcedure, router } from '../trpc.js'
 
 const KindEnum = z.enum(RESOURCE_KINDS)
@@ -43,7 +43,7 @@ function kindCount(kind: ResourceKind) {
  * `itemCount` 는 CLI(`dict list`·`library list`)와 웹의 라이브러리 목록 행(관리 화면·에디터 공용 리소스 패널)이
  * 쓰고, `countsByKind` 는 관리 화면 조회 모달의 탭 제목·빈 탭 표시가 쓴다. 둘 다 같은 조인·같은 그룹에서 세므로 합이 어긋나지 않는다.
  */
-async function listWithCounts(db: Db, where: SQL | undefined) {
+async function listWithCounts(db: OrgTx, where: SQL | undefined) {
   const rows = await db
     .select({
       id: resourceLibraries.id,
@@ -74,6 +74,16 @@ async function listWithCounts(db: Db, where: SQL | undefined) {
   }))
 }
 
+/** 라이브러리를 새로 만들 곳의 문. 조직이면 멤버여야 한다. 쓰기 권한은 `requireScopeWrite` 가 본다. */
+async function targetScope(
+  tenants: Tenants,
+  target: { scope: 'global' | 'org'; orgId?: string | undefined },
+): Promise<LibraryScope> {
+  if (target.scope === 'global') return { orgId: null, run: tenants.global.run }
+  if (!target.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: '조직 id가 필요합니다' })
+  return tenants.forOrg(target.orgId, '조직 리소스 관리 권한이 없습니다')
+}
+
 export const resourceRouter = router({
   library: router({
     // CLI(erdd library)가 토큰으로 부른다 — guides/cli.md 「액세스 토큰 인증」.
@@ -83,33 +93,39 @@ export const resourceRouter = router({
         if (input.scope === 'org' && !input.orgId) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: '조직 id가 필요합니다' })
         }
-        await requireScopeRead(ctx.db, input.scope, input.orgId ?? null, ctx.user)
-        const where =
-          input.scope === 'global'
-            ? eq(resourceLibraries.scope, 'global')
-            : and(eq(resourceLibraries.scope, 'org'), eq(resourceLibraries.orgId, input.orgId!))
         // 클라가 역할 조합식을 재현하지 않도록 쓰기 가능 여부를 서버가 판정해 싣는다(listForProject 와 같다).
-        const me =
-          input.scope === 'org' ? await getOrgMember(ctx.db, input.orgId!, ctx.user.id) : undefined
-        const canWrite =
-          input.scope === 'global'
-            ? ctx.user.role === 'admin'
-            : me?.role === 'owner' || me?.role === 'admin'
-        return (await listWithCounts(ctx.db, where)).map((row) => ({ ...row, canWrite }))
+        if (input.scope === 'global') {
+          const rows = await ctx.tenants.global.run((tx) =>
+            listWithCounts(tx, eq(resourceLibraries.scope, 'global')),
+          )
+          return rows.map((row) => ({ ...row, canWrite: ctx.user.role === 'admin' }))
+        }
+        const tenant = await ctx.tenants.forOrg(input.orgId!, '조직 리소스 접근 권한이 없습니다')
+        const { role } = tenant.member
+        const rows = await tenant.run((tx) =>
+          listWithCounts(
+            tx,
+            and(eq(resourceLibraries.scope, 'org'), eq(resourceLibraries.orgId, input.orgId!)),
+          ),
+        )
+        return rows.map((row) => ({ ...row, canWrite: role === 'owner' || role === 'admin' }))
       }),
 
     // CLI(erdd dict)가 토큰으로 부른다 — guides/cli.md 「액세스 토큰 인증」.
     listForProject: apiProcedure
       .input(z.object({ projectId: z.string().uuid() }))
       .query(async ({ ctx, input }) => {
-        const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'view')
-        const rows = await listWithCounts(
-          ctx.db,
-          or(
-            and(eq(resourceLibraries.scope, 'global'), isNull(resourceLibraries.orgId)),
-            eq(resourceLibraries.orgId, access.project.orgId),
+        const tenant = await ctx.tenants.forProject(input.projectId)
+        const { access, rows } = await tenant.run(async (tx) => ({
+          access: await requireProjectAccess(tx, input.projectId, ctx.user.id, 'view'),
+          rows: await listWithCounts(
+            tx,
+            or(
+              and(eq(resourceLibraries.scope, 'global'), isNull(resourceLibraries.orgId)),
+              eq(resourceLibraries.orgId, tenant.orgId),
+            ),
           ),
-        )
+        }))
         // 클라가 역할 조합식을 재현하지 않도록 쓰기 가능 여부를 서버가 판정해 싣는다.
         // 목록의 조직 라이브러리는 전부 이 프로젝트의 조직 것이다.
         const isServiceAdmin = ctx.user.role === 'admin'
@@ -130,22 +146,21 @@ export const resourceRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        if (input.scope === 'org' && !input.orgId) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: '조직 id가 필요합니다' })
-        }
-        await requireScopeWrite(ctx.db, input.scope, input.orgId ?? null, ctx.user)
-        return (
-          await ctx.db
+        const scope = await targetScope(ctx.tenants, input)
+        return scope.run(async (tx) => {
+          await requireScopeWrite(tx, input.scope, scope.orgId, ctx.user)
+          const [row] = await tx
             .insert(resourceLibraries)
             .values({
               id: uuidv7(),
               scope: input.scope,
-              orgId: input.scope === 'org' ? input.orgId! : null,
+              orgId: scope.orgId,
               name: input.name,
               description: input.description,
             })
             .returning()
-        )[0]!
+          return row!
+        })
       }),
 
     update: authedProcedure
@@ -157,23 +172,29 @@ export const resourceRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        await requireLibraryWrite(ctx.db, input.libraryId, ctx.user)
-        await ctx.db
-          .update(resourceLibraries)
-          .set({
-            ...(input.name === undefined ? {} : { name: input.name }),
-            ...(input.description === undefined ? {} : { description: input.description }),
-            updatedAt: new Date(),
-          })
-          .where(eq(resourceLibraries.id, input.libraryId))
+        const library = await ctx.tenants.forLibrary(input.libraryId)
+        await library.run(async (tx) => {
+          await requireLibraryWrite(tx, input.libraryId, ctx.user)
+          await tx
+            .update(resourceLibraries)
+            .set({
+              ...(input.name === undefined ? {} : { name: input.name }),
+              ...(input.description === undefined ? {} : { description: input.description }),
+              updatedAt: new Date(),
+            })
+            .where(eq(resourceLibraries.id, input.libraryId))
+        })
         return { ok: true as const }
       }),
 
     remove: authedProcedure
       .input(z.object({ libraryId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        await requireLibraryWrite(ctx.db, input.libraryId, ctx.user)
-        await ctx.db.delete(resourceLibraries).where(eq(resourceLibraries.id, input.libraryId))
+        const library = await ctx.tenants.forLibrary(input.libraryId)
+        await library.run(async (tx) => {
+          await requireLibraryWrite(tx, input.libraryId, ctx.user)
+          await tx.delete(resourceLibraries).where(eq(resourceLibraries.id, input.libraryId))
+        })
         return { ok: true as const }
       }),
 
@@ -181,8 +202,11 @@ export const resourceRouter = router({
     export: apiProcedure
       .input(z.object({ libraryId: z.string().uuid() }))
       .query(async ({ ctx, input }) => {
-        const library = await requireLibraryRead(ctx.db, input.libraryId, ctx.user)
-        const items = await loadLibraryItems(ctx.db, input.libraryId)
+        const scope = await ctx.tenants.forLibrary(input.libraryId)
+        const { library, items } = await scope.run(async (tx) => ({
+          library: await requireLibraryRead(tx, input.libraryId, ctx.user),
+          items: await loadLibraryItems(tx, input.libraryId),
+        }))
         return { libraryId: library.id, name: library.name, ...exportLibraryFile(library, items) }
       }),
 
@@ -208,7 +232,14 @@ export const resourceRouter = router({
           expectedStateHash: z.string().optional(),
         }),
       )
-      .mutation(({ ctx, input }) => runLibraryImport(ctx.db, ctx.user, input)),
+      .mutation(async ({ ctx, input }) => {
+        const { target } = input
+        const scope =
+          'create' in target
+            ? await targetScope(ctx.tenants, target.create)
+            : await ctx.tenants.forLibrary(target.libraryId)
+        return runLibraryImport(scope, ctx.user, input)
+      }),
   }),
 
   items: router({
@@ -216,10 +247,13 @@ export const resourceRouter = router({
     list: apiProcedure
       .input(z.object({ libraryId: z.string().uuid() }))
       .query(async ({ ctx, input }) => {
-        await requireLibraryRead(ctx.db, input.libraryId, ctx.user)
+        const library = await ctx.tenants.forLibrary(input.libraryId)
         // CLI dict push 가 이 결과로 planPromote 를 돌려 expected* 를 채운다 — 서버 재계산과 같은
         // 조회·정렬이어야 하므로 loadLibraryItems 를 쓴다(guides/shared-resources.md 「요청·승인 큐」).
-        return loadLibraryItems(ctx.db, input.libraryId)
+        return library.run(async (tx) => {
+          await requireLibraryRead(tx, input.libraryId, ctx.user)
+          return loadLibraryItems(tx, input.libraryId)
+        })
       }),
 
     // 관리 화면 조회 모달 전용 — 세션만 받는다. 토큰 소비처가 없으므로 apiProcedure 로 열지 않는다
@@ -236,8 +270,11 @@ export const resourceRouter = router({
       )
       .query(async ({ ctx, input }) => {
         // items.list 와 같은 판정이다 — 한쪽만 고치면 볼 수 없는 라이브러리가 다른 경로로 샌다.
-        await requireLibraryRead(ctx.db, input.libraryId, ctx.user)
-        return loadLibraryItemPage(ctx.db, input)
+        const library = await ctx.tenants.forLibrary(input.libraryId)
+        return library.run(async (tx) => {
+          await requireLibraryRead(tx, input.libraryId, ctx.user)
+          return loadLibraryItemPage(tx, input)
+        })
       }),
 
     create: authedProcedure
@@ -249,51 +286,70 @@ export const resourceRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        await requireLibraryWrite(ctx.db, input.libraryId, ctx.user)
-        const payload = parsePayload(input.kind, input.payload)
-        const row = (
-          await ctx.db
-            .insert(resourceItems)
-            .values({
-              id: uuidv7(),
-              libraryId: input.libraryId,
-              kind: input.kind,
-              payload,
-              version: 1,
-            })
-            .returning()
-        )[0]!
-        await ctx.db
-          .update(resourceLibraries)
-          .set({ updatedAt: new Date() })
-          .where(eq(resourceLibraries.id, input.libraryId))
-        return row
+        const library = await ctx.tenants.forLibrary(input.libraryId)
+        return library.run(async (tx) => {
+          await requireLibraryWrite(tx, input.libraryId, ctx.user)
+          const payload = parsePayload(input.kind, input.payload)
+          const row = (
+            await tx
+              .insert(resourceItems)
+              .values({
+                id: uuidv7(),
+                orgId: library.orgId,
+                libraryId: input.libraryId,
+                kind: input.kind,
+                payload,
+                version: 1,
+              })
+              // 답에 그대로 나가므로 열을 적는다.
+              .returning({
+                id: resourceItems.id,
+                libraryId: resourceItems.libraryId,
+                kind: resourceItems.kind,
+                payload: resourceItems.payload,
+                version: resourceItems.version,
+                createdAt: resourceItems.createdAt,
+                updatedAt: resourceItems.updatedAt,
+              })
+          )[0]!
+          await tx
+            .update(resourceLibraries)
+            .set({ updatedAt: new Date() })
+            .where(eq(resourceLibraries.id, input.libraryId))
+          return row
+        })
       }),
 
     update: authedProcedure
       .input(z.object({ itemId: z.string().uuid(), payload: z.unknown() }))
       .mutation(async ({ ctx, input }) => {
-        const item = await requireItemWrite(ctx.db, input.itemId, ctx.user)
-        const payload = parsePayload(item.kind, input.payload)
-        // 같은 값 저장이 전 프로젝트에 재동기화 알림을 뿌리지 않도록 실제 변경일 때만 올린다.
-        if (deepEqual(item.payload, payload)) return { ok: true as const, version: item.version }
-        const version = item.version + 1
-        await ctx.db
-          .update(resourceItems)
-          .set({ payload, version, updatedAt: new Date() })
-          .where(eq(resourceItems.id, input.itemId))
-        await ctx.db
-          .update(resourceLibraries)
-          .set({ updatedAt: new Date() })
-          .where(eq(resourceLibraries.id, item.libraryId))
-        return { ok: true as const, version }
+        const library = await ctx.tenants.forLibraryItem(input.itemId)
+        return library.run(async (tx) => {
+          const item = await requireItemWrite(tx, input.itemId, ctx.user)
+          const payload = parsePayload(item.kind, input.payload)
+          // 같은 값 저장이 전 프로젝트에 재동기화 알림을 뿌리지 않도록 실제 변경일 때만 올린다.
+          if (deepEqual(item.payload, payload)) return { ok: true as const, version: item.version }
+          const version = item.version + 1
+          await tx
+            .update(resourceItems)
+            .set({ payload, version, updatedAt: new Date() })
+            .where(eq(resourceItems.id, input.itemId))
+          await tx
+            .update(resourceLibraries)
+            .set({ updatedAt: new Date() })
+            .where(eq(resourceLibraries.id, item.libraryId))
+          return { ok: true as const, version }
+        })
       }),
 
     remove: authedProcedure
       .input(z.object({ itemId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        await requireItemWrite(ctx.db, input.itemId, ctx.user)
-        await ctx.db.delete(resourceItems).where(eq(resourceItems.id, input.itemId))
+        const library = await ctx.tenants.forLibraryItem(input.itemId)
+        await library.run(async (tx) => {
+          await requireItemWrite(tx, input.itemId, ctx.user)
+          await tx.delete(resourceItems).where(eq(resourceItems.id, input.itemId))
+        })
         return { ok: true as const }
       }),
   }),
@@ -339,11 +395,15 @@ export const resourceRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const access = await requireProjectAccess(ctx.db, input.projectId, ctx.user.id, 'edit')
-      const library = await requireLibraryWrite(ctx.db, input.libraryId, ctx.user)
+      const tenant = await ctx.tenants.forProject(input.projectId)
+      await tenant.run((tx) => requireProjectAccess(tx, input.projectId, ctx.user.id, 'edit'))
+      const libraryScope = await ctx.tenants.forLibrary(input.libraryId)
+      const library = await libraryScope.run((tx) =>
+        requireLibraryWrite(tx, input.libraryId, ctx.user),
+      )
       // 전역은 서비스 관리자만 requireLibraryWrite를 통과한다. 조직은 반드시 이 프로젝트의
       // 조직이어야 한다 — 없으면 두 조직에 속한 사용자가 남의 조직으로 사전을 흘릴 수 있다.
-      if (library.scope === 'org' && library.orgId !== access.project.orgId) {
+      if (library.scope === 'org' && library.orgId !== tenant.orgId) {
         throw new TRPCError({
           code: 'FORBIDDEN',
           message: '이 프로젝트의 조직 라이브러리가 아닙니다',
@@ -354,14 +414,16 @@ export const resourceRouter = router({
       const state: { next: ProjectModel | null } = { next: null }
 
       try {
-        const { seq } = await mutateAndPublish(ctx.db, ctx.hub, {
+        // 전역 라이브러리는 이 조직의 트랜잭션에서 쓸 수 없다. 프로젝트와 한 트랜잭션이어야 하므로 전역의 것으로 함께 고친다.
+        const scope = library.scope === 'global' ? ctx.tenants.global : tenant
+        const { seq } = await mutateAndPublish(scope, ctx.hub, {
           projectId: input.projectId,
           actorUserId: ctx.user.id,
           actorName: ctx.user.name,
           source: ctx.authKind === 'token' ? 'cli' : 'web',
           prepare: async (tx, model) => {
             state.next = await runPromoteInTx(tx, {
-              libraryId: input.libraryId,
+              library,
               model,
               entries: input.entries,
               outcome,

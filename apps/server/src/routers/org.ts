@@ -17,7 +17,7 @@ async function countOwners(db: Parameters<typeof getOrgMember>[0], orgId: string
 
 export const orgRouter = router({
   create: authedProcedure.input(z.object({ name: z.string().min(1) })).mutation(({ ctx, input }) =>
-    ctx.db.transaction(async (tx) => {
+    ctx.loginDb.transaction(async (tx) => {
       const org = (
         await tx
           .insert(organizations)
@@ -32,7 +32,7 @@ export const orgRouter = router({
   ),
 
   list: apiProcedure.query(({ ctx }) =>
-    ctx.db
+    ctx.loginDb
       .select({
         id: organizations.id,
         name: organizations.name,
@@ -49,9 +49,9 @@ export const orgRouter = router({
     list: authedProcedure
       .input(z.object({ orgId: z.string().uuid() }))
       .query(async ({ ctx, input }) => {
-        const me = await getOrgMember(ctx.db, input.orgId, ctx.user.id)
+        const me = await getOrgMember(ctx.loginDb, input.orgId, ctx.user.id)
         if (!me) throw new TRPCError({ code: 'FORBIDDEN', message: '조직 멤버가 아닙니다' })
-        return ctx.db
+        return ctx.loginDb
           .select({
             id: members.id,
             role: members.role,
@@ -74,9 +74,9 @@ export const orgRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        await requireOrgManager(ctx.db, input.orgId, ctx.user.id)
+        await requireOrgManager(ctx.loginDb, input.orgId, ctx.user.id)
         const org = (
-          await ctx.db.select().from(organizations).where(eq(organizations.id, input.orgId))
+          await ctx.loginDb.select().from(organizations).where(eq(organizations.id, input.orgId))
         )[0]
         if (!org) throw new TRPCError({ code: 'NOT_FOUND', message: '조직을 찾을 수 없습니다' })
         if (org.kind === 'personal') {
@@ -86,17 +86,17 @@ export const orgRouter = router({
           })
         }
         const user = (
-          await ctx.db
+          await ctx.loginDb
             .select()
             .from(users)
             .where(and(eq(users.email, normalizeEmail(input.email)), eq(users.isActive, true)))
         )[0]
         if (!user)
           throw new TRPCError({ code: 'NOT_FOUND', message: '해당 이메일의 사용자가 없습니다' })
-        const existing = await getOrgMember(ctx.db, input.orgId, user.id)
+        const existing = await getOrgMember(ctx.loginDb, input.orgId, user.id)
         if (existing) throw new TRPCError({ code: 'CONFLICT', message: '이미 조직 멤버입니다' })
         const created = (
-          await ctx.db
+          await ctx.loginDb
             .insert(members)
             .values({ id: uuidv7(), orgId: input.orgId, userId: user.id, role: input.role })
             .returning()
@@ -113,9 +113,9 @@ export const orgRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        const me = await requireOrgManager(ctx.db, input.orgId, ctx.user.id)
+        const me = await requireOrgManager(ctx.loginDb, input.orgId, ctx.user.id)
         const target = (
-          await ctx.db
+          await ctx.loginDb
             .select()
             .from(members)
             .where(and(eq(members.id, input.memberId), eq(members.orgId, input.orgId)))
@@ -130,11 +130,11 @@ export const orgRouter = router({
         if (
           target.role === 'owner' &&
           input.role !== 'owner' &&
-          (await countOwners(ctx.db, input.orgId)) <= 1
+          (await countOwners(ctx.loginDb, input.orgId)) <= 1
         ) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: '마지막 Owner는 강등할 수 없습니다' })
         }
-        await ctx.db.update(members).set({ role: input.role }).where(eq(members.id, target.id))
+        await ctx.loginDb.update(members).set({ role: input.role }).where(eq(members.id, target.id))
         await ctx.hub.recheckUser(target.userId)
         return { ok: true as const }
       }),
@@ -142,9 +142,9 @@ export const orgRouter = router({
     remove: authedProcedure
       .input(z.object({ orgId: z.string().uuid(), memberId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        const me = await requireOrgManager(ctx.db, input.orgId, ctx.user.id)
+        const me = await requireOrgManager(ctx.loginDb, input.orgId, ctx.user.id)
         const target = (
-          await ctx.db
+          await ctx.loginDb
             .select()
             .from(members)
             .where(and(eq(members.id, input.memberId), eq(members.orgId, input.orgId)))
@@ -154,14 +154,14 @@ export const orgRouter = router({
           if (me.role !== 'owner') {
             throw new TRPCError({ code: 'FORBIDDEN', message: 'Owner 제거는 Owner만 가능합니다' })
           }
-          if ((await countOwners(ctx.db, input.orgId)) <= 1) {
+          if ((await countOwners(ctx.loginDb, input.orgId)) <= 1) {
             throw new TRPCError({
               code: 'BAD_REQUEST',
               message: '마지막 Owner는 제거할 수 없습니다',
             })
           }
         }
-        await ctx.db.delete(members).where(eq(members.id, target.id))
+        await ctx.loginDb.delete(members).where(eq(members.id, target.id))
         await ctx.hub.recheckUser(target.userId)
         return { ok: true as const }
       }),

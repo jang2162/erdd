@@ -23,7 +23,7 @@ describe.skipIf(!url)('ensureStarterGlobalLibrary', () => {
   })
 
   it('전역 라이브러리가 없으면 예시 1개를 만든다', async () => {
-    await ensureStarterGlobalLibrary(app.db)
+    await ensureStarterGlobalLibrary(app.tenancy.system)
     const libs = await app.db.select().from(resourceLibraries)
     expect(libs).toHaveLength(1)
     expect(libs[0]!.scope).toBe('global')
@@ -36,8 +36,8 @@ describe.skipIf(!url)('ensureStarterGlobalLibrary', () => {
   })
 
   it('두 번 호출해도 하나만 남는다 (멱등)', async () => {
-    await ensureStarterGlobalLibrary(app.db)
-    await ensureStarterGlobalLibrary(app.db)
+    await ensureStarterGlobalLibrary(app.tenancy.system)
+    await ensureStarterGlobalLibrary(app.tenancy.system)
     expect(await app.db.select().from(resourceLibraries)).toHaveLength(1)
   })
 
@@ -45,14 +45,14 @@ describe.skipIf(!url)('ensureStarterGlobalLibrary', () => {
     await app.db
       .insert(resourceLibraries)
       .values({ id: uuidv7(), scope: 'global', orgId: null, name: '기존', description: '' })
-    await ensureStarterGlobalLibrary(app.db)
+    await ensureStarterGlobalLibrary(app.tenancy.system)
     const libs = await app.db.select().from(resourceLibraries)
     expect(libs).toHaveLength(1)
     expect(libs[0]!.name).toBe('기존')
   })
 
   it('용어 항목의 domainId가 같은 라이브러리의 도메인 항목을 가리킨다', async () => {
-    await ensureStarterGlobalLibrary(app.db)
+    await ensureStarterGlobalLibrary(app.tenancy.system)
     const lib = (await app.db.select().from(resourceLibraries))[0]!
     const items = await app.db
       .select()
@@ -66,7 +66,7 @@ describe.skipIf(!url)('ensureStarterGlobalLibrary', () => {
 
   it('시드된 모든 항목의 payload가 core RESOURCE_PAYLOAD_SCHEMAS[kind]를 통과한다', async () => {
     // 나중에 엔티티 스키마가 바뀌면 시드만 조용히 어긋나 fork 시 400이 나는 것을 막는 잠금 테스트.
-    await ensureStarterGlobalLibrary(app.db)
+    await ensureStarterGlobalLibrary(app.tenancy.system)
     const items = await app.db.select().from(resourceItems)
     expect(items.length).toBeGreaterThan(0)
     for (const item of items) {

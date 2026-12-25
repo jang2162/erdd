@@ -10,7 +10,7 @@ import {
 } from '@erdd/core'
 import { projectMembers, sessions } from './db/schema.js'
 import { resetDb } from './testing/db.js'
-import { createTestApp, loginAs } from './testing/helpers.js'
+import { createTestApp, loginAs, socketDeps } from './testing/helpers.js'
 import { createAccount } from './services/accounts.js'
 import { authorizeSocket } from './ws.js'
 
@@ -135,21 +135,21 @@ describe.skipIf(!url)('ws', () => {
 
   describe('authorizeSocket', () => {
     it('세션 쿠키가 없으면 4401', async () => {
-      expect(await authorizeSocket(app.db, undefined, projectId)).toEqual({
+      expect(await authorizeSocket(socketDeps(app), undefined, projectId)).toEqual({
         ok: false,
         code: WS_CLOSE_UNAUTHORIZED,
       })
     })
 
     it('없는 세션 토큰이면 4401', async () => {
-      expect(await authorizeSocket(app.db, uuidv7(), projectId)).toEqual({
+      expect(await authorizeSocket(socketDeps(app), uuidv7(), projectId)).toEqual({
         ok: false,
         code: WS_CLOSE_UNAUTHORIZED,
       })
     })
 
     it('projectId가 UUID가 아니면 DB에 닿기 전에 4403', async () => {
-      expect(await authorizeSocket(app.db, token, 'not-a-uuid')).toEqual({
+      expect(await authorizeSocket(socketDeps(app), token, 'not-a-uuid')).toEqual({
         ok: false,
         code: WS_CLOSE_FORBIDDEN,
       })
@@ -163,16 +163,16 @@ describe.skipIf(!url)('ws', () => {
         role: 'user',
       })
       const outsider = await loginAs(app, 'x@t.dev', 'password-x')
-      expect(await authorizeSocket(app.db, outsider, projectId)).toEqual({
+      expect(await authorizeSocket(socketDeps(app), outsider, projectId)).toEqual({
         ok: false,
         code: WS_CLOSE_FORBIDDEN,
       })
     })
 
     it('접근 권한이 있으면 사용자 정보를 반환한다', async () => {
-      expect(await authorizeSocket(app.db, token, projectId)).toMatchObject({
+      expect(await authorizeSocket(socketDeps(app), token, projectId)).toMatchObject({
         ok: true,
-        orgId,
+        tenant: { orgId },
         userId,
         name: '오너',
       })

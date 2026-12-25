@@ -20,6 +20,7 @@ const url = process.env.DATABASE_URL
 
 describe.skipIf(!url)('model-store', () => {
   let app: FastifyInstance
+  let orgId: string
   let projectId: string
   beforeAll(async () => {
     app = await createTestApp()
@@ -29,7 +30,7 @@ describe.skipIf(!url)('model-store', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    const orgId = uuidv7()
+    orgId = uuidv7()
     projectId = uuidv7()
     await app.db.insert(organizations).values({ id: orgId, name: '테스트', kind: 'team' })
     await app.db.insert(projects).values({
@@ -44,13 +45,13 @@ describe.skipIf(!url)('model-store', () => {
   it('persists a creation batch and loads back the identical model', async () => {
     const target = withUuidIds(buildSampleModel())
     const ops = diffModels(createEmptyModel(), target)
-    await persistOps(app.db, projectId, ops)
+    await persistOps(app.db, { orgId, projectId }, ops)
     expect(await loadProjectModel(app.db, projectId)).toEqual(target)
   })
 
   it('applies update and delete ops to rows', async () => {
     const base = withUuidIds(buildSampleModel())
-    await persistOps(app.db, projectId, diffModels(createEmptyModel(), base))
+    await persistOps(app.db, { orgId, projectId }, diffModels(createEmptyModel(), base))
 
     const next = structuredClone(base)
     const someColumnId = Object.keys(next.columns)[0]!
@@ -58,13 +59,13 @@ describe.skipIf(!url)('model-store', () => {
     const noteId = Object.keys(next.notes)[0]!
     delete next.notes[noteId]
 
-    await persistOps(app.db, projectId, diffModels(base, next))
+    await persistOps(app.db, { orgId, projectId }, diffModels(base, next))
     expect(await loadProjectModel(app.db, projectId)).toEqual(next)
   })
 
   it('persists domain create/update/delete ops with column.domainId roundtrip', async () => {
     const base = withUuidIds(buildSampleModel())
-    await persistOps(app.db, projectId, diffModels(createEmptyModel(), base))
+    await persistOps(app.db, { orgId, projectId }, diffModels(createEmptyModel(), base))
 
     const domainId = uuidv7()
     const domain: Domain = {
@@ -86,7 +87,7 @@ describe.skipIf(!url)('model-store', () => {
     const columnId = Object.keys(base.columns)[0]!
 
     // 도메인 생성 + 컬럼에 매핑
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       { action: 'create', entity: 'domain', entityId: domainId, data: domain },
       {
         action: 'update',
@@ -101,7 +102,7 @@ describe.skipIf(!url)('model-store', () => {
 
     // 도메인 필드 갱신
     const updatedDomain: Domain = { ...domain, name: '금액(개정)', allowedValues: ['0', '100'] }
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       {
         action: 'update',
         entity: 'domain',
@@ -116,7 +117,7 @@ describe.skipIf(!url)('model-store', () => {
     expect(loaded.domains[domainId]).toEqual(updatedDomain)
 
     // 참조 해제 후 도메인 삭제
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       {
         action: 'update',
         entity: 'column',
@@ -159,7 +160,7 @@ describe.skipIf(!url)('model-store', () => {
     // 생성: diffModels가 만든 실제 배치를 core로 먼저 검증한 뒤 서버에 단일 배치로 영속화
     const createOps = diffModels(empty, full)
     expect(applyOps(empty, createOps)).toEqual(full)
-    await persistOps(app.db, projectId, createOps)
+    await persistOps(app.db, { orgId, projectId }, createOps)
     const loaded = await loadProjectModel(app.db, projectId)
     expect(loaded).toEqual(full)
     const [fullDomainId, fullDomain] = Object.entries(full.domains)[0]!
@@ -170,7 +171,7 @@ describe.skipIf(!url)('model-store', () => {
     // 삭제: 역순(자식 먼저) 단일 배치도 FK 위반 없이 통과해야 한다
     const deleteOps = diffModels(full, empty)
     expect(applyOps(full, deleteOps)).toEqual(empty)
-    await persistOps(app.db, projectId, deleteOps)
+    await persistOps(app.db, { orgId, projectId }, deleteOps)
     const reloaded = await loadProjectModel(app.db, projectId)
     expect(reloaded).toEqual(empty)
   })
@@ -215,7 +216,7 @@ describe.skipIf(!url)('model-store', () => {
     const target = withUuidIds(raw)
 
     const ops = diffModels(createEmptyModel(), target)
-    await persistOps(app.db, projectId, ops)
+    await persistOps(app.db, { orgId, projectId }, ops)
     expect(await loadProjectModel(app.db, projectId)).toEqual(target)
   })
 
@@ -248,7 +249,7 @@ describe.skipIf(!url)('model-store', () => {
     }
 
     // 도메인 + 도메인을 참조하는 용어 생성
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       { action: 'create', entity: 'domain', entityId: domainId, data: domain },
       { action: 'create', entity: 'term', entityId: termId, data: term },
     ])
@@ -257,7 +258,7 @@ describe.skipIf(!url)('model-store', () => {
 
     // 용어 필드 갱신
     const updatedTerm: Term = { ...term, physicalName: 'ORD_AMT_V2', description: '주문 총액' }
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       {
         action: 'update',
         entity: 'term',
@@ -272,7 +273,7 @@ describe.skipIf(!url)('model-store', () => {
     expect(loaded.terms[termId]).toEqual(updatedTerm)
 
     // 참조 해제 후 도메인 삭제, 용어 자체 삭제
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       {
         action: 'update',
         entity: 'term',
@@ -285,7 +286,7 @@ describe.skipIf(!url)('model-store', () => {
     expect(loaded.domains[domainId]).toBeUndefined()
     expect(loaded.terms[termId]!.domainId).toBeNull()
 
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       {
         action: 'delete',
         entity: 'term',
@@ -334,7 +335,7 @@ describe.skipIf(!url)('model-store', () => {
     // 생성: diffModels가 만든 실제 배치를 core로 먼저 검증한 뒤 서버에 단일 배치로 영속화
     const createOps = diffModels(empty, full)
     expect(applyOps(empty, createOps)).toEqual(full)
-    await persistOps(app.db, projectId, createOps)
+    await persistOps(app.db, { orgId, projectId }, createOps)
     const loaded = await loadProjectModel(app.db, projectId)
     expect(loaded).toEqual(full)
     const [fullDomainId, fullDomain] = Object.entries(full.domains)[0]!
@@ -345,28 +346,28 @@ describe.skipIf(!url)('model-store', () => {
     // 삭제: 역순(자식 먼저) 단일 배치도 FK 위반 없이 통과해야 한다
     const deleteOps = diffModels(full, empty)
     expect(applyOps(full, deleteOps)).toEqual(empty)
-    await persistOps(app.db, projectId, deleteOps)
+    await persistOps(app.db, { orgId, projectId }, deleteOps)
     const reloaded = await loadProjectModel(app.db, projectId)
     expect(reloaded).toEqual(empty)
   })
 
   it('scopes by project — ops cannot touch another project rows', async () => {
     const base = withUuidIds(buildSampleModel())
-    await persistOps(app.db, projectId, diffModels(createEmptyModel(), base))
+    await persistOps(app.db, { orgId, projectId }, diffModels(createEmptyModel(), base))
 
     const otherProject = uuidv7()
-    const orgId = uuidv7()
-    await app.db.insert(organizations).values({ id: orgId, name: '다른', kind: 'team' })
+    const otherOrg = uuidv7()
+    await app.db.insert(organizations).values({ id: otherOrg, name: '다른', kind: 'team' })
     await app.db.insert(projects).values({
       id: otherProject,
-      orgId,
+      orgId: otherOrg,
       name: 'Q',
       description: '',
       dialects: ['mysql'],
     })
     // 다른 프로젝트 스코프로 기존 노트를 삭제 시도 → 행이 남아 있어야 함
     const noteId = Object.keys(base.notes)[0]!
-    await persistOps(app.db, otherProject, [
+    await persistOps(app.db, { orgId: otherOrg, projectId: otherProject }, [
       { action: 'delete', entity: 'note', entityId: noteId, before: null },
     ])
     const reloaded = await loadProjectModel(app.db, projectId)
@@ -375,7 +376,7 @@ describe.skipIf(!url)('model-store', () => {
 
   it('persists customField ops and table/column custom values roundtrip', async () => {
     const base = withUuidIds(buildSampleModel())
-    await persistOps(app.db, projectId, diffModels(createEmptyModel(), base))
+    await persistOps(app.db, { orgId, projectId }, diffModels(createEmptyModel(), base))
 
     const fieldId = uuidv7()
     const field: CustomField = {
@@ -391,7 +392,7 @@ describe.skipIf(!url)('model-store', () => {
     }
     const columnId = Object.keys(base.columns)[0]!
 
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       { action: 'create', entity: 'customField', entityId: fieldId, data: field },
       {
         action: 'update',
@@ -405,7 +406,7 @@ describe.skipIf(!url)('model-store', () => {
     expect(loaded.columns[columnId]!.custom).toEqual({ [fieldId]: 'Y' })
 
     const updated: CustomField = { ...field, name: '개인정보', options: ['Y', 'N', 'X'], order: 2 }
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       {
         action: 'update',
         entity: 'customField',
@@ -420,7 +421,7 @@ describe.skipIf(!url)('model-store', () => {
     loaded = await loadProjectModel(app.db, projectId)
     expect(loaded.customFields[fieldId]).toEqual(updated)
 
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       {
         action: 'update',
         entity: 'column',
@@ -456,12 +457,12 @@ describe.skipIf(!url)('model-store', () => {
 
     const createOps = diffModels(empty, full)
     expect(applyOps(empty, createOps)).toEqual(full)
-    await persistOps(app.db, projectId, createOps)
+    await persistOps(app.db, { orgId, projectId }, createOps)
     expect(await loadProjectModel(app.db, projectId)).toEqual(full)
 
     const deleteOps = diffModels(full, empty)
     expect(applyOps(full, deleteOps)).toEqual(empty)
-    await persistOps(app.db, projectId, deleteOps)
+    await persistOps(app.db, { orgId, projectId }, deleteOps)
     expect(await loadProjectModel(app.db, projectId)).toEqual(empty)
   })
 
@@ -497,7 +498,7 @@ describe.skipIf(!url)('model-store', () => {
     }
 
     await app.db.transaction(async (tx) => {
-      await persistOps(tx, projectId, [
+      await persistOps(tx, { orgId, projectId }, [
         { action: 'create', entity: 'domain', entityId: domainId, data: domain },
         { action: 'create', entity: 'term', entityId: termId, data: term },
       ])
@@ -511,7 +512,7 @@ describe.skipIf(!url)('model-store', () => {
   it('origin이 없는 행은 null로 로드된다', async () => {
     const wordId = uuidv7()
     await app.db.transaction(async (tx) => {
-      await persistOps(tx, projectId, [
+      await persistOps(tx, { orgId, projectId }, [
         {
           action: 'create',
           entity: 'word',
@@ -545,7 +546,7 @@ describe.skipIf(!url)('model-store', () => {
         },
       },
     }
-    await persistOps(app.db, projectId, diffModels(createEmptyModel(), target))
+    await persistOps(app.db, { orgId, projectId }, diffModels(createEmptyModel(), target))
     const loaded = await loadProjectModel(app.db, projectId)
     expect(loaded.words[wordId]).toEqual(target.words[wordId])
   })
@@ -559,7 +560,7 @@ describe.skipIf(!url)('model-store', () => {
       description: null,
     }
     // CreateOp.data는 unknown이라 englishName이 빠진 옛 페이로드를 그대로 넣을 수 있다.
-    await persistOps(app.db, projectId, [
+    await persistOps(app.db, { orgId, projectId }, [
       { action: 'create', entity: 'word', entityId: wordId, data: legacyPayload },
     ])
     const loaded = await loadProjectModel(app.db, projectId)

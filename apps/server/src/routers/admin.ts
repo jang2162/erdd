@@ -10,7 +10,7 @@ import { adminProcedure, router } from '../trpc.js'
 export const adminRouter = router({
   users: router({
     list: adminProcedure.query(({ ctx }) =>
-      ctx.db
+      ctx.loginDb
         .select({
           id: users.id,
           email: users.email,
@@ -41,7 +41,7 @@ export const adminRouter = router({
       .mutation(async ({ ctx, input }) => {
         const email = normalizeEmail(input.email)
         const existing = (
-          await ctx.db.select({ id: users.id }).from(users).where(eq(users.email, email))
+          await ctx.loginDb.select({ id: users.id }).from(users).where(eq(users.email, email))
         )[0]
         if (existing) {
           throw new TRPCError({ code: 'CONFLICT', message: '이미 등록된 이메일입니다' })
@@ -49,7 +49,7 @@ export const adminRouter = router({
         const { plain, hash } = issueToken('invitation')
         const id = uuidv7()
         const expiresAt = tokenExpiry('invitation')
-        await ctx.db.transaction(async (tx) => {
+        await ctx.loginDb.transaction(async (tx) => {
           // 재발급은 이전 링크를 죽인다. 두 링크가 동시에 살아 있으면 첫 것이 어디로 갔는지
           // 아무도 모른다. 조직 초대(orgId 있음)는 별개 묶음이라 건드리지 않는다.
           await tx
@@ -87,7 +87,7 @@ export const adminRouter = router({
       .input(z.object({ userId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
         const target = (
-          await ctx.db
+          await ctx.loginDb
             .select({ id: users.id, isActive: users.isActive })
             .from(users)
             .where(eq(users.id, input.userId))
@@ -107,7 +107,7 @@ export const adminRouter = router({
         const { plain, hash } = issueToken('reset')
         const id = uuidv7()
         const expiresAt = tokenExpiry('reset')
-        await ctx.db.transaction(async (tx) => {
+        await ctx.loginDb.transaction(async (tx) => {
           // 재발급은 그 사용자의 이전 미사용 토큰을 죽인다(초대와 같은 규칙).
           await tx
             .update(passwordResetTokens)
@@ -137,7 +137,7 @@ export const adminRouter = router({
             message: '자기 자신은 비활성화할 수 없습니다',
           })
         }
-        const updated = await ctx.db
+        const updated = await ctx.loginDb
           .update(users)
           .set({ isActive: input.isActive })
           .where(eq(users.id, input.userId))
@@ -146,7 +146,7 @@ export const adminRouter = router({
           throw new TRPCError({ code: 'NOT_FOUND', message: '사용자를 찾을 수 없습니다' })
         }
         if (!input.isActive) {
-          await ctx.db.delete(sessions).where(eq(sessions.userId, input.userId))
+          await ctx.loginDb.delete(sessions).where(eq(sessions.userId, input.userId))
           await ctx.hub.recheckUser(input.userId)
         }
         return { ok: true as const }
@@ -164,7 +164,7 @@ export const adminRouter = router({
   invitations: router({
     /** 평문 토큰도 해시도 나가지 않는다 — 링크를 잃으면 조회가 아니라 재발급이다. */
     list: adminProcedure.query(({ ctx }) =>
-      ctx.db
+      ctx.loginDb
         .select({
           id: invitations.id,
           email: invitations.email,
@@ -183,7 +183,7 @@ export const adminRouter = router({
       .mutation(async ({ ctx, input }) => {
         // 조건부 UPDATE다 — 이미 사용된 초대를 되살리지 않고, 조직 초대(orgId 있음)도 건드리지
         // 못한다. 잘못된 주소로 나간 링크를 7일 내내 죽일 수 없으면 안 된다(auth-links.md 「초대 취소·조회 경로가 둘인 것은 …」).
-        const revoked = await ctx.db
+        const revoked = await ctx.loginDb
           .update(invitations)
           .set({ expiresAt: new Date() })
           .where(

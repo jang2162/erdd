@@ -3,10 +3,7 @@ import { uuidv7 } from 'uuidv7'
 import { applyPromotePlan, planPromote, type ProjectModel, type PromoteStatus } from '@erdd/core'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
 import { parsePayload } from './resource-library.js'
-import type { Db } from '../db/client.js'
-import type { runMutation } from './mutation.js'
-
-type MutationTx = Parameters<typeof runMutation>[0]
+import type { OrgTx } from '../tenant.js'
 
 /** 클라(또는 승인자)가 화면에서 본 계획. 서버는 락 안에서 재계산해 이 기대치와 대조한다. */
 export type PromoteRequestEntry = {
@@ -33,9 +30,9 @@ export function emptyOutcome(): PromoteOutcome {
  * resource.items.list 가 **같은 값**을 계산해야 하므로 조회를 한 곳에 둔다. orderBy는 장식이 아니라 planPromote의 동명 선점 순서를 정한다 — 한쪽만 바뀌면
  * 두 시점의 판정이 갈린다. 트랜잭션 안에서 잠글 때는 반환값에 .for('update')를 이어 붙인다.
  */
-export function loadLibraryItems(dbOrTx: Db | MutationTx, libraryId: string) {
+export function loadLibraryItems(tx: OrgTx, libraryId: string) {
   return (
-    dbOrTx
+    tx
       .select({
         id: resourceItems.id,
         kind: resourceItems.kind,
@@ -61,17 +58,17 @@ export function loadLibraryItems(dbOrTx: Db | MutationTx, libraryId: string) {
  * 반환한 nextModel을 호출부의 deriveOps가 diffModels에 넣는다.
  */
 export async function runPromoteInTx(
-  tx: MutationTx,
+  tx: OrgTx,
   args: {
-    libraryId: string
+    library: { id: string; orgId: string | null }
     model: ProjectModel
     entries: readonly PromoteRequestEntry[]
     /** 호출부가 소유하는 집계 객체 — 여기에 채운다. */
     outcome: PromoteOutcome
   },
 ): Promise<ProjectModel> {
-  const items = await loadLibraryItems(tx, args.libraryId).for('update')
-  const plan = planPromote(args.model, args.libraryId, items)
+  const items = await loadLibraryItems(tx, args.library.id).for('update')
+  const plan = planPromote(args.model, args.library.id, items)
   const byEntity = new Map(plan.entries.map((entry) => [entry.entityId, entry]))
 
   const selected = new Set<string>()
@@ -100,7 +97,8 @@ export async function runPromoteInTx(
     if (write.mode === 'insert') {
       await tx.insert(resourceItems).values({
         id: write.itemId,
-        libraryId: args.libraryId,
+        orgId: args.library.orgId,
+        libraryId: args.library.id,
         kind: write.kind,
         payload,
         version: write.version,
@@ -118,7 +116,7 @@ export async function runPromoteInTx(
     await tx
       .update(resourceLibraries)
       .set({ updatedAt: new Date() })
-      .where(eq(resourceLibraries.id, args.libraryId))
+      .where(eq(resourceLibraries.id, args.library.id))
   }
   return applied.nextModel
 }

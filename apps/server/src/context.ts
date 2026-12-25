@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 // 이 파일을 타입 전용으로 가져오는 모든 프로그램(apps/web 크로스 패키지 typecheck 포함)에 적용하기 위한 타입 전용 임포트.
 import type {} from '@fastify/cookie'
 import type { Db } from './db/client.js'
+import type { Tenancy } from './tenant.js'
 import type { RealtimeHub } from './services/realtime.js'
 import { accessTokens, sessions, users } from './db/schema.js'
 import type { LinkLimiter, LoginLimiter } from './auth/attempt-limit.js'
@@ -32,7 +33,8 @@ export type AuthKind = 'session' | 'token'
 export async function createContext({
   req,
   res,
-  db,
+  loginDb,
+  tenancy,
   hub,
   limits,
   sessionCookie,
@@ -40,7 +42,9 @@ export async function createContext({
 }: {
   req: FastifyRequest
   res: FastifyReply
-  db: Db
+  /** 로그인·조직·멤버만 직접 읽고 쓴다. 조직 데이터는 `tenants` 로 닿는다. */
+  loginDb: Db
+  tenancy: Tenancy
   hub: RealtimeHub
   limits: Limits
   sessionCookie: string
@@ -51,7 +55,7 @@ export async function createContext({
 
   const cookie = req.cookies[sessionCookie]
   if (cookie) {
-    const rows = await db
+    const rows = await loginDb
       .select({
         id: users.id,
         email: users.email,
@@ -80,7 +84,7 @@ export async function createContext({
     if (plain) {
       // 해시를 인덱스로 조회하므로 상수시간 비교가 따로 필요 없다 —
       // DB가 돌려준 행이 곧 일치를 뜻한다.
-      const rows = await db
+      const rows = await loginDb
         .select({
           tokenId: accessTokens.id,
           revokedAt: accessTokens.revokedAt,
@@ -97,7 +101,7 @@ export async function createContext({
       if (row && row.isActive && row.revokedAt === null) {
         user = { id: row.id, email: row.email, name: row.name, role: row.role }
         authKind = 'token'
-        await db
+        await loginDb
           .update(accessTokens)
           .set({ lastUsedAt: new Date() })
           .where(eq(accessTokens.id, row.tokenId))
@@ -105,6 +109,6 @@ export async function createContext({
     }
   }
 
-  return { db, user, authKind, req, res, hub, limits, sessionCookie, secureCookies }
+  return { loginDb, tenancy, user, authKind, req, res, hub, limits, sessionCookie, secureCookies }
 }
 export type Context = Awaited<ReturnType<typeof createContext>>

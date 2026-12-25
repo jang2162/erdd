@@ -9,9 +9,8 @@ import {
   type ProjectModel,
 } from '@erdd/core'
 import { revisions } from '../db/schema.js'
+import type { OrgTx } from '../tenant.js'
 import { loadProjectModel, persistOps } from './model-store.js'
-
-type MutationTx = Parameters<typeof loadProjectModel>[0]
 
 const KIND_LABEL: Record<EntityKind, string> = {
   table: '테이블',
@@ -53,7 +52,7 @@ function withAuthoritativeHistory(model: ProjectModel, ops: readonly Op[]): Op[]
   })
 }
 
-export async function currentSeq(tx: MutationTx, projectId: string): Promise<number> {
+export async function currentSeq(tx: OrgTx, projectId: string): Promise<number> {
   const rows = await tx
     .select({ seq: revisions.seq })
     .from(revisions)
@@ -71,7 +70,7 @@ export async function currentSeq(tx: MutationTx, projectId: string): Promise<num
  * applyOps의 OpApplyError는 그대로 throw하므로 호출부가 BAD_REQUEST로 매핑한다.
  */
 export async function runMutation(
-  tx: MutationTx,
+  tx: OrgTx,
   args: {
     projectId: string
     actorUserId: string
@@ -81,7 +80,7 @@ export async function runMutation(
      * 모델 밖 테이블(예: 공용 리소스 라이브러리)을 프로젝트 행 락 안에서 함께 쓰기 위한 훅이다.
      * 여기서 던지면 모델 변경과 함께 롤백된다.
      */
-    prepare?: (tx: MutationTx, model: ProjectModel) => Promise<void>
+    prepare?: (tx: OrgTx, model: ProjectModel) => Promise<void>
     deriveOps: (model: ProjectModel, seq: number) => Op[]
     summary?: string
   },
@@ -102,10 +101,11 @@ export async function runMutation(
   if (ops.length === 0) return { orgId, seq: seqNow, ops: [] }
   const authoritative = withAuthoritativeHistory(model, ops)
   applyOps(model, authoritative) // OpApplyError → 호출부가 매핑
-  await persistOps(tx, args.projectId, authoritative)
+  await persistOps(tx, { orgId, projectId: args.projectId }, authoritative)
   const seq = seqNow + 1
   await tx.insert(revisions).values({
     id: uuidv7(),
+    orgId,
     projectId: args.projectId,
     seq,
     actorUserId: args.actorUserId,

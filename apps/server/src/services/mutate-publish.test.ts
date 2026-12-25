@@ -26,6 +26,7 @@ function noteOp(): Op {
 
 describe.skipIf(!url)('mutateAndPublish', () => {
   let app: FastifyInstance
+  let orgId: string
   let projectId: string
   let userId: string
   let hub: RealtimeHub
@@ -46,7 +47,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       role: 'user',
     })
     userId = account.id
-    const orgId = uuidv7()
+    orgId = uuidv7()
     projectId = uuidv7()
     await app.db.insert(organizations).values({ id: orgId, name: '테스트', kind: 'team' })
     await app.db.insert(projects).values({
@@ -77,7 +78,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
 
   it('성공하면 커밋된 seq·ops를 1회 발행한다', async () => {
     const op = noteOp()
-    const { seq } = await mutateAndPublish(app.db, hub, {
+    const { seq } = await mutateAndPublish(app.tenancy.org(orgId), hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -92,7 +93,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
   })
 
   it('변경이 없으면(op 0건) 발행하지 않는다', async () => {
-    const { seq } = await mutateAndPublish(app.db, hub, {
+    const { seq } = await mutateAndPublish(app.tenancy.org(orgId), hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -113,7 +114,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       before: null,
     }
     await expect(
-      mutateAndPublish(app.db, hub, {
+      mutateAndPublish(app.tenancy.org(orgId), hub, {
         projectId,
         actorUserId: userId,
         actorName: '오너',
@@ -130,7 +131,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
     const record = async (_tx: unknown, model: { notes: Record<string, unknown> }) => {
       seen.push(Object.keys(model.notes).length)
     }
-    await mutateAndPublish(app.db, hub, {
+    await mutateAndPublish(app.tenancy.org(orgId), hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -138,7 +139,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       prepare: record,
       deriveOps: () => [noteOp()],
     })
-    await mutateAndPublish(app.db, hub, {
+    await mutateAndPublish(app.tenancy.org(orgId), hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -152,7 +153,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
   it('prepare가 쓴 행은 모델 변경과 한 트랜잭션이다 — op 적용이 실패하면 함께 롤백된다', async () => {
     const libraryId = uuidv7()
     await expect(
-      mutateAndPublish(app.db, hub, {
+      mutateAndPublish(app.tenancy.org(orgId), hub, {
         projectId,
         actorUserId: userId,
         actorName: '오너',

@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server'
 import { and, eq } from 'drizzle-orm'
-import type { Db } from '../db/client.js'
+import type { OrgTx } from '../tenant.js'
 import { members, projectMembers, projects } from '../db/schema.js'
 
 /** 딸린 것의 `NOT_FOUND` 를 요청한 것의 문구로 바꾼다 — 문구가 다르면 그것만으로 있는지가 드러난다. */
@@ -18,7 +18,7 @@ export type OrgRole = 'owner' | 'admin' | 'member'
 export type ProjectRole = 'admin' | 'editor' | 'viewer'
 
 export async function getOrgMember(
-  db: Db,
+  db: OrgTx,
   orgId: string,
   userId: string,
 ): Promise<{ id: string; role: OrgRole } | undefined> {
@@ -31,7 +31,7 @@ export async function getOrgMember(
 
 /** Org Owner/Admin만 통과시킨다. 조직 멤버 관리·초대가 같은 기준을 쓴다. */
 export async function requireOrgManager(
-  db: Db,
+  db: OrgTx,
   orgId: string,
   userId: string,
 ): Promise<{ id: string; role: OrgRole }> {
@@ -65,7 +65,7 @@ export type ProjectAccess = {
 }
 
 export async function getProjectAccess(
-  db: Db,
+  db: OrgTx,
   projectId: string,
   userId: string,
 ): Promise<ProjectAccess | undefined> {
@@ -97,7 +97,7 @@ export async function getProjectAccess(
  * 볼 수는 있는데 고치거나 관리할 수 없으면 `FORBIDDEN` 이다 — 이미 아는 사람에게 숨길 것이 없고, 할 일이 다르다.
  */
 export async function requireProjectAccess(
-  db: Db,
+  db: OrgTx,
   projectId: string,
   userId: string,
   level: 'view' | 'edit' | 'manage',

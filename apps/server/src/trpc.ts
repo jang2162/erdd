@@ -2,6 +2,7 @@ import { initTRPC, TRPCError } from '@trpc/server'
 import type { Context } from './context.js'
 import { toProblem } from './errors.js'
 import { internalErrorMessage } from './log.js'
+import { tenantsFor } from './system.js'
 import { LinkDeadError } from './services/one-time-token.js'
 
 /**
@@ -53,7 +54,8 @@ export const publicProcedure = t.procedure
  */
 export const apiProcedure = publicProcedure.use(({ ctx, next }) => {
   if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED', message: '로그인이 필요합니다' })
-  return next({ ctx: { ...ctx, user: ctx.user } })
+  const tenants = tenantsFor(ctx.tenancy, ctx.loginDb, ctx.user.id)
+  return next({ ctx: { ...ctx, user: ctx.user, tenants } })
 })
 
 /**

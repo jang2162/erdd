@@ -46,7 +46,7 @@ export const authRouter = router({
       const email = normalizeEmail(input.email)
       let user: typeof users.$inferSelect | undefined
       const ok = await limitPassword(ctx, email, '로그인하지 못했습니다.', async () => {
-        user = (await ctx.db.select().from(users).where(eq(users.email, email)))[0]
+        user = (await ctx.loginDb.select().from(users).where(eq(users.email, email)))[0]
         const valid = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_HASH)
         return user !== undefined && user.isActive && valid
       })
@@ -58,7 +58,9 @@ export const authRouter = router({
       }
       const token = randomBytes(32).toString('base64url')
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS)
-      await ctx.db.insert(sessions).values({ id: sessionIdOf(token), userId: user.id, expiresAt })
+      await ctx.loginDb
+        .insert(sessions)
+        .values({ id: sessionIdOf(token), userId: user.id, expiresAt })
       ctx.res.setCookie(ctx.sessionCookie, token, {
         path: '/',
         httpOnly: true,
@@ -72,7 +74,7 @@ export const authRouter = router({
   logout: publicProcedure.mutation(async ({ ctx }) => {
     const token = ctx.req.cookies[ctx.sessionCookie]
     if (token) {
-      const [gone] = await ctx.db
+      const [gone] = await ctx.loginDb
         .delete(sessions)
         .where(eq(sessions.id, sessionIdOf(token)))
         .returning({ userId: sessions.userId })
@@ -95,7 +97,7 @@ export const authRouter = router({
   changePassword: authedProcedure
     .input(z.object({ currentPassword: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ ctx, input }) => {
-      const user = (await ctx.db.select().from(users).where(eq(users.id, ctx.user.id)))[0]
+      const user = (await ctx.loginDb.select().from(users).where(eq(users.id, ctx.user.id)))[0]
       const ok = await limitPassword(
         ctx,
         ctx.user.email,
@@ -109,7 +111,7 @@ export const authRouter = router({
       const passwordHash = await hashPassword(input.newPassword)
       const token = ctx.req.cookies[ctx.sessionCookie]
       // 한 트랜잭션이다 — 비밀번호만 바뀌고 다른 기기의 세션이 남으면 바꾼 뜻이 없다.
-      await ctx.db.transaction(async (tx) => {
+      await ctx.loginDb.transaction(async (tx) => {
         await tx.update(users).set({ passwordHash }).where(eq(users.id, user.id))
         if (token) {
           await tx
@@ -132,9 +134,9 @@ export const authRouter = router({
   resetPassword: publicProcedure
     .input(z.object({ token: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ ctx, input }) => {
-      await limitLinks(ctx, () => findLiveReset(ctx.db, input.token))
+      await limitLinks(ctx, () => findLiveReset(ctx.loginDb, input.token))
       const passwordHash = await hashPassword(input.newPassword)
-      const userId = await ctx.db.transaction(async (tx) => {
+      const userId = await ctx.loginDb.transaction(async (tx) => {
         const row = await findLiveReset(tx, input.token)
         await tx.update(users).set({ passwordHash }).where(eq(users.id, row.userId))
         const used = await tx
@@ -159,7 +161,7 @@ export const authRouter = router({
 
   tokens: router({
     list: authedProcedure.query(async ({ ctx }) =>
-      ctx.db
+      ctx.loginDb
         .select({
           id: accessTokens.id,
           name: accessTokens.name,
@@ -175,7 +177,7 @@ export const authRouter = router({
       .input(z.object({ name: z.string().min(1).max(50) }))
       .mutation(async ({ ctx, input }) => {
         const plain = generateToken()
-        await ctx.db.insert(accessTokens).values({
+        await ctx.loginDb.insert(accessTokens).values({
           id: uuidv7(),
           userId: ctx.user.id,
           name: input.name,
@@ -188,7 +190,7 @@ export const authRouter = router({
     revoke: authedProcedure
       .input(z.object({ id: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        await ctx.db
+        await ctx.loginDb
           .update(accessTokens)
           .set({ revokedAt: new Date() })
           .where(and(eq(accessTokens.id, input.id), eq(accessTokens.userId, ctx.user.id)))
