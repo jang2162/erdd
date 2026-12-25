@@ -1,10 +1,10 @@
-import { TRPCError } from '@trpc/server'
 import { ReasonError } from '../errors.js'
 import { z } from 'zod'
-import { MAX_OPS_PER_MUTATION, OpApplyError, OpParseError, parseOps, type Op } from '@erdd/core'
+import { MAX_OPS_PER_MUTATION, parseOps, type Op } from '@erdd/core'
 import { currentSeq } from '../services/mutation.js'
 import { mutateAndPublish } from '../services/mutate-publish.js'
 import { loadProjectModel } from '../services/model-store.js'
+import { readableOpError } from '../services/op-errors.js'
 import { requireProjectAccess } from '../services/perm.js'
 import { apiProcedure, authedProcedure, router } from '../trpc.js'
 
@@ -37,9 +37,7 @@ export const modelRouter = router({
       try {
         ops = parseOps(input.ops)
       } catch (err) {
-        if (err instanceof OpParseError)
-          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
-        throw err
+        throw readableOpError(err)
       }
       try {
         return await mutateAndPublish(tenant, ctx.hub, {
@@ -51,9 +49,7 @@ export const modelRouter = router({
           summary: input.summary,
         })
       } catch (err) {
-        if (err instanceof OpApplyError)
-          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
-        throw err
+        throw readableOpError(err)
       }
     }),
 
@@ -77,9 +73,7 @@ export const modelRouter = router({
       try {
         ops = parseOps(input.ops)
       } catch (err) {
-        if (err instanceof OpParseError)
-          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
-        throw err
+        throw readableOpError(err, 'cli')
       }
       try {
         return await mutateAndPublish(tenant, ctx.hub, {
@@ -100,9 +94,7 @@ export const modelRouter = router({
           summary: input.summary,
         })
       } catch (err) {
-        if (err instanceof OpApplyError)
-          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
-        throw err
+        throw readableOpError(err, 'cli')
       }
     }),
 })

@@ -26,7 +26,7 @@ async function findLiveInvitation(db: DbOrTx, token: string) {
   if (!row)
     throw new LinkDeadError({
       code: 'BAD_REQUEST',
-      message: '기한이 지난 링크입니다',
+      message: '만료되었거나 유효하지 않은 링크입니다',
       reason: 'link_expired',
     })
   assertLive(row, 'invitation')
@@ -63,15 +63,15 @@ export const invitationRouter = router({
       if (existing) {
         // 안내는 대상의 활성 여부로 갈린다. **비활성 계정에 "멤버 추가를 쓰세요"는 막다른
         // 길이다** — `org.members.add`는 `isActive = true`인 사용자만 찾으므로 그 이메일에
-        // 404("해당 이메일의 사용자가 없습니다")를 낸다(실측). 초대가 가리킨 경로가
+        // 404("계정이 없는 이메일입니다. 초대 링크를 보내세요.")를 낸다(실측). 초대가 가리킨 경로가
         // 그 사용자에 대해서만 닫혀 있는 것이고, 조직 매니저에게는 활성화 권한도 없다.
         // 그래서 갈 수 있는 유일한 다음 행동(서비스 관리자에게 활성화 요청)을 문구로 낸다.
         // `add`의 `isActive` 필터는 기존 동작이고 의도가 있어 건드리지 않는다.
         throw new TRPCError({
           code: 'CONFLICT',
           message: existing.isActive
-            ? '이미 가입한 사용자입니다 — 멤버 추가를 쓰세요'
-            : '비활성 계정입니다 — 서비스 관리자에게 활성화를 요청하세요',
+            ? '이미 계정이 있습니다. 멤버에 추가하세요.'
+            : '비활성 계정입니다. 서비스 관리자에게 활성화를 요청하세요.',
         })
       }
       const { plain, hash } = issueToken('invitation')
@@ -146,7 +146,7 @@ export const invitationRouter = router({
         )
         .returning({ id: invitations.id })
       if (revoked.length === 0) {
-        throw new TRPCError({ code: 'CONFLICT', message: '이미 사용되었거나 없는 초대입니다' })
+        throw new TRPCError({ code: 'CONFLICT', message: '이미 사용했거나 없는 초대입니다' })
       }
       return { ok: true as const }
     }),
@@ -194,7 +194,7 @@ export const invitationRouter = router({
           if (existing) {
             throw new LinkDeadError({
               code: 'CONFLICT',
-              message: '이미 가입한 이메일입니다',
+              message: '이미 계정이 있는 이메일입니다',
               reissuable: false,
             })
           }
@@ -213,7 +213,7 @@ export const invitationRouter = router({
             if (isUniqueViolation(err)) {
               throw new LinkDeadError({
                 code: 'CONFLICT',
-                message: '이미 가입한 이메일입니다',
+                message: '이미 계정이 있는 이메일입니다',
                 reissuable: false,
               })
             }
@@ -239,7 +239,7 @@ export const invitationRouter = router({
             // 이긴 요청이 같은 트랜잭션에서 계정을 만들었다 — 그 이메일로 새 초대는 만들 수 없다.
             throw new LinkDeadError({
               code: 'BAD_REQUEST',
-              message: '이미 사용된 링크입니다',
+              message: '이미 사용한 링크입니다',
               reason: 'link_used',
               reissuable: false,
             })

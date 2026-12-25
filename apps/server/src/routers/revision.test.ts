@@ -70,7 +70,7 @@ describe.skipIf(!url)('revision', () => {
       .data
     expect(page1.items.map((r: { seq: number }) => r.seq)).toEqual([3, 2])
     expect(page1.items[0].actorName).toBe('오너')
-    expect(page1.items[0].summary).toBe('메모 생성')
+    expect(page1.items[0].summary).toBe('메모 추가')
     expect(page1.nextCursor).toBe(2)
 
     const page2 = (

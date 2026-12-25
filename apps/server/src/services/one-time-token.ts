@@ -90,7 +90,7 @@ export function assertLive(row: { expiresAt: Date; usedAt: Date | null }, kind: 
   if (row.usedAt !== null) {
     throw new LinkDeadError({
       code: 'BAD_REQUEST',
-      message: '이미 사용된 링크입니다',
+      message: '이미 사용한 링크입니다',
       reason: 'link_used',
       reissuable: kind !== 'invitation',
     })
@@ -98,7 +98,7 @@ export function assertLive(row: { expiresAt: Date; usedAt: Date | null }, kind: 
   if (row.expiresAt.getTime() <= Date.now()) {
     throw new LinkDeadError({
       code: 'BAD_REQUEST',
-      message: '기한이 지난 링크입니다',
+      message: '만료되었거나 유효하지 않은 링크입니다',
       reason: 'link_expired',
     })
   }

@@ -1,6 +1,6 @@
 import { initTRPC, TRPCError } from '@trpc/server'
 import type { Context } from './context.js'
-import { toProblem } from './errors.js'
+import { inputMessage, toProblem } from './errors.js'
 import { internalErrorMessage } from './log.js'
 import { tenantsFor } from './system.js'
 import { LinkDeadError } from './services/one-time-token.js'
@@ -32,7 +32,9 @@ const t = initTRPC.context<Context>().create({
     const { stack, ...data } = shape.data
     return {
       ...shape,
-      message: internal ? internalErrorMessage(requestId ?? '-') : shape.message,
+      message: internal
+        ? internalErrorMessage(requestId ?? '-')
+        : (inputMessage(error) ?? shape.message),
       data: {
         ...data,
         ...(internal || stack === undefined ? {} : { stack }),
@@ -74,6 +76,6 @@ export const authedProcedure = apiProcedure.use(({ ctx, next }) => {
 
 export const adminProcedure = authedProcedure.use(({ ctx, next }) => {
   if (ctx.user.role !== 'admin')
-    throw new TRPCError({ code: 'FORBIDDEN', message: '관리자 권한이 필요합니다' })
+    throw new TRPCError({ code: 'FORBIDDEN', message: '서비스 관리자 권한이 필요합니다' })
   return next()
 })

@@ -147,7 +147,7 @@
     {
       "name": "viewer push (거절)",
       "code": 1,
-      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"이 프로젝트에서 이 작업을 할 권한이 없습니다\"}}\n",
       "stderr": ""
     },
     {
@@ -323,7 +323,7 @@
     {
       "name": "viewer push (거절)",
       "code": 1,
-      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"이 프로젝트에서 이 작업을 할 권한이 없습니다\"}}\n",
       "stderr": ""
     },
     {
@@ -499,7 +499,7 @@
     {
       "name": "viewer push (거절)",
       "code": 1,
-      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"이 프로젝트에서 이 작업을 할 권한이 없습니다\"}}\n",
       "stderr": ""
     },
     {
@@ -675,7 +675,7 @@
     {
       "name": "viewer push (거절)",
       "code": 1,
-      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"이 프로젝트에서 이 작업을 할 권한이 없습니다\"}}\n",
       "stderr": ""
     },
     {
@@ -851,7 +851,7 @@
     {
       "name": "viewer push (거절)",
       "code": 1,
-      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"이 프로젝트에서 이 작업을 할 권한이 없습니다\"}}\n",
       "stderr": ""
     },
     {
@@ -1027,7 +1027,7 @@
     {
       "name": "viewer push (거절)",
       "code": 1,
-      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"이 프로젝트에서 이 작업을 할 권한이 없습니다\"}}\n",
       "stderr": ""
     },
     {
@@ -1203,7 +1203,7 @@
     {
       "name": "viewer push (거절)",
       "code": 1,
-      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"프로젝트 접근 권한이 없습니다\"}}\n",
+      "stdout": "{\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"이 프로젝트에서 이 작업을 할 권한이 없습니다\"}}\n",
       "stderr": ""
     },
     {

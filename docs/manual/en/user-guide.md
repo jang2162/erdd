@@ -92,7 +92,7 @@ A path that does not exist shows **페이지를 찾을 수 없습니다** ("Page
 | Manage organization libraries, approve promotion requests | ○ | ○ | ✕ |
 | Project access | All in the organization | All in the organization | Only those they are invited to |
 
-The last Owner cannot be demoted or removed (**마지막 Owner는 강등할 수 없습니다**, "The last Owner cannot be demoted"). An operation without permission is rejected with **조직 관리 권한이 없습니다** ("You do not have permission to manage the organization"). Removing a member from an organization or project asks for confirmation first, as in **〈이름〉님을 조직에서 내보낼까요?** ("Remove 〈name〉 from the organization?").
+The last Owner cannot be demoted or removed (**마지막 소유자의 역할은 변경할 수 없습니다**, "The role of the last owner cannot be changed"). An operation without permission is rejected with **조직 관리 권한이 없습니다** ("You do not have permission to manage the organization"). Removing a member from an organization or project asks for confirmation first, as in **〈이름〉님을 조직에서 내보낼까요?** ("Remove 〈name〉 from the organization?").
 
 On the project side, the server checks three levels of required access.
 

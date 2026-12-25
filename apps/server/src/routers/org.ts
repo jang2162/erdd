@@ -92,7 +92,10 @@ export const orgRouter = router({
             .where(and(eq(users.email, normalizeEmail(input.email)), eq(users.isActive, true)))
         )[0]
         if (!user)
-          throw new TRPCError({ code: 'NOT_FOUND', message: '해당 이메일의 사용자가 없습니다' })
+          throw new TRPCError({
+            code: 'NOT_FOUND',
+            message: '계정이 없는 이메일입니다. 초대 링크를 보내세요.',
+          })
         const existing = await getOrgMember(ctx.loginDb, input.orgId, user.id)
         if (existing) throw new TRPCError({ code: 'CONFLICT', message: '이미 조직 멤버입니다' })
         const created = (
@@ -124,7 +127,7 @@ export const orgRouter = router({
         if ((target.role === 'owner' || input.role === 'owner') && me.role !== 'owner') {
           throw new TRPCError({
             code: 'FORBIDDEN',
-            message: 'Owner 역할 변경은 Owner만 가능합니다',
+            message: '소유자의 역할은 소유자만 변경할 수 있습니다',
           })
         }
         if (
@@ -132,7 +135,10 @@ export const orgRouter = router({
           input.role !== 'owner' &&
           (await countOwners(ctx.loginDb, input.orgId)) <= 1
         ) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: '마지막 Owner는 강등할 수 없습니다' })
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: '마지막 소유자의 역할은 변경할 수 없습니다',
+          })
         }
         await ctx.loginDb.update(members).set({ role: input.role }).where(eq(members.id, target.id))
         await ctx.hub.recheckUser(target.userId)
@@ -152,12 +158,15 @@ export const orgRouter = router({
         if (!target) throw new TRPCError({ code: 'NOT_FOUND', message: '멤버를 찾을 수 없습니다' })
         if (target.role === 'owner') {
           if (me.role !== 'owner') {
-            throw new TRPCError({ code: 'FORBIDDEN', message: 'Owner 제거는 Owner만 가능합니다' })
+            throw new TRPCError({
+              code: 'FORBIDDEN',
+              message: '소유자는 소유자만 내보낼 수 있습니다',
+            })
           }
           if ((await countOwners(ctx.loginDb, input.orgId)) <= 1) {
             throw new TRPCError({
               code: 'BAD_REQUEST',
-              message: '마지막 Owner는 제거할 수 없습니다',
+              message: '마지막 소유자는 내보낼 수 없습니다',
             })
           }
         }

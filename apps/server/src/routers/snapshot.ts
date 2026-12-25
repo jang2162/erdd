@@ -2,11 +2,12 @@ import { and, desc, eq } from 'drizzle-orm'
 import { TRPCError } from '@trpc/server'
 import { uuidv7 } from 'uuidv7'
 import { z } from 'zod'
-import { createEmptyModel, diffModels, OpApplyError } from '@erdd/core'
+import { createEmptyModel, diffModels } from '@erdd/core'
 import { snapshots } from '../db/schema.js'
 import { loadProjectModel } from '../services/model-store.js'
 import { currentSeq } from '../services/mutation.js'
 import { mutateAndPublish } from '../services/mutate-publish.js'
+import { readableOpError } from '../services/op-errors.js'
 import { requireProjectAccess } from '../services/perm.js'
 import type { OrgTx } from '../tenant.js'
 import { authedProcedure, router } from '../trpc.js'
@@ -133,9 +134,7 @@ export const snapshotRouter = router({
           summary: `스냅샷 복원: ${snap.name}`,
         })
       } catch (err) {
-        if (err instanceof OpApplyError)
-          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
-        throw err
+        throw readableOpError(err)
       }
     }),
 })

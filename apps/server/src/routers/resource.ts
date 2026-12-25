@@ -7,7 +7,6 @@ import {
   diffModels,
   exportLibraryFile,
   MAX_OPS_PER_MUTATION,
-  OpApplyError,
   RESOURCE_KINDS,
   type ProjectModel,
   type ResourceKind,
@@ -24,6 +23,7 @@ import {
 } from '../services/resource-library.js'
 import { emptyOutcome, loadLibraryItems, runPromoteInTx } from '../services/promote.js'
 import type { LibraryScope, Tenants } from '../system.js'
+import { readableOpError } from '../services/op-errors.js'
 import { mutateAndPublish } from '../services/mutate-publish.js'
 import { runLibraryImport } from '../services/library-import.js'
 import type { OrgTx } from '../tenant.js'
@@ -80,7 +80,7 @@ async function targetScope(
   target: { scope: 'global' | 'org'; orgId?: string | undefined },
 ): Promise<LibraryScope> {
   if (target.scope === 'global') return { orgId: null, run: tenants.global.run }
-  if (!target.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: '조직 id가 필요합니다' })
+  if (!target.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: '조직을 선택하세요' })
   return tenants.forOrg(target.orgId, '조직 리소스 관리 권한이 없습니다')
 }
 
@@ -91,7 +91,7 @@ export const resourceRouter = router({
       .input(z.object({ scope: z.enum(['global', 'org']), orgId: z.string().uuid().optional() }))
       .query(async ({ ctx, input }) => {
         if (input.scope === 'org' && !input.orgId) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: '조직 id가 필요합니다' })
+          throw new TRPCError({ code: 'BAD_REQUEST', message: '조직을 선택하세요' })
         }
         // 클라가 역할 조합식을 재현하지 않도록 쓰기 가능 여부를 서버가 판정해 싣는다(listForProject 와 같다).
         if (input.scope === 'global') {
@@ -430,14 +430,11 @@ export const resourceRouter = router({
             })
           },
           deriveOps: (model) => (state.next ? diffModels(model, state.next) : []),
-          summary: `공용 리소스 승격 — ${library.name}`,
+          summary: `공용 리소스 승격: ${library.name}`,
         })
         return { seq, ...outcome }
       } catch (err) {
-        if (err instanceof OpApplyError) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
-        }
-        throw err
+        throw readableOpError(err, ctx.authKind === 'token' ? 'cli' : 'web')
       }
     }),
 })

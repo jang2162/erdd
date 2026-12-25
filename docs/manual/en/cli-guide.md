@@ -2059,7 +2059,7 @@ deletes it and overwrites the stale item. Both are previews that apply nothing.
   ```
 
   **If someone else applied first while it was waiting for this confirmation**, it is refused with `CONFLICT`
-  (`미리보기 이후 라이브러리가 바뀌었습니다 — 다시 미리보기 하세요 — 아무것도 반영하지 않았습니다`, "The library changed
+  (`다른 곳에서 라이브러리를 변경했습니다. 다시 미리보기 하세요. 아무것도 반영하지 않았습니다`, "The library changed
   after the preview. Preview again. Nothing was applied", `1`). Run it again and start from the new preview. The `--yes`
   path, which applies right away without a preview, has no such check.
 - **`--create <name> --scope <global|org>`** — Creates a new library and applies the whole file as additions (this is a

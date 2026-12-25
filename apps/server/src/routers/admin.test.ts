@@ -230,7 +230,7 @@ describe.skipIf(!url)('admin.users', () => {
         password: 'password-u',
       })
       expect(res.statusCode).toBe(400)
-      expect(res.json().error.message).toBe('이미 사용된 링크입니다')
+      expect(res.json().error.message).toBe('이미 사용한 링크입니다')
       expect(res.json().error.data.linkDead).toBe(true)
       expect(res.json().error.data.linkReissuable).toBe(false)
     }
@@ -273,7 +273,7 @@ describe.skipIf(!url)('admin.users', () => {
       newPassword: 'password-y',
     })
     expect(again.statusCode).toBe(400)
-    expect(again.json().error.message).toBe('이미 사용된 링크입니다')
+    expect(again.json().error.message).toBe('이미 사용한 링크입니다')
     expect(again.json().error.data.linkDead).toBe(true)
     expect(again.json().error.data.linkReissuable).toBe(true)
 
@@ -391,7 +391,7 @@ describe.skipIf(!url)('admin.users', () => {
     // "재설정해 줬는데 왜 안 되지"를 겪고 원인이 어디에도 나오지 않는다.
     const res = await post(app, 'admin.users.resetLink', adminToken, { userId: targetId })
     expect(res.statusCode).toBe(400)
-    expect(res.json().error.message).toBe('비활성 계정입니다 — 먼저 활성화하세요')
+    expect(res.json().error.message).toBe('비활성 계정입니다. 먼저 활성화하세요.')
     // 거절이 진짜인지 본다 — 400을 내면서 토큰을 남기면 링크가 화면에 안 뜰 뿐 살아 있다.
     expect(await app.db.select().from(passwordResetTokens)).toHaveLength(0)
   })

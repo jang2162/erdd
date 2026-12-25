@@ -101,7 +101,7 @@ export const adminRouter = router({
         if (!target.isActive) {
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: '비활성 계정입니다 — 먼저 활성화하세요',
+            message: '비활성 계정입니다. 먼저 활성화하세요.',
           })
         }
         const { plain, hash } = issueToken('reset')
@@ -134,7 +134,7 @@ export const adminRouter = router({
         if (input.userId === ctx.user.id && !input.isActive) {
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: '자기 자신은 비활성화할 수 없습니다',
+            message: '내 계정은 비활성화할 수 없습니다',
           })
         }
         const updated = await ctx.loginDb
@@ -195,7 +195,7 @@ export const adminRouter = router({
           )
           .returning({ id: invitations.id })
         if (revoked.length === 0) {
-          throw new TRPCError({ code: 'CONFLICT', message: '이미 사용되었거나 없는 초대입니다' })
+          throw new TRPCError({ code: 'CONFLICT', message: '이미 사용했거나 없는 초대입니다' })
         }
         return { ok: true as const }
       }),

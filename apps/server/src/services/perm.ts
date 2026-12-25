@@ -106,6 +106,10 @@ export async function requireProjectAccess(
   if (!access?.canView)
     throw new TRPCError({ code: 'NOT_FOUND', message: '프로젝트를 찾을 수 없습니다' })
   const allowed = level === 'view' || (level === 'edit' ? access.canEdit : access.canManage)
-  if (!allowed) throw new TRPCError({ code: 'FORBIDDEN', message: '프로젝트 접근 권한이 없습니다' })
+  if (!allowed)
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: '이 프로젝트에서 이 작업을 할 권한이 없습니다',
+    })
   return access
 }

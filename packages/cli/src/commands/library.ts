@@ -319,9 +319,13 @@ async function applyOrExplain<T>(call: () => Promise<T>): Promise<T> {
     return await call()
   } catch (err) {
     if (err instanceof CliError)
-      throw new CliError(err.code, `${err.message} — 아무것도 반영하지 않았습니다`, {
-        ...err.details,
-      })
+      throw new CliError(
+        err.code,
+        `${err.message}${err.message.endsWith('.') ? '' : ' —'} 아무것도 반영하지 않았습니다`,
+        {
+          ...err.details,
+        },
+      )
     throw err
   }
 }

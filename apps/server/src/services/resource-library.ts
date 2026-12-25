@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server'
 import { and, asc, count, eq, or, sql, type SQL } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { RESOURCE_PAYLOAD_SCHEMAS, type ResourceKind } from '@erdd/core'
+import { invalidMessage, ReasonError } from '../errors.js'
 import type { OrgTx, Scope } from '../tenant.js'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
 import { getOrgMember, hideAs } from './perm.js'
@@ -13,9 +14,10 @@ type Actor = { id: string; role: 'admin' | 'user' }
 export function parsePayload(kind: ResourceKind, payload: unknown): Record<string, unknown> {
   const parsed = RESOURCE_PAYLOAD_SCHEMAS[kind].safeParse(payload)
   if (!parsed.success) {
-    throw new TRPCError({
+    throw new ReasonError({
       code: 'BAD_REQUEST',
-      message: `항목 형식 오류 — ${parsed.error.message}`,
+      message: invalidMessage('항목 형식이 올바르지 않습니다.', parsed.error),
+      detail: parsed.error.message,
     })
   }
   return parsed.data as Record<string, unknown>

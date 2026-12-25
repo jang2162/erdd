@@ -134,10 +134,12 @@ describe('InviteAcceptPage', () => {
   it('shows the reason and hides the form for a dead token', async () => {
     renderInvite({
       'invitation.peek': () => ({
-        error: { code: -32600, message: '기한이 지난 링크입니다', linkDead: true },
+        error: { code: -32600, message: '만료되었거나 유효하지 않은 링크입니다', linkDead: true },
       }),
     })
-    await waitFor(() => expect(screen.getByText('기한이 지난 링크입니다')).toBeDefined())
+    await waitFor(() =>
+      expect(screen.getByText('만료되었거나 유효하지 않은 링크입니다')).toBeDefined(),
+    )
     expect(screen.getByText(/관리자에게/)).toBeDefined()
     expect(screen.queryByLabelText('이름')).toBeNull()
     expect(screen.queryByLabelText('비밀번호')).toBeNull()
@@ -162,13 +164,13 @@ describe('InviteAcceptPage', () => {
       'invitation.peek': () => ({
         error: {
           code: -32600,
-          message: '이미 사용된 링크입니다',
+          message: '이미 사용한 링크입니다',
           linkDead: true,
           linkReissuable: false,
         },
       }),
     })
-    await waitFor(() => expect(screen.getByText('이미 사용된 링크입니다')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('이미 사용한 링크입니다')).toBeDefined())
     expect(screen.queryByLabelText('이름')).toBeNull()
     expect(screen.queryByText(/새 링크를 받으세요/)).toBeNull()
     const login = screen.getByRole('link', { name: '로그인' })
@@ -182,7 +184,7 @@ describe('InviteAcceptPage', () => {
    * **다음 행동이 "새 링크"가 아니다.** 그 이메일로는 초대를 다시 만들 수 없다 —
    * `invitation.create`가 409로 거절한다(실측: 같은 이메일의 관리자 초대와 조직
    * 초대가 함께 살아 있을 때 하나를 수락하면, 남은 링크의 accept는 409 "이미 가입한
-   * 이메일입니다"이고 재발급 시도는 409 "이미 가입한 사용자입니다 — 멤버 추가를 쓰세요"다).
+   * 이메일입니다"이고 재발급 시도는 409 "이미 계정이 있습니다. 멤버에 추가하세요."다).
    * 그래서 "관리자에게 문의해 새 링크를 받으세요"는 **존재할 수 없는 다음 행동**이다.
    */
   it('points an already-registered email at login, not at a new link', async () => {
@@ -191,7 +193,7 @@ describe('InviteAcceptPage', () => {
       'invitation.accept': () => ({
         error: {
           code: -32009,
-          message: '이미 가입한 이메일입니다',
+          message: '이미 계정이 있는 이메일입니다',
           linkDead: true,
           linkReissuable: false,
         },
@@ -202,7 +204,7 @@ describe('InviteAcceptPage', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-1')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
-    await waitFor(() => expect(screen.getByText('이미 가입한 이메일입니다')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('이미 계정이 있는 이메일입니다')).toBeDefined())
     // 폼은 지운다 — 다시 제출해도 같은 결과다.
     expect(screen.queryByLabelText('이름')).toBeNull()
     // 불가능한 다음 행동을 안내하지 않는다.

@@ -139,7 +139,7 @@ export async function runLibraryImport(
       throw new ReasonError({
         code: 'CONFLICT',
         reason: 'library_changed',
-        message: '미리보기 이후 라이브러리가 바뀌었습니다 — 다시 미리보기 하세요',
+        message: '다른 곳에서 라이브러리를 변경했습니다. 다시 미리보기 하세요.',
       })
     }
     const plan = planLibraryImport(items, doc, libraryId)

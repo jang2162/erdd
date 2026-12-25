@@ -135,12 +135,12 @@ describe.skipIf(!url)('invitation', () => {
     })
     expect(res.statusCode).toBe(409)
     // 활성 계정에는 멤버 추가가 실제로 되는 경로다 — 그렇게 안내한다.
-    expect(res.json().error.message).toContain('멤버 추가')
+    expect(res.json().error.message).toContain('멤버에 추가')
   })
 
   /**
    * **비활성 계정에 "멤버 추가를 쓰세요"는 막다른 길이다.** `org.members.add`는 `isActive = true`인
-   * 사용자만 찾으므로 그 이메일에 404("해당 이메일의 사용자가 없습니다")를 낸다(실측).
+   * 사용자만 찾으므로 그 이메일에 404("계정이 없는 이메일입니다. 초대 링크를 보내세요.")를 낸다(실측).
    * 초대가 가리킨 경로가 그 사용자에 대해서만 닫혀 있는 것이고, 조직 매니저에게는 활성화 권한도
    * 없으며 화면 어디에도 "비활성 계정"이 나오지 않는다. `add`의 필터는 기존 동작이라 그대로 두고,
    * 갈 수 있는 유일한 다음 행동(서비스 관리자에게 활성화 요청)을 문구로 낸다.
@@ -534,7 +534,7 @@ describe.skipIf(!url)('invitation', () => {
 
     const peeked = await postPublic(app, 'invitation.peek', { token: created.token })
     expect(peeked.statusCode).toBe(400)
-    expect(peeked.json().error.message).toBe('이미 사용된 링크입니다')
+    expect(peeked.json().error.message).toBe('이미 사용한 링크입니다')
     expect(peeked.json().error.data.linkDead).toBe(true)
     expect(peeked.json().error.data.linkReissuable).toBe(false)
 

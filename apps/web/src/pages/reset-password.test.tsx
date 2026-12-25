@@ -105,13 +105,13 @@ describe('ResetPasswordPage', () => {
   it('shows the reason and hides the form for a dead token', async () => {
     renderReset({
       'auth.resetPassword': () => ({
-        error: { code: -32600, message: '이미 사용된 링크입니다', linkDead: true },
+        error: { code: -32600, message: '이미 사용한 링크입니다', linkDead: true },
       }),
     })
     await userEvent.type(screen.getByLabelText('새 비밀번호'), 'password-1')
     await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'password-1')
     await userEvent.click(screen.getByRole('button', { name: '비밀번호 변경' }))
-    await waitFor(() => expect(screen.getByText('이미 사용된 링크입니다')).toBeDefined())
+    await waitFor(() => expect(screen.getByText('이미 사용한 링크입니다')).toBeDefined())
     expect(screen.getByText(/관리자에게/)).toBeDefined()
     expect(screen.queryByLabelText('새 비밀번호')).toBeNull()
     // **초대와 갈리는 경계다.** 소비된 재설정 링크는 다시 받을 수 있다 — 계정이 있으므로

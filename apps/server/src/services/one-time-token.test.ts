@@ -45,7 +45,7 @@ describe('one-time-token', () => {
     // 안 났을 때 catch가 실행되지 않아 단언이 통째로 건너뛰어진다(조용한 통과).
     expect(() =>
       assertLive({ expiresAt: new Date(Date.now() - 1), usedAt: null }, 'invitation'),
-    ).toThrow('기한')
+    ).toThrow('만료')
     expect(() =>
       assertLive({ expiresAt: new Date(Date.now() + 60_000), usedAt: new Date() }, 'invitation'),
     ).toThrow('사용')

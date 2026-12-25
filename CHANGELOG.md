@@ -9,6 +9,11 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Changed
+
+- `erdd validate`, `erdd import`, and library import show reworded messages. Codes, exit codes, and JSON fields are the
+  same. If a script matches the message text, match the code instead.
+
 ### Server
 
 These changes are in the ERDD server, not in the npm packages. A migration runs when you upgrade, and users stay logged in.
@@ -26,6 +31,7 @@ These changes are in the ERDD server, not in the npm packages. A migration runs 
   own database login with fewer rights. You do not change any setting.
 - Docker Compose dumps the database once before this upgrade. You can go back to 0.9.0 without restoring it.
 - The database password can contain any character. If yours is percent-encoded in `.env`, write it as is.
+- Error messages say what to do next in plain words. Developer details move to `error.data.problem.detail`.
 - `/health` and `/ready` report whether the server is alive and whether it can serve requests.
 
 ## [0.9.0] - 2026-12-25

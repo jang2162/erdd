@@ -24,7 +24,7 @@ const KIND_LABEL: Record<EntityKind, string> = {
   term: '용어',
   customField: '커스텀 항목',
 }
-const ACTION_LABEL = { create: '생성', update: '수정', delete: '삭제' } as const
+const ACTION_LABEL = { create: '추가', update: '수정', delete: '삭제' } as const
 
 export function summarizeOps(ops: readonly Op[]): string {
   const first = ops[0]!

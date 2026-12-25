@@ -2,15 +2,10 @@ import { TRPCError } from '@trpc/server'
 import { and, asc, eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { z } from 'zod'
-import {
-  MAX_LIBRARY_FILE_ITEMS,
-  OpApplyError,
-  diffModels,
-  planPromote,
-  type ProjectModel,
-} from '@erdd/core'
+import { MAX_LIBRARY_FILE_ITEMS, diffModels, planPromote, type ProjectModel } from '@erdd/core'
 import { projects, promotionRequests, resourceLibraries, users } from '../db/schema.js'
 import { loadProjectModel } from '../services/model-store.js'
+import { readableOpError } from '../services/op-errors.js'
 import { mutateAndPublish } from '../services/mutate-publish.js'
 import { hideAs, requireProjectAccess } from '../services/perm.js'
 import {
@@ -85,7 +80,7 @@ export const promotionRouter = router({
         if (entityIds.length === 0) {
           throw new TRPCError({
             code: 'BAD_REQUEST',
-            message: '승격할 수 있는 항목이 없습니다. 이미 반영됐거나 삭제된 항목입니다.',
+            message: '승격할 항목이 없습니다. 이미 반영했거나 삭제한 항목입니다.',
           })
         }
 
@@ -415,14 +410,11 @@ export const promotionRouter = router({
           // 실제 승격 건수(outcome.inserted+updated)는 쓸 수 없다 — summary는 문자열 값이라
           // 이 호출 시점에 확정되는데 outcome은 prepare 훅이 돈 뒤에야 채워진다. 호출 시점에
           // 아는 값으로 적는다: 요청 전체와 승인자가 고른 건수다(실제 승격은 skip으로 더 적을 수 있다).
-          summary: `승격 요청 승인 — 요청 ${request.entityIds.length}건 중 ${input.approve.length}건 승인`,
+          summary: `승격 요청 승인: 요청 ${request.entityIds.length}건 중 ${input.approve.length}건 승인`,
         })
         return { status: 'resolved' as const, seq, ...outcome }
       } catch (err) {
-        if (err instanceof OpApplyError) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: err.message })
-        }
-        throw err
+        throw readableOpError(err)
       }
     }),
 

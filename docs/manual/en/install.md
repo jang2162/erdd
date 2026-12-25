@@ -644,9 +644,9 @@ The expiry times are as follows.
 | Password reset | **24 hours** | Single use |
 | Login session | 14 days | — |
 
-- If the screen says **"기한이 지난 링크입니다"** (the link has expired), the link expired or was
+- If the screen says **"만료되었거나 유효하지 않은 링크입니다"** (the link has expired or is not valid), it expired or was
   revoked → an admin issues a new one.
-- If it says **"이미 사용된 링크입니다"** (the link has already been used), someone already used it.
+- If it says **"이미 사용한 링크입니다"** (the link has already been used), someone already used it.
   - **An invite** cannot be reissued. Being used means an account for that email already exists. The
     person logs in, or if they do not know the password, an admin issues a reset link.
   - **A reset link** can be issued again.
