@@ -37,7 +37,10 @@ class FakeSocket {
  * ⚠️ **저장 상태를 렌더 전에 세운다.** 렌더 뒤에 세우면 첫 단언이 리렌더보다 먼저 지나가
  * 「배너가 없다」가 **가드와 무관하게** 통과한다(실제로 그렇게 써서 구분력이 없었다).
  */
-function renderProject(mode: 'server' | 'local') {
+function renderProject(
+  mode: 'server' | 'local',
+  handlers: Parameters<typeof mockTrpcFetch>[0] = {},
+) {
   useEditorStore.getState().setLocalSaveStatus({ dirty: true, external: true })
   mockTrpcFetch({
     'auth.me': () => ({
@@ -67,6 +70,7 @@ function renderProject(mode: 'server' | 'local') {
         canManage: true,
       },
     }),
+    ...handlers,
   })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const trpcClient = createTRPCClient<AppRouter>({ links: [httpBatchLink({ url: '/trpc' })] })
@@ -154,6 +158,24 @@ describe('ProjectPage 의 손상 배너', () => {
     expect(screen.queryByText(/다른 곳에서 파일을 변경했습니다/)).toBeNull()
     act(() => useEditorStore.getState().setBlocked(null))
     expect(screen.getByText(/다른 곳에서 파일을 변경했습니다/)).toBeInTheDocument()
+  })
+})
+
+describe('ProjectPage 의 불러오기 실패', () => {
+  const missing = {
+    'model.get': () => ({ error: { code: -32004, message: '프로젝트를 찾을 수 없습니다' } }),
+  }
+
+  it('없는 프로젝트면 이유와 함께 홈으로 가는 길을 준다', async () => {
+    renderProject('server', missing)
+    expect(await screen.findByRole('alert')).toHaveTextContent('프로젝트를 찾을 수 없습니다')
+    expect(screen.getByRole('link', { name: '홈으로 이동' })).toHaveAttribute('href', '/')
+  })
+
+  it('로컬 모드에는 홈이 없어 두지 않는다', async () => {
+    renderProject('local', missing)
+    expect(await screen.findByText('프로젝트를 찾을 수 없습니다')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '홈으로 이동' })).toBeNull()
   })
 })
 

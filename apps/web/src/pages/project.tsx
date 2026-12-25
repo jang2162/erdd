@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { ReactFlowProvider } from '@xyflow/react'
 import { Settings } from 'lucide-react'
-import { Banner, Divider, IconButton, UIScope } from '@develma/ui'
+import { Banner, Button, Divider, IconButton, UIScope } from '@develma/ui'
 import { useModelLoader } from '@/editor/use-model'
 import { useRealtime } from '@/editor/use-realtime'
 import { useLocalWatch } from '@/editor/use-local-watch'
@@ -35,8 +35,15 @@ export function ProjectPage() {
 
   if (load.isError) {
     return (
-      <div className="p-8">
-        <LoadError message={load.error.message} onRetry={() => void load.refetch()} />
+      <div className="grid justify-items-start gap-3 p-8">
+        <LoadError
+          className="w-full"
+          message={load.error.message}
+          onRetry={() => void load.refetch()}
+        />
+        {/* 이 화면에는 상단 바가 없다 — 없는 프로젝트의 주소로 들어오면 나갈 길이 이것뿐이다.
+            로컬 모드의 홈은 이 프로젝트로 되돌아오므로 두지 않는다. */}
+        {!isLocal && <Button color="neutral" href="/" label="홈으로 이동" />}
       </div>
     )
   }
