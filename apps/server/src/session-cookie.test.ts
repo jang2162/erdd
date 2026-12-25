@@ -4,6 +4,7 @@ import { uuidv7 } from 'uuidv7'
 import { WS_CLOSE_FORBIDDEN, WS_CLOSE_UNAUTHORIZED } from '@erdd/core'
 import { DEFAULT_PORT, sessionCookieName } from './context.js'
 import { buildServer } from './server.js'
+import { testConfig } from './testing/helpers.js'
 import { resetDb } from './testing/db.js'
 import { createAccount } from './services/accounts.js'
 
@@ -45,15 +46,15 @@ describe.skipIf(!url)('기본이 아닌 포트의 서버는 포트 붙은 쿠키
   let app: FastifyInstance
 
   beforeAll(async () => {
-    app = buildServer({ databaseUrl: url, port: PORT })
+    app = buildServer(testConfig({ port: PORT }))
     await app.ready()
   })
   afterAll(async () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'u1@test.dev',
       name: '사용자1',
       password: 'password-1',

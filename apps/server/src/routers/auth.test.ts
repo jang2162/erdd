@@ -30,8 +30,8 @@ describe.skipIf(!url)('auth', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    const user = await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    const user = await createAccount(app.db, {
       email: 'u1@test.dev',
       name: '사용자1',
       password: 'password-1',
@@ -49,7 +49,7 @@ describe.skipIf(!url)('auth', () => {
     over: Partial<typeof passwordResetTokens.$inferInsert> = {},
   ): Promise<string> {
     const { plain, hash } = issueToken('reset')
-    await app.db!.insert(passwordResetTokens).values({
+    await app.db.insert(passwordResetTokens).values({
       id: uuidv7(),
       userId,
       tokenHash: hash,
@@ -98,14 +98,14 @@ describe.skipIf(!url)('auth', () => {
   })
 
   it('createAccount creates a personal org; bootstrap admin is idempotent', async () => {
-    const orgs = await app.db!.select().from(organizations)
+    const orgs = await app.db.select().from(organizations)
     expect(orgs).toHaveLength(1)
     expect(orgs[0]).toMatchObject({ kind: 'personal' })
 
-    process.env.ADMIN_EMAIL = 'admin@test.dev'
-    process.env.ADMIN_PASSWORD = 'admin-pass-1'
-    await ensureBootstrapAdmin(app.db!)
-    await ensureBootstrapAdmin(app.db!)
+    const admin = { email: 'admin@test.dev', password: 'admin-pass-1' }
+    await ensureBootstrapAdmin(app.db, null)
+    await ensureBootstrapAdmin(app.db, admin)
+    await ensureBootstrapAdmin(app.db, admin)
     const token = await loginAs(app, 'admin@test.dev', 'admin-pass-1')
     const me = await app.inject({
       method: 'GET',
@@ -113,8 +113,6 @@ describe.skipIf(!url)('auth', () => {
       cookies: { erdd_session: token },
     })
     expect(me.json().result.data).toMatchObject({ role: 'admin' })
-    delete process.env.ADMIN_EMAIL
-    delete process.env.ADMIN_PASSWORD
   })
 
   it('resetPassword가 세션 없이 비밀번호를 바꾸고 그 사용자의 세션을 전부 죽인다', async () => {
@@ -229,7 +227,7 @@ describe.skipIf(!url)('auth', () => {
   })
 
   it('resetPassword가 다른 사용자의 세션은 건드리지 않는다', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'u2@test.dev',
       name: '사용자2',
       password: 'password-2',
@@ -254,13 +252,13 @@ describe.skipIf(!url)('auth', () => {
     })
     expect(me.statusCode).toBe(200)
     await loginAs(app, 'u2@test.dev', 'password-2')
-    expect(
-      (await app.db!.select().from(users).where(eq(users.email, 'u2@test.dev')))[0]!.name,
-    ).toBe('사용자2')
+    expect((await app.db.select().from(users).where(eq(users.email, 'u2@test.dev')))[0]!.name).toBe(
+      '사용자2',
+    )
   })
 
   it('normalizes email case on create and login', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'Mixed@Case.Dev',
       name: '혼합',
       password: 'password-9',
@@ -268,7 +266,7 @@ describe.skipIf(!url)('auth', () => {
     })
     await loginAs(app, 'mixed@case.dev', 'password-9') // 소문자로 로그인 성공
     await expect(
-      createAccount(app.db!, {
+      createAccount(app.db, {
         email: 'MIXED@CASE.DEV',
         name: '중복',
         password: 'password-9',

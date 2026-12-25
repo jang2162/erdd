@@ -1,15 +1,24 @@
 import { uuidv7 } from 'uuidv7'
 import type { FastifyInstance } from 'fastify'
 import type { ProjectModel, ServerMessage } from '@erdd/core'
-import { buildServer } from '../server.js'
+import { buildServer, type ServerConfig } from '../server.js'
 import { authorizeSocket } from '../ws.js'
+
+/** 시험 서버의 설정. `DATABASE_URL` 이 없으면 닿지 않는 주소다 — DB 를 쓰지 않는 시험만 돈다. */
+export function testConfig(over: Partial<ServerConfig> = {}): ServerConfig {
+  return {
+    database: { url: process.env.DATABASE_URL ?? 'postgres://127.0.0.1:1/none', poolMax: 10 },
+    port: 3000,
+    trustProxy: 'loopback,linklocal,uniquelocal',
+    secureCookies: false,
+    log: { level: 'warn', format: 'json' },
+    ...over,
+  }
+}
 
 /** 서버 로그는 기본으로 버린다. 로그를 보는 시험은 `log` 에 배열을 준다. */
 export async function createTestApp(log: string[] = []): Promise<FastifyInstance> {
-  const app = buildServer({
-    databaseUrl: process.env.DATABASE_URL,
-    logStream: { write: (line) => void log.push(line) },
-  })
+  const app = buildServer(testConfig(), { write: (line) => void log.push(line) })
   await app.ready()
   return app
 }
@@ -34,7 +43,7 @@ export async function loginAs(
 
 /** 소켓 없이 그 세션으로 프로젝트의 실시간 채널에 붙는다. 권한 확인은 진짜다. `ops` 는 op 프레임을 기다린다. */
 export async function watchProject(app: FastifyInstance, session: string, projectId: string) {
-  const auth = await authorizeSocket(app.db!, session, projectId)
+  const auth = await authorizeSocket(app.db, session, projectId)
   if (!auth.ok) throw new Error(`채널에 붙지 못했다: ${auth.code}`)
   const received: ServerMessage[] = []
   const closed: number[] = []

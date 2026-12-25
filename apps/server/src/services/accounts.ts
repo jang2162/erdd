@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
+import type { Config } from '../config.js'
 import type { Db, DbOrTx } from '../db/client.js'
 import { members, organizations, users } from '../db/schema.js'
 import { hashPassword } from '../auth/password.js'
@@ -51,11 +52,10 @@ export async function createAccount(
   })
 }
 
-/** env ADMIN_EMAIL/ADMIN_PASSWORD가 있고 해당 이메일 계정이 없으면 admin 계정을 만든다. */
-export async function ensureBootstrapAdmin(db: Db): Promise<void> {
-  const email = process.env.ADMIN_EMAIL
-  const password = process.env.ADMIN_PASSWORD
-  if (!email || !password) return
+/** 최초 관리자가 설정돼 있고 그 이메일의 계정이 없으면 admin 계정을 만든다. */
+export async function ensureBootstrapAdmin(db: Db, admin: Config['bootstrapAdmin']): Promise<void> {
+  if (admin === null) return
+  const { email, password } = admin
   const normalized = normalizeEmail(email)
   const existing = (
     await db.select({ id: users.id }).from(users).where(eq(users.email, normalized))

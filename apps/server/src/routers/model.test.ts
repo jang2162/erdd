@@ -38,14 +38,14 @@ describe.skipIf(!url)('model', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'v@t.dev',
       name: '뷰어',
       password: 'password-v',
@@ -137,8 +137,8 @@ describe.skipIf(!url)('model', () => {
     expect(res.json().result.data.seq).toBe(2)
 
     // revisions 테이블 직접 조회(revision.list 라우트는 Task 5)
-    const rows = await app
-      .db!.select()
+    const rows = await app.db
+      .select()
       .from(revisions)
       .where(eq(revisions.projectId, projectId))
       .orderBy(desc(revisions.seq))
@@ -182,7 +182,7 @@ describe.skipIf(!url)('model', () => {
     })
     expect(denied.statusCode).toBe(403)
 
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'x@t.dev',
       name: '외부',
       password: 'password-x',

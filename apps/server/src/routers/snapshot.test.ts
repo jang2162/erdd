@@ -38,8 +38,8 @@ describe.skipIf(!url)('snapshot', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -125,8 +125,8 @@ describe.skipIf(!url)('snapshot', () => {
       ),
     ).toBe(false)
 
-    const rows = await app
-      .db!.select()
+    const rows = await app.db
+      .select()
       .from(revisions)
       .where(eq(revisions.projectId, projectId))
       .orderBy(desc(revisions.seq))
@@ -151,7 +151,7 @@ describe.skipIf(!url)('snapshot', () => {
     expect('domains' in legacyModel).toBe(false)
 
     const snapshotId = uuidv7()
-    await app.db!.insert(snapshots).values({
+    await app.db.insert(snapshots).values({
       id: snapshotId,
       projectId,
       name: '레거시 스냅샷(0004 이전)',
@@ -253,7 +253,7 @@ describe.skipIf(!url)('snapshot', () => {
     }
 
     const snapshotId = uuidv7()
-    await app.db!.insert(snapshots).values({
+    await app.db.insert(snapshots).values({
       id: snapshotId,
       projectId,
       name: '레거시 스냅샷(커스텀 항목 이전)',

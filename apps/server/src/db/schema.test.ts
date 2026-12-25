@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { createDb } from './client.js'
+import { openDb } from './client.js'
 import { resetDb, TEST_TABLES } from '../testing/db.js'
 
 const url = process.env.DATABASE_URL
 
 describe.skipIf(!url)('schema', () => {
   it('has all account and model tables migrated', async () => {
-    const { pool } = createDb(url!)
+    const { pool } = openDb({ url: url!, poolMax: 2 })
     const res = await pool.query(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
     )
@@ -17,7 +17,7 @@ describe.skipIf(!url)('schema', () => {
   })
 
   it('users has role/is_active and no email_verified_at', async () => {
-    const { pool } = createDb(url!)
+    const { pool } = openDb({ url: url!, poolMax: 2 })
     const res = await pool.query(
       `SELECT column_name FROM information_schema.columns WHERE table_name = 'users'`,
     )

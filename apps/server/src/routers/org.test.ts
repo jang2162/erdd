@@ -31,14 +31,14 @@ describe.skipIf(!url)('org', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@test.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'p@test.dev',
       name: '일반',
       password: 'password-p',

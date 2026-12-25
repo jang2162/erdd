@@ -329,15 +329,24 @@ journalctl -u erdd -f      # you should see: ERDD server listening on :3000
 
 ## 5. Environment variables
 
-The table below lists every place where the server code reads `process.env`.
+The server checks these values once, when it starts. If any of them is wrong, it prints every problem at
+once and exits.
 
-| Name | Required | Default | Description | Read in |
-|---|---|---|---|---|
-| `DATABASE_URL` | **Yes** | None | PostgreSQL connection string. Without it, the server starts but every API returns 412 (9.1). | `apps/server/src/main.ts`, `apps/server/drizzle.config.ts` |
-| `PORT` | No | `3000` | Listen port. The bind address is always `0.0.0.0`. **Compose does not pass this value to the app container.** To move the port in Method A, use `ERDD_PORT` below. | `apps/server/src/main.ts` |
-| `NODE_ENV` | No | None | Only when it is `production` does the session cookie get `Secure`. **This is the only behavior this variable changes in the server code.** The only place that reads it is `auth.login` (read on every login request). The Docker image hardcodes `production`, and compose fills this value from `ERDD_NODE_ENV`. | `apps/server/src/routers/auth.ts` |
-| `ADMIN_EMAIL` | No | None | Initial admin bootstrap. It works only when **both** this and `ADMIN_PASSWORD` are set. | `apps/server/src/services/accounts.ts` |
-| `ADMIN_PASSWORD` | No | None | Same as above. Used only when no account exists for that email. | 〃 |
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `DATABASE_URL` | **Yes** | None | PostgreSQL connection string. Without it, the server does not start (9.1). |
+| `DATABASE_POOL_MAX` | No | `10` | Maximum number of database connections. |
+| `PORT` | No | `3000` | Listen port. **Compose does not pass this value to the app container.** To move the port in Method A, use `ERDD_PORT` below. |
+| `HOST` | No | `0.0.0.0` | Bind address. |
+| `NODE_ENV` | No | None | Only when it is `production` does the session cookie get `Secure`. The Docker image hardcodes `production`, and compose fills this value from `ERDD_NODE_ENV`. |
+| `TRUST_PROXY` | No | `loopback,linklocal,uniquelocal` | Addresses of the reverse proxies whose `X-Forwarded-For` the server believes, separated by commas. The default covers a proxy on the same host or in the same private network. |
+| `ADMIN_EMAIL` | No | None | Initial admin bootstrap. It works only when **both** this and `ADMIN_PASSWORD` are set. |
+| `ADMIN_PASSWORD` | No | None | Same as above. Used only when no account exists for that email. |
+| `LOG_LEVEL` | No | `info` | `fatal`, `error`, `warn`, `info`, `debug`, or `trace`. |
+| `LOG_FORMAT` | No | `json` | `json` or `pretty`. |
+
+You can also give `DATABASE_URL` and `ADMIN_PASSWORD` as a file. Add `_FILE` to the name and set it to the
+path of the file.
 
 **The server does not read `.env` files itself.** It does not use dotenv or similar, so values must come
 in through the shell environment, systemd `EnvironmentFile`, or compose.
@@ -576,21 +585,12 @@ counts are in memory, so restarting `app` clears them.
 
 ## 9. Troubleshooting
 
-### 9.1 The screen shows "서버에 연결하지 못했습니다" (the most common case)
+### 9.1 The server does not start and names an environment variable
 
-The message means "could not connect to the server".
+**Cause:** a required value did not reach the server process, or a value is wrong. The most common case is
+a missing `DATABASE_URL`. The log lists every problem with the name of the variable.
 
-**Cause:** `DATABASE_URL` did not reach the server process. In this case the server **starts normally**.
-The log shows only `ERDD server listening on :3000` with no error, which makes it confusing. A server
-started without a DB rejects every procedure that uses the DB with 412.
-
-```bash
-curl -s http://127.0.0.1:3000/trpc/auth.me
-# {"error":{"message":"DB가 구성되지 않았습니다", ... "httpStatus":412 ...}}
-```
-
-If you see this message ("the DB is not configured"), that confirms it. **Fix:** check whether the value
-actually reached the process.
+**Fix:** check whether the value actually reached the process.
 
 ```bash
 docker compose exec app printenv DATABASE_URL     # Method A
@@ -688,12 +688,8 @@ The expiry times are as follows.
 **Cause:** The session cookie has `Secure`, but the connection is plain HTTP. The browser does not store
 the cookie, so the next request is unauthenticated again.
 
-There is exactly one place in the whole codebase that decides `Secure`. When `auth.login` in
-`apps/server/src/routers/auth.ts` sets the cookie, it evaluates
-`secure: process.env.NODE_ENV === 'production'`. It reads this on every login request, so the process's
-current environment variable takes effect as is. The cookie middleware (`@fastify/cookie`) is registered
-without options, so there is no separate global default. Proxy headers (`X-Forwarded-Proto`) and the
-request scheme **play no part** in the decision. The Docker image hardcodes `NODE_ENV=production`. The
+Only `NODE_ENV` decides `Secure`. The server reads it once at startup, so restart the server after you change
+it. Proxy headers (`X-Forwarded-Proto`) and the request scheme **play no part** in the decision. The Docker image hardcodes `NODE_ENV=production`. The
 cookie's other attributes are `httpOnly`, `SameSite=Lax`, `Path=/`, and a 14-day expiry, and its name is
 `erdd_session`. If you start the server with `PORT` set to a port other than 3000, the name becomes
 `erdd_session_<port>`. This keeps two servers on the same host that differ only by port from logging
@@ -769,7 +765,7 @@ variable, write it in the compose file's `environment:` first, then add it to En
 
 **Verified with real commands.** The image build and, inside the image, Node 24 · pnpm 10.4.1 ·
 `apps/web/dist` · `apps/server/drizzle/`. The `db:migrate` execution path, the `health.ping` response,
-and 412 without `DATABASE_URL`. Static serving and the SPA fallback. The `app` healthcheck command.
+and the refusal to start without `DATABASE_URL`. Static serving and the SPA fallback. The `app` healthcheck command.
 Compose syntax and the variable substitution result. In addition:
 
 - **Method A from start to finish.** One `docker compose up -d --build` ran against an empty volume in an

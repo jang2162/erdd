@@ -67,7 +67,7 @@ async function seedWord(
  * 오너 계정을 따로 두어 ownerSession이 이 조직에 아무 권한도 갖지 않게 한다.
  */
 async function seedForeignPendingRequest(app: FastifyInstance): Promise<void> {
-  await createAccount(app.db!, {
+  await createAccount(app.db, {
     email: 'x@t.dev',
     name: '외부인',
     password: 'password-x',
@@ -115,25 +115,25 @@ describe.skipIf(!url)('promotion', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
+    await resetDb(app.pgPool)
     // 전역 라이브러리 시드(ensureStarterGlobalLibrary)는 부팅에서만 돌고 createTestApp은 부르지
     // 않는다. resetDb가 resource_libraries를 비우기도 하므로 빈 전역 라이브러리를 직접 만든다 —
     // 이 테스트에 필요한 것은 "scope='global'인 라이브러리가 하나 있다"는 사실뿐이다.
     globalLibraryId = uuidv7()
-    await app.db!.insert(resourceLibraries).values({
+    await app.db.insert(resourceLibraries).values({
       id: globalLibraryId,
       scope: 'global',
       orgId: null,
       name: '표준 사전',
       description: '',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'e@t.dev',
       name: '에디터',
       password: 'password-e',
@@ -243,7 +243,7 @@ describe.skipIf(!url)('promotion', () => {
 
   it('Viewer는 요청할 수 없다', async () => {
     const wordId = await seedWord(app, ownerSession, projectId, '회원', 'MBR')
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'v@t.dev',
       name: '뷰어',
       password: 'password-v',
@@ -450,8 +450,8 @@ describe.skipIf(!url)('promotion', () => {
       skipped: [],
     })
 
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
     expect(items).toHaveLength(1)
@@ -504,8 +504,8 @@ describe.skipIf(!url)('promotion', () => {
     })
     expect(res.json().result.data).toMatchObject({ status: 'resolved', inserted: 1 })
 
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
     expect(items).toHaveLength(1)
@@ -540,8 +540,8 @@ describe.skipIf(!url)('promotion', () => {
 
     const after = (await get(app, 'model.get', ownerSession, { projectId })).json().result.data.seq
     expect(after).toBe(before)
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
     expect(items).toHaveLength(0)
@@ -595,8 +595,8 @@ describe.skipIf(!url)('promotion', () => {
     const rows = (await get(app, 'promotion.listForProject', editorSession, { projectId })).json()
       .result.data as Array<{ status: string }>
     expect(rows[0]!.status).toBe('pending')
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
     expect(items).toHaveLength(0)
@@ -701,8 +701,8 @@ describe.skipIf(!url)('promotion', () => {
     // 닫힌 요청에 대한 승인은 CONFLICT이고, 라이브러리는 그대로 비어 있어야 한다.
     const res = await post(app, 'promotion.resolve', ownerSession, { requestId, approve })
     expect(res.statusCode).toBe(409)
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
     expect(items).toHaveLength(0)
@@ -796,8 +796,8 @@ describe.skipIf(!url)('promotion', () => {
     expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409])
 
     // 진 쪽이 두 번째 승격을 시도했다면 항목이 2개가 되거나 버전이 올라간다.
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
     expect(items).toHaveLength(1)
@@ -825,7 +825,7 @@ describe.skipIf(!url)('promotion', () => {
       })
     ).json().result.data.id
 
-    const client = await app.pgPool!.connect()
+    const client = await app.pgPool.connect()
     let cancelRes: Awaited<ReturnType<typeof post>>
     try {
       await client.query('BEGIN')

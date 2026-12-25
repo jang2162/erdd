@@ -36,14 +36,14 @@ describe.skipIf(!url)('project', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@test.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'm@test.dev',
       name: '멤버',
       password: 'password-m',
@@ -168,7 +168,7 @@ describe.skipIf(!url)('project', () => {
     // isOrgManager 가지 하나만으로 만들어진 것이다(projectRole===undefined이므로 다른 가지는
     // 전부 false).
     const projectId = await createProject()
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'a@test.dev',
       name: '조직관리자',
       password: 'password-a',
@@ -196,8 +196,8 @@ describe.skipIf(!url)('project', () => {
     const projectId = await createProject()
     // 마이그레이션 이전 모양으로 되돌린다. ⚠️ DB 컬럼 기본값은 이 3키가 아니다 — 0014 가
     // 코드의 DEFAULT_NAMING_RULES(6키)로 맞췄다. 이 테스트는 값을 명시적으로 .set 하므로 무관하다.
-    await app
-      .db!.update(projects)
+    await app.db
+      .update(projects)
       .set({ namingRules: { case: 'UPPER_SNAKE', separator: '_', maxLengthBytes: 30 } as never })
       .where(eq(projects.id, projectId))
 
@@ -207,8 +207,8 @@ describe.skipIf(!url)('project', () => {
 
   it('명시된 logicalSeparator 는 그대로 내려준다', async () => {
     const projectId = await createProject()
-    await app
-      .db!.update(projects)
+    await app.db
+      .update(projects)
       .set({
         namingRules: {
           case: 'UPPER_SNAKE',
@@ -255,8 +255,8 @@ describe.skipIf(!url)('project', () => {
 
   it('tablePhysicalTemplate 키가 없는 기존 행에 빈 문자열을 주입해 내려준다', async () => {
     const projectId = await createProject()
-    await app
-      .db!.update(projects)
+    await app.db
+      .update(projects)
       .set({
         namingRules: {
           case: 'UPPER_SNAKE',
@@ -273,8 +273,8 @@ describe.skipIf(!url)('project', () => {
 
   it('설정된 템플릿은 그대로 내려준다', async () => {
     const projectId = await createProject()
-    await app
-      .db!.update(projects)
+    await app.db
+      .update(projects)
       .set({
         namingRules: {
           case: 'UPPER_SNAKE',
@@ -326,8 +326,8 @@ describe.skipIf(!url)('project', () => {
 
   it('tableLogicalTemplate 키가 없는 기존 행에 빈 문자열을 주입해 내려준다', async () => {
     const projectId = await createProject()
-    await app
-      .db!.update(projects)
+    await app.db
+      .update(projects)
       .set({
         namingRules: {
           case: 'UPPER_SNAKE',
@@ -464,8 +464,8 @@ describe.skipIf(!url)('project', () => {
 
   it('키가 없는 옛 행에 기본값을 주입해 내려준다', async () => {
     const projectId = await createProject()
-    await app
-      .db!.update(projects)
+    await app.db
+      .update(projects)
       .set({ tableOptions: { mysql: 'ENGINE=InnoDB' } as never })
       .where(eq(projects.id, projectId))
 

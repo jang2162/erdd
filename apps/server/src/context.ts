@@ -36,19 +36,21 @@ export async function createContext({
   hub,
   limits,
   sessionCookie,
+  secureCookies,
 }: {
   req: FastifyRequest
   res: FastifyReply
-  db: Db | null
+  db: Db
   hub: RealtimeHub
   limits: Limits
   sessionCookie: string
+  secureCookies: boolean
 }) {
   let user: SessionUser | null = null
   let authKind: AuthKind | null = null
 
   const cookie = req.cookies[sessionCookie]
-  if (db && cookie) {
+  if (cookie) {
     const rows = await db
       .select({
         id: users.id,
@@ -69,7 +71,7 @@ export async function createContext({
   }
 
   // 쿠키로 인증되지 않았을 때만 Bearer 토큰을 본다.
-  if (db && user === null) {
+  if (user === null) {
     const header = req.headers['authorization']
     const plain =
       typeof header === 'string' && header.startsWith('Bearer ')
@@ -103,6 +105,6 @@ export async function createContext({
     }
   }
 
-  return { db, user, authKind, req, res, hub, limits, sessionCookie }
+  return { db, user, authKind, req, res, hub, limits, sessionCookie, secureCookies }
 }
 export type Context = Awaited<ReturnType<typeof createContext>>

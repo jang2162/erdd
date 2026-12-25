@@ -1,4 +1,12 @@
+import { createLogger } from '@sillplate/telemetry'
 import type { FastifyBaseLogger } from 'fastify'
+import type { Config } from './config.js'
+
+/** 서버의 로거. `stream` 을 주면 표준 출력 대신 거기에 쓴다. */
+export const createServerLogger = (
+  log: Config['log'],
+  stream?: { write: (line: string) => void },
+): FastifyBaseLogger => createLogger({ name: 'erdd', ...log }, stream)
 
 /** 로그 한 줄에 싣는 오류. 값이 들어갈 수 있는 자리(매개변수, detail)는 처음부터 옮기지 않는다. */
 export type SafeError = {

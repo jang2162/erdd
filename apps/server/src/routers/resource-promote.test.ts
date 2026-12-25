@@ -67,14 +67,14 @@ describe.skipIf(!url)('resource.promote', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'm@t.dev',
       name: '멤버',
       password: 'password-m',
@@ -124,8 +124,8 @@ describe.skipIf(!url)('resource.promote', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json().result.data).toMatchObject({ inserted: 1, updated: 0, skipped: [] })
 
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
       .orderBy(asc(resourceItems.createdAt))
@@ -157,7 +157,7 @@ describe.skipIf(!url)('resource.promote', () => {
       ],
     })
     const itemId = (
-      await app.db!.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId))
+      await app.db.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId))
     )[0]!.id
 
     // 프로젝트에서 약어를 고친 뒤 다시 승격한다
@@ -186,9 +186,7 @@ describe.skipIf(!url)('resource.promote', () => {
     })
     expect(res.json().result.data).toMatchObject({ inserted: 0, updated: 1, skipped: [] })
 
-    const item = (
-      await app.db!.select().from(resourceItems).where(eq(resourceItems.id, itemId))
-    )[0]!
+    const item = (await app.db.select().from(resourceItems).where(eq(resourceItems.id, itemId)))[0]!
     expect(item.version).toBe(2)
     expect(item.payload).toMatchObject({ abbreviation: 'MEM' })
   })
@@ -214,7 +212,7 @@ describe.skipIf(!url)('resource.promote', () => {
       skipped: [{ entityId: wordId, reason: 'plan-changed' }],
     })
     expect(
-      await app.db!.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId)),
+      await app.db.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId)),
     ).toHaveLength(0)
   })
 
@@ -271,8 +269,8 @@ describe.skipIf(!url)('resource.promote', () => {
       skipped: [{ entityId: missingId, reason: 'missing' }],
     })
 
-    const items = await app
-      .db!.select()
+    const items = await app.db
+      .select()
       .from(resourceItems)
       .where(eq(resourceItems.libraryId, libraryId))
     expect(items).toHaveLength(1)
@@ -298,7 +296,7 @@ describe.skipIf(!url)('resource.promote', () => {
       ],
     })
     const itemId = (
-      await app.db!.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId))
+      await app.db.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId))
     )[0]!.id
 
     // 다른 조직 관리자가 승격 다이얼로그가 열려 있는 동안 라이브러리 항목을 v1 → v2로 고친다.
@@ -344,9 +342,7 @@ describe.skipIf(!url)('resource.promote', () => {
       skipped: [{ entityId: wordId, reason: 'plan-changed' }],
     })
 
-    const item = (
-      await app.db!.select().from(resourceItems).where(eq(resourceItems.id, itemId))
-    )[0]!
+    const item = (await app.db.select().from(resourceItems).where(eq(resourceItems.id, itemId)))[0]!
     expect(item.version).toBe(2)
     expect(item.payload).toMatchObject({ abbreviation: 'MEMBER' })
   })
@@ -357,7 +353,7 @@ describe.skipIf(!url)('resource.promote', () => {
     // 이 테스트만으로 구분할 수 없다). 두 게이트를 분리해서 확인하는 테스트는 바로 아래
     // '시스템 관리자이지만 이 프로젝트에서는 viewer면 거절한다'다.
     const wordId = await seedWord(app, ownerSession, projectId, '회원', 'MBR')
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'x@t.dev',
       name: '외부',
       password: 'password-x',
@@ -387,7 +383,7 @@ describe.skipIf(!url)('resource.promote', () => {
     // 이 계정을 대상 조직의 'member'(owner/admin 아님)로, 대상 프로젝트의 'viewer'로 넣으면
     // canView는 참이지만 canEdit은 거짓이 되어 requireProjectAccess(..., 'edit')만 단독으로 막는다.
     const wordId = await seedWord(app, ownerSession, projectId, '회원', 'MBR')
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'a@t.dev',
       name: '관리자',
       password: 'password-a',

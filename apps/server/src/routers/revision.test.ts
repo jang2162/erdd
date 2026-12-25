@@ -43,8 +43,8 @@ describe.skipIf(!url)('revision', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -85,7 +85,7 @@ describe.skipIf(!url)('revision', () => {
   })
 
   it('denies non-members', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'x@t.dev',
       name: '외부',
       password: 'password-x',

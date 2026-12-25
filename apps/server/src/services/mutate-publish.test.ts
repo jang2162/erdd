@@ -38,8 +38,8 @@ describe.skipIf(!url)('mutateAndPublish', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    const account = await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    const account = await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -48,8 +48,8 @@ describe.skipIf(!url)('mutateAndPublish', () => {
     userId = account.id
     const orgId = uuidv7()
     projectId = uuidv7()
-    await app.db!.insert(organizations).values({ id: orgId, name: '테스트', kind: 'team' })
-    await app.db!.insert(projects).values({
+    await app.db.insert(organizations).values({ id: orgId, name: '테스트', kind: 'team' })
+    await app.db.insert(projects).values({
       id: projectId,
       orgId,
       name: 'P',
@@ -77,7 +77,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
 
   it('성공하면 커밋된 seq·ops를 1회 발행한다', async () => {
     const op = noteOp()
-    const { seq } = await mutateAndPublish(app.db!, hub, {
+    const { seq } = await mutateAndPublish(app.db, hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -92,7 +92,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
   })
 
   it('변경이 없으면(op 0건) 발행하지 않는다', async () => {
-    const { seq } = await mutateAndPublish(app.db!, hub, {
+    const { seq } = await mutateAndPublish(app.db, hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -113,7 +113,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       before: null,
     }
     await expect(
-      mutateAndPublish(app.db!, hub, {
+      mutateAndPublish(app.db, hub, {
         projectId,
         actorUserId: userId,
         actorName: '오너',
@@ -130,7 +130,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
     const record = async (_tx: unknown, model: { notes: Record<string, unknown> }) => {
       seen.push(Object.keys(model.notes).length)
     }
-    await mutateAndPublish(app.db!, hub, {
+    await mutateAndPublish(app.db, hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -138,7 +138,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       prepare: record,
       deriveOps: () => [noteOp()],
     })
-    await mutateAndPublish(app.db!, hub, {
+    await mutateAndPublish(app.db, hub, {
       projectId,
       actorUserId: userId,
       actorName: '오너',
@@ -152,7 +152,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
   it('prepare가 쓴 행은 모델 변경과 한 트랜잭션이다 — op 적용이 실패하면 함께 롤백된다', async () => {
     const libraryId = uuidv7()
     await expect(
-      mutateAndPublish(app.db!, hub, {
+      mutateAndPublish(app.db, hub, {
         projectId,
         actorUserId: userId,
         actorName: '오너',
@@ -178,8 +178,8 @@ describe.skipIf(!url)('mutateAndPublish', () => {
       }),
     ).rejects.toThrow()
 
-    const rows = await app
-      .db!.select()
+    const rows = await app.db
+      .select()
       .from(resourceLibraries)
       .where(eq(resourceLibraries.id, libraryId))
     expect(rows).toHaveLength(0)

@@ -1,5 +1,8 @@
+import { createDb as createCoreDb } from '@sillplate/db'
+import type { Kysely } from 'kysely'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
-import pg from 'pg'
+import type pg from 'pg'
+import type { DatabaseConfig } from '../config.js'
 import * as schema from './schema.js'
 
 export type Db = NodePgDatabase<typeof schema>
@@ -11,7 +14,33 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
  */
 export type DbOrTx = Db | Tx
 
-export function createDb(url: string): { db: Db; pool: pg.Pool } {
-  const pool = new pg.Pool({ connectionString: url })
-  return { db: drizzle(pool, { schema }), pool }
+export type DbHandle = {
+  db: Db
+  pool: pg.Pool
+  kysely: Kysely<unknown>
+  close: () => Promise<void>
+}
+
+/**
+ * DB 연결 풀. 연결을 5초, 질의를 30초 안에 얻지 못하면 실패한다 — 제한이 없으면 DB 가 멈췄을 때 요청이 끝없이 쌓인다.
+ * 마이그레이션은 오래 걸릴 수 있어 `limits: false` 로 연다(core 도 제한이 있는 풀을 거절한다).
+ */
+export function openDb(
+  config: DatabaseConfig,
+  opts: { onError?: (err: Error) => void; limits?: boolean } = {},
+): DbHandle {
+  const handle = createCoreDb(
+    { DATABASE_URL: config.url, DATABASE_POOL_MAX: config.poolMax },
+    {
+      ...(opts.onError === undefined ? {} : { onError: opts.onError }),
+      connectionTimeoutMs: 5_000,
+      ...(opts.limits === false ? {} : { queryTimeoutMs: 30_000 }),
+    },
+  )
+  return {
+    db: drizzle(handle.pool, { schema }),
+    pool: handle.pool,
+    kysely: handle.db,
+    close: () => handle.close(),
+  }
 }

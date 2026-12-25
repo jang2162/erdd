@@ -30,8 +30,8 @@ describe.skipIf(!url)('볼 수 없는 것은 없는 것과 똑같이 답한다',
 
   beforeAll(async () => {
     app = await createTestApp()
-    await resetDb(app.pgPool!)
-    const db = app.db!
+    await resetDb(app.pgPool)
+    const db = app.db
     const owner = await createAccount(db, {
       email: 'o@t.dev',
       name: '오너',

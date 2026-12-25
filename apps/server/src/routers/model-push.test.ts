@@ -53,14 +53,14 @@ describe.skipIf(!url)('model.push', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'v@t.dev',
       name: '뷰어',
       password: 'password-v',
@@ -99,8 +99,8 @@ describe.skipIf(!url)('model.push', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json().result.data.seq).toBe(1)
 
-    const [rev] = await app
-      .db!.select()
+    const [rev] = await app.db
+      .select()
       .from(revisions)
       .where(eq(revisions.projectId, projectId))
       .orderBy(desc(revisions.seq))
@@ -117,7 +117,7 @@ describe.skipIf(!url)('model.push', () => {
     const ops = diffModels(createEmptyModel(), withUuidIds(buildSampleModel()))
     const watcher = await watchProject(app, editorSession, projectId)
     // 다른 프로젝트 구독자에게는 가지 않아야 한다(허브 단위가 아니라 채널 단위 발행인지).
-    const orgs = await app.db!.select({ orgId: projects.orgId }).from(projects)
+    const orgs = await app.db.select({ orgId: projects.orgId }).from(projects)
     const other = await post(app, 'project.create', editorSession, {
       orgId: orgs[0]!.orgId,
       name: '다른 프로젝트',

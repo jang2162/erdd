@@ -18,7 +18,7 @@ describe.skipIf(!url)('TEST_TABLES', () => {
   // 다음 스위트를 조용히 오염시킨다. 그것을 여기서 잡는다.
   // drizzle 마이그레이션 메타는 drizzle 스키마에 있으므로 public 필터만으로 충분하다.
   it('DB의 모든 테이블을 덮는다', async () => {
-    const res = await app.pgPool!.query<{ table_name: string }>(`
+    const res = await app.pgPool.query<{ table_name: string }>(`
       SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
     `)

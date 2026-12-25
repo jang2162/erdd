@@ -21,9 +21,9 @@ describe.skipIf(!url)('세션 토큰의 저장', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
+    await resetDb(app.pgPool)
     userId = (
-      await createAccount(app.db!, {
+      await createAccount(app.db, {
         email: 's@t.dev',
         name: '세션',
         password: 'password-s',
@@ -43,7 +43,7 @@ describe.skipIf(!url)('세션 토큰의 저장', () => {
 
   it('DB 에 있는 값으로는 로그인되지 않는다', async () => {
     const cookie = await loginAs(app, 's@t.dev', 'password-s')
-    const [row] = await app.db!.select().from(sessions)
+    const [row] = await app.db.select().from(sessions)
     expect(row!.id).not.toBe(cookie)
     expect(await status(cookie)).toBe(200)
     expect(await status(row!.id)).toBe(401)
@@ -54,12 +54,12 @@ describe.skipIf(!url)('세션 토큰의 저장', () => {
     'utf8',
   )
   it.each([
-    ['마이그레이션', () => app.pgPool!.query(migration)],
-    ['서버가 뜰 때', () => hashLegacySessions(app.db!)],
+    ['마이그레이션', () => app.pgPool.query(migration)],
+    ['서버가 뜰 때', () => hashLegacySessions(app.db)],
   ])('%s: 0.9.0 이 넣은 원문 세션을 바꿔도 로그인이 유지되고, 두 번 해도 같다', async (_n, run) => {
     const legacy = randomBytes(32).toString('base64url')
-    await app
-      .db!.insert(sessions)
+    await app.db
+      .insert(sessions)
       .values({ id: legacy, userId, expiresAt: new Date(Date.now() + 60_000) })
     const fresh = await loginAs(app, 's@t.dev', 'password-s')
 
@@ -68,6 +68,6 @@ describe.skipIf(!url)('세션 토큰의 저장', () => {
 
     expect(await status(legacy)).toBe(200)
     expect(await status(fresh)).toBe(200)
-    expect(await app.db!.select().from(sessions).where(eq(sessions.id, legacy))).toEqual([])
+    expect(await app.db.select().from(sessions).where(eq(sessions.id, legacy))).toEqual([])
   })
 })

@@ -59,8 +59,8 @@ describe.skipIf(!url)('다른 주소의 화면이 시킨 요청', () => {
   const SIBLING = { origin: 'https://blog.example.com', host: 'erdd.example.com' }
   beforeAll(async () => {
     app = await createTestApp(log)
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',

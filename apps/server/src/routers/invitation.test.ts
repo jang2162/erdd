@@ -46,8 +46,8 @@ describe.skipIf(!url)('invitation', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    const owner = await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    const owner = await createAccount(app.db, {
       email: 'owner@test.dev',
       name: '오너',
       password: 'password-o',
@@ -73,7 +73,7 @@ describe.skipIf(!url)('invitation', () => {
    */
   async function seedInvitation(over: Partial<typeof invitations.$inferInsert> = {}) {
     const plain = `erdd_inv_seed_${uuidv7()}`
-    await app.db!.insert(invitations).values({
+    await app.db.insert(invitations).values({
       id: uuidv7(),
       email: 'seed@test.dev',
       orgId: null,
@@ -117,12 +117,12 @@ describe.skipIf(!url)('invitation', () => {
     // 초대 TTL은 7일이다(one-time-token.ts). 응답이 만들어 낸 값이 아니라 행에 저장된 값이어야
     // 한다 — 갈리면 화면이 실제와 다른 기한을 말한다.
     expect(returned).toBeGreaterThanOrEqual(before + 6.9 * 24 * 60 * 60 * 1000)
-    const row = (await app.db!.select().from(invitations).where(eq(invitations.id, created.id)))[0]!
+    const row = (await app.db.select().from(invitations).where(eq(invitations.id, created.id)))[0]!
     expect(row.expiresAt.getTime()).toBe(returned)
   })
 
   it('create가 이미 가입한 이메일을 거부한다', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'dup@test.dev',
       name: '기존',
       password: 'password-d',
@@ -146,13 +146,13 @@ describe.skipIf(!url)('invitation', () => {
    * 갈 수 있는 유일한 다음 행동(서비스 관리자에게 활성화 요청)을 문구로 낸다.
    */
   it('create가 비활성 계정 이메일에는 다른 안내를 낸다 — 멤버 추가는 그 계정에 닫혀 있다', async () => {
-    const off = await createAccount(app.db!, {
+    const off = await createAccount(app.db, {
       email: 'off@test.dev',
       name: '비활성',
       password: 'password-x',
       role: 'user',
     })
-    await app.db!.update(users).set({ isActive: false }).where(eq(users.id, off.id))
+    await app.db.update(users).set({ isActive: false }).where(eq(users.id, off.id))
 
     const res = await post(app, 'invitation.create', ownerToken, {
       orgId,
@@ -175,7 +175,7 @@ describe.skipIf(!url)('invitation', () => {
 
   it('create가 개인 조직을 거부한다', async () => {
     const personal = (
-      await app.db!.select().from(organizations).where(eq(organizations.kind, 'personal'))
+      await app.db.select().from(organizations).where(eq(organizations.kind, 'personal'))
     )[0]!
     const res = await post(app, 'invitation.create', ownerToken, {
       orgId: personal.id,
@@ -187,7 +187,7 @@ describe.skipIf(!url)('invitation', () => {
 
   it('조직 매니저가 아닌 멤버는 create·revoke를 못 한다', async () => {
     const created = await invite('later@test.dev')
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'plain@test.dev',
       name: '일반',
       password: 'password-p',
@@ -225,7 +225,7 @@ describe.skipIf(!url)('invitation', () => {
 
   it('다른 조직의 초대는 listForOrg에 안 나온다', async () => {
     const mine = await invite('mine@test.dev')
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'outsider@test.dev',
       name: '외부',
       password: 'password-x',
@@ -337,8 +337,8 @@ describe.skipIf(!url)('invitation', () => {
     expect(res.statusCode).toBe(200)
 
     await loginAs(app, 'joiner@test.dev', 'password-j')
-    const user = (await app.db!.select().from(users).where(eq(users.email, 'joiner@test.dev')))[0]!
-    const mine = await app.db!.select().from(members).where(eq(members.userId, user.id))
+    const user = (await app.db.select().from(users).where(eq(users.email, 'joiner@test.dev')))[0]!
+    const mine = await app.db.select().from(members).where(eq(members.userId, user.id))
     // 개인 조직 owner + 초대 조직 member — 둘 다 있어야 한다.
     expect(mine.map((m) => m.role).sort()).toEqual(['member', 'owner'])
     expect(mine.some((m) => m.orgId === orgId && m.role === 'member')).toBe(true)
@@ -360,7 +360,7 @@ describe.skipIf(!url)('invitation', () => {
         })
       ).statusCode,
     ).toBe(200)
-    const boss = (await app.db!.select().from(users).where(eq(users.email, 'boss@test.dev')))[0]!
+    const boss = (await app.db.select().from(users).where(eq(users.email, 'boss@test.dev')))[0]!
     expect(boss.role).toBe('admin')
 
     // 초대가 user인데 클라이언트가 admin을 실어 보내도 무시된다.
@@ -377,7 +377,7 @@ describe.skipIf(!url)('invitation', () => {
       ).statusCode,
     ).toBe(200)
     const climber = (
-      await app.db!.select().from(users).where(eq(users.email, 'climber@test.dev'))
+      await app.db.select().from(users).where(eq(users.email, 'climber@test.dev'))
     )[0]!
     expect(climber.role).toBe('user')
   })
@@ -399,15 +399,15 @@ describe.skipIf(!url)('invitation', () => {
       password: 'password-2',
     })
     expect(again.statusCode).toBe(400)
-    expect(await app.db!.select().from(users).where(eq(users.email, 'once@test.dev'))).toHaveLength(
+    expect(await app.db.select().from(users).where(eq(users.email, 'once@test.dev'))).toHaveLength(
       1,
     )
   })
 
   it('만료된 초대는 peek·accept 둘 다 거부한다', async () => {
     const created = await invite('stale@test.dev')
-    await app
-      .db!.update(invitations)
+    await app.db
+      .update(invitations)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(invitations.id, created.id))
 
@@ -423,9 +423,9 @@ describe.skipIf(!url)('invitation', () => {
         })
       ).statusCode,
     ).toBe(400)
-    expect(
-      await app.db!.select().from(users).where(eq(users.email, 'stale@test.dev')),
-    ).toHaveLength(0)
+    expect(await app.db.select().from(users).where(eq(users.email, 'stale@test.dev'))).toHaveLength(
+      0,
+    )
   })
 
   /**
@@ -446,7 +446,7 @@ describe.skipIf(!url)('invitation', () => {
     expect(short.json().error.data.linkDead).toBe(false)
     // 거절이 초대를 소비하지도 않았다.
     expect(
-      (await app.db!.select().from(invitations).where(eq(invitations.id, created.id)))[0]!.usedAt,
+      (await app.db.select().from(invitations).where(eq(invitations.id, created.id)))[0]!.usedAt,
     ).toBeNull()
 
     // 같은 토큰이 곧바로 200이다 — 위 거절은 링크가 아니라 입력에 대한 것이었다.
@@ -470,8 +470,8 @@ describe.skipIf(!url)('invitation', () => {
    */
   it('죽은 초대와 이미 가입한 이메일은 linkDead 표식을 달고 거절된다', async () => {
     const stale = await invite('dead@test.dev')
-    await app
-      .db!.update(invitations)
+    await app.db
+      .update(invitations)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(invitations.id, stale.id))
     const peeked = await postPublic(app, 'invitation.peek', { token: stale.token })
@@ -497,7 +497,7 @@ describe.skipIf(!url)('invitation', () => {
     // "이미 가입한 이메일"은 CONFLICT다. 화면이 이 갈래에는 로그인을 안내하므로 코드도 함께
     // 잠근다 — 표식만 맞고 코드가 바뀌면 안내가 "새 링크를 받으세요"로 되돌아간다.
     const taken = await invite('taken@test.dev')
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'taken@test.dev',
       name: '먼저',
       password: 'password-f',
@@ -553,7 +553,7 @@ describe.skipIf(!url)('invitation', () => {
   it('초대 생성 후 그 이메일이 먼저 가입하면 accept가 CONFLICT이고 초대가 소비되지 않는다', async () => {
     const created = await invite('race@test.dev')
     // 초대를 만든 뒤 수락 전에 그 이메일이 가입했다.
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'race@test.dev',
       name: '먼저',
       password: 'password-f',
@@ -566,13 +566,13 @@ describe.skipIf(!url)('invitation', () => {
     })
     expect(res.statusCode).toBe(409)
     // 초대는 소비되지 않고 남는다 — 관리자가 취소하거나 멤버 추가로 처리한다.
-    const row = (await app.db!.select().from(invitations).where(eq(invitations.id, created.id)))[0]!
+    const row = (await app.db.select().from(invitations).where(eq(invitations.id, created.id)))[0]!
     expect(row.usedAt).toBeNull()
   })
 
   it('재검사와 INSERT 사이에 그 이메일이 가입하면 accept가 500이 아니라 409다', async () => {
     const created = await invite('racer@test.dev')
-    const pool = app.pgPool!
+    const pool = app.pgPool
     // 재검사(select)는 통과시키고 users INSERT만 unique 위반으로 터뜨린다 — 재검사와 INSERT
     // 사이에 남이 먼저 가입한 상황과 DB가 내는 오류가 같다. 트랜잭션 안이라 실제 동시 커밋을
     // 밖에서 끼워 넣을 수 없어 SQLSTATE를 직접 낸다.
@@ -595,7 +595,7 @@ describe.skipIf(!url)('invitation', () => {
       expect(res.statusCode).toBe(409)
       // 초대는 소비되지 않고 남는다(전체 롤백).
       const row = (
-        await app.db!.select().from(invitations).where(eq(invitations.id, created.id))
+        await app.db.select().from(invitations).where(eq(invitations.id, created.id))
       )[0]!
       expect(row.usedAt).toBeNull()
     } finally {
@@ -606,7 +606,7 @@ describe.skipIf(!url)('invitation', () => {
 
   it('accept가 원자적이다 — 조직 멤버 insert가 실패하면 계정도 남지 않는다', async () => {
     const created = await invite('atomic@test.dev')
-    const pool = app.pgPool!
+    const pool = app.pgPool
     // 실패 주입: 초대 조직에 대한 members insert만 터뜨린다. 조직을 삭제하는 방법은
     // invitations.org_id가 cascade라 초대까지 지워져 "초대 없음"을 보게 되므로 쓸 수 없다.
     await pool.query(`
@@ -625,13 +625,13 @@ describe.skipIf(!url)('invitation', () => {
       expect(res.statusCode).toBeGreaterThanOrEqual(400)
       // 계정도, 개인 조직도, 초대 소비도 남지 않아야 한다.
       expect(
-        await app.db!.select().from(users).where(eq(users.email, 'atomic@test.dev')),
+        await app.db.select().from(users).where(eq(users.email, 'atomic@test.dev')),
       ).toHaveLength(0)
       expect(
-        await app.db!.select().from(organizations).where(eq(organizations.name, '원자의 공간')),
+        await app.db.select().from(organizations).where(eq(organizations.name, '원자의 공간')),
       ).toHaveLength(0)
       const row = (
-        await app.db!.select().from(invitations).where(eq(invitations.id, created.id))
+        await app.db.select().from(invitations).where(eq(invitations.id, created.id))
       )[0]!
       expect(row.usedAt).toBeNull()
     } finally {

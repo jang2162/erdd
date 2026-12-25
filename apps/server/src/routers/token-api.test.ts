@@ -67,8 +67,8 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -157,7 +157,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
   it('조직 member(비관리자)의 토큰으로 project.create 는 403 과 권한 문구다', async () => {
     // CLI init --create 가 이 코드·문구를 「프로젝트 생성 권한이 없습니다 — …」로 번역한다.
     // 핸들러가 authKind 로 분기하지 않아도 토큰 경로로 한 번 잠가 둔다.
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'm@t.dev',
       name: '멤버',
       password: 'password-m',
@@ -210,7 +210,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
     // (id·삽입 순서와 createdAt 순서를 어긋나게 해) 정렬 기준이 createdAt 임을 잠근다.
     const newer = uuidv7()
     const older = uuidv7()
-    await app.db!.insert(resourceItems).values([
+    await app.db.insert(resourceItems).values([
       {
         id: newer,
         libraryId,
@@ -251,7 +251,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
     // id 가 큰 행을 먼저 넣어 삽입 순서와 id 순서를 어긋나게 한다.
     const [lo, hi] = [uuidv7(), uuidv7()].sort()
     const at = new Date('2026-01-01T00:00:00Z')
-    await app.db!.insert(resourceItems).values([
+    await app.db.insert(resourceItems).values([
       {
         id: hi!,
         libraryId,
@@ -260,7 +260,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
         createdAt: at,
       },
     ])
-    await app.db!.insert(resourceItems).values([
+    await app.db.insert(resourceItems).values([
       {
         id: lo!,
         libraryId,
@@ -288,8 +288,8 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
       ],
     })
     expect(res.statusCode).toBe(200)
-    const [latest] = await app
-      .db!.select()
+    const [latest] = await app.db
+      .select()
       .from(revisions)
       .where(eq(revisions.projectId, projectId))
       .orderBy(desc(revisions.seq))
@@ -311,8 +311,8 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
         },
       ],
     })
-    const [latest] = await app
-      .db!.select()
+    const [latest] = await app.db
+      .select()
       .from(revisions)
       .where(eq(revisions.projectId, projectId))
       .orderBy(desc(revisions.seq))

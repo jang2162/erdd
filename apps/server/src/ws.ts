@@ -109,13 +109,9 @@ export function connectionVerifier(db: Db): VerifyConnections {
  * `/ws?projectId=<uuid>` 라우트. 편집 권한은 여기서 판정하지 않는다 —
  * Viewer도 수신·presence는 되고, 편집 차단은 model.mutate의 'edit' 게이트가 담당한다.
  */
-export function wsPlugin(hub: RealtimeHub, db: Db | null, sessionCookie: string) {
+export function wsPlugin(hub: RealtimeHub, db: Db, sessionCookie: string) {
   return async function register(app: FastifyInstance): Promise<void> {
     app.get('/ws', { websocket: true }, async (socket, req) => {
-      if (!db) {
-        socket.close(WS_CLOSE_UNAUTHORIZED)
-        return
-      }
       const projectId = (req.query as { projectId?: string }).projectId
       // 중복 쿼리 파라미터(?projectId=a&projectId=b)는 배열이 되어 string이 아니다 — UUID
       // 검사가 toString() 강제변환으로 안전하게 거르긴 하지만, 타입을 정직하게 좁혀둔다.

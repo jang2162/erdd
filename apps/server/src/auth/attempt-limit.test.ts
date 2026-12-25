@@ -84,8 +84,8 @@ describe.skipIf(!url)('로그인 시도 제한 — HTTP', () => {
   beforeEach(async () => {
     log.length = 0
     app = await createTestApp(log)
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',

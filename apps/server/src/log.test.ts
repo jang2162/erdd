@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'drizzle-orm'
 import { safeError } from './log.js'
-import { createDb } from './db/client.js'
+import { openDb } from './db/client.js'
 import { resetDb } from './testing/db.js'
 import { createTestApp, loginAs } from './testing/helpers.js'
 import { createAccount } from './services/accounts.js'
@@ -12,7 +12,7 @@ const SECRET = 'erdd_pat_never-in-the-log'
 
 describe.skipIf(!url)('safeError', () => {
   it('질의 오류에서 SQL 과 SQLSTATE 는 남기고 매개변수의 값은 남기지 않는다', async () => {
-    const { db, pool } = createDb(url!)
+    const { db, pool } = openDb({ url: url!, poolMax: 2 })
     const err = await db.execute(sql`SELECT ${SECRET}::uuid`).catch((e: unknown) => e)
     await pool.end()
     // 전제: 원래 오류에는 값이 들어 있다. 없으면 아래 단언이 아무것도 확인하지 않는다.
@@ -49,8 +49,8 @@ describe.skipIf(!url)('예상하지 못한 서버 오류', () => {
   const log: string[] = []
   beforeAll(async () => {
     app = await createTestApp(log)
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'e@t.dev',
       name: '오류',
       password: 'password-e',

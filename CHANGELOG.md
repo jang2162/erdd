@@ -20,6 +20,8 @@ These changes are in the ERDD server, not in the npm packages. A migration runs 
 - Login sessions are stored as hashes.
 - A project or library you cannot see gives the same answer as one that does not exist.
 - The server accepts changes and real-time connections only from its own pages. The CLI is not affected.
+- The server checks its environment variables at startup and lists every problem at once. It no longer starts without
+  `DATABASE_URL`.
 
 ## [0.9.0] - 2026-12-25
 

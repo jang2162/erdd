@@ -45,17 +45,11 @@ const t = initTRPC.context<Context>().create({
 export const router = t.router
 export const publicProcedure = t.procedure
 
-export const dbProcedure = t.procedure.use(({ ctx, next }) => {
-  if (!ctx.db)
-    throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'DB가 구성되지 않았습니다' })
-  return next({ ctx: { ...ctx, db: ctx.db } })
-})
-
 /**
  * 세션 또는 토큰. CLI가 쓰는 프로시저만 이것을 쓴다.
  * 새 프로시저의 기본은 authedProcedure(세션 전용)여야 한다 — fail-closed.
  */
-export const apiProcedure = dbProcedure.use(({ ctx, next }) => {
+export const apiProcedure = publicProcedure.use(({ ctx, next }) => {
   if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED', message: '로그인이 필요합니다' })
   return next({ ctx: { ...ctx, user: ctx.user } })
 })

@@ -114,8 +114,8 @@ describe.skipIf(!url)('ws', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    const account = await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    const account = await createAccount(app.db, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -135,42 +135,42 @@ describe.skipIf(!url)('ws', () => {
 
   describe('authorizeSocket', () => {
     it('세션 쿠키가 없으면 4401', async () => {
-      expect(await authorizeSocket(app.db!, undefined, projectId)).toEqual({
+      expect(await authorizeSocket(app.db, undefined, projectId)).toEqual({
         ok: false,
         code: WS_CLOSE_UNAUTHORIZED,
       })
     })
 
     it('없는 세션 토큰이면 4401', async () => {
-      expect(await authorizeSocket(app.db!, uuidv7(), projectId)).toEqual({
+      expect(await authorizeSocket(app.db, uuidv7(), projectId)).toEqual({
         ok: false,
         code: WS_CLOSE_UNAUTHORIZED,
       })
     })
 
     it('projectId가 UUID가 아니면 DB에 닿기 전에 4403', async () => {
-      expect(await authorizeSocket(app.db!, token, 'not-a-uuid')).toEqual({
+      expect(await authorizeSocket(app.db, token, 'not-a-uuid')).toEqual({
         ok: false,
         code: WS_CLOSE_FORBIDDEN,
       })
     })
 
     it('멤버가 아닌 프로젝트면 4403', async () => {
-      await createAccount(app.db!, {
+      await createAccount(app.db, {
         email: 'x@t.dev',
         name: '외부',
         password: 'password-x',
         role: 'user',
       })
       const outsider = await loginAs(app, 'x@t.dev', 'password-x')
-      expect(await authorizeSocket(app.db!, outsider, projectId)).toEqual({
+      expect(await authorizeSocket(app.db, outsider, projectId)).toEqual({
         ok: false,
         code: WS_CLOSE_FORBIDDEN,
       })
     })
 
     it('접근 권한이 있으면 사용자 정보를 반환한다', async () => {
-      expect(await authorizeSocket(app.db!, token, projectId)).toMatchObject({
+      expect(await authorizeSocket(app.db, token, projectId)).toMatchObject({
         ok: true,
         orgId,
         userId,
@@ -276,13 +276,13 @@ describe.skipIf(!url)('ws', () => {
     let admin: string
 
     beforeEach(async () => {
-      const { id } = await createAccount(app.db!, {
+      const { id } = await createAccount(app.db, {
         email: 'e@t.dev',
         name: '편집자',
         password: 'password-e',
         role: 'user',
       })
-      await createAccount(app.db!, {
+      await createAccount(app.db, {
         email: 'a@t.dev',
         name: '관리자',
         password: 'password-a',
@@ -293,8 +293,8 @@ describe.skipIf(!url)('ws', () => {
         await post(app, 'org.members.add', token, { orgId, email: 'e@t.dev', role: 'member' })
       ).json().result.data.id as string
       await post(app, 'project.members.add', token, { projectId, memberId, role: 'editor' })
-      const [pm] = await app
-        .db!.select({ id: projectMembers.id })
+      const [pm] = await app.db
+        .select({ id: projectMembers.id })
         .from(projectMembers)
         .where(eq(projectMembers.memberId, memberId))
       editor = {
@@ -401,8 +401,8 @@ describe.skipIf(!url)('ws', () => {
     it('앱을 거치지 않고 DB 에서 바뀌어도 다음 변경을 받지 못한다', async () => {
       const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
       await c.next((m) => m.type === 'ready')
-      await app
-        .db!.update(sessions)
+      await app.db
+        .update(sessions)
         .set({ expiresAt: new Date(Date.now() - 1000) })
         .where(eq(sessions.userId, editor.id))
       await ok(post(app, 'model.mutate', token, { projectId, ops: [noteCreateOp()] }))
@@ -413,7 +413,7 @@ describe.skipIf(!url)('ws', () => {
     it('질의가 실패하는 동안 끊지 않고 보내지 않으며, 돌아오면 이어진다', async () => {
       const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
       await c.next((m) => m.type === 'ready')
-      await app.pgPool!.query('ALTER TABLE project_members RENAME TO project_members_away')
+      await app.pgPool.query('ALTER TABLE project_members RENAME TO project_members_away')
       try {
         app.hub.publishOps(
           { orgId, projectId },
@@ -423,7 +423,7 @@ describe.skipIf(!url)('ws', () => {
         expect(c.frames.filter((m) => m.type === 'ops')).toEqual([])
         expect(c.socket.readyState).toBe(c.socket.OPEN)
       } finally {
-        await app.pgPool!.query('ALTER TABLE project_members_away RENAME TO project_members')
+        await app.pgPool.query('ALTER TABLE project_members_away RENAME TO project_members')
       }
       await c.next((m) => m.type === 'ready' && m.seq === 5, 4000)
       c.socket.terminate()

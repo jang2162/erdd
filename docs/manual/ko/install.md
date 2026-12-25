@@ -318,15 +318,22 @@ journalctl -u erdd -f      # you should see: ERDD server listening on :3000
 
 ## 5. 환경 변수
 
-아래 표는 서버 코드가 `process.env` 를 읽는 곳을 모두 담았습니다.
+서버는 뜰 때 이 값들을 한 번 검사합니다. 틀린 값이 있으면 모두 한꺼번에 알리고 끝납니다.
 
-| 이름 | 필수 | 기본값 | 설명 | 읽는 곳 |
-|---|---|---|---|---|
-| `DATABASE_URL` | **예** | 없음 | PostgreSQL 접속 문자열입니다. 없으면 서버는 뜨지만 모든 API 가 412 를 돌려줍니다(9.1). | `apps/server/src/main.ts`, `apps/server/drizzle.config.ts` |
-| `PORT` | 아니요 | `3000` | listen 포트입니다. 바인드 주소는 늘 `0.0.0.0` 입니다. **compose 는 이 값을 앱 컨테이너에 넘기지 않습니다.** 방법 A 에서 포트를 옮기려면 아래 `ERDD_PORT` 를 쓰세요. | `apps/server/src/main.ts` |
-| `NODE_ENV` | 아니요 | 없음 | `production` 일 때만 세션 쿠키에 `Secure` 가 붙습니다. **서버 코드에서 이 변수가 바꾸는 동작은 이것 하나뿐이고**, 읽는 곳도 `auth.login` 하나입니다(로그인 요청마다 읽습니다). Docker 이미지는 `production` 을 박아 두고, compose 는 이 값을 `ERDD_NODE_ENV` 로 채웁니다. | `apps/server/src/routers/auth.ts` |
-| `ADMIN_EMAIL` | 아니요 | 없음 | 첫 관리자 부트스트랩입니다. 이 값과 `ADMIN_PASSWORD` 가 **둘 다** 있을 때만 동작합니다. | `apps/server/src/services/accounts.ts` |
-| `ADMIN_PASSWORD` | 아니요 | 없음 | 위와 같습니다. 그 이메일의 계정이 없을 때만 쓰입니다. | 〃 |
+| 이름 | 필수 | 기본값 | 설명 |
+|---|---|---|---|
+| `DATABASE_URL` | **예** | 없음 | PostgreSQL 접속 문자열입니다. 없으면 서버가 뜨지 않습니다(9.1). |
+| `DATABASE_POOL_MAX` | 아니요 | `10` | DB 연결의 최대 개수입니다. |
+| `PORT` | 아니요 | `3000` | listen 포트입니다. **compose 는 이 값을 앱 컨테이너에 넘기지 않습니다.** 방법 A 에서 포트를 옮기려면 아래 `ERDD_PORT` 를 쓰세요. |
+| `HOST` | 아니요 | `0.0.0.0` | 바인드 주소입니다. |
+| `NODE_ENV` | 아니요 | 없음 | `production` 일 때만 세션 쿠키에 `Secure` 가 붙습니다. Docker 이미지는 `production` 을 박아 두고, compose 는 이 값을 `ERDD_NODE_ENV` 로 채웁니다. |
+| `TRUST_PROXY` | 아니요 | `loopback,linklocal,uniquelocal` | 서버가 `X-Forwarded-For` 를 믿을 리버스 프록시의 주소입니다. 쉼표로 나눕니다. 기본값은 같은 호스트나 같은 사설 네트워크의 프록시를 포함합니다. |
+| `ADMIN_EMAIL` | 아니요 | 없음 | 첫 관리자 부트스트랩입니다. 이 값과 `ADMIN_PASSWORD` 가 **둘 다** 있을 때만 동작합니다. |
+| `ADMIN_PASSWORD` | 아니요 | 없음 | 위와 같습니다. 그 이메일의 계정이 없을 때만 쓰입니다. |
+| `LOG_LEVEL` | 아니요 | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` 중 하나입니다. |
+| `LOG_FORMAT` | 아니요 | `json` | `json` 이나 `pretty` 입니다. |
+
+`DATABASE_URL` 과 `ADMIN_PASSWORD` 는 파일로도 줄 수 있습니다. 이름 뒤에 `_FILE` 을 붙이고 값으로 파일 경로를 적으세요.
 
 **서버는 `.env` 파일을 직접 읽지 않습니다.** dotenv 같은 것을 쓰지 않으므로 값은 셸 환경, systemd
 `EnvironmentFile`, compose 중 하나로 들어와야 합니다.
@@ -564,18 +571,12 @@ journalctl -u erdd -f          # Method B
 
 ## 9. 문제 해결
 
-### 9.1 화면에 "서버에 연결하지 못했습니다" 가 뜬다 (가장 흔하다)
+### 9.1 서버가 환경 변수의 이름을 알리고 뜨지 않는다
 
-**원인:** `DATABASE_URL` 이 서버 프로세스에 닿지 않았습니다. 이 경우 서버는 **정상적으로 뜹니다.**
-로그에는 오류 없이 `ERDD server listening on :3000` 만 보여서 헷갈립니다. DB 없이 뜬 서버는 DB 를
-쓰는 프로시저를 모두 412 로 거절합니다.
+**원인:** 필요한 값이 서버 프로세스에 닿지 않았거나 값이 틀렸습니다. `DATABASE_URL` 이 빠진 경우가 가장
+흔합니다. 로그에 문제가 있는 변수의 이름이 모두 나옵니다.
 
-```bash
-curl -s http://127.0.0.1:3000/trpc/auth.me
-# {"error":{"message":"DB가 구성되지 않았습니다", ... "httpStatus":412 ...}}
-```
-
-이 메시지가 보이면 확정입니다. **해결:** 값이 실제로 프로세스에 닿았는지 확인하세요.
+**해결:** 값이 실제로 프로세스에 닿았는지 확인하세요.
 
 ```bash
 docker compose exec app printenv DATABASE_URL     # Method A
@@ -670,11 +671,8 @@ docker compose up -d --build
 **원인:** 세션 쿠키에 `Secure` 가 붙었는데 접속이 평문 HTTP 입니다. 브라우저가 쿠키를 저장하지 않아
 다음 요청이 다시 미인증이 됩니다.
 
-`Secure` 를 정하는 곳은 코드 전체에서 정확히 한 곳입니다. `apps/server/src/routers/auth.ts` 의
-`auth.login` 이 쿠키를 설정할 때 `secure: process.env.NODE_ENV === 'production'` 을 평가합니다.
-로그인 요청마다 읽으므로 프로세스의 지금 환경 변수가 그대로 반영됩니다. 쿠키 미들웨어
-(`@fastify/cookie`)는 옵션 없이 등록돼 있어 따로 전역 기본값이 없습니다. 프록시 헤더
-(`X-Forwarded-Proto`)와 요청 스킴은 판정에 **관여하지 않습니다.** Docker 이미지는
+`Secure` 는 `NODE_ENV` 하나로 정해집니다. 서버는 이 값을 뜰 때 한 번 읽으므로 바꾼 뒤에는 다시 시작하세요.
+프록시 헤더(`X-Forwarded-Proto`)와 요청 스킴은 판정에 **관여하지 않습니다.** Docker 이미지는
 `NODE_ENV=production` 을 박아 둡니다. 쿠키의 나머지 속성은 `httpOnly`, `SameSite=Lax`, `Path=/`,
 14일 만료이고, 이름은 `erdd_session` 입니다. 서버를 `PORT` 로 3000 이 아닌 포트에 띄우면 이름이
 `erdd_session_<port>` 가 됩니다. 같은 호스트에서 포트만 다른 두 서버가 서로의 로그인을 끊지 않게
@@ -747,7 +745,7 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
 ## 부록: 검증 상태
 
 **실제 명령으로 확인한 것.** 이미지 빌드와 이미지 안의 Node 24 · pnpm 10.4.1 · `apps/web/dist` ·
-`apps/server/drizzle/`, `db:migrate` 실행 경로, `health.ping` 응답, `DATABASE_URL` 이 없을 때의 412,
+`apps/server/drizzle/`, `db:migrate` 실행 경로, `health.ping` 응답, `DATABASE_URL` 이 없을 때 뜨지 않는 것,
 정적 서빙과 SPA fallback, `app` healthcheck 명령, compose 문법과 변수 치환 결과. 그 밖에:
 
 - **방법 A 처음부터 끝까지.** 격리 프로젝트(`docker compose -p <name>`, `ERDD_PORT`·`ERDD_DB_PORT` 로

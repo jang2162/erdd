@@ -18,8 +18,8 @@ describe.skipIf(!url)('access tokens', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'u1@test.dev',
       name: '사용자1',
       password: 'password-1',
@@ -89,7 +89,7 @@ describe.skipIf(!url)('access tokens', () => {
 
   it('폐기된 토큰과 없는 토큰은 401이다', async () => {
     const plain = await issue()
-    const row = (await app.db!.select().from(accessTokens))[0]!
+    const row = (await app.db.select().from(accessTokens))[0]!
     await app.inject({
       method: 'POST',
       url: '/trpc/auth.tokens.revoke',
@@ -118,7 +118,7 @@ describe.skipIf(!url)('access tokens', () => {
       url: '/trpc/auth.me',
       headers: { authorization: `Bearer ${plain}` },
     })
-    const rows = await app.db!.select().from(accessTokens)
+    const rows = await app.db.select().from(accessTokens)
     expect(rows[0]!.lastUsedAt).not.toBeNull()
   })
 
@@ -142,7 +142,7 @@ describe.skipIf(!url)('access tokens', () => {
   it('폐기된 토큰은 목록에 나오지 않는다', async () => {
     await issue('첫번째')
     const row = (
-      await app.db!.select().from(accessTokens).where(eq(accessTokens.name, '첫번째'))
+      await app.db.select().from(accessTokens).where(eq(accessTokens.name, '첫번째'))
     )[0]!
     await app.inject({
       method: 'POST',

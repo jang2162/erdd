@@ -13,7 +13,7 @@ import { LinkDeadError, assertLive } from '../services/one-time-token.js'
 import type { SessionUser } from '../context.js'
 import type { DbOrTx } from '../db/client.js'
 import { limitLinks, limitPassword } from '../services/attempts.js'
-import { apiProcedure, authedProcedure, dbProcedure, router } from '../trpc.js'
+import { apiProcedure, authedProcedure, publicProcedure, router } from '../trpc.js'
 
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000
 
@@ -35,7 +35,7 @@ async function findLiveReset(db: DbOrTx, token: string) {
 }
 
 export const authRouter = router({
-  login: dbProcedure
+  login: publicProcedure
     .input(z.object({ email: z.string(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
       const email = normalizeEmail(input.email)
@@ -59,12 +59,12 @@ export const authRouter = router({
         httpOnly: true,
         sameSite: 'lax',
         expires: expiresAt,
-        secure: process.env.NODE_ENV === 'production',
+        secure: ctx.secureCookies,
       })
       return { id: user.id, email: user.email, name: user.name, role: user.role }
     }),
 
-  logout: dbProcedure.mutation(async ({ ctx }) => {
+  logout: publicProcedure.mutation(async ({ ctx }) => {
     const token = ctx.req.cookies[ctx.sessionCookie]
     if (token) {
       const [gone] = await ctx.db
@@ -124,7 +124,7 @@ export const authRouter = router({
    * scrypt는 트랜잭션을 열기 **전에** 돌린다. 수십~수백 ms 동안 커넥션을 잡고 있지 않기 위해서다.
    * 그 앞에서 링크가 살아 있는지 먼저 본다 — 세션 없이 닿는 곳이라 아무 토큰으로나 scrypt 를 돌리게 두지 않는다.
    */
-  resetPassword: dbProcedure
+  resetPassword: publicProcedure
     .input(z.object({ token: z.string(), newPassword: z.string().min(8) }))
     .mutation(async ({ ctx, input }) => {
       await limitLinks(ctx, () => findLiveReset(ctx.db, input.token))

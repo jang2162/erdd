@@ -26,7 +26,7 @@ describe.skipIf(!url)('resource.library.import', () => {
       payload: JSON.stringify(input),
     })
   const items = (libraryId: string) =>
-    app.db!.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId))
+    app.db.select().from(resourceItems).where(eq(resourceItems.libraryId, libraryId))
   const createGlobal = async (name = '표준') =>
     (
       await app.inject({
@@ -45,14 +45,14 @@ describe.skipIf(!url)('resource.library.import', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
       role: 'admin',
     })
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'user@t.dev',
       name: 'U',
       password: 'pw-123456',
@@ -80,15 +80,15 @@ describe.skipIf(!url)('resource.library.import', () => {
   it('다른 조직(비멤버) orgId 로는 만들 수 없다', async () => {
     // 실재하지 않는 조직 id 는 getOrgMember 가 "멤버 없음"이라는 다른 이유로도 403 을 낼 수 있어
     // 구분력이 약하다 — 실재하는 남의 조직(요청자는 비멤버)으로 잠근다.
-    const owner = await createAccount(app.db!, {
+    const owner = await createAccount(app.db, {
       email: 'owner@t.dev',
       name: 'O',
       password: 'pw-123456',
       role: 'user',
     })
     const orgId = uuidv7()
-    await app.db!.insert(organizations).values({ id: orgId, name: '남의 조직', kind: 'team' })
-    await app.db!.insert(members).values([{ id: uuidv7(), orgId, userId: owner.id, role: 'owner' }])
+    await app.db.insert(organizations).values({ id: orgId, name: '남의 조직', kind: 'team' })
+    await app.db.insert(members).values([{ id: uuidv7(), orgId, userId: owner.id, role: 'owner' }])
     const res = await post(user, {
       target: { create: { scope: 'org', orgId, name: 'x' } },
       text: wordsFile('{ logicalName: 고객 }'),
@@ -139,7 +139,7 @@ describe.skipIf(!url)('resource.library.import', () => {
     })
     expect((await items(libraryId))[0]).toMatchObject({ version: 2 })
     const before = (
-      await app.db!.select().from(resourceLibraries).where(eq(resourceLibraries.id, libraryId))
+      await app.db.select().from(resourceLibraries).where(eq(resourceLibraries.id, libraryId))
     )[0]!.updatedAt
     const again = await post(admin, {
       target: { libraryId },
@@ -148,7 +148,7 @@ describe.skipIf(!url)('resource.library.import', () => {
     expect(again.json().result.data.summary.counts).toMatchObject({ unchanged: 1, update: 0 })
     expect((await items(libraryId))[0]).toMatchObject({ version: 2 })
     const after = (
-      await app.db!.select().from(resourceLibraries).where(eq(resourceLibraries.id, libraryId))
+      await app.db.select().from(resourceLibraries).where(eq(resourceLibraries.id, libraryId))
     )[0]!.updatedAt
     expect(after.getTime()).toBe(before.getTime())
   })
@@ -163,7 +163,7 @@ describe.skipIf(!url)('resource.library.import', () => {
       ),
     })
     // 옛 행(키 누락) — 스키마 도입 전 직접 INSERT 된 행을 흉내낸다. englishName 키가 아예 없다(I-1).
-    await app.db!.insert(resourceItems).values([
+    await app.db.insert(resourceItems).values([
       {
         id: uuidv7(),
         libraryId,
@@ -236,7 +236,7 @@ describe.skipIf(!url)('resource.library.import', () => {
         '1 seconds',
       ],
     ] as const) {
-      await app.pgPool!.query(
+      await app.pgPool.query(
         `INSERT INTO resource_items (id, library_id, kind, payload, version, created_at)
          VALUES ($1, $2, 'word', $3::jsonb, 1, now() - $4::interval)`,
         [id, libraryId, JSON.stringify(payload), offset],
@@ -286,7 +286,7 @@ describe.skipIf(!url)('resource.library.import', () => {
    * 예외를 던지면, 생성한 라이브러리와 첫 항목이 함께 롤백돼야 한다.
    */
   it('중간에 실패하면 라이브러리 생성까지 함께 롤백된다', async () => {
-    const client = await app.pgPool!.connect()
+    const client = await app.pgPool.connect()
     try {
       await client.query(`CREATE OR REPLACE FUNCTION erdd_test_fail() RETURNS trigger AS $$
         BEGIN IF NEW.payload->>'logicalName' = '__fail__' THEN RAISE EXCEPTION 'injected'; END IF; RETURN NEW; END $$ LANGUAGE plpgsql`)
@@ -299,9 +299,9 @@ describe.skipIf(!url)('resource.library.import', () => {
       })
       expect(res.statusCode).toBe(500)
       expect(
-        await app.db!.select().from(resourceLibraries).where(eq(resourceLibraries.name, '롤백')),
+        await app.db.select().from(resourceLibraries).where(eq(resourceLibraries.name, '롤백')),
       ).toEqual([])
-      expect(await app.db!.select().from(resourceItems)).toEqual([])
+      expect(await app.db.select().from(resourceItems)).toEqual([])
     } finally {
       await client.query('DROP TRIGGER IF EXISTS erdd_test_fail ON resource_items')
       await client.query('DROP FUNCTION IF EXISTS erdd_test_fail()')
@@ -316,7 +316,7 @@ describe.skipIf(!url)('resource.library.import', () => {
    */
   it('동시 가져오기가 동명 중복을 만들지 않는다', async () => {
     const libraryId = await createGlobal()
-    const client = await app.pgPool!.connect()
+    const client = await app.pgPool.connect()
     let res: Awaited<ReturnType<typeof post>>
     try {
       await client.query('BEGIN')
@@ -363,7 +363,7 @@ describe.skipIf(!url)('resource.library.import', () => {
       text: wordsFile('{ logicalName: 고객, abbreviation: CUST }'),
     })
     const itemId = (await items(libraryId))[0]!.id
-    const client = await app.pgPool!.connect()
+    const client = await app.pgPool.connect()
     let res: Awaited<ReturnType<typeof post>>
     try {
       await client.query('BEGIN')

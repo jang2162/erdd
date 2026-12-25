@@ -10,7 +10,7 @@ import { createAccount, normalizeEmail } from '../services/accounts.js'
 import { LinkDeadError, assertLive, issueToken, tokenExpiry } from '../services/one-time-token.js'
 import { limitLinks } from '../services/attempts.js'
 import { requireOrgManager } from '../services/perm.js'
-import { authedProcedure, dbProcedure, router } from '../trpc.js'
+import { authedProcedure, publicProcedure, router } from '../trpc.js'
 
 /**
  * 토큰으로 살아 있는 초대를 찾는다. **없는 토큰과 기한이 지난 토큰을 같은 문구로 거절한다** —
@@ -151,7 +151,7 @@ export const invitationRouter = router({
    * query가 아니라 mutation인 것은 의도다 — 이 저장소의 tRPC query는 input을 GET URL의
    * 쿼리스트링에 싣는다. 그러면 토큰이 역방향 프록시·접근 로그에 평문으로 남는다.
    */
-  peek: dbProcedure.input(z.object({ token: z.string() })).mutation(async ({ ctx, input }) => {
+  peek: publicProcedure.input(z.object({ token: z.string() })).mutation(async ({ ctx, input }) => {
     const inv = await limitLinks(ctx, () => findLiveInvitation(ctx.db, input.token))
     const org =
       inv.orgId === null
@@ -170,7 +170,7 @@ export const invitationRouter = router({
    * 공개(세션 불필요). 계정·개인조직·조직합류·초대소비가 **한 트랜잭션**이다 —
    * 중간에 끊기면 계정은 생겼는데 조직에 못 들어간 상태가 되고, 초대가 소비됐다면 복구 경로가 없다.
    */
-  accept: dbProcedure
+  accept: publicProcedure
     .input(
       z.object({
         token: z.string(),

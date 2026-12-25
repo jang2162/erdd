@@ -55,8 +55,8 @@ describe.skipIf(!url)('admin.users', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    const admin = await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    const admin = await createAccount(app.db, {
       email: 'admin@test.dev',
       name: '관리자',
       password: 'admin-pass-1',
@@ -100,7 +100,7 @@ describe.skipIf(!url)('admin.users', () => {
   }
   /** 비밀번호 재설정용 대상 계정 하나를 만들고 그 id를 준다. */
   async function makeTarget(email = 'u3@test.dev', password = 'password-3') {
-    const user = await createAccount(app.db!, {
+    const user = await createAccount(app.db, {
       email,
       name: '사용자3',
       password,
@@ -116,9 +116,9 @@ describe.skipIf(!url)('admin.users', () => {
     expect(new Date(created.expiresAt).getTime()).toBeGreaterThan(Date.now())
 
     // 계정은 아직 없다 — 관리자 하나뿐이다. 초대는 "계정을 만들 자격"이지 계정이 아니다.
-    expect(await app.db!.select().from(users)).toHaveLength(1)
+    expect(await app.db.select().from(users)).toHaveLength(1)
 
-    const rows = await app.db!.select().from(invitations)
+    const rows = await app.db.select().from(invitations)
     expect(rows).toHaveLength(1)
     expect(rows[0]!.email).toBe('u1@test.dev') // 정규화되어 저장된다
     // 관리자 초대의 orgId는 null이다 — 사람을 시스템에 넣는 것과 조직에 넣는 것은 별개 행위다.
@@ -144,18 +144,18 @@ describe.skipIf(!url)('admin.users', () => {
 
     // 옛 admin.users.create가 보장하던 것 — 계정과 개인 조직이 함께 생긴다.
     await loginAs(app, 'u1@test.dev', 'password-1')
-    const orgs = await app.db!.select().from(organizations)
+    const orgs = await app.db.select().from(organizations)
     expect(orgs).toHaveLength(3) // 관리자 개인 조직 + 팀A + 신규 개인 조직
 
-    const user = (await app.db!.select().from(users).where(eq(users.email, 'u1@test.dev')))[0]!
-    const mine = await app.db!.select().from(members).where(eq(members.userId, user.id))
+    const user = (await app.db.select().from(users).where(eq(users.email, 'u1@test.dev')))[0]!
+    const mine = await app.db.select().from(members).where(eq(members.userId, user.id))
     // 개인 조직 owner 하나뿐이다. 팀 멤버가 하나라도 생기면 관리자 초대가 조직 초대를 겸하게 된다.
     expect(mine).toHaveLength(1)
     expect(mine[0]!.role).toBe('owner')
     expect(orgs.find((o) => o.id === mine[0]!.orgId)!.kind).toBe('personal')
 
     // 팀 쪽에서도 본다 — 팀A에는 만든 사람(관리자)뿐이고 수락자는 없다.
-    const teamMembers = await app.db!.select().from(members).where(eq(members.orgId, teamOrgId))
+    const teamMembers = await app.db.select().from(members).where(eq(members.orgId, teamOrgId))
     expect(teamMembers.map((m) => m.userId)).toEqual([adminId])
   })
 
@@ -171,7 +171,7 @@ describe.skipIf(!url)('admin.users', () => {
       ).statusCode,
     ).toBe(200)
     expect(
-      (await app.db!.select().from(users).where(eq(users.email, 'boss@test.dev')))[0]!.role,
+      (await app.db.select().from(users).where(eq(users.email, 'boss@test.dev')))[0]!.role,
     ).toBe('admin')
 
     // 기본값은 user다 — 역할을 빠뜨린 초대가 관리자를 만들면 안 된다.
@@ -186,12 +186,12 @@ describe.skipIf(!url)('admin.users', () => {
       ).statusCode,
     ).toBe(200)
     expect(
-      (await app.db!.select().from(users).where(eq(users.email, 'plain@test.dev')))[0]!.role,
+      (await app.db.select().from(users).where(eq(users.email, 'plain@test.dev')))[0]!.role,
     ).toBe('user')
   })
 
   it('invite가 이미 가입한 이메일을 거부한다', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'dup@test.dev',
       name: '기존',
       password: 'password-d',
@@ -324,7 +324,7 @@ describe.skipIf(!url)('admin.users', () => {
     expect(validFor).toBeGreaterThan(23 * 60 * 60 * 1000)
     expect(validFor).toBeLessThan(25 * 60 * 60 * 1000)
     // DB에 실제로 박힌 만료와 같은 값이다 — 화면이 말하는 기한과 서버 판정이 갈리면 안 된다.
-    const row = (await app.db!.select().from(passwordResetTokens))[0]!
+    const row = (await app.db.select().from(passwordResetTokens))[0]!
     expect(row.expiresAt.toISOString()).toBe(new Date(link.expiresAt).toISOString())
 
     // 링크를 만들었을 뿐 비밀번호는 아직 그대로다.
@@ -373,7 +373,7 @@ describe.skipIf(!url)('admin.users', () => {
     // 상태코드만 보면 구분이 안 된다 — 존재하지 않는 프로시저도 404다(아래 표면 단언 참고).
     // 이 프로시저가 살아 있고 "사용자가 없다"로 거절했음을 문구로 확인한다.
     expect(res.json().error.message).toBe('사용자를 찾을 수 없습니다')
-    expect(await app.db!.select().from(passwordResetTokens)).toHaveLength(0)
+    expect(await app.db.select().from(passwordResetTokens)).toHaveLength(0)
   })
 
   it('resetLink가 비활성 계정을 거절한다', async () => {
@@ -393,7 +393,7 @@ describe.skipIf(!url)('admin.users', () => {
     expect(res.statusCode).toBe(400)
     expect(res.json().error.message).toBe('비활성 계정입니다 — 먼저 활성화하세요')
     // 거절이 진짜인지 본다 — 400을 내면서 토큰을 남기면 링크가 화면에 안 뜰 뿐 살아 있다.
-    expect(await app.db!.select().from(passwordResetTokens)).toHaveLength(0)
+    expect(await app.db.select().from(passwordResetTokens)).toHaveLength(0)
   })
 
   it('관리자 초대를 취소하면 그 링크가 죽는다 — 조직 초대는 이 경로로 못 건드린다', async () => {
@@ -444,7 +444,7 @@ describe.skipIf(!url)('admin.users', () => {
   it('조직 매니저는 관리자 초대를 조회하지도 취소하지도 못한다', async () => {
     const created = await invite('gone@test.dev')
     // 자기 조직의 초대는 다루는 사람이다 — 그래도 권한 축이 달라 관리자 초대에는 닿지 않는다.
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'mgr@test.dev',
       name: '매니저',
       password: 'password-m',
@@ -462,7 +462,7 @@ describe.skipIf(!url)('admin.users', () => {
   })
 
   it('rejects non-admin callers with 403', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'u2@test.dev',
       name: '일반',
       password: 'password-2',
@@ -478,7 +478,7 @@ describe.skipIf(!url)('admin.users', () => {
   })
 
   it('비관리자는 invite·resetLink를 못 부른다', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'u2@test.dev',
       name: '일반',
       password: 'password-2',
@@ -492,7 +492,7 @@ describe.skipIf(!url)('admin.users', () => {
       403,
     )
     // 거절이 진짜인지 본다 — 403을 내면서 행을 남기면 아무도 모른다.
-    expect(await app.db!.select().from(invitations)).toHaveLength(0)
+    expect(await app.db.select().from(invitations)).toHaveLength(0)
   })
 
   it('admin.users.create와 admin.users.resetPassword가 더 이상 없다', async () => {
@@ -513,7 +513,7 @@ describe.skipIf(!url)('admin.users', () => {
     }
 
     // 살아 있었다면 계정이 생기거나 관리자 비밀번호가 바뀌었을 것이다.
-    expect(await app.db!.select().from(users)).toHaveLength(1)
+    expect(await app.db.select().from(users)).toHaveLength(1)
     await loginAs(app, 'admin@test.dev', 'admin-pass-1')
   })
 
@@ -543,13 +543,13 @@ describe.skipIf(!url)('admin.users', () => {
   })
 
   it('setActive(false) blocks login and self-deactivation is rejected', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'u4@test.dev',
       name: '사용자4',
       password: 'password-4',
       role: 'user',
     })
-    const target = (await app.db!.select().from(users).where(eq(users.email, 'u4@test.dev')))[0]!
+    const target = (await app.db.select().from(users).where(eq(users.email, 'u4@test.dev')))[0]!
     const res = await post(app, 'admin.users.setActive', adminToken, {
       userId: target.id,
       isActive: false,

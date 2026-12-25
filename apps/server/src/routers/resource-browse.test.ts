@@ -77,7 +77,7 @@ async function seedLibrary(
   owner: { scope: 'global' } | { scope: 'org'; orgId: string } = { scope: 'global' },
 ): Promise<{ libraryId: string; ids: string[] }> {
   const libraryId = uuidv7()
-  await app.db!.insert(resourceLibraries).values({
+  await app.db.insert(resourceLibraries).values({
     id: libraryId,
     scope: owner.scope,
     orgId: owner.scope === 'org' ? owner.orgId : null,
@@ -86,7 +86,7 @@ async function seedLibrary(
   })
   const ids = rows.map(() => uuidv7())
   if (rows.length > 0) {
-    await app.db!.insert(resourceItems).values(
+    await app.db.insert(resourceItems).values(
       rows.map((row, i) => ({
         id: ids[i]!,
         libraryId,
@@ -122,8 +122,8 @@ describe.skipIf(!url)('resource.items.page', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'u@t.dev',
       name: 'U',
       password: 'pw-123456',
@@ -263,7 +263,7 @@ describe.skipIf(!url)('resource.items.page', () => {
   })
 
   it('볼 수 없는 조직 라이브러리는 items.list 와 똑같이 거절한다', async () => {
-    await createAccount(app.db!, {
+    await createAccount(app.db, {
       email: 'o@t.dev',
       name: 'O',
       password: 'pw-123456',
@@ -336,8 +336,8 @@ describe.skipIf(!url)('library.list·listForProject — countsByKind', () => {
     await app.close()
   })
   beforeEach(async () => {
-    await resetDb(app.pgPool!)
-    await createAccount(app.db!, {
+    await resetDb(app.pgPool)
+    await createAccount(app.db, {
       email: 'u@t.dev',
       name: 'U',
       password: 'pw-123456',
@@ -400,7 +400,7 @@ describe.skipIf(!url)('resource_items 인덱스', () => {
   })
 
   it('(library_id, kind) 복합 인덱스가 있고 library_id 단일 인덱스는 없다', async () => {
-    const { rows } = await app.pgPool!.query<{ indexname: string; indexdef: string }>(
+    const { rows } = await app.pgPool.query<{ indexname: string; indexdef: string }>(
       "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'resource_items'",
     )
     const byName = new Map(rows.map((r) => [r.indexname, r.indexdef]))

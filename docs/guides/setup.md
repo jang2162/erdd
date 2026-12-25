@@ -37,7 +37,7 @@ pnpm dev            # web :5173(127.0.0.1), server :3000
 
 ⚠️ **서버 프로세스 자체는 `.env` 를 읽지 않는다**(dotenv 를 쓰지 않는다). 루트 `dev` 스크립트가
 `.env` 를 셸에 로드해 넘긴다. **`.env` 가 없으면 아무 말 없이 그대로 뜨는데**, 그때는
-`DATABASE_URL` 이 없어 `ctx.db = null` → 모든 tRPC 가 412 → 화면에 「서버에 연결하지 못했습니다」가 뜬다.
+`DATABASE_URL` 이 없어 서버가 그 이름을 알리고 바로 끝난다.
 
 ### 워크트리에서는 포트·DB 를 트랙별로 가른다
 
@@ -135,7 +135,7 @@ pnpm -r typecheck; echo "EXIT=$?"
 
 `set -a && . ./.env && set +a && pnpm verify` 는 **개발 데이터를 파괴하는 명령이다.**
 루트 `.env` 의 `DATABASE_URL` 은 개발 DB(`erdd`)를 가리키고, 서버 테스트는 그 값을 **그대로** 쓰며
-(`apps/server/src/testing/helpers.ts` 가 `buildServer({ databaseUrl: process.env.DATABASE_URL })`),
+(`apps/server/src/testing/helpers.ts` 의 `testConfig` 가 읽는다),
 각 테스트가 **전 테이블을 `TRUNCATE … CASCADE`** 한다(`apps/server/src/testing/db.ts` 의 `resetDb`).
 **테스트는 전건 통과하므로 아무 경고도 뜨지 않는다.**
 
