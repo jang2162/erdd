@@ -89,6 +89,7 @@ export const projectMembers = pgTable(
 )
 
 export const sessions = pgTable('sessions', {
+  /** 쿠키 값의 SHA-256(hex). 원문은 쿠키에만 있다(auth/session.ts). */
   id: text('id').primaryKey(),
   userId: uuid('user_id')
     .notNull()

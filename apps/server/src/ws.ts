@@ -6,6 +6,7 @@ import {
   WS_CLOSE_UNAUTHORIZED,
   type ServerMessage,
 } from '@erdd/core'
+import { sessionIdOf } from './auth/session.js'
 import type { Db } from './db/client.js'
 import { sessions, users } from './db/schema.js'
 import { currentSeq } from './services/mutation.js'
@@ -43,7 +44,7 @@ export async function authorizeSocket(
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(eq(sessions.id, token))
+    .where(eq(sessions.id, sessionIdOf(token)))
   const row = rows[0]
   if (!row || !row.isActive || row.expiresAt <= new Date()) {
     return { ok: false, code: WS_CLOSE_UNAUTHORIZED }

@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { RunMode } from '@erdd/core'
 import { accessTokens, passwordResetTokens, sessions, users } from '../db/schema.js'
 import { hashPassword, verifyPassword } from '../auth/password.js'
+import { sessionIdOf } from '../auth/session.js'
 import { generateToken, hashToken } from '../auth/token.js'
 import { normalizeEmail } from '../services/accounts.js'
 import { LinkDeadError, assertLive } from '../services/one-time-token.js'
@@ -38,7 +39,7 @@ export const authRouter = router({
       }
       const token = randomBytes(32).toString('base64url')
       const expiresAt = new Date(Date.now() + SESSION_TTL_MS)
-      await ctx.db.insert(sessions).values({ id: token, userId: user.id, expiresAt })
+      await ctx.db.insert(sessions).values({ id: sessionIdOf(token), userId: user.id, expiresAt })
       ctx.res.setCookie(ctx.sessionCookie, token, {
         path: '/',
         httpOnly: true,
@@ -51,7 +52,7 @@ export const authRouter = router({
 
   logout: dbProcedure.mutation(async ({ ctx }) => {
     const token = ctx.req.cookies[ctx.sessionCookie]
-    if (token) await ctx.db.delete(sessions).where(eq(sessions.id, token))
+    if (token) await ctx.db.delete(sessions).where(eq(sessions.id, sessionIdOf(token)))
     ctx.res.clearCookie(ctx.sessionCookie, { path: '/' })
     return { ok: true as const }
   }),
@@ -73,16 +74,17 @@ export const authRouter = router({
       if (!user || !(await verifyPassword(input.currentPassword, user.passwordHash))) {
         throw new TRPCError({ code: 'UNAUTHORIZED', message: '현재 비밀번호가 올바르지 않습니다' })
       }
-      await ctx.db
-        .update(users)
-        .set({ passwordHash: await hashPassword(input.newPassword) })
-        .where(eq(users.id, user.id))
+      const passwordHash = await hashPassword(input.newPassword)
       const token = ctx.req.cookies[ctx.sessionCookie]
-      if (token) {
-        await ctx.db
-          .delete(sessions)
-          .where(and(eq(sessions.userId, user.id), ne(sessions.id, token)))
-      }
+      // 한 트랜잭션이다 — 비밀번호만 바뀌고 다른 기기의 세션이 남으면 바꾼 뜻이 없다.
+      await ctx.db.transaction(async (tx) => {
+        await tx.update(users).set({ passwordHash }).where(eq(users.id, user.id))
+        if (token) {
+          await tx
+            .delete(sessions)
+            .where(and(eq(sessions.userId, user.id), ne(sessions.id, sessionIdOf(token))))
+        }
+      })
       return { ok: true as const }
     }),
 

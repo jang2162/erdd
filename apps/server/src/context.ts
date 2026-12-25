@@ -6,6 +6,7 @@ import type {} from '@fastify/cookie'
 import type { Db } from './db/client.js'
 import type { RealtimeHub } from './services/realtime.js'
 import { accessTokens, sessions, users } from './db/schema.js'
+import { sessionIdOf } from './auth/session.js'
 import { hashToken } from './auth/token.js'
 
 /** 서버가 `PORT` 없이 뜰 때 listen 하는 포트. */
@@ -53,7 +54,7 @@ export async function createContext({
       })
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
-      .where(eq(sessions.id, cookie))
+      .where(eq(sessions.id, sessionIdOf(cookie)))
     const row = rows[0]
     if (row && row.isActive && row.expiresAt > new Date()) {
       user = { id: row.id, email: row.email, name: row.name, role: row.role }

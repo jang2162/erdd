@@ -1,3 +1,4 @@
+import { hashLegacySessions } from './auth/session.js'
 import { DEFAULT_PORT } from './context.js'
 import { safeError } from './log.js'
 import { buildServer } from './server.js'
@@ -8,8 +9,11 @@ const port = Number(process.env.PORT ?? DEFAULT_PORT)
 const app = buildServer({ databaseUrl: process.env.DATABASE_URL, port })
 
 async function start() {
-  if (app.db) await ensureBootstrapAdmin(app.db)
-  if (app.db) await ensureStarterGlobalLibrary(app.db)
+  if (app.db) {
+    await hashLegacySessions(app.db)
+    await ensureBootstrapAdmin(app.db)
+    await ensureStarterGlobalLibrary(app.db)
+  }
   await app.listen({ port, host: '0.0.0.0' })
   console.log(`ERDD server listening on :${port}`)
 }
