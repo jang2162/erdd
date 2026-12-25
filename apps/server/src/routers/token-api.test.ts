@@ -4,7 +4,7 @@ import { desc, eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { resourceItems, revisions } from '../db/schema.js'
-import { resetDb } from '../testing/db.js'
+import { orgOf, resetDb } from '../testing/db.js'
 import { createTestApp, loginAs } from '../testing/helpers.js'
 import { createAccount } from '../services/accounts.js'
 import { PUBLIC_PATHS, procedureEntries } from '../testing/procedures.js'
@@ -213,6 +213,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
     await app.db.insert(resourceItems).values([
       {
         id: newer,
+        orgId: await orgOf(app.pgPool, 'resource_libraries', libraryId),
         libraryId,
         kind: 'word',
         payload: { logicalName: '회원', abbreviation: 'MBR2', description: null },
@@ -221,6 +222,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
       },
       {
         id: older,
+        orgId: await orgOf(app.pgPool, 'resource_libraries', libraryId),
         libraryId,
         kind: 'word',
         payload: { logicalName: '회원', abbreviation: 'MBR', description: null },
@@ -254,6 +256,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
     await app.db.insert(resourceItems).values([
       {
         id: hi!,
+        orgId: await orgOf(app.pgPool, 'resource_libraries', libraryId),
         libraryId,
         kind: 'word',
         payload: { logicalName: '회원', abbreviation: 'MBR2', description: null },
@@ -263,6 +266,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
     await app.db.insert(resourceItems).values([
       {
         id: lo!,
+        orgId: await orgOf(app.pgPool, 'resource_libraries', libraryId),
         libraryId,
         kind: 'word',
         payload: { logicalName: '회원', abbreviation: 'MBR', description: null },

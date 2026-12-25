@@ -50,83 +50,22 @@ export const serviceMigrator = (log: Log = () => {}, dir = MIGRATIONS_DIR): Serv
   name: 'erdd',
   async migrate({ pool }) {
     const pending = await pendingFiles(pool, dir)
-    await drizzleMigrate(drizzle(pool), { migrationsFolder: dir, ...RECORDS })
+    try {
+      await drizzleMigrate(drizzle(pool), { migrationsFolder: dir, ...RECORDS })
+    } catch (err) {
+      // 마이그레이션이 스스로 멈춘 것(RAISE EXCEPTION)은 그 문장만 알린다. Drizzle 의 오류에는 SQL 전체가 붙는다.
+      const cause = (err as Error).cause as { code?: string; message: string } | undefined
+      if (cause?.code === 'P0001') throw new MigrationError(cause.message)
+      throw err
+    }
     log(pending.length === 0 ? 'erdd: 적용할 것이 없습니다' : `erdd: ${pending.length}건 적용`)
   },
   pending: async ({ pool }) => (await pendingFiles(pool, dir)).length,
 })
 
-/**
- * 다른 조직의 것을 가리키는 행과 조직이 비어 있는 행. 지금 코드로는 생기지 않지만, 옛 데이터에 있으면 조직을 가르는 다음
- * 스키마의 외래 키를 걸 수 없다. 고치지 않고 알리기만 한다.
- */
-const ORG_MISMATCHES = {
-  project_members:
-    'SELECT 1 FROM project_members c JOIN members p ON p.id = c.member_id WHERE p.org_id IS DISTINCT FROM c.org_id',
-  promotion_requests:
-    'SELECT 1 FROM promotion_requests c JOIN resource_libraries p ON p.id = c.library_id WHERE p.org_id IS DISTINCT FROM c.org_id',
-  resource_libraries:
-    "SELECT 1 FROM resource_libraries WHERE (scope = 'global') <> (org_id IS NULL)",
-  model_tables:
-    'SELECT 1 FROM model_tables c JOIN model_table_groups p ON p.id = c.group_id WHERE p.org_id IS DISTINCT FROM c.org_id',
-  model_columns:
-    'SELECT 1 FROM model_columns c JOIN model_tables p ON p.id = c.table_id LEFT JOIN model_domains d ON d.id = c.domain_id WHERE p.org_id IS DISTINCT FROM c.org_id OR (d.id IS NOT NULL AND d.org_id IS DISTINCT FROM c.org_id)',
-  model_terms:
-    'SELECT 1 FROM model_terms c JOIN model_domains p ON p.id = c.domain_id WHERE p.org_id IS DISTINCT FROM c.org_id',
-  model_indexes:
-    'SELECT 1 FROM model_indexes c JOIN model_tables p ON p.id = c.table_id WHERE p.org_id IS DISTINCT FROM c.org_id',
-  model_relationships:
-    'SELECT 1 FROM model_relationships c JOIN model_tables p ON p.id IN (c.parent_table_id, c.child_table_id) WHERE p.org_id IS DISTINCT FROM c.org_id',
-}
-
-/** 프로젝트에 딸린 테이블. `org_id` 가 프로젝트의 것과 같아야 한다. */
-export const PROJECT_TABLES = [
-  'project_members',
-  'model_table_groups',
-  'model_tables',
-  'model_columns',
-  'model_domains',
-  'model_words',
-  'model_terms',
-  'model_custom_fields',
-  'model_relationships',
-  'model_indexes',
-  'model_notes',
-  'revisions',
-  'snapshots',
-  'promotion_requests',
-] as const
-
-/** 테이블마다 어긋난 행의 수. 어긋난 것이 없으면 비어 있다. */
-export async function orgMismatches(pool: pg.Pool): Promise<Record<string, number>> {
-  const queries: [string, string][] = [
-    ...PROJECT_TABLES.map((t): [string, string] => [
-      t,
-      `SELECT 1 FROM ${t} c JOIN projects p ON p.id = c.project_id WHERE p.org_id IS DISTINCT FROM c.org_id`,
-    ]),
-    [
-      'resource_items',
-      'SELECT 1 FROM resource_items c JOIN resource_libraries p ON p.id = c.library_id WHERE p.org_id IS DISTINCT FROM c.org_id',
-    ],
-    ...Object.entries(ORG_MISMATCHES),
-  ]
-  const found: Record<string, number> = {}
-  for (const [table, query] of queries) {
-    const { rows } = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${query}) q`)
-    if (rows[0]!.n > 0) found[table] = (found[table] ?? 0) + rows[0]!.n
-  }
-  return found
-}
-
 /** core 를 올리고 이 앱의 것을 올린다. 질의 시간 제한이 없는 풀(`openDb` 의 `limits: false`)을 준다. */
 export async function migrate(pool: pg.Pool, log: Log = () => {}, dir?: string): Promise<void> {
   await runMigrations({ pool, sources: CORE_SOURCES, service: serviceMigrator(log, dir), log })
-  const found = Object.entries(await orgMismatches(pool))
-  log(
-    found.length === 0
-      ? '조직이 어긋난 행: 없음'
-      : `조직이 어긋난 행이 있습니다: ${found.map(([t, n]) => `${t} ${n}건`).join(', ')}`,
-  )
 }
 
 /** 앱 로그인이 `withTenant` 밖에서 직접 읽고 쓰는 테이블. 로그인과 조직·멤버다. */

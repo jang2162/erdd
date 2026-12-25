@@ -30,6 +30,27 @@ export const TEST_TABLES = [
   'users',
 ] as const
 
+/** 조직 데이터의 테이블. 모두 `org_id` 로 가르고 행 수준 보안을 건다(docs/guides/tenancy.md). */
+export const ORG_TABLES = [
+  'projects',
+  'project_members',
+  'model_table_groups',
+  'model_tables',
+  'model_columns',
+  'model_domains',
+  'model_words',
+  'model_terms',
+  'model_custom_fields',
+  'model_relationships',
+  'model_indexes',
+  'model_notes',
+  'revisions',
+  'snapshots',
+  'promotion_requests',
+  'resource_libraries',
+  'resource_items',
+] as const
+
 /** 통합 테스트용 초기화 — 전 테이블 TRUNCATE. */
 export async function resetDb(pool: pg.Pool): Promise<void> {
   await pool.query(`TRUNCATE TABLE ${TEST_TABLES.join(', ')} CASCADE`)
@@ -50,7 +71,6 @@ export async function appDatabaseUrl(ownerUrl: string): Promise<string> {
   const pool = new pg.Pool({ connectionString: ownerUrl, max: 2 })
   try {
     await grantAppLogin(pool, appLoginOf(ownerUrl), 'test')
-    await refuseMissingOrg(pool)
   } finally {
     await pool.end()
   }
@@ -59,26 +79,17 @@ export async function appDatabaseUrl(ownerUrl: string): Promise<string> {
   return url.href
 }
 
-/**
- * 앱이 `org_id` 없이 넣으면 실패하게 트리거를 바꾼다. 원래의 트리거는 되돌린 0.9.0 을 위해 조용히 채우므로, 그대로 두면
- * 새 코드가 빠뜨린 것이 드러나지 않는다. 시험이 `app.db` 로 넣는 것은 지금처럼 채워진다.
- */
-async function refuseMissingOrg(pool: pg.Pool): Promise<void> {
-  const { rows } = await pool.query<{ src: string }>(
-    `SELECT prosrc AS src FROM pg_proc WHERE proname = 'fill_org_id'`,
+/** 시험이 직접 넣는 행의 `org_id`. 그 프로젝트나 라이브러리의 조직이고, 전역 라이브러리면 null 이다. */
+export async function orgOf(
+  pool: pg.Pool,
+  table: 'projects' | 'resource_libraries',
+  id: string,
+): Promise<string | null> {
+  const { rows } = await pool.query<{ org: string | null }>(
+    `SELECT org_id AS org FROM ${table} WHERE id = $1`,
+    [id],
   )
-  const src = rows[0]!.src
-  const guard = `IF NEW.org_id IS NOT NULL AND current_user IN ('app_user', 'app_system') THEN
-        RAISE EXCEPTION 'org_id 를 적지 않고 넣었다: %', TG_TABLE_NAME;
-      END IF;`
-  if (src.includes('org_id 를 적지 않고')) return
-  // 채운 뒤에도 비어 있는 것(전역 라이브러리의 항목)은 빠뜨린 것이 아니다.
-  const at = src.lastIndexOf('END IF;\n  END IF;')
-  if (at < 0) throw new Error('fill_org_id 의 모양이 바뀌었다')
-  const strict = `${src.slice(0, at)}END IF;\n      ${guard}\n  END IF;${src.slice(at + 'END IF;\n  END IF;'.length)}`
-  await pool.query(
-    `CREATE OR REPLACE FUNCTION fill_org_id() RETURNS trigger LANGUAGE plpgsql AS ${pg.escapeLiteral(strict)}`,
-  )
+  return rows[0]!.org
 }
 
 export type ScratchDb = { url: string; pool: pg.Pool; drop: () => Promise<void> }
@@ -123,4 +134,18 @@ export async function createScratchDb(sqlFile?: URL, owner?: string): Promise<Sc
       await admin(`DROP ROLE IF EXISTS ${appLoginOf(url.href)}`)
     },
   }
+}
+
+export type TestLogin = { name: string; password: string; drop: () => Promise<void> }
+
+/** 이 시험만 쓰는 DB 로그인. 슈퍼유저가 아니다. 이 로그인의 것이 든 DB 를 먼저 지운 뒤에 `drop` 한다. */
+export async function createTestLogin(): Promise<TestLogin> {
+  const name = `erdd_t_${randomUUID().slice(0, 8)}`
+  const admin = async (statement: string) => {
+    const client = new pg.Client({ connectionString: process.env.DATABASE_URL! })
+    await client.connect()
+    await client.query(statement).finally(() => client.end())
+  }
+  await admin(`CREATE ROLE ${name} LOGIN PASSWORD 'pw'`)
+  return { name, password: 'pw', drop: () => admin(`DROP ROLE IF EXISTS ${name}`) }
 }

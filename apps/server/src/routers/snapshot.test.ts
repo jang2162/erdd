@@ -5,7 +5,7 @@ import { uuidv7 } from 'uuidv7'
 import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
 import { revisions, snapshots } from '../db/schema.js'
-import { resetDb } from '../testing/db.js'
+import { orgOf, resetDb } from '../testing/db.js'
 import { createTestApp, loginAs, withUuidIds } from '../testing/helpers.js'
 import { createAccount } from '../services/accounts.js'
 
@@ -153,6 +153,7 @@ describe.skipIf(!url)('snapshot', () => {
     const snapshotId = uuidv7()
     await app.db.insert(snapshots).values({
       id: snapshotId,
+      orgId: (await orgOf(app.pgPool, 'projects', projectId))!,
       projectId,
       name: '레거시 스냅샷(0004 이전)',
       description: '',
@@ -255,6 +256,7 @@ describe.skipIf(!url)('snapshot', () => {
     const snapshotId = uuidv7()
     await app.db.insert(snapshots).values({
       id: snapshotId,
+      orgId: (await orgOf(app.pgPool, 'projects', projectId))!,
       projectId,
       name: '레거시 스냅샷(커스텀 항목 이전)',
       description: '',

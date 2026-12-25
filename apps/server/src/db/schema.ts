@@ -1,5 +1,8 @@
+import { sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -23,9 +26,9 @@ import {
 
 /**
  * 조직 데이터의 주인. 프로젝트의 `org_id` 와 늘 같다 — 넣을 때 적고 고치지 않는다(docs/guides/tenancy.md).
- * 비울 수 있는 것은 이 열을 모르는 0.9.0 으로 되돌릴 수 있게 하기 위해서다. 그 버전이 넣는 행은 DB 의 트리거 `fill_org_id` 가 채운다.
+ * 이 열이 있는 테이블끼리는 외래 키도 `org_id` 를 함께 가리킨다. 그래야 다른 조직의 행을 가리킬 수 없다.
  */
-const ownerOrg = () => uuid('org_id')
+const ownerOrg = () => uuid('org_id').notNull()
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey(),
@@ -91,16 +94,24 @@ export const projectMembers = pgTable(
   {
     id: uuid('id').primaryKey(),
     orgId: ownerOrg(),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    memberId: uuid('member_id')
-      .notNull()
-      .references(() => members.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
+    memberId: uuid('member_id').notNull(),
     role: text('role', { enum: ['admin', 'editor', 'viewer'] }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('ux_project_members_project_member').on(t.projectId, t.memberId)],
+  (t) => [
+    uniqueIndex('ux_project_members_project_member').on(t.orgId, t.projectId, t.memberId),
+    foreignKey({
+      name: 'project_members_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'project_members_member_id_members_id_fk',
+      columns: [t.orgId, t.memberId],
+      foreignColumns: [members.orgId, members.id],
+    }).onDelete('cascade'),
+  ],
 )
 
 export const sessions = pgTable('sessions', {
@@ -166,16 +177,21 @@ export const modelTableGroups = pgTable(
   {
     id: uuid('id').primaryKey(),
     orgId: ownerOrg(),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
     name: text('name').notNull(),
     color: text('color').notNull(),
     comment: text('comment'),
     // 물리명 조합용 별칭. 선택 입력이라 null 이 아니라 빈 문자열이다.
     alias: text('alias').notNull().default(''),
   },
-  (t) => [unique('model_table_groups_org_id_id_key').on(t.orgId, t.id)],
+  (t) => [
+    unique('model_table_groups_org_id_id_key').on(t.orgId, t.id),
+    foreignKey({
+      name: 'model_table_groups_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
 )
 
 export const modelTables = pgTable(
@@ -183,50 +199,74 @@ export const modelTables = pgTable(
   {
     id: uuid('id').primaryKey(),
     orgId: ownerOrg(),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
     logicalName: text('logical_name').notNull(),
     physicalName: text('physical_name').notNull(),
     comment: text('comment'),
-    groupId: uuid('group_id').references(() => modelTableGroups.id),
+    groupId: uuid('group_id'),
     position: jsonb('position').$type<{ x: number; y: number }>().notNull(),
     groupPosition: jsonb('group_position').$type<{ x: number; y: number }>(),
     custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
   },
-  (t) => [unique('model_tables_org_id_id_key').on(t.orgId, t.id)],
+  (t) => [
+    unique('model_tables_org_id_id_key').on(t.orgId, t.id),
+    foreignKey({
+      name: 'model_tables_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'model_tables_group_id_model_table_groups_id_fk',
+      columns: [t.orgId, t.groupId],
+      foreignColumns: [modelTableGroups.orgId, modelTableGroups.id],
+    }),
+  ],
 )
 
-export const modelColumns = pgTable('model_columns', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  tableId: uuid('table_id')
-    .notNull()
-    .references(() => modelTables.id),
-  logicalName: text('logical_name').notNull(),
-  physicalName: text('physical_name').notNull(),
-  type: text('type').notNull(),
-  isPk: boolean('is_pk').notNull(),
-  autoIncrement: boolean('auto_increment').notNull(),
-  nullable: boolean('nullable').notNull(),
-  defaultValue: text('default_value'),
-  order: integer('order').notNull(),
-  comment: text('comment'),
-  domainId: uuid('domain_id').references(() => modelDomains.id),
-  custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
-})
+export const modelColumns = pgTable(
+  'model_columns',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    tableId: uuid('table_id').notNull(),
+    logicalName: text('logical_name').notNull(),
+    physicalName: text('physical_name').notNull(),
+    type: text('type').notNull(),
+    isPk: boolean('is_pk').notNull(),
+    autoIncrement: boolean('auto_increment').notNull(),
+    nullable: boolean('nullable').notNull(),
+    defaultValue: text('default_value'),
+    order: integer('order').notNull(),
+    comment: text('comment'),
+    domainId: uuid('domain_id'),
+    custom: jsonb('custom').$type<Record<string, string>>().notNull().default({}),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_columns_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'model_columns_table_id_model_tables_id_fk',
+      columns: [t.orgId, t.tableId],
+      foreignColumns: [modelTables.orgId, modelTables.id],
+    }),
+    foreignKey({
+      name: 'model_columns_domain_id_model_domains_id_fk',
+      columns: [t.orgId, t.domainId],
+      foreignColumns: [modelDomains.orgId, modelDomains.id],
+    }),
+  ],
+)
 
 export const modelDomains = pgTable(
   'model_domains',
   {
     id: uuid('id').primaryKey(),
     orgId: ownerOrg(),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
     name: text('name').notNull(),
     category: text('category'),
     logicalType: text('logical_type').notNull(),
@@ -243,106 +283,173 @@ export const modelDomains = pgTable(
     description: text('description'),
     origin: jsonb('origin').$type<Origin>(),
   },
-  (t) => [unique('model_domains_org_id_id_key').on(t.orgId, t.id)],
+  (t) => [
+    unique('model_domains_org_id_id_key').on(t.orgId, t.id),
+    foreignKey({
+      name: 'model_domains_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
 )
 
-export const modelWords = pgTable('model_words', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  logicalName: text('logical_name').notNull(),
-  abbreviation: text('abbreviation').notNull(),
-  englishName: text('english_name'),
-  description: text('description'),
-  origin: jsonb('origin').$type<Origin>(),
-})
+export const modelWords = pgTable(
+  'model_words',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    logicalName: text('logical_name').notNull(),
+    abbreviation: text('abbreviation').notNull(),
+    englishName: text('english_name'),
+    description: text('description'),
+    origin: jsonb('origin').$type<Origin>(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_words_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
+)
 
-export const modelTerms = pgTable('model_terms', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  logicalName: text('logical_name').notNull(),
-  physicalName: text('physical_name').notNull(),
-  domainId: uuid('domain_id').references(() => modelDomains.id),
-  description: text('description'),
-  origin: jsonb('origin').$type<Origin>(),
-})
+export const modelTerms = pgTable(
+  'model_terms',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    logicalName: text('logical_name').notNull(),
+    physicalName: text('physical_name').notNull(),
+    domainId: uuid('domain_id'),
+    description: text('description'),
+    origin: jsonb('origin').$type<Origin>(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_terms_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'model_terms_domain_id_model_domains_id_fk',
+      columns: [t.orgId, t.domainId],
+      foreignColumns: [modelDomains.orgId, modelDomains.id],
+    }),
+  ],
+)
 
-export const modelCustomFields = pgTable('model_custom_fields', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  target: text('target', { enum: ['table', 'column'] }).notNull(),
-  type: text('type', { enum: ['text', 'boolean', 'select'] }).notNull(),
-  options: jsonb('options').$type<string[]>().notNull(),
-  required: boolean('required').notNull(),
-  defaultValue: text('default_value'),
-  order: integer('order').notNull(),
-  origin: jsonb('origin').$type<Origin>(),
-})
+export const modelCustomFields = pgTable(
+  'model_custom_fields',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    target: text('target', { enum: ['table', 'column'] }).notNull(),
+    type: text('type', { enum: ['text', 'boolean', 'select'] }).notNull(),
+    options: jsonb('options').$type<string[]>().notNull(),
+    required: boolean('required').notNull(),
+    defaultValue: text('default_value'),
+    order: integer('order').notNull(),
+    origin: jsonb('origin').$type<Origin>(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_custom_fields_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
+)
 
-export const modelRelationships = pgTable('model_relationships', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  parentTableId: uuid('parent_table_id')
-    .notNull()
-    .references(() => modelTables.id),
-  childTableId: uuid('child_table_id')
-    .notNull()
-    .references(() => modelTables.id),
-  columnMappings: jsonb('column_mappings')
-    .$type<Array<{ childColumnId: string; parentColumnId: string }>>()
-    .notNull(),
-  cardinality: text('cardinality', { enum: ['1:1', '1:N'] }).notNull(),
-  identifying: boolean('identifying').notNull(),
-  name: text('name'),
-})
+export const modelRelationships = pgTable(
+  'model_relationships',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    parentTableId: uuid('parent_table_id').notNull(),
+    childTableId: uuid('child_table_id').notNull(),
+    columnMappings: jsonb('column_mappings')
+      .$type<Array<{ childColumnId: string; parentColumnId: string }>>()
+      .notNull(),
+    cardinality: text('cardinality', { enum: ['1:1', '1:N'] }).notNull(),
+    identifying: boolean('identifying').notNull(),
+    name: text('name'),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_relationships_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'model_relationships_parent_table_id_model_tables_id_fk',
+      columns: [t.orgId, t.parentTableId],
+      foreignColumns: [modelTables.orgId, modelTables.id],
+    }),
+    foreignKey({
+      name: 'model_relationships_child_table_id_model_tables_id_fk',
+      columns: [t.orgId, t.childTableId],
+      foreignColumns: [modelTables.orgId, modelTables.id],
+    }),
+  ],
+)
 
-export const modelIndexes = pgTable('model_indexes', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  tableId: uuid('table_id')
-    .notNull()
-    .references(() => modelTables.id),
-  name: text('name').notNull(),
-  columns: jsonb('columns')
-    .$type<Array<{ columnId: string; direction: 'asc' | 'desc' }>>()
-    .notNull(),
-  unique: boolean('unique').notNull(),
-})
+export const modelIndexes = pgTable(
+  'model_indexes',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    tableId: uuid('table_id').notNull(),
+    name: text('name').notNull(),
+    columns: jsonb('columns')
+      .$type<Array<{ columnId: string; direction: 'asc' | 'desc' }>>()
+      .notNull(),
+    unique: boolean('unique').notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_indexes_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'model_indexes_table_id_model_tables_id_fk',
+      columns: [t.orgId, t.tableId],
+      foreignColumns: [modelTables.orgId, modelTables.id],
+    }),
+  ],
+)
 
-export const modelNotes = pgTable('model_notes', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  content: text('content').notNull(),
-  position: jsonb('position').$type<{ x: number; y: number }>().notNull(),
-  color: text('color').notNull(),
-})
+export const modelNotes = pgTable(
+  'model_notes',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    content: text('content').notNull(),
+    position: jsonb('position').$type<{ x: number; y: number }>().notNull(),
+    color: text('color').notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'model_notes_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
+)
 
 export const revisions = pgTable(
   'revisions',
   {
     id: uuid('id').primaryKey(),
     orgId: ownerOrg(),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
     seq: integer('seq').notNull(),
     actorUserId: uuid('actor_user_id')
       .notNull()
@@ -352,21 +459,36 @@ export const revisions = pgTable(
     summary: text('summary').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('ux_revisions_project_seq').on(t.projectId, t.seq)],
+  (t) => [
+    uniqueIndex('ux_revisions_project_seq').on(t.orgId, t.projectId, t.seq),
+    foreignKey({
+      name: 'revisions_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
 )
 
-export const snapshots = pgTable('snapshots', {
-  id: uuid('id').primaryKey(),
-  orgId: ownerOrg(),
-  projectId: uuid('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  description: text('description').notNull().default(''),
-  revisionSeq: integer('revision_seq').notNull(),
-  model: jsonb('model').$type<ProjectModel>().notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-})
+export const snapshots = pgTable(
+  'snapshots',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: ownerOrg(),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    revisionSeq: integer('revision_seq').notNull(),
+    model: jsonb('model').$type<ProjectModel>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'snapshots_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+  ],
+)
 
 // ─── 공용 리소스 라이브러리 (프로젝트 모델 밖 — op 로그 대상이 아니다) ───
 
@@ -375,7 +497,7 @@ export const resourceLibraries = pgTable(
   {
     id: uuid('id').primaryKey(),
     scope: text('scope', { enum: ['global', 'org'] }).notNull(),
-    /** scope='org'일 때만 채워진다. 정합성은 라우터가 강제한다. */
+    /** scope='org'일 때만 채워진다. 비어 있으면 모든 조직이 읽는다(정책 global_read). */
     orgId: uuid('org_id').references(() => organizations.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
@@ -385,6 +507,7 @@ export const resourceLibraries = pgTable(
   (t) => [
     index('ix_resource_libraries_org_id').on(t.orgId),
     unique('resource_libraries_org_id_id_key').on(t.orgId, t.id),
+    check('ck_resource_libraries_scope_org', sql`(${t.scope} = 'global') = (${t.orgId} IS NULL)`),
   ],
 )
 
@@ -408,6 +531,12 @@ export const resourceItems = pgTable(
     // 조회 모달이 (라이브러리, 종류)로 좁혀 페이지를 자른다. 기존 library_id 단일 인덱스는 이 인덱스의 앞 열과
     // 겹쳐 지웠다 — library_id 만으로 거르는 조회(items.list·loadLibraryItems)도 이 인덱스를 탄다.
     index('ix_resource_items_library_kind').on(t.libraryId, t.kind),
+    // 전역 항목은 org_id 가 비어 이 외래 키가 보지 않는다. 그래서 library_id 하나짜리도 함께 둔다.
+    foreignKey({
+      name: 'resource_items_org_id_library_id_fk',
+      columns: [t.orgId, t.libraryId],
+      foreignColumns: [resourceLibraries.orgId, resourceLibraries.id],
+    }).onDelete('cascade'),
   ],
 )
 
@@ -423,12 +552,8 @@ export const promotionRequests = pgTable(
   {
     id: uuid('id').primaryKey(),
     orgId: ownerOrg(),
-    projectId: uuid('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
-    libraryId: uuid('library_id')
-      .notNull()
-      .references(() => resourceLibraries.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id').notNull(),
+    libraryId: uuid('library_id').notNull(),
     requesterId: uuid('requester_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
@@ -448,7 +573,17 @@ export const promotionRequests = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index('ix_promotion_requests_library_status').on(t.libraryId, t.status),
-    index('ix_promotion_requests_project').on(t.projectId),
+    index('ix_promotion_requests_library_status').on(t.orgId, t.libraryId, t.status),
+    index('ix_promotion_requests_project').on(t.orgId, t.projectId),
+    foreignKey({
+      name: 'promotion_requests_project_id_projects_id_fk',
+      columns: [t.orgId, t.projectId],
+      foreignColumns: [projects.orgId, projects.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'promotion_requests_library_id_resource_libraries_id_fk',
+      columns: [t.orgId, t.libraryId],
+      foreignColumns: [resourceLibraries.orgId, resourceLibraries.id],
+    }).onDelete('cascade'),
   ],
 )

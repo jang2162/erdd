@@ -1,11 +1,53 @@
 import { randomUUID } from 'node:crypto'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { getDbMode } from '@sillplate/db'
 import pg from 'pg'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createScratchDb, FIXTURE_090, type ScratchDb } from '../testing/db.js'
-import { grantAppLogin, migrate, orgMismatches, PROJECT_TABLES } from './migrate.js'
+import { createScratchDb, FIXTURE_090, ORG_TABLES, type ScratchDb } from '../testing/db.js'
+import { grantAppLogin, migrate } from './migrate.js'
 
 const url = process.env.DATABASE_URL
+const DRIZZLE = fileURLToPath(new URL('../../drizzle', import.meta.url))
+/** 프로젝트에 딸린 테이블. */
+const PROJECT_TABLES = ORG_TABLES.filter(
+  (t) => t !== 'projects' && t !== 'resource_libraries' && t !== 'resource_items',
+)
+
+/** 0.10.0 의 마이그레이션 폴더로 올린다. */
+async function migrateTo0100(pool: pg.Pool): Promise<void> {
+  const dir = mkdtempSync(path.join(tmpdir(), 'erdd-upgrade-'))
+  try {
+    cpSync(DRIZZLE, dir, { recursive: true })
+    const file = path.join(dir, 'meta/_journal.json')
+    const journal = JSON.parse(readFileSync(file, 'utf8')) as { entries: { tag: string }[] }
+    journal.entries = journal.entries.filter((e) => e.tag <= '0017_org_id')
+    writeFileSync(file, JSON.stringify(journal))
+    await migrate(pool, undefined, dir)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+}
+
+/** 열, 제약, 인덱스, 정책, 트리거, 권한. 어느 길로 올렸든 같아야 한다. 열의 순서는 더한 때에 따라 달라 보지 않는다. */
+async function schemaOf(pool: pg.Pool): Promise<string[]> {
+  const { rows } = await pool.query<{ line: string }>(`
+    WITH t AS (SELECT oid, relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r')
+    SELECT format('%s.%s %s null=%s %s', relname, attname, format_type(atttypid, atttypmod), NOT attnotnull,
+      pg_get_expr(d.adbin, d.adrelid)) AS line
+      FROM t JOIN pg_attribute a ON attrelid = t.oid AND attnum > 0 AND NOT attisdropped
+      LEFT JOIN pg_attrdef d ON d.adrelid = t.oid AND d.adnum = attnum
+    UNION ALL SELECT format('%s %s %s', relname, conname, pg_get_constraintdef(c.oid)) FROM t JOIN pg_constraint c ON conrelid = t.oid
+    UNION ALL SELECT pg_get_indexdef(indexrelid) FROM t JOIN pg_index ON indrelid = t.oid
+    UNION ALL SELECT format('%s %s %s %s %s', relname, polname, polcmd, pg_get_expr(polqual, polrelid), pg_get_expr(polwithcheck, polrelid))
+      FROM t JOIN pg_policy ON polrelid = t.oid
+    UNION ALL SELECT format('%s rls %s %s %s', relname, c.relrowsecurity, c.relforcerowsecurity, c.relacl::text) FROM t JOIN pg_class c USING (oid, relname)
+    UNION ALL SELECT pg_get_triggerdef(g.oid) FROM t JOIN pg_trigger g ON tgrelid = t.oid WHERE NOT tgisinternal
+    UNION ALL SELECT 'function ' || proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace`)
+  return rows.map((r) => r.line).sort()
+}
 
 describe.skipIf(!url)('0.9.0 에서 올리기', () => {
   const cleanup: (() => Promise<unknown>)[] = []
@@ -63,8 +105,6 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
     const log: string[] = []
     await migrate(pool, (line) => log.push(line))
     expect(await contents(pool)).toEqual(before)
-    expect(await orgMismatches(pool)).toEqual({})
-    expect(log).toContain('조직이 어긋난 행: 없음')
     for (const t of PROJECT_TABLES) {
       const { rows } = await pool.query(`SELECT count(*)::int AS n FROM ${t} WHERE org_id IS NULL`)
       expect([t, rows[0].n]).toEqual([t, 0])
@@ -76,33 +116,36 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
     expect(globals.rows[0].n).toBeGreaterThan(0)
   })
 
-  it('org_id 를 모르는 0.9.0 이 넣은 행에도 조직이 적힌다 — 되돌린 서버', async () => {
-    const { pool } = await scratch(FIXTURE_090)
-    await migrate(pool)
-    const { rows } = await pool.query(
-      `INSERT INTO model_notes (id, project_id, content, position, color)
-       SELECT gen_random_uuid(), id, 'c', '{}', 'x' FROM projects LIMIT 1
-       RETURNING org_id = (SELECT org_id FROM projects p WHERE p.id = project_id) AS same`,
-    )
-    expect(rows).toEqual([{ same: true }])
-    const item = await pool.query(
-      `INSERT INTO resource_items (id, library_id, kind, payload)
-       SELECT gen_random_uuid(), id, 'word', '{}' FROM resource_libraries WHERE scope = 'global' LIMIT 1
-       RETURNING org_id`,
-    )
-    expect(item.rows).toEqual([{ org_id: null }])
+  it('새 설치, 0.9.0 에서 바로, 0.10.0 을 거친 것의 스키마가 같다', async () => {
+    const fresh = await scratch()
+    await migrate(fresh.pool)
+    const direct = await scratch(FIXTURE_090)
+    await migrate(direct.pool)
+    const through = await scratch(FIXTURE_090)
+    await migrateTo0100(through.pool)
+    const between = await schemaOf(through.pool)
+    expect(between).toContain('function fill_org_id')
+    await migrate(through.pool)
+    const expected = await schemaOf(fresh.pool)
+    expect(expected.length).toBeGreaterThan(250)
+    expect(expected).not.toContain('function fill_org_id')
+    expect(await schemaOf(direct.pool)).toEqual(expected)
+    expect(await schemaOf(through.pool)).toEqual(expected)
   })
 
-  it('다른 조직의 멤버를 가리키는 옛 행을 세어 알린다', async () => {
+  it('다른 조직의 멤버를 가리키는 옛 행이 있으면 알리고 멈추며 DB 는 그대로다', async () => {
     const { pool } = await scratch(FIXTURE_090)
+    await migrateTo0100(pool)
     await pool.query(
       `UPDATE project_members SET member_id =
          (SELECT m.id FROM members m, projects p WHERE p.id = project_members.project_id AND m.org_id <> p.org_id LIMIT 1)
        WHERE id = (SELECT id FROM project_members ORDER BY id LIMIT 1)`,
     )
-    const log: string[] = []
-    await migrate(pool, (line) => log.push(line))
-    expect(log.at(-1)).toBe('조직이 어긋난 행이 있습니다: project_members 1건')
+    const before = [await schemaOf(pool), await contents(pool)]
+    await expect(migrate(pool)).rejects.toThrow(
+      /^다른 조직의 데이터를 가리키는 행이 있어 올리지 않았습니다\. DB는 그대로입니다: project_members\.member_id 1건$/,
+    )
+    expect([await schemaOf(pool), await contents(pool)]).toEqual(before)
   })
 
   it('앱 로그인은 조직 데이터를 직접 읽지 못하고, 비밀번호가 바뀌면 따라간다', async () => {
@@ -114,7 +157,7 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
     await expect(connect(db, name, `first'pw@:/#?`).query('SELECT 1')).rejects.toThrow('password')
     const app = connect(db, name, 'second-pw')
     expect((await app.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBeGreaterThan(0)
-    for (const t of [...PROJECT_TABLES, 'projects', 'resource_libraries', 'resource_items']) {
+    for (const t of ORG_TABLES) {
       await expect(app.query(`SELECT 1 FROM ${t}`), t).rejects.toThrow('permission denied')
     }
     const { rows } = await app.query(
@@ -133,7 +176,8 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
     const before = await contents(pool)
     await migrate(pool)
     expect(await getDbMode(pool)).toBe('single')
-    expect(await contents(pool)).toEqual(before)
-    expect(await orgMismatches(pool)).toEqual({})
+    // 정책이 걸린 뒤에는 이 로그인에도 조직을 정하지 않으면 보이지 않는다
+    expect((await pool.query('SELECT 1 FROM projects')).rowCount).toBe(0)
+    expect(await contents(db.pool)).toEqual(before)
   })
 })

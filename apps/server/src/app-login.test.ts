@@ -45,7 +45,8 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
     return res.json().result.data
   }
 
-  it('프로시저가 모두 돈다', async () => {
+  // 60번 넘게 부르고 비밀번호 해시도 여러 번이라, 붐비는 컴퓨터에서는 기본 5초를 넘는다.
+  it('프로시저가 모두 돈다', { timeout: 30_000 }, async () => {
     await createAccount(app.db, {
       email: 'admin@t.dev',
       name: '관리자',

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { uuidv7 } from 'uuidv7'
 import { members, organizations, resourceItems, resourceLibraries } from '../db/schema.js'
-import { resetDb } from '../testing/db.js'
+import { orgOf, resetDb } from '../testing/db.js'
 import { createTestApp, loginAs } from '../testing/helpers.js'
 import { waitForLockWaiter } from '../testing/locks.js'
 import { createAccount } from '../services/accounts.js'
@@ -166,6 +166,7 @@ describe.skipIf(!url)('resource.library.import', () => {
     await app.db.insert(resourceItems).values([
       {
         id: uuidv7(),
+        orgId: await orgOf(app.pgPool, 'resource_libraries', libraryId),
         libraryId,
         kind: 'word',
         payload: { logicalName: '배송', abbreviation: 'DLV', description: null },
@@ -237,8 +238,8 @@ describe.skipIf(!url)('resource.library.import', () => {
       ],
     ] as const) {
       await app.pgPool.query(
-        `INSERT INTO resource_items (id, library_id, kind, payload, version, created_at)
-         VALUES ($1, $2, 'word', $3::jsonb, 1, now() - $4::interval)`,
+        `INSERT INTO resource_items (id, org_id, library_id, kind, payload, version, created_at)
+         SELECT $1, org_id, id, 'word', $3::jsonb, 1, now() - $4::interval FROM resource_libraries WHERE id = $2`,
         [id, libraryId, JSON.stringify(payload), offset],
       )
     }
@@ -327,7 +328,8 @@ describe.skipIf(!url)('resource.library.import', () => {
       })
       await waitForLockWaiter(client)
       await client.query(
-        `INSERT INTO resource_items (id, library_id, kind, payload, version) VALUES ($1, $2, 'word', $3::jsonb, 1)`,
+        `INSERT INTO resource_items (id, org_id, library_id, kind, payload, version)
+         SELECT $1, org_id, id, 'word', $3::jsonb, 1 FROM resource_libraries WHERE id = $2`,
         [
           uuidv7(),
           libraryId,

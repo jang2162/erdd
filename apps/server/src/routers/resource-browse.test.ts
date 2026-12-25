@@ -89,6 +89,7 @@ async function seedLibrary(
     await app.db.insert(resourceItems).values(
       rows.map((row, i) => ({
         id: ids[i]!,
+        orgId: owner.scope === 'org' ? owner.orgId : null,
         libraryId,
         kind: row.kind,
         payload: row.payload,
