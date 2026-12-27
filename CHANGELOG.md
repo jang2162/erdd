@@ -9,6 +9,17 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Changed
+
+- `erdd serve` also provides `favicon.ico`, larger app icons, and a web manifest. The logo is the same.
+
+### Server
+
+These changes are in the ERDD server, not in the npm packages.
+
+- Errors in the server log have a new shape: `type` instead of `name`, and `stack` is one string with every frame. As
+  before, they carry no row values, query parameters, or passwords.
+
 ## [0.10.1] - 2026-12-27
 
 ### Fixed

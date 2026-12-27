@@ -129,7 +129,9 @@ export function DdlImportDialog({
       const optionToo = canApplyOption && applyOption && captured.tableOptions !== null
       // 테이블은 들고 있다가 저장하지만 프로젝트 설정은 그 길이 없다. 창을 열어 두면 한 번 더 눌러 테이블이 두 벌이 된다.
       if (optionToo && r === 'held')
-        toast.error('테이블 옵션은 적용하지 못했습니다. 다시 연결되면 프로젝트 설정에서 바꾸세요.')
+        toast.error(
+          '테이블 옵션은 적용하지 못했습니다. 다시 연결되면 프로젝트 설정에서 변경하세요.',
+        )
       else if (optionToo) {
         await updateProject.mutateAsync({
           projectId,
