@@ -1,7 +1,7 @@
 {
   "version": 3,
   "revisions": {
-    "default": 64
+    "default": 68
   },
   "sources": {
     "default:rules/base/00-agent.md": "8ef99e630991f7d6248dc1899c0e78c659be7619afbcdddb51b207b7953ea10c",
@@ -30,6 +30,8 @@
     "default:rules/browser/03-cdp.md": "1fa684076cd604721cf0c080e751ed03bd8266e916a294f3b7c8f82bf4a190ef",
     "default:rules/browser/04-shared-profile.md": "5f306b8212cff5572c7e8d1f2e012cd6ce7bd80e9ae0b1f985d61593635473d5",
     "default:rules/browser/05-page-scripts.md": "f4cd5fd94a30564e33a552a810dc453c75ffa0b59370a2ab821358d31670d3f7",
+    "default:rules/capturebound/00-captures-feedback.md": "2c51fd5685bd21961de910ae97cf36f6187ccb75c4f431c8eea4295daed3d4fb",
+    "default:rules/capturebound/SETUP.md": "df6f0b149e7499fac19f9252ca2599298df2ac6de95699628c611e037f872faa",
     "default:rules/container-deploy/00-compose.md": "b16da3909abdd5637e3fef20b4fc30844b3026c8abe13764b525e62876dc9b93",
     "default:rules/container-deploy/01-environment.md": "bd541a8db17a098e85cfb5f64753f667f98f57896c06b84f30382adbe82bca2a",
     "default:rules/container-deploy/02-override.md": "fd7eaed6176a1b4251bd07f06cdb9e97391517576c17064073e68366c39c4e2d",
@@ -40,7 +42,7 @@
     "default:rules/develma-ui/03-verify.md": "b1dd15c67270d0a11c9a0604ef0e90d7d2690c8f5854d6bafe2e370881004e0c",
     "default:rules/develma-ui/05-declutter.md": "52a77f1be2187dd8f99366ffbad08189043e9c701a7fb7eebc053e1f77679f71",
     "default:rules/develma-ui/SETUP.md": "34305a6c5e6d0057118ad6a936a283dbc14d5cce6bb27d0b866d8e6633925f32",
-    "default:rules/github-release/00-release-flow.md": "c3fca49e2e3213a7171befb41c7235b011a97980d893ca0dea2f8b5ce1c39ba6",
+    "default:rules/github-release/00-release-flow.md": "301bd53acb9d8cdb9e11a5f807e2bce913a26c139138d2bda639301ffa38a2c1",
     "default:rules/github-release/01-tag-version.md": "366f3fc7b165c090f4380afce036b45567623c2a30f57e18a5e3e1740a85545e",
     "default:rules/github-release/02-workflow-security.md": "c5f430c35f1673c0b34a6ee892ca73805e90e9af04bbcdccdea35e49e88bfd5e",
     "default:rules/github-release/03-publish-assets.md": "2cca3dc185f9bc45b1fa55a576e84c593f13b9656d20e64aec2906e621dcc8f6",
@@ -54,6 +56,8 @@
     "default:rules/lefthook/01-pre-push.md": "361009804ad9d897de28aaf2fcbf982ab2d2bb6c1c87f27329cc8977aff0e565",
     "default:rules/lefthook/02-post-checkout.md": "169934a65474ff98bd9e2923034e7dc2568cff496632ac34ab439a56c44347b9",
     "default:rules/lefthook/SETUP.md": "92058bf5d37cd331810b27f7916f1b0f6a77459c2d7dc104b74ffb6d4fd6f9d1",
+    "default:rules/mintage-stamp/00-outputs.md": "1eb9ea4ed7cf42e2f3401761fad45e9ee2bad23a5c044a5e4430497503a6af66",
+    "default:rules/mintage-stamp/SETUP.md": "7af679bee7ae71760471f9a53401b9983db6b1b0758e3aaf2a4bc1606298f6c4",
     "default:rules/mise/00-source.md": "a72b6a75abe08ad44e4a591cc9932d59feb0b2814494c14ba8764af428631464",
     "default:rules/mise/01-path.md": "2e25464ea31b9db5388074df777b3628418ed032d0495963ed23a4a70b36c15d",
     "default:rules/mise/02-pnpm.md": "6c685b6fcde0f261637771508823fcfa194104e1f36331f4650d42c585021abe",
@@ -74,9 +78,14 @@
     "default:rules/ruler/02-documents.md": "df38fa4f71dc20f6cf921039bb2ccbdf5f0136ace13c9c7d6c3fa1e302778160",
     "default:rules/ruler/03-install.md": "60d1cc5457eb1e74481a7535d354308160e456217c2d95f3057645b09205593a",
     "default:rules/ruler/SETUP.md": "4ec303a0399bc671a5309fdad1852456ca3ee40fd2486a73fad6f2c03a27cb9f",
+    "default:rules/sillplate/00-tenant-data.md": "3d5fb4af35b9e2167206047de9ca8843803d8d7fac9522b774f4d15b766cb698",
+    "default:rules/sillplate/01-migrations.md": "6ae21cc15bb4ee95e63d28c65a778398706b58c3116b3466d97924efa256fed1",
+    "default:rules/sillplate/02-packages-config.md": "31fd1b379a4108576315822ba2ea366f82fae94f7e3fbc99750faa3c7a22239c",
+    "default:rules/sillplate/03-core-scope.md": "4d7858bd7f37c33fe2edf4637b2afdab672138e0cf8eb4bb3ce6a7f374817470",
+    "default:rules/sillplate/SETUP.md": "95502545d1503404d469d216e5a0921250870291c23e818a604128366cc5923d",
     "default:rules/web/00-llms-txt.md": "c80b61d7636a5140b0a037a41360ae073d62b85a42ae23f650d1c5ae9ef48ddb",
     "default:rules/wording/00-copy.md": "5685e70d283d8017840d71df18ce1811d48527d05f7a7cf7eff9dd6d2795ef17",
-    "default:rules/wording/01-terms.md": "afa0f0793d1cf53beeb964a5b57659a219fcd1d3c1d21475f81c41962dcab4cd",
+    "default:rules/wording/01-terms.md": "c7cde43c19817e6da360b85a1a1dd6e78acac346cc2937ed70ddd95b5af4d631",
     "default:rules/wording/SETUP.md": "44a9d7e1ac7ec3feed8a7b99d4aae4c658596591dc6116d50b416d0524ece692",
     "default:skills/guideline-export": "fd4aeda4408aaf53d2e3b0438c850f61ab7a4ff7e8a1fccf103ddfdb1a09007a",
     "default:skills/guideline-sync": "4e2de69051845cb3ede5124963051ad6754558e5c5da9dc6b3f1d027a71f590a",
@@ -266,6 +275,20 @@
       "hash": "f4cd5fd94a30564e33a552a810dc453c75ffa0b59370a2ab821358d31670d3f7"
     },
     {
+      "path": ".guideline/rules/capturebound/00-captures-feedback.md",
+      "items": [
+        "default:rules/capturebound/00-captures-feedback.md"
+      ],
+      "hash": "2c51fd5685bd21961de910ae97cf36f6187ccb75c4f431c8eea4295daed3d4fb"
+    },
+    {
+      "path": ".guideline/rules/capturebound/SETUP.md",
+      "items": [
+        "default:rules/capturebound/SETUP.md"
+      ],
+      "hash": "df6f0b149e7499fac19f9252ca2599298df2ac6de95699628c611e037f872faa"
+    },
+    {
       "path": ".guideline/rules/container-deploy/00-compose.md",
       "items": [
         "default:rules/container-deploy/00-compose.md"
@@ -340,7 +363,7 @@
       "items": [
         "default:rules/github-release/00-release-flow.md"
       ],
-      "hash": "c3fca49e2e3213a7171befb41c7235b011a97980d893ca0dea2f8b5ce1c39ba6"
+      "hash": "301bd53acb9d8cdb9e11a5f807e2bce913a26c139138d2bda639301ffa38a2c1"
     },
     {
       "path": ".guideline/rules/github-release/01-tag-version.md",
@@ -432,6 +455,20 @@
         "default:rules/lefthook/SETUP.md"
       ],
       "hash": "92058bf5d37cd331810b27f7916f1b0f6a77459c2d7dc104b74ffb6d4fd6f9d1"
+    },
+    {
+      "path": ".guideline/rules/mintage-stamp/00-outputs.md",
+      "items": [
+        "default:rules/mintage-stamp/00-outputs.md"
+      ],
+      "hash": "1eb9ea4ed7cf42e2f3401761fad45e9ee2bad23a5c044a5e4430497503a6af66"
+    },
+    {
+      "path": ".guideline/rules/mintage-stamp/SETUP.md",
+      "items": [
+        "default:rules/mintage-stamp/SETUP.md"
+      ],
+      "hash": "7af679bee7ae71760471f9a53401b9983db6b1b0758e3aaf2a4bc1606298f6c4"
     },
     {
       "path": ".guideline/rules/mise/00-source.md",
@@ -574,6 +611,41 @@
       "hash": "4ec303a0399bc671a5309fdad1852456ca3ee40fd2486a73fad6f2c03a27cb9f"
     },
     {
+      "path": ".guideline/rules/sillplate/00-tenant-data.md",
+      "items": [
+        "default:rules/sillplate/00-tenant-data.md"
+      ],
+      "hash": "3d5fb4af35b9e2167206047de9ca8843803d8d7fac9522b774f4d15b766cb698"
+    },
+    {
+      "path": ".guideline/rules/sillplate/01-migrations.md",
+      "items": [
+        "default:rules/sillplate/01-migrations.md"
+      ],
+      "hash": "6ae21cc15bb4ee95e63d28c65a778398706b58c3116b3466d97924efa256fed1"
+    },
+    {
+      "path": ".guideline/rules/sillplate/02-packages-config.md",
+      "items": [
+        "default:rules/sillplate/02-packages-config.md"
+      ],
+      "hash": "31fd1b379a4108576315822ba2ea366f82fae94f7e3fbc99750faa3c7a22239c"
+    },
+    {
+      "path": ".guideline/rules/sillplate/03-core-scope.md",
+      "items": [
+        "default:rules/sillplate/03-core-scope.md"
+      ],
+      "hash": "4d7858bd7f37c33fe2edf4637b2afdab672138e0cf8eb4bb3ce6a7f374817470"
+    },
+    {
+      "path": ".guideline/rules/sillplate/SETUP.md",
+      "items": [
+        "default:rules/sillplate/SETUP.md"
+      ],
+      "hash": "95502545d1503404d469d216e5a0921250870291c23e818a604128366cc5923d"
+    },
+    {
       "path": ".guideline/rules/web/00-llms-txt.md",
       "items": [
         "default:rules/web/00-llms-txt.md"
@@ -592,7 +664,7 @@
       "items": [
         "default:rules/wording/01-terms.md"
       ],
-      "hash": "afa0f0793d1cf53beeb964a5b57659a219fcd1d3c1d21475f81c41962dcab4cd"
+      "hash": "c7cde43c19817e6da360b85a1a1dd6e78acac346cc2937ed70ddd95b5af4d631"
     },
     {
       "path": ".guideline/rules/wording/SETUP.md",
