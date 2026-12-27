@@ -19,6 +19,7 @@
 | CLI 를 고치거나 서버 프로시저를 토큰에 열 때(`apiProcedure` 는 명시적 opt-in, push 의 경합 방어선과 신규 id 고정, 로컬 라우터 계약) | `docs/guides/cli.md` |
 | 공용 리소스 fork·승격·승인 큐를 건드릴 때(`origin.base` 규칙, 승격의 유일한 엔진, 경합 테스트를 실제로 잠그는 법) | `docs/guides/shared-resources.md` |
 | 로고·파비콘·앱 아이콘을 바꿀 때(받은 그림을 고치지 않는다, 빌드와 CI 는 서버를 부르지 않는다) | `docs/guides/icons.md` |
+| 화면을 찍어 Capturebound 에 올리거나 받은 화면 피드백을 처리할 때 | `docs/guides/captures.md`, `capturebound` 스킬 |
 | 초대·비밀번호 재설정 링크나 공개 프로시저를 건드릴 때(공개 표면 여덟과 그 잠금, `assertLive` 한 곳 판정, 링크 오류의 종료성 판정) | `docs/guides/auth-links.md` |
 | 다음에 무엇을 할지 고를 때(범위 밖으로 미룬 제품 결정, 배제한 것, 기획 대비 미구현) | `docs/ops/known-issues.md` |
 | 제품 동작·화면 문구를 바꿨을 때 — 아래 「제품 동작·화면 문구를 바꿨을 때 — 매뉴얼을 함께 고친다」 | `docs/manual/en/` 네 편, 그다음 `docs/manual/ko/` |

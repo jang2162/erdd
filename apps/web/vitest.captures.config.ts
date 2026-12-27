@@ -1,0 +1,6 @@
+import { defineConfig } from 'vitest/config'
+
+// `pnpm captures` 만 쓴다. 시험이 아니라 화면을 찍는 스크립트다(docs/guides/captures.md).
+export default defineConfig({
+  test: { include: ['e2e/captures.ts'], testTimeout: 180_000, hookTimeout: 60_000 },
+})
