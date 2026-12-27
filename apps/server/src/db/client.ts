@@ -1,5 +1,4 @@
 import { createDb as createCoreDb } from '@sillplate/db'
-import type { Kysely } from 'kysely'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import type pg from 'pg'
 import type { DatabaseConfig } from '../config.js'
@@ -17,7 +16,6 @@ export type DbOrTx = Db | Tx
 export type DbHandle = {
   db: Db
   pool: pg.Pool
-  kysely: Kysely<unknown>
   close: () => Promise<void>
 }
 
@@ -41,7 +39,6 @@ export function openDb(
   return {
     db: drizzle(handle.pool, { schema }),
     pool: handle.pool,
-    kysely: handle.db,
     close: () => handle.close(),
   }
 }

@@ -17,12 +17,12 @@ describe('조직 데이터에 닿는 자리', () => {
   it('모든 조직이 보이는 문은 정한 곳만 연다', () => {
     // cli.ts 는 뜰 때 전역 라이브러리의 예시를 넣는다.
     expect(using(/tenancy\.system|\{ system \} = tenancy/)).toEqual(['cli.ts', 'system.ts'])
-    expect(using(/\bwithSystem\b/)).toEqual(['tenant.ts'])
+    expect(using(/\bwithSystem(Client)?\b/)).toEqual(['tenant.ts'])
   })
 
   it('확인하지 않고 조직의 문을 여는 곳은 system.ts 와 실시간 재확인뿐이다', () => {
     expect(using(/tenancy\s*\.org\(/)).toEqual(['system.ts', 'ws.ts'])
-    expect(using(/\bwithTenant\b/)).toEqual(['tenant.ts'])
+    expect(using(/\bwithTenant(Client)?\b/)).toEqual(['tenant.ts'])
   })
 
   it('조직 데이터의 라우터와 서비스는 로그인용 DB 를 쓰지 않는다', () => {

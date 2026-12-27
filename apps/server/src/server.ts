@@ -6,7 +6,7 @@ import type { TRPCError } from '@trpc/server'
 import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
-import { dbReadiness, getMigrationStatus } from '@sillplate/db'
+import { dbReadiness } from '@sillplate/db'
 import { problems, toProblemBody } from '@sillplate/http'
 import { fastifyRequestIdOptions, registerCore } from '@sillplate/http/fastify'
 import { fastifyTRPCPlugin, type CreateFastifyContextOptions } from '@trpc/server/adapters/fastify'
@@ -18,7 +18,7 @@ import type { Config } from './config.js'
 import { openDb, type Db } from './db/client.js'
 import type { Problem } from './errors.js'
 import { CORE_SOURCES, serviceMigrator } from './db/migrate.js'
-import { createServerLogger, logInternalError, safeError } from './log.js'
+import { createServerLogger, logInternalError } from './log.js'
 import { RealtimeHub } from './services/realtime.js'
 import { createTenancy, type Tenancy } from './tenant.js'
 import { connectionVerifier, wsPlugin } from './ws.js'
@@ -65,13 +65,13 @@ export async function buildServer(
 
   const { db, pool, close } = openDb(config.database, {
     // 연결이 끊긴 것(DB 재시작)이다. 다음 질의는 풀이 새로 연결한다.
-    onError: (err) => app.log.warn({ error: safeError(err) }, 'DB 연결이 끊겼습니다'),
+    onError: (err) => app.log.warn({ error: err }, 'DB 연결이 끊겼습니다'),
   })
   app.addHook('onClose', close)
   // /health, /ready, /api/config 와 요청 번호. 이보다 뒤에 등록하는 라우트가 core 의 경로를 쓰면 여기서 건 검사가 막는다.
   await registerCore(app, {
     publicConfig: () => config.publicValues,
-    readiness: readiness(pool),
+    readiness: dbReadiness(pool, CORE_SOURCES, { service: serviceMigrator() }),
     notFoundHandler: false,
   })
   app.addHook('onRequest', async (req, reply) => {
@@ -97,7 +97,7 @@ export async function buildServer(
   app.decorate('pgPool', pool)
   const hub = new RealtimeHub(connectionVerifier(socketDeps), {
     onVerifyError: (err) =>
-      app.log.warn({ error: safeError(err) }, '실시간 연결의 권한을 확인하지 못해 전송을 미룹니다'),
+      app.log.warn({ error: err }, '실시간 연결의 권한을 확인하지 못해 전송을 미룹니다'),
   })
   hub.start(REALTIME_SWEEP_MS)
   app.addHook('onClose', async () => hub.stop())
@@ -109,7 +109,7 @@ export async function buildServer(
   app.register(fastifyWebsocket)
   // 라우트는 별도 register 로 감싸야 위의 둘이 먼저 로드된 뒤에 등록된다.
   app.register(async (scope) => {
-    // 4xx 는 바깥(core)이 답한다. 5xx 를 여기서 잡는 것은 core 가 오류를 통째로 로그에 남기기 때문이다 — 값이 섞여 든다(log.ts).
+    // 4xx 는 바깥(core)이 답한다. 5xx 를 여기서 잡는 것은 로그에 어느 경로인지 남기려는 것이다.
     scope.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
       if (err.statusCode !== undefined && err.statusCode < 500) throw err
       logInternalError(req.log, err, { requestId: req.id, path: req.routeOptions.url })
@@ -158,19 +158,3 @@ export async function buildServer(
   })
   return app
 }
-
-/** `/ready` 가 보는 것. DB 에 닿는지, 이 코드가 아는 마이그레이션이 모두 적용됐는지. */
-const readiness = (pool: pg.Pool) => [
-  ...dbReadiness(pool, CORE_SOURCES).filter((check) => check.name === 'db'),
-  {
-    name: 'migrations',
-    check: async () => {
-      const status = await getMigrationStatus({
-        pool,
-        sources: CORE_SOURCES,
-        service: serviceMigrator(),
-      })
-      if (status.pending.length + (status.servicePending ?? 0) > 0) throw new Error('pending')
-    },
-  },
-]

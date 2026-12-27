@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import {
   coreDbSource,
+  grantAppLogin as grantCoreAppLogin,
   MigrationError,
   runMigrations,
   type MigrationSource,
@@ -9,7 +10,7 @@ import {
 import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate as drizzleMigrate } from 'drizzle-orm/node-postgres/migrator'
-import pg from 'pg'
+import type pg from 'pg'
 
 export const CORE_SOURCES: MigrationSource[] = [coreDbSource]
 
@@ -89,31 +90,22 @@ export async function grantAppLogin(
   login: string,
   password?: string,
 ): Promise<void> {
-  const role = pg.escapeIdentifier(login)
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-    if (password !== undefined) {
-      const { rowCount } = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [login])
-      // 역할을 고치는 문장은 매개변수를 받지 않는다. RLS 를 우회하는 로그인이면 아래에서 거절되어 비밀번호도 되돌아간다.
-      await client.query(
-        `${rowCount ? 'ALTER' : 'CREATE'} ROLE ${role} LOGIN PASSWORD ${pg.escapeLiteral(password)}`,
-      )
-    }
-    await client.query('SELECT core.grant_app_login($1::regrole)', [role])
-    // 서버가 밀린 마이그레이션이 있는지 볼 때 읽는다.
-    await client.query(`GRANT USAGE ON SCHEMA ${RECORDS.migrationsSchema} TO ${role}`)
-    await client.query(
-      `GRANT SELECT ON ${RECORDS.migrationsSchema}.${RECORDS.migrationsTable} TO ${role}`,
-    )
-    await client.query(
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON ${LOGIN_TABLES.map((t) => `public.${t}`).join(', ')} TO ${role}`,
-    )
-    await client.query('COMMIT')
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined)
-    throw err
-  } finally {
-    client.release()
-  }
+  await grantCoreAppLogin({
+    pool,
+    login,
+    ...(password === undefined ? {} : { password }),
+    grants: [
+      // 서버가 밀린 마이그레이션이 있는지 볼 때 읽는다.
+      {
+        tables: [`${RECORDS.migrationsSchema}.${RECORDS.migrationsTable}`],
+        privileges: ['SELECT'],
+      },
+      {
+        tables: LOGIN_TABLES.map((t) => `public.${t}`),
+        privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+        // members 와 invitations 에는 org_id 가 있지만 어느 조직에 속하는지 정하기 전에 읽는다.
+        beforeOrg: true,
+      },
+    ],
+  })
 }

@@ -8,9 +8,10 @@ import {
   publicConfig,
   type CheckResult,
   type ConfigFragment,
+  type CoreBaseValues,
 } from '@sillplate/config'
-import { dbConfig } from '@sillplate/db'
-import { telemetryConfig } from '@sillplate/telemetry/config'
+import { dbConfig, type DbValues } from '@sillplate/db'
+import { telemetryConfig, type TelemetryValues } from '@sillplate/telemetry/config'
 import { z } from 'zod'
 
 export { ConfigError }
@@ -75,44 +76,22 @@ export function check(source: Env): CheckResult {
   const env = Object.fromEntries(
     Object.entries(source).filter(([key]) => !/^NODE_(?!ENV$)/.test(key)),
   )
-  const result = checkConfig({ core, service, env })
-  if (!result.ok || result.values['DEPLOYMENT_MODE'] !== 'cloud') return result
   // 가입, 한도, 인스턴스 관리가 아직 없다. 조직이 나뉘어 있다는 것만으로 고객을 받을 수는 없다.
-  return {
-    ok: false,
-    warnings: result.warnings,
-    issues: [
-      {
-        key: 'DEPLOYMENT_MODE',
-        message: '이 버전은 cloud를 지원하지 않습니다. selfhost를 쓰세요.',
-      },
-    ],
-  }
+  return checkConfig({ core, service, env, selfhostOnly: true })
 }
 
 export function loadConfig(source: Env, onWarning: (message: string) => void = () => {}): Config {
   const result = check(source)
   for (const warning of result.warnings) onWarning(warning)
   if (!result.ok) throw new ConfigError(result.issues)
-  const v = result.values as Record<string, never> & {
-    DATABASE_URL: string
-    DATABASE_POOL_MAX: number
-    MIGRATE_ON_START: boolean
-    HOST: string
-    PORT: number
-    TRUST_PROXY: string
-    NODE_ENV?: string
-    ADMIN_EMAIL?: string
-    ADMIN_PASSWORD?: string
-    LOG_LEVEL: string
-    LOG_FORMAT: 'json' | 'pretty'
-  }
+  const v = result.values as CoreBaseValues & DbValues & TelemetryValues & z.output<typeof service>
   return {
     database: { url: v.DATABASE_URL, poolMax: v.DATABASE_POOL_MAX },
     migrateOnStart: v.MIGRATE_ON_START,
     host: v.HOST,
     port: v.PORT,
-    trustProxy: v.TRUST_PROXY,
+    // 위의 selfhostDefault 가 있어 늘 있다.
+    trustProxy: v.TRUST_PROXY!,
     secureCookies: v.NODE_ENV === 'production',
     bootstrapAdmin:
       v.ADMIN_EMAIL && v.ADMIN_PASSWORD

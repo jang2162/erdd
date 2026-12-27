@@ -341,6 +341,19 @@ describe.skipIf(!url)('조직 사이의 격리', () => {
       expect(rows.map((r) => r.name)).toEqual(['invitations', 'members'])
     })
 
+    it('조직 데이터에서 org_id 를 비울 수 있는 테이블은 전역 라이브러리의 둘뿐이다', async () => {
+      // 다른 테이블에서 비면 어느 조직에도 보이지 않는 행이 된다
+      const { rows } = await owner.query<{ name: string }>(
+        `SELECT table_name AS name FROM information_schema.columns
+         WHERE table_schema = 'public' AND column_name = 'org_id' AND is_nullable = 'YES' ORDER BY 1`,
+      )
+      const org: readonly string[] = ORG_TABLES
+      expect(rows.map((r) => r.name).filter((t) => org.includes(t))).toEqual([
+        'resource_items',
+        'resource_libraries',
+      ])
+    })
+
     it('조직 데이터가 아닌 테이블은 정한 것뿐이다', async () => {
       const { rows } = await owner.query<{ name: string }>(
         `SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY 1`,

@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'drizzle-orm'
-import { safeError } from './log.js'
-import { openDb } from './db/client.js'
+import { safeError } from '@sillplate/telemetry/error'
+import { createServerLogger, logInternalError } from './log.js'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import pg from 'pg'
 import { resetDb } from './testing/db.js'
 import { createTestApp, loginAs } from './testing/helpers.js'
 import { createAccount } from './services/accounts.js'
@@ -10,36 +12,67 @@ import { createAccount } from './services/accounts.js'
 const url = process.env.DATABASE_URL
 const SECRET = 'erdd_pat_never-in-the-log'
 
-describe.skipIf(!url)('safeError', () => {
-  it('질의 오류에서 SQL 과 SQLSTATE 는 남기고 매개변수의 값은 남기지 않는다', async () => {
-    const { db, pool } = openDb({ url: url!, poolMax: 2 })
-    const err = await db.execute(sql`SELECT ${SECRET}::uuid`).catch((e: unknown) => e)
-    await pool.end()
+/** 값이 문구에 든 오류(22P02)와 `detail` 에 든 오류(23514). 하나만 보면 다른 자리로 새는 것을 놓친다. */
+async function databaseErrors(): Promise<Error[]> {
+  // 풀은 오류가 난 연결을 버려 임시 테이블이 사라진다. 연결 하나로 한다.
+  const client = new pg.Client({ connectionString: url! })
+  await client.connect()
+  const db = drizzle(client)
+  await client.query(`CREATE TEMP TABLE leak (v text CHECK (v <> '${SECRET}'))`)
+  const failed = (work: Promise<unknown>) =>
+    work.then(
+      () => Promise.reject(new Error('실패해야 한다')),
+      (e: unknown) => e as Error,
+    )
+  const errors = [
+    await failed(client.query(`SELECT '${SECRET}'::uuid`)),
+    await failed(client.query(`INSERT INTO leak VALUES ('${SECRET}')`)),
+    // Drizzle 이 감싼 것. 문구에 매개변수가 붙는다.
+    await failed(db.execute(sql`SELECT ${SECRET}::uuid`)),
+    await failed(db.execute(sql`INSERT INTO leak VALUES (${SECRET})`)),
+  ]
+  await client.end()
+  return errors
+}
+
+describe.skipIf(!url)('로그에 행의 값을 남기지 않는다', () => {
+  let errors: Error[]
+  beforeAll(async () => {
+    errors = await databaseErrors()
     // 전제: 원래 오류에는 값이 들어 있다. 없으면 아래 단언이 아무것도 확인하지 않는다.
-    expect(String(err)).toContain(SECRET)
-
-    const safe = safeError(err)
-    expect(JSON.stringify(safe)).not.toContain(SECRET)
-    expect(safe.query).toBe('SELECT $1::uuid')
-    expect(safe.cause).toMatchObject({ code: '22P02' })
-  })
-
-  it('본문 조각을 담는 JSON 오류의 문구도 남기지 않고, 그것을 옮겨 적은 바깥 오류도 같다', () => {
-    let inner: unknown
-    try {
-      JSON.parse(`${SECRET}`)
-    } catch (e) {
-      inner = e
+    for (const e of errors) {
+      expect(`${e.message} ${(e as { detail?: string }).detail}`).toContain(SECRET)
     }
-    const wrapped = new Error((inner as Error).message, { cause: inner })
-    expect(JSON.stringify(safeError(wrapped))).not.toContain('erdd_pat')
   })
 
-  it('값을 담지 않는 오류의 문구는 남긴다', () => {
-    expect(safeError(new TypeError('x is not a function'))).toMatchObject({
-      name: 'TypeError',
-      message: 'x is not a function',
-    })
+  it('서버의 로거 — 어느 이름으로 실어도, 문구 없이 넘겨도', () => {
+    const lines: string[] = []
+    const log = createServerLogger(
+      { level: 'info', format: 'json' },
+      { write: (line) => void lines.push(line) },
+    )
+    for (const e of errors) {
+      logInternalError(log, e, { requestId: 'r', path: 'p' })
+      log.warn({ error: e }, '경고')
+      log.error({ nested: { cause: e } }, '안쪽')
+      log.error(e)
+    }
+    expect(lines).toHaveLength(16)
+    expect(lines.join('')).not.toContain('erdd_pat')
+    const logged = lines.map((line) => JSON.parse(line)).filter((l) => l.path === 'p')
+    expect(logged.map(({ error }) => error.code ?? error.cause.code)).toEqual([
+      '22P02',
+      '23514',
+      '22P02',
+      '23514',
+    ])
+    expect(logged[2].error.query).toBe('SELECT $1::uuid')
+  })
+
+  it('콘솔로 찍는 길', () => {
+    const shown = JSON.stringify(errors.map(safeError))
+    expect(shown).not.toContain('erdd_pat')
+    expect(shown).toContain('23514')
   })
 })
 

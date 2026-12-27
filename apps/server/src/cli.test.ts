@@ -89,6 +89,24 @@ describe.skipIf(!url)('erdd-server 와 DB', () => {
     expect(rows).toEqual([{ email: 'first@test.dev', role: 'admin' }])
   })
 
+  it('DB 에 붙지 못해도 비밀번호와 주소를 남기지 않는다', async () => {
+    const wrong = new URL(url!)
+    wrong.password = 'hidden-pw'
+    wrong.username = 'erdd_no_such_login'
+    for (const target of [
+      wrong.href,
+      'postgres://u:hidden-pw@127.0.0.1:1/none',
+      'postgres://u:hidden-pw@127.0.0.1:port/none',
+    ]) {
+      for (const command of [['serve'], ['migrate'], ['grant-app-login', 'erdd_no_such_login']]) {
+        const { code, out, err } = await run(command, { DATABASE_URL: target, LOG_LEVEL: 'fatal' })
+        expect(code).toBe(1)
+        expect(err).not.toBe('')
+        expect(out + err).not.toMatch(/hidden-pw|postgres:\/\//)
+      }
+    }
+  })
+
   it('MIGRATE_ON_START 면 스스로 올리고 뜬다', async () => {
     db = await createScratchDb()
     const stop = new AbortController()

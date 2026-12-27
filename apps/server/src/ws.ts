@@ -5,7 +5,6 @@ import { sessionIdOf } from './auth/session.js'
 import { TRPCError } from '@trpc/server'
 import type { Db } from './db/client.js'
 import { members, projectMembers, projects, sessions, users } from './db/schema.js'
-import { safeError } from './log.js'
 import { currentSeq } from './services/mutation.js'
 import { getProjectAccess, projectRights } from './services/perm.js'
 import type { RealtimeHub, VerifyConnections } from './services/realtime.js'
@@ -138,7 +137,7 @@ export function wsPlugin(hub: RealtimeHub, deps: SocketDeps, sessionCookie: stri
       try {
         auth = await authorizeSocket(deps, req.cookies[sessionCookie], projectId)
       } catch (err) {
-        req.log.warn({ error: safeError(err) }, '실시간 연결을 확인하지 못했습니다')
+        req.log.warn({ error: err }, '실시간 연결을 확인하지 못했습니다')
         socket.close(1011)
         return
       }
