@@ -1,4 +1,4 @@
-<!-- source: packages/core/README.md @ v0.10.0 -->
+<!-- source: packages/core/README.md @ v0.10.1 -->
 <p><a href="README.md">English</a> | <b>한국어</b></p>
 
 # @erdd/core

@@ -1,4 +1,4 @@
-<!-- source: docs/manual/en/cli-guide.md @ v0.10.0 -->
+<!-- source: docs/manual/en/cli-guide.md @ v0.10.1 -->
 
 # ERDD CLI 매뉴얼
 

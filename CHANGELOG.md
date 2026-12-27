@@ -9,6 +9,8 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-27
+
 ### Fixed
 
 - Edits made while the editor cannot reach the server, or `erdd serve`, are kept and saved when the connection is back.
@@ -17,6 +19,7 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 - Undo and redo no longer overwrite a value that someone else changed after your edit.
 - A name you just typed is saved even if you click another table right away.
 - The dictionary window keeps its height while you search.
+- On a phone, the editor no longer shifts sideways, and tables no longer show empty rows.
 - The editor shows when it is disconnected, and connection errors are in Korean instead of the browser's English text.
 
 ### Changed
@@ -26,7 +29,7 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ### Server
 
-These changes are in the ERDD server, not in the npm packages.
+These changes are in the ERDD server 0.11.0, not in the npm packages.
 
 - The database itself keeps organizations apart. A query can no longer read or change another organization's data, and
   a row can no longer refer to it.
@@ -190,7 +193,8 @@ These changes are in the ERDD server, not in the npm packages. A migration runs 
   manuals were previously at the top level of `docs/`.
 - The `@erdd/cli` and `@erdd/core` package READMEs and npm descriptions are now in English.
 
-[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.10.0...HEAD
+[Unreleased]: https://github.com/jang2162/erdd/compare/cli-v0.10.1...HEAD
+[0.10.1]: https://github.com/jang2162/erdd/compare/cli-v0.10.0...cli-v0.10.1
 [0.10.0]: https://github.com/jang2162/erdd/compare/cli-v0.9.0...cli-v0.10.0
 [0.9.0]: https://github.com/jang2162/erdd/compare/cli-v0.8.1...cli-v0.9.0
 [0.8.1]: https://github.com/jang2162/erdd/compare/cli-v0.8.0...cli-v0.8.1

@@ -55,7 +55,7 @@ pnpm exec erdd --version
 ```
 
 ```text
-0.10.0
+0.10.1
 ```
 
 To host a server for your team, see the [installation and operations manual](docs/manual/en/install.md).
