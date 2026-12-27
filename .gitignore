@@ -9,6 +9,7 @@ packages/cli/docs/
 
 # 에이전트 전달 문서와 세션 스크래치
 .superpowers/
+/temp/
 
 # Playwright MCP 페이지 스냅샷과 스크린샷
 /.playwright-mcp/

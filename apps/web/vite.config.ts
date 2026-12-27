@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { erddVersion } from './erdd-version'
@@ -20,8 +21,25 @@ function webPort(): number {
   return port
 }
 
+/**
+ * 파비콘 묶음에서 낼 파일. 나머지는 앱 아이콘까지 작은 크기 전용 마크로 그린 것이라 내지 않는다(docs/guides/icons.md).
+ * 묶을 때만 낸다. 개발 서버에는 `public/` 의 `favicon.svg` 가 있다.
+ */
+const FAVICONS = ['favicon.ico', 'favicon-96x96.png']
+
+const favicons = (): Plugin => ({
+  name: 'favicons',
+  apply: 'build',
+  async generateBundle() {
+    for (const fileName of FAVICONS) {
+      const source = await readFile(path.join(import.meta.dirname, 'brand/favicon', fileName))
+      this.emitFile({ type: 'asset', fileName, source })
+    }
+  },
+})
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), favicons()],
   define: { __ERDD_VERSION__: JSON.stringify(erddVersion()) },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {

@@ -10,6 +10,8 @@
     "**/dist/**",
     "pnpm-lock.yaml",
     "docs/**",
+    "apps/web/brand/favicon/**",
+    "mintage-lock.json",
     ".ruler/**",
     ".guideline/**",
     ".claude/**",

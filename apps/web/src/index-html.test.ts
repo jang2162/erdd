@@ -25,20 +25,28 @@ describe('index.html', () => {
 describe('index.html 의 아이콘', () => {
   const html = readFileSync(path.resolve(import.meta.dirname, '../index.html'), 'utf8')
   const icons = [
-    ...html.matchAll(/<link\s+rel="(icon|apple-touch-icon)"[^>]*?href="([^"]+)"/g),
+    ...html.matchAll(/<link\s+rel="(icon|apple-touch-icon|manifest)"[^>]*?href="([^"]+)"/g),
   ].map(([, rel, href]) => ({ rel, href: href! }))
 
-  it('SVG·PNG 파비콘과 apple-touch-icon 을 건다', () => {
+  it('파비콘, apple-touch-icon, 매니페스트를 건다', () => {
     expect(icons).toEqual([
-      { rel: 'icon', href: '/favicon-32.png' },
+      { rel: 'icon', href: '/favicon.ico' },
+      { rel: 'icon', href: '/favicon-96x96.png' },
       { rel: 'icon', href: '/favicon.svg' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/app.webmanifest' },
     ])
   })
 
-  it('가리키는 파일이 public/ 에 있다', () => {
-    const missing = icons.filter(
-      ({ href }) => !existsSync(path.join(import.meta.dirname, '../public', href)),
+  it('가리키는 파일이 public/ 이나 묶을 때 내는 brand/favicon/ 에 있다', () => {
+    const manifest = JSON.parse(
+      readFileSync(path.join(import.meta.dirname, '../public/app.webmanifest'), 'utf8'),
+    ) as { icons: { src: string }[] }
+    const missing = [...icons.map((i) => i.href), ...manifest.icons.map((i) => i.src)].filter(
+      (href) =>
+        !['public', 'brand/favicon'].some((dir) =>
+          existsSync(path.join(import.meta.dirname, '..', dir, href)),
+        ),
     )
     expect(missing).toEqual([])
   })
