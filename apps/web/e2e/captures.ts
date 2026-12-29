@@ -1,5 +1,5 @@
 /**
- * 이 앱의 화면을 찍어 `temp/captures/` 에 둔다. 폴더 안의 경로가 Capturebound 의 화면 키다(docs/guides/captures.md).
+ * 이 앱의 화면을 찍어 `temp/captures/` 에 이미지와 웹 캡처(`.html`)로 둔다. 폴더 안의 경로가 Capturebound 의 화면 키다(docs/guides/captures.md).
  *
  * 코드가 같으면 그림도 같아야 한다. 조금이라도 다르면 고치지 않은 화면이 새 버전으로 올라간다. 그래서 시계를 세운다.
  * 자료는 모두 지어낸 것이다. 올린 캡처는 지울 수 없다.
@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
+import { saveWebCapture } from 'capturebound/web'
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { grantAppLogin, migrate } from '../../server/src/db/migrate.js'
@@ -38,6 +39,11 @@ type Shot = {
   url: (ids: Seeded) => string
   /** 다 그려졌다는 표시. 없으면 화면의 제목. */
   ready?: (page: Page, ids: Seeded) => Promise<unknown>
+  /**
+   * 목록마다 하나씩, 다 읽은 뒤에만 있는 글. 제목은 목록보다 먼저 나오고 `networkidle` 은 요청 사이가 0.5초 넘게
+   * 벌어지면 끝난 것으로 봐서, 이것이 없으면 「불러오는 중…」 이 찍히고도 성공한다.
+   */
+  reads?: string[]
   signedOut?: true
   /** 적으면 그 프로필만 찍는다. */
   only?: string
@@ -53,11 +59,29 @@ const SHOTS: Shot[] = [
     signedOut: true,
     ready: (page) => page.getByRole('alert').first().waitFor(),
   },
-  { key: 'home', url: () => '/' },
-  { key: 'org', url: ({ org }) => `/org/${org}` },
-  { key: 'settings', url: () => '/settings' },
-  { key: 'admin', url: () => '/admin' },
-  { key: 'project/settings', url: ({ project }) => `/p/${project}/settings` },
+  { key: 'home', url: () => '/', reads: ['골목 책방'] },
+  {
+    key: 'org',
+    url: ({ org }) => `/org/${org}`,
+    reads: [
+      '온라인 주문',
+      'yuna@example.com',
+      '보낸 초대가 없습니다',
+      '대기 중인 요청이 없습니다',
+      '라이브러리가 없습니다',
+    ],
+  },
+  { key: 'settings', url: () => '/settings', reads: ['책방 노트북'] },
+  {
+    key: 'admin',
+    url: () => '/admin',
+    reads: ['yuna@example.com', '보낸 초대가 없습니다', '라이브러리가 없습니다'],
+  },
+  {
+    key: 'project/settings',
+    url: ({ project }) => `/p/${project}/settings`,
+    reads: ['yuna@example.com'],
+  },
   // 좁은 화면의 에디터는 넓은 화면에서 열라는 안내라 찍지 않는다.
   {
     key: 'project/editor',
@@ -316,7 +340,16 @@ async function open(
     (route) => route.abort(),
   )
   const page = await context.newPage()
-  await page.clock.setFixedTime(NOW)
+  // `Date` 만 세운다. `page.clock` 은 `requestAnimationFrame` 까지 바꾸고, 웹 캡처에서 글꼴이 빠진다.
+  await page.addInitScript((now) => {
+    const RealDate = Date
+    RealDate.now = () => now
+    globalThis.Date = new Proxy(RealDate, {
+      construct: (target, args, self) =>
+        Reflect.construct(target, args.length > 0 ? args : [now], self),
+      apply: () => new RealDate(now).toString(),
+    })
+  }, NOW)
   return page
 }
 
@@ -350,6 +383,7 @@ async function snap(page: Page, file: string): Promise<void> {
     .toBe(true)
   await mkdir(path.dirname(file), { recursive: true })
   await page.screenshot({ path: file, animations: 'disabled', caret: 'hide' })
+  await saveWebCapture(page, file)
 }
 
 test('captures', async () => {
@@ -367,11 +401,12 @@ test('captures', async () => {
   onTestFinished(() => browser.close())
   await Promise.all(
     Object.entries(PROFILES).map(async ([profile, options]) => {
-      for (const { key, url, ready, signedOut, only } of SHOTS) {
+      for (const { key, url, ready, reads = [], signedOut, only } of SHOTS) {
         if (only && only !== profile) continue
         const page = await open(browser, base, options, signedOut ? undefined : cookie)
         await page.goto(url(ids))
         await (ready ? ready(page, ids) : page.getByRole('heading', { level: 1 }).first().waitFor())
+        for (const text of reads) await page.getByText(text, { exact: true }).first().waitFor()
         await page.waitForLoadState('networkidle')
         await snap(page, path.join(OUT, `${key}~${profile}.png`))
         await page.context().close()
