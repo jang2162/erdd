@@ -17,9 +17,10 @@
     "@fastify/cookie": "^11.1.2",
     "@fastify/static": "^10.1.2",
     "@fastify/websocket": "^11.3.0",
-    "@sillplate/config": "0.3.1",
-    "@sillplate/db": "0.2.2",
-    "@sillplate/http": "0.2.3",
+    "@sillplate/auth": "0.4.0",
+    "@sillplate/config": "0.3.2",
+    "@sillplate/db": "0.2.3",
+    "@sillplate/http": "0.3.0",
     "@sillplate/telemetry": "0.2.1",
     "@trpc/server": "^11.18.0",
     "drizzle-orm": "^0.45.2",
@@ -30,6 +31,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@sillplate/testing": "0.1.6",
     "@types/node": "^24.10.1",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.10",

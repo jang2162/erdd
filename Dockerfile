@@ -1,7 +1,8 @@
 FROM node:24-slim
 RUN corepack enable
 WORKDIR /app
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+# .pnpmfile.cjs 가 없으면 lockfile 의 해시와 달라 설치가 멈춘다.
+COPY .pnpmfile.cjs pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
