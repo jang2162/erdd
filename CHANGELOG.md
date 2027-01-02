@@ -15,8 +15,18 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ### Server
 
-These changes are in the ERDD server, not in the npm packages.
+These changes are in the ERDD server 0.12.0, not in the npm packages.
 
+- **Before you upgrade, set `PUBLIC_URL`, `AUTH_SECRET`, and `SECRET_ENCRYPTION_KEYS`.** Without them
+  `docker compose up` stops and the running version stays. See the installation manual, section 8.1.
+- The first admin no longer comes from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. A new server prints a one-time link for its
+  first setup. Both variables, and `NODE_ENV`, do nothing now.
+- Existing emails, passwords, logins, access tokens, and invite links keep working. Password reset links issued before
+  the upgrade do not.
+- New passwords need 12 characters or more.
+- A login lasts while you use ERDD, and ends 14 days after your last visit. Before, it ended 14 days after you logged in.
+- If the only admin forgot the password, `erdd-server admin reset-link` on the server prints a link to set a new one.
+- To go back to 0.11.0, run `erdd-server admin lock-for-rollback` first if anyone uses a second factor.
 - Errors in the server log have a new shape: `type` instead of `name`, and `stack` is one string with every frame. As
   before, they carry no row values, query parameters, or passwords.
 

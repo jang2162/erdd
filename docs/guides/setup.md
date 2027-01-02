@@ -15,15 +15,14 @@ docker ps --filter name=erdd-db      # erdd-db-1, postgres:17, :5432
 - compose 의 `db` 는 호스트 **루프백에만** 붙는다(`127.0.0.1:5432`, 포트는 `ERDD_DB_PORT` 로 옮긴다).
   호스트의 `localhost` 로 붙는 아래 흐름은 그대로 동작한다. DB 만 띄울 때는 `docker compose up -d db`
   — 서비스 이름 없이 `up` 하면 `app`(:3000)까지 뜬다(이미지가 없으면 빌드부터 한다).
-- 개발 DB 의 관리자 계정은 `admin@erdd.local` / `Passw0rd!erdd` 로 쓴다.
-  `.env` 의 `ADMIN_EMAIL`·`ADMIN_PASSWORD`(`.env.example` 에는 주석으로 꺼져 있다)에 그 값을 넣거나 export 하고
-  서버를 띄우면 계정이 없을 때 `ensureBootstrapAdmin` 이 자동으로 만든다.
-  - **둘 중 하나라도 비어 있으면 건너뛰고 서버는 그대로 뜬다.** 새 DB 라면 로그인할 계정이 없는 상태다.
-  - 보는 것은 **그 이메일의 계정이 있는가** 하나다(다른 관리자가 있어도 만든다).
-  - ⚠️ **루트 `pnpm dev` 로 띄우면 `.env` 의 `ADMIN_*` 가 인라인으로 준 값을 이긴다**(아래 「워크트리에서는
-    포트·DB 를 트랙별로 가른다」의 `.env` 우선순위). 인라인 `ADMIN_*` 로 다른 계정을 부트스트랩하려면
-    `apps/server` 에서 서버를 직접 띄운다. 스모크 전용 관리자는 `admin.users.invite({ email, role: 'admin' })`
-    → `invitation.accept` 로 따로 만들어도 된다.
+- 개발 계정은 `erdd-server admin create` 로 만든다. 마이그레이션을 적용한 뒤 루트에서 한 번 돌린다. 빈 DB 면 첫 설정까지 끝난다.
+  ```bash
+  (set -a; . ./.env; set +a; echo 'local-only-pass-1' | pnpm -C apps/server start admin create admin '개발팀')
+  ```
+  - 비밀번호는 12자 이상이고 사용자 이름이나 `erdd` 가 들어 있으면 거절된다. 이미 있던 개발 계정은 그대로 로그인된다.
+  - 만들지 않고 서버를 띄우면 로그에 첫 설정의 링크가 나온다. 브라우저로 첫 설정을 볼 때 쓴다.
+- **`PUBLIC_URL`·`AUTH_SECRET`·`SECRET_ENCRYPTION_KEYS` 가 없으면 서버도, 마이그레이션 같은 명령도 돌지 않는다.** `.env.example` 을
+  복사하고 키 둘을 채운다. 개발과 시험 DB 의 키는 아무 값이나 된다.
 
 ## 서버·웹 띄우기
 
@@ -60,12 +59,10 @@ PORT=3001 ERDD_SERVER_PORT=3001 ERDD_WEB_PORT=5174 pnpm dev
 - ⚠️ **`.env` 에 포트를 적지 마라.** 스크립트는 `.env` 를 셸에 로드할 뿐 우선순위를 따지지 않으므로
   **`.env` 의 키가 인라인으로 준 값을 이긴다.** 위 셋은 기본 `.env` 에 없어서 인라인이 그대로 먹는다.
 - `DATABASE_URL` 은 그 워크트리의 `.env` 로 준다. 격리 DB 는 미리 만들고 마이그레이션을 적용해 둔다.
-- **세션 쿠키 이름은 서버 포트로 갈린다** — 기본 포트 3000 은 `erdd_session`, 그 밖은
-  `erdd_session_<포트>`(`apps/server/src/context.ts` 의 `sessionCookieName`). 쿠키는 포트를 구분하지
+- **로그인 쿠키의 이름은 서버 포트로 갈린다** — 기본 포트 3000 은 `erdd.session_token`, 그 밖은
+  `erdd-<포트>.session_token` 이다(`apps/server/src/auth/logins.ts` 의 `service.name`). 쿠키는 포트를 구분하지
   않으므로 이름이 같으면 한 트랙의 로그인이 다른 트랙의 세션을 끊는다. 이름은 서버가 `PORT` 로
-  정하므로 트랙마다 따로 할 일은 없다. ⚠️ `apps/server/src/main.ts` 가 `PORT` 를 `buildServer` 에
-  넘기는 것이 이 규칙의 유일한 배선이다 — 그 인자를 빠뜨리면 모든 서버가 `erdd_session` 으로
-  돌아가는데, 테스트는 `main.ts` 를 부르지 않으므로 잡지 못한다.
+  정하므로 트랙마다 따로 할 일은 없다.
 - 공유 `erdd-db-1` 이 꺼져 있으면 켜지 말고, 스모크 전용 컨테이너를 루프백에 띄워 쓴 뒤 지운다 —
   `docker run --rm -d --name erdd-<트랙>-smoke-pg --label erdd.worktree="$(git rev-parse --show-toplevel)" -p 127.0.0.1:<포트>:5432 -e POSTGRES_PASSWORD=erdd -e POSTGRES_DB=erdd_dev_<트랙> postgres:17`.
   - ⚠️ **`--label` 을 빼지 마라.** `orca.yaml` 의 `scripts.archive` 가 이 라벨로 그 워크트리의 컨테이너만 찾아
@@ -107,6 +104,8 @@ pnpm db studio      # 임의 drizzle-kit 서브커맨드도 같은 .env 로딩�
 
 ```bash
 docker exec -i erdd-db-1 createdb -U postgres erdd_test
+export PUBLIC_URL=http://localhost:3000 AUTH_SECRET="$(openssl rand -base64 32)" \
+  SECRET_ENCRYPTION_KEYS="k1:$(openssl rand -base64 32)"   # 시험 DB 라 아무 값이나 된다
 DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm -C apps/server db:migrate
 ```
 
@@ -214,14 +213,14 @@ pnpm -s -C apps/server typecheck        # 또는 패키지별 — 오류가 그�
   **`pnpm … dev -- --host 127.0.0.1` 은 인자가 전달되지 않는다.** `strictPort` 라 포트가 물려 있으면
   옆 포트로 도망가지 않고 죽는다.
 - **테스트가 DB 를 TRUNCATE 한다.** 테스트를 돌린 뒤 스모크하려면 계정·조직·프로젝트를 다시
-  시드해야 한다. 부트스트랩 관리자는 위의 `ADMIN_EMAIL`/`ADMIN_PASSWORD` 로 자동 생성되고,
-  나머지는 node 스크립트에서 `fetch` 로 tRPC 를 때리는 게 빠르다:
-  `auth.login` → `org.create` → `admin.users.invite` → `org.members.add`(생성된 멤버 행을 반환한다 —
+  시드해야 한다. 관리자는 위 「DB」 의 `admin create` 로 만들고,
+  나머지는 node 스크립트에서 `fetch` 로 때리는 게 빠르다:
+  `POST /api/auth/sign-in`(`{ login, password }`) → `org.create` → `admin.users.invite` → `org.members.add`(생성된 멤버 행을 반환한다 —
   `project.members.add` 의 `memberId` 에는 그 `id` 를 넘긴다) → `project.create`(`dialects` 필요) →
   Viewer 용 `project.members.add`. 조직 라이브러리는 `resource.library.create({ scope: 'org', orgId, name })`
   다(단수 `library`).
-  **호출 사이에 `getSetCookie()` 의 세션 쿠키(`erdd_session`, 기본이 아닌 포트면 `erdd_session_<포트>`)를
-  이어서 넘겨야 한다.**
+  **호출 사이에 `getSetCookie()` 의 `…session_token` 쿠키를 이어서 넘겨야 한다.** 본보기는 `scripts/published-cli.mjs` 의
+  `signIn` 이다.
 - **React 제어 인풋에 브라우저 도구로 타이핑하지 마라.** 느리고 한글에서 불안정하다.
   네이티브 setter 를 쓴다 —
   `Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(ta, text)` 후

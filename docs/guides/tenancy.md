@@ -3,12 +3,13 @@
 한 DB 에 여러 조직의 데이터를 두고 서로 섞이지 않게 하는 규칙이다. 테이블, 질의, 프로시저를 더할 때 읽는다.
 `org_id` 는 `organizations.id` 다 — sillplate 의 기본 조직을 쓰지 않는다.
 
-## 테이블은 셋으로 나뉜다
+## 테이블은 넷으로 나뉜다
 
 | 갈래 | 테이블 | 닿는 길 |
 | --- | --- | --- |
 | 조직 데이터 | `projects`, `project_members`, `model_*`, `revisions`, `snapshots`, `promotion_requests`, `resource_libraries`, `resource_items` | `ctx.tenants` 로 얻은 문의 `run` 안에서만 |
 | 로그인과 조직 | `users`, `sessions`, `access_tokens`, `password_reset_tokens`, `organizations`, `members`, `invitations` | `ctx.loginDb` |
+| 로그인의 표 | `core."user"`, `core.session` 등 `@sillplate/auth` 의 것 | `ctx.logins`(`auth/logins.ts`). 질의가 필요하면 거기에 더한다 |
 | 전역 라이브러리 | `resource_libraries`, `resource_items` 가운데 `org_id` 가 빈 행 | 읽기는 어느 조직에서나, 쓰기는 `ctx.tenants.global` |
 
 ## 무엇이 막는가
@@ -28,7 +29,8 @@
 ⚠️ **`FOR UPDATE` 로 잠가도 0행이다** — 항목이 없는 것으로 읽혀 같은 이름을 또 만들게 된다. 전역에 쓰는 길은 `ctx.tenants.global` 이나
 `forLibrary` 가 준 문을 쓴다. 조직 라이브러리의 항목에 `org_id` 가 빠지면 어느 조직에도 보이지 않는다(정책이 라이브러리까지 본다).
 
-DB 를 슈퍼유저가 아닌 로그인으로 설치하면 DB 모드가 `single` 이 되고 앱 로그인을 나누지 못한다.
+DB 를 슈퍼유저가 아닌 로그인으로 설치하면 DB 모드가 `single` 이 되고 앱 로그인을 나누지 못한다. 배포 하나가 통째로 지나는 길은 두 모드
+모두 `upgrade.test.ts` 가 본다.
 
 ## 질의할 때
 

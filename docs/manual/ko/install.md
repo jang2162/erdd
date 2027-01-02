@@ -62,13 +62,21 @@ cd erdd
 cp .env.example .env
 ```
 
-`.env` 를 열어 최소한 다음 세 값을 채우세요. **이 파일은 저장소에 커밋되지 않습니다.**
+`.env` 를 열어 다음 네 값을 채우세요. **이 파일은 저장소에 커밋되지 않습니다.**
 
 ```dotenv
 POSTGRES_PASSWORD=<DB password>
-ADMIN_EMAIL=admin@your-domain.example
-ADMIN_PASSWORD=<a long temporary password>
+PUBLIC_URL=https://erdd.your-domain.example
+AUTH_SECRET=<output of: openssl rand -base64 32>
+SECRET_ENCRYPTION_KEYS=k1:<output of: openssl rand -base64 32>
 ```
+
+- **`PUBLIC_URL` 은 브라우저로 여는 주소입니다.** 로그에 나오는 링크, 로그인 쿠키, 패스키가 이 값을 따릅니다. 리버스
+  프록시가 TLS 를 맡으면 `https://…` 로 적으세요. TLS 없이 써 보려면 `http://localhost:3000` 처럼 여는 `http` 주소를 적으세요.
+- **`AUTH_SECRET` 과 `SECRET_ENCRYPTION_KEYS` 는 비밀번호가 아니라 키입니다.** 로그인할 때 입력하지 않습니다. 둘을 따로
+  만드세요. `AUTH_SECRET` 을 바꾸면 모두 다시 로그인합니다. **`SECRET_ENCRYPTION_KEYS` 를 잃으면 인증 앱을 쓰는 사람이
+  모두 다시 등록해야 하므로** DB 백업과 다른 곳에 보관하세요.
+- 이 셋 중 하나라도 없으면 compose 가 컨테이너를 바꾸기 전에 멈춥니다.
 
 - **`POSTGRES_PASSWORD` 는 첫 기동 전인 지금 정하세요.** Postgres 는 이 값을 데이터 디렉터리를
   처음 초기화할 때만 반영합니다. `pgdata` 볼륨이 이미 있는 설치에서 값을 바꾸면 compose 는 새
@@ -99,7 +107,7 @@ docker compose ps -a
    웹 앱 빌드 때문에 오래 걸립니다.
 2. **`db` 를 기동합니다.** compose 는 `pg_isready` healthcheck 가 통과해 서비스가 healthy 가 될 때까지
    기다립니다.
-3. **`backup` 을 실행합니다.** 0.10.0 이하에서 업데이트할 때, 무엇이든 바뀌기 전에 DB 를 `backups` 볼륨에 덤프합니다(8.2).
+3. **`backup` 을 실행합니다.** 0.11.0 이하에서 업데이트할 때, 무엇이든 바뀌기 전에 DB 를 `backups` 볼륨에 덤프합니다(8.2).
    그 밖에는 아무것도 하지 않습니다.
 4. **`migrate` 를 실행합니다.** DB 를 최신 스키마로 올리고 끝납니다. 적용할 것이 없으면 아무것도 하지 않으므로
    `up` 할 때마다 다시 실행돼도 무해합니다.
@@ -144,30 +152,45 @@ docker compose logs backup migrate grant
 > `docker-compose.yml` 의 `db.ports` 를 직접 고치세요. 그때는 **Docker 가 연 포트는 호스트
 > 방화벽(ufw 등)을 우회한다**는 점을 기억하세요.
 
-### 3.3 기동 로그 · 관리자 부트스트랩
+### 3.3 기동 로그 · 첫 설정
 
 ```bash
 docker compose logs app
 ```
 
-첫 기동의 기대 출력(둘째 줄의 식별자는 매번 다릅니다):
+첫 기동의 기대 출력(식별자와 키는 매번 다릅니다):
 
 ```text
-부트스트랩 관리자 계정 생성: admin@your-domain.example
 예시 전역 공용 리소스 라이브러리 생성: <식별자>
 ERDD server listening on :3000
+ERDD의 초기 설정이 필요합니다.
+24시간 안에 아래 링크를 여세요. 한 번만 사용할 수 있습니다.
+
+  https://erdd.your-domain.example/setup#<키>
+
+다른 주소로 접속하면 그 주소의 /setup에서 키를 입력하세요: <키>
+새 키 발급: docker compose exec app erdd-server setup key
 ```
 
-- 첫 줄은 서버가 관리자 계정을 실제로 만들었을 때만 나옵니다. 그 이메일의 계정이 이미 있으면
-  서버는 아무것도 하지 않습니다. **기존 비밀번호를 덮어쓰지 않습니다.** 그래서 `ADMIN_PASSWORD` 를
-  바꾸고 재시작해도 비밀번호는 바뀌지 않습니다. 잊었다면 다른 관리자가 재설정 링크를 발급해야
-  합니다.
-- `ADMIN_EMAIL` 이나 `ADMIN_PASSWORD` 중 하나라도 비어 있으면 서버는 부트스트랩을 통째로
-  건너뜁니다.
-- 둘째 줄은 서버가 예시 전역 공용 리소스(「표준 사전(예시)」)를 시드할 때 나옵니다. 전역
-  라이브러리가 이미 있으면 서버가 이 단계를 건너뛰므로, 두 번째 기동부터는 listen 줄만 남습니다.
+- **이 링크를 열어 첫 관리자를 만드세요.** 조직 이름, 사용자 이름, 비밀번호를 정하고, 이 서버가 모두에게 2단계 인증을
+  요구할지 고릅니다. ERDD 가 그 이름의 팀 조직을 만들고 여러분을 소유자로 둡니다. 링크는 24시간 안에 한 번만 쓸 수
+  있습니다.
+- 마칠 때까지 서버는 이 화면 말고는 모두 거절합니다. 그래서 다른 사람이 새 서버를 먼저 차지할 수 없습니다.
+- 링크가 만료됐거나 잃어버렸으면 새로 받으세요. 앞의 것은 무효가 됩니다.
 
-첫 관리자를 만든 뒤에는 `.env` 에서 `ADMIN_EMAIL`/`ADMIN_PASSWORD` 를 지워도 됩니다.
+  ```bash
+  docker compose exec app erdd-server setup key
+  ```
+
+- 브라우저 없이 첫 관리자를 만들 수도 있습니다. 명령이 비밀번호(12자 이상)를 묻습니다.
+
+  ```bash
+  docker compose exec app erdd-server admin create <username> "<organization name>"
+  ```
+
+- 첫 줄은 서버가 예시 전역 공용 리소스(「표준 사전(예시)」)를 시드할 때 나옵니다. 전역
+  라이브러리가 이미 있으면 서버가 이 단계를 건너뛰므로, 두 번째 기동부터는 listen 줄만 남습니다.
+- 계정이 이미 있는 서버는 링크를 내지 않습니다.
 
 ### 3.4 접속 확인
 
@@ -183,8 +206,8 @@ curl -s http://127.0.0.1:3000/ready
 
 `/ready` 는 DB 까지 확인합니다. 8.3 을 보세요.
 
-이제 브라우저로 `http://<server>:3000` 을 여세요. 로그인 화면이 떠야 합니다. 다만 **평문 HTTP
-에서는 로그인이 완료되지 않습니다**(9.6). 먼저 7절의 리버스 프록시를 설정하세요.
+이제 3.3 의 링크를 여세요. `PUBLIC_URL` 이 `https` 주소면 먼저 7절의 리버스 프록시를 설정하세요. 그때는 **서버가 평문
+HTTP 로 온 비밀번호를 받지 않습니다**(9.6).
 
 ### 3.5 compose 관리 도구로 배포할 때 (Komodo 등)
 
@@ -200,7 +223,7 @@ curl -s http://127.0.0.1:3000/ready
 - **도구가 배포 전에 `docker compose pull` 을 실행해도 괜찮습니다.** `migrate` 와 `app` 에는 이미지
   이름이 없어 `Skipped No image to be pulled` 로 건너뛰고, `postgres:17` 만 받습니다.
 - **환경 변수는 도구에 넣으세요.** 도구가 compose 파일 옆 `.env` 에 써 준다면 치환은 3.1 과 똑같이
-  동작합니다. 넣을 값은 3.1 의 세 값과 5절의 compose 변수 표입니다.
+  동작합니다. 넣을 값은 3.1 의 네 값과 5절의 compose 변수 표입니다.
 - **`POSTGRES_PASSWORD` 는 첫 배포 전에 정하세요**(3.1). 첫 배포가 기본값 `erdd` 로 DB 를
   초기화하면, 나중에 도구에서 값을 바꿨을 때 `migrate` 가 인증 실패로 멈춥니다(9.8).
 - ⚠️ **스택 이름이 compose 프로젝트 이름이고, 볼륨 이름(`<stack name>_pgdata`)이 그 이름에 딸려
@@ -242,23 +265,28 @@ pnpm --filter @erdd/web build   # creates apps/web/dist; the server needs it to 
 
 ```bash
 export DATABASE_URL='postgres://<user>:<pass>@<host>:5432/<db>'
+export PUBLIC_URL='https://erdd.your-domain.example'
+export AUTH_SECRET='<output of: openssl rand -base64 32>'
+export SECRET_ENCRYPTION_KEYS='k1:<output of: openssl rand -base64 32>'
 pnpm --filter @erdd/server db:migrate
 ```
+
+서버의 명령은 모두 이 값들을 검사하므로 마이그레이션에도 필요합니다. 두 키는 보관하세요. 서버에도 같은 값을 주어야
+합니다(3.1).
 
 DB 의 주인인 PostgreSQL 로그인이면 어느 것으로든 됩니다. 그 로그인이 슈퍼유저가 아니면 로그에 `DB 모드: roles` 대신
 `single` 이 나옵니다. 둘 다 정상이고, 한번 정해지면 그 DB 에서는 바뀌지 않습니다.
 
 ### 4.3 실행
 
+4.2 의 값을 export 한 채로 실행하세요.
+
 ```bash
-NODE_ENV=production \
-DATABASE_URL='postgres://<user>:<pass>@<host>:5432/<db>' \
-ADMIN_EMAIL='admin@your-domain.example' \
-ADMIN_PASSWORD='<temporary password>' \
 pnpm --filter @erdd/server start
 ```
 
-기대 결과: `ERDD server listening on :3000`.
+기대 결과: `ERDD server listening on :3000`. 빈 DB 면 첫 설정의 링크가 이어집니다(3.3). 3.3 과 8.6 이
+`docker compose exec app erdd-server` 로 실행하는 명령은 이 방법에서 `pnpm --filter @erdd/server start <command>` 입니다.
 
 ### 4.4 systemd 유닛 예시
 
@@ -292,9 +320,11 @@ WantedBy=multi-user.target
 `/etc/erdd/erdd.env`(모드 `0600`, 소유자 `erdd`):
 
 ```dotenv
-NODE_ENV=production
 PORT=3000
 DATABASE_URL=postgres://erdd:<pass>@127.0.0.1:5432/erdd
+PUBLIC_URL=https://erdd.your-domain.example
+AUTH_SECRET=<key>
+SECRET_ENCRYPTION_KEYS=k1:<key>
 ```
 
 ```bash
@@ -309,30 +339,32 @@ journalctl -u erdd -f      # you should see: ERDD server listening on :3000
 | 이름 | 필수 | 기본값 | 설명 |
 |---|---|---|---|
 | `DATABASE_URL` | **예** | 없음 | PostgreSQL 접속 문자열입니다. 없으면 서버가 뜨지 않습니다(9.1). |
+| `PUBLIC_URL` | **예** | 없음 | 브라우저로 여는 주소입니다. 로그에 나오는 링크, 로그인 쿠키의 `Secure`, 패스키가 이 값을 따릅니다. 호스트 이름을 바꾸면 옛 이름에서 등록한 패스키를 쓸 수 없습니다. |
+| `AUTH_SECRET` | **예** | 없음 | 로그인 쿠키에 서명하는 키입니다. 32자 이상입니다. 바꾸면 모두 다시 로그인합니다. |
+| `SECRET_ENCRYPTION_KEYS` | **예** | 없음 | DB 에 있는 인증 앱의 비밀값을 암호화하는 키입니다. `id:base64` 를 쉼표로 나눕니다. 첫 키로 암호화합니다. 키를 바꾸는 법은 8.6 을 보세요. |
 | `DATABASE_POOL_MAX` | 아니요 | `10` | DB 연결의 최대 개수입니다. |
 | `PORT` | 아니요 | `3000` | listen 포트입니다. **compose 는 이 값을 앱 컨테이너에 넘기지 않습니다.** 방법 A 에서 포트를 옮기려면 아래 `ERDD_PORT` 를 쓰세요. |
 | `HOST` | 아니요 | `0.0.0.0` | 바인드 주소입니다. |
-| `NODE_ENV` | 아니요 | 없음 | `production` 일 때만 세션 쿠키에 `Secure` 가 붙습니다. Docker 이미지는 `production` 을 박아 두고, compose 는 이 값을 `ERDD_NODE_ENV` 로 채웁니다. |
-| `TRUST_PROXY` | 아니요 | `loopback,linklocal,uniquelocal` | 서버가 `X-Forwarded-For` 를 믿을 리버스 프록시의 주소입니다. 쉼표로 나눕니다. 기본값은 같은 호스트나 같은 사설 네트워크의 프록시를 포함합니다. |
-| `ADMIN_EMAIL` | 아니요 | 없음 | 첫 관리자 부트스트랩입니다. 이 값과 `ADMIN_PASSWORD` 가 **둘 다** 있을 때만 동작합니다. |
-| `ADMIN_PASSWORD` | 아니요 | 없음 | 위와 같습니다. 그 이메일의 계정이 없을 때만 쓰입니다. |
+| `TRUST_PROXY` | 아니요 | `loopback,linklocal,uniquelocal` | 서버가 `X-Forwarded-For` 를 믿을 리버스 프록시의 주소입니다. 쉼표로 나눕니다. 기본값은 같은 호스트나 같은 사설 네트워크의 프록시를 포함합니다. 프록시가 공인 주소에서 접속할 때 정하세요. |
 | `LOG_LEVEL` | 아니요 | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` 중 하나입니다. |
 | `LOG_FORMAT` | 아니요 | `json` | `json` 이나 `pretty` 입니다. |
 
-`DATABASE_URL` 과 `ADMIN_PASSWORD` 는 파일로도 줄 수 있습니다. 이름 뒤에 `_FILE` 을 붙이고 값으로 파일 경로를 적으세요.
+`DATABASE_URL`, `AUTH_SECRET`, `SECRET_ENCRYPTION_KEYS` 는 파일로도 줄 수 있습니다. 이름 뒤에 `_FILE` 을 붙이고 값으로 파일 경로를 적으세요.
 
 **서버는 `.env` 파일을 직접 읽지 않습니다.** dotenv 같은 것을 쓰지 않으므로 값은 셸 환경, systemd
 `EnvironmentFile`, compose 중 하나로 들어와야 합니다.
 
-앱이 아니라 **compose 가 읽는** 변수입니다. `.env` 에 넣으면 compose 가 치환합니다:
+0.12.0 전의 버전은 `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `NODE_ENV`(compose 에서는 `ERDD_NODE_ENV`)를 읽었습니다. 이제 아무
+일도 하지 않습니다. 앞의 둘이 남아 있으면 지워도 된다고 서버가 로그로 알립니다.
+
+compose 는 `.env` 의 `PUBLIC_URL`, `AUTH_SECRET`, `SECRET_ENCRYPTION_KEYS`, `TRUST_PROXY` 를 서버에 넘깁니다. 다음은 앱이
+아니라 **compose 만 읽는** 변수입니다:
 
 | 이름 | 기본값 | 정하는 것 |
 |---|---|---|
 | `POSTGRES_PASSWORD` | `erdd` | DB 의 비밀번호입니다. DB 에 접속하는 서비스가 모두 이 값을 씁니다. **`db` 는 데이터 디렉터리를 초기화할 때만 반영합니다**(3.1 의 함정). |
 | `ERDD_PORT` | `3000` | 앱 컨테이너가 붙을 호스트 포트입니다. 포트만 적으면 모든 인터페이스에 붙습니다. **`127.0.0.1:3000` 처럼 호스트 주소를 앞에 붙이면 그 주소에만 붙습니다**(리버스 프록시 뒤에 둘 때. 7절). 컨테이너 쪽은 `3000` 으로 고정입니다(포트 매핑과 healthcheck 가 그 값을 씁니다). |
 | `ERDD_DB_PORT` | `5432` | `db` 컨테이너가 호스트 **루프백(`127.0.0.1`)** 의 어느 포트에 붙을지입니다. 호스트에서 `psql` 같은 도구를 붙이기 위한 것입니다. 나머지 서비스는 이 값에 의존하지 않습니다. 외부에 여는 방법은 3.2 를 보세요. |
-| `PUBLIC_URL` | 없음 | 브라우저로 여는 주소입니다. 예: `https://erdd.your-domain.example`. 비워 두어도 됩니다. |
-| `ERDD_NODE_ENV` | `production` | 앱 컨테이너의 `NODE_ENV` 입니다. **이름을 일부러 `NODE_ENV` 로 하지 않았습니다.** 그렇게 하면 운영자 셸에 남아 있던 `NODE_ENV` 가 새어 들어가 쿠키의 `Secure` 를 조용히 끌 수 있습니다. |
 
 운영에 영향을 주지 않는 나머지 변수입니다:
 
@@ -348,27 +380,26 @@ journalctl -u erdd -f      # you should see: ERDD server listening on :3000
 스스로 가입하는 기능은 없습니다. 계정은 초대로만 만듭니다. 관리자가 일회용 초대 링크를 발급해
 전달합니다. **ERDD 는 이메일을 보내지 않습니다.** 링크는 화면에 나타나고, 관리자가 전달합니다.
 
-1. 3.3 의 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 로 **관리자로 로그인하세요.**
-2. **관리자 비밀번호를 바꾸세요.** 부트스트랩 비밀번호는 환경 변수와 배포 이력에 평문으로 남아
-   있습니다.
+1. 로그에 나온 링크로 **첫 설정을 마치세요**(3.3). 관리자 계정과 팀 조직이 만들어집니다.
+2. **관리자의 2단계 인증을 켜세요.** **설정**에서 인증 앱이나 패스키를 등록하고 복구 코드를 보관하세요.
 3. **사용자를 초대하세요.** 관리자 페이지에서 이메일과 서비스 역할을 입력해 초대 링크를 발급하고
    보내세요. 초대받은 사람이 링크를 열어 이름과 비밀번호를 정하면 ERDD 가 계정과 개인 조직을 함께
    만듭니다.
-4. **팀 조직을 만들고 멤버를 추가하세요.** 조직을 만드세요. 이미 계정이 있는 사용자는 이메일로 찾아
-   추가하세요. 계정이 없는 사람에게는 조직 초대 링크를 발급하세요.
+4. **팀 조직에 멤버를 추가하세요.** 이미 계정이 있는 사용자는 이메일이나 사용자 이름으로 찾아 추가하세요. 계정이 없는
+   사람에게는 조직 초대 링크를 발급하세요.
 
 화면 자체는 [사용 매뉴얼](user-guide.md)을 보세요.
 
 > [!WARNING]
-> 초대·재설정 링크는 「관리자가 쓰고 있는 주소」로 만들어집니다. 링크 URL 은 브라우저가 지금
-> 접속한 origin 뒤에 경로를 붙여 조립합니다. 관리자가 `http://10.0.0.5:3000` 으로 접속해 링크를
-> 만들면 그 주소가 링크에 박혀 사무실 밖에서는 열리지 않습니다. 링크를 발급할 때 **관리자는
-> 사용자와 같은 공개 주소로 접속해야 합니다.**
+> 초대 링크는 「관리자가 쓰고 있는 주소」로 만들어집니다. 링크 URL 은 브라우저가 지금 접속한 origin 뒤에 경로를 붙여
+> 조립합니다. 관리자가 `http://10.0.0.5:3000` 으로 접속해 링크를 만들면 그 주소가 링크에 박혀 사무실 밖에서는 열리지
+> 않습니다. 초대 링크를 발급할 때 **관리자는 사용자와 같은 공개 주소로 접속해야 합니다.** 비밀번호 재설정 링크는
+> `PUBLIC_URL` 을 씁니다.
 
 ## 7. 리버스 프록시
 
-**서버는 TLS 를 종단하지 않습니다.** HTTPS 가 필요하면 앞에 프록시를 두세요. 세션 쿠키에 `Secure` 가
-붙으므로 사실상 필수입니다(9.6).
+**서버는 TLS 를 종단하지 않습니다.** HTTPS 가 필요하면 앞에 프록시를 두고 `PUBLIC_URL` 에 `https`
+주소를 적으세요.
 
 nginx 예시:
 
@@ -425,9 +456,11 @@ server {
 
 - **프록시가 `X-Forwarded-For` 를 보내게 하세요.** 서버는 이 값으로 로그인 실패를 접속한 주소별로 셉니다(8.5). 같은 호스트나
   Docker 네트워크의 프록시처럼 사설 주소에서 온 연결에서만 읽습니다. 이 헤더가 없으면 모두가 한 주소로 보입니다.
-  `X-Forwarded-Proto` 는 읽지 않습니다. 쿠키의 `Secure` 여부는 `NODE_ENV` 만으로 정해집니다.
+  프록시가 공인 주소에서 접속하면 그 주소를 `TRUST_PROXY` 에 더하세요.
+- **프록시가 `X-Forwarded-Proto` 를 보내게 하세요.** `PUBLIC_URL` 이 `https` 주소면 서버는 이 값을 보고 평문 HTTP 로 온
+  비밀번호를 거절합니다(9.6).
 - **프록시가 `Host` 를 바꾸면 `X-Forwarded-Host` 를 보내게 하세요.** 서버는 다른 호스트의 화면이 시킨 변경과 `/ws` 연결을
-  거절하고, 호스트 이름을 비교해 판단합니다. 거절하면 로그에 남습니다(8.4).
+  거절하고, 호스트 이름을 비교해 판단합니다. `PUBLIC_URL` 의 호스트도 받습니다. 거절하면 로그에 남습니다(8.4).
 - 앱을 프록시에서만 닿게 하려면 `.env` 에 `ERDD_PORT=127.0.0.1:3000` 을 넣으세요. compose 가 포트
   매핑을 `"127.0.0.1:3000:3000"` 으로 펼쳐 루프백에만 붙입니다. compose 파일은 고칠 필요가 없습니다.
   `docker compose up -d` 로 반영하세요(앱 컨테이너가 다시 만들어집니다).
@@ -456,9 +489,10 @@ docker compose logs app | tail -3
 (`docker events` 로 확인, Docker Compose v5.1.4).
 
 - **셋 중 하나라도 실패하면 서비스는 내려간 채로 남습니다.** 원인을 고치고 같은 명령을 다시 실행하세요.
-- **한 버전 앞으로 되돌리려면 이전 버전의 코드를 다시 배포하세요.** DB 는 그대로 둡니다. 0.10.0 은 0.11.0 의 스키마에서 돌고,
-  그사이에 쓴 것도 남습니다(실측 확인). **0.9.0 은 이 스키마에서 돌지 않습니다.** 거기까지 되돌리려면 덤프를
-  복원하세요(8.2). 덤프 뒤에 쓴 것은 잃습니다.
+- **한 버전 앞으로 되돌리려면 이전 버전의 코드를 다시 배포하세요.** DB 는 그대로 둡니다. 0.11.0 은 0.12.0 의 스키마에서 돌고,
+  그사이에 쓴 것도 남습니다(실측 확인). 2단계 인증을 쓰는 사람이 있으면 먼저 명령 하나를 실행하세요. 아래 「0.12.0 에서
+  0.11.0 으로 되돌리기」 를 보세요. **0.9.0 은 이 스키마에서 돌지 않습니다.** 거기까지 되돌리려면 덤프를 복원하세요(8.2).
+  덤프 뒤에 쓴 것은 잃습니다.
 - **`migrate` 가 `다른 조직의 데이터를 가리키는 행이 있어 업데이트하지 않았습니다` 로 멈추면** DB 는 그대로입니다. 메시지에
   테이블과 행의 수가 나옵니다. 이전 버전의 코드를 다시 배포해 서비스를 시작하고, 그 행을 수정한 뒤 다시 업데이트하세요.
 - **이미지가 그대로면**(코드가 바뀌지 않았으면) compose 는 `app` 컨테이너를 그대로 두고 앞의 셋만
@@ -471,8 +505,37 @@ docker compose logs app | tail -3
 - **업그레이드 중에는 서비스가 내려갑니다.** 프로세스가 하나뿐이라 무중단 롤링 교체는 지원하지
   않습니다.
 - **업그레이드 전에 백업하세요**(8.2). 마이그레이션에는 롤백 스크립트가 없습니다.
-- **서버를 3000 이 아닌 `PORT` 로 띄운다면**, 늘 세션 쿠키 이름 `erdd_session` 을 쓰던 버전에서 올린 뒤
-  사용자가 한 번 다시 로그인해야 합니다(9.6).
+
+#### 0.12.0 으로 업데이트하기
+
+0.12.0 은 로그인을 바꿉니다. **업데이트하기 전에 `.env` 에 `PUBLIC_URL`, `AUTH_SECRET`, `SECRET_ENCRYPTION_KEYS` 를
+더하세요**(3.1). 없으면 compose 가 멈추고, 실행 중인 버전은 그대로 동작합니다.
+
+- **쓰던 것은 모두 그대로 동작합니다.** 이메일과 비밀번호(새 기준인 12자보다 짧아도), 지금의 로그인, 열어 둔 에디터, 액세스
+  토큰, CLI, 초대 링크가 그렇습니다.
+- **업데이트하기 전에 발급한 비밀번호 재설정 링크는 쓸 수 없습니다.** 새로 발급하세요.
+- 계정이 이미 있으므로 서버가 첫 설정의 링크를 내지 않습니다.
+- 업데이트한 뒤에는 `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ERDD_NODE_ENV` 를 지워도 됩니다. TLS 없이 로그인하려고
+  `ERDD_NODE_ENV=development` 를 썼다면 대신 `PUBLIC_URL` 에 `http` 주소를 적으세요.
+
+#### 0.12.0 에서 0.11.0 으로 되돌리기
+
+> [!WARNING]
+> 0.11.0 은 2단계 인증을 모릅니다. **이 명령을 건너뛰면 2단계 인증을 켠 사람이 0.11.0 에 비밀번호만으로 로그인할 수
+> 있습니다.**
+
+```bash
+docker compose exec app erdd-server admin lock-for-rollback
+```
+
+이전 버전의 코드를 배포하기 직전에 실행하세요. 2단계 인증을 쓰는 계정이 0.11.0 에 로그인하지 못하게 잠그고 그 목록을
+보여 줍니다. 0.12.0 을 다시 시작하면 풀리고, 2단계 인증은 켜진 그대로입니다.
+
+- **로그인할 수 있는 관리자가 없다고 나오면** 관리자 한 명의 2단계 인증을 **설정**에서 끄고 다시 실행하세요. 그러지 않으면
+  0.11.0 서버를 관리할 사람이 없습니다. 이미 되돌렸다면 `ADMIN_EMAIL` 에 계정이 없는 이메일을, `ADMIN_PASSWORD` 에 임시
+  비밀번호를 적고 0.11.0 을 다시 시작하세요. 새 관리자가 만들어집니다. 0.12.0 으로 돌아온 뒤 그 계정을 비활성화하세요.
+- 첫 관리자처럼 이메일이 없는 계정은 0.11.0 에 `<username>@noemail.invalid` 로 로그인합니다.
+- 0.12.0 에서 비밀번호를 바꿨거나 로그인한 사람은 한 번 다시 로그인합니다.
 
 ### 8.2 백업과 복원
 
@@ -498,17 +561,23 @@ docker compose up -d app
   만들어집니다. 그다음 DB 를 삭제하고 다시 만들어 복원하세요. 복원을 먼저 하면 서버가 권한 오류를 냅니다.
 - **방법 B 에서는 슈퍼유저 로그인으로 덤프하세요.** 0.11.0 부터 테이블에 행 수준 보안이 걸려 있어, 서버의 로그인으로
   `pg_dump` 를 실행하면 `query would be affected by row-level security policy` 로 실패합니다.
-- **0.11.0 으로 업데이트하기 전에 `backup` 이 만든 덤프**는 `backups` 볼륨의 `before-0.11.0.dump` 입니다. DB 와 같은 디스크에
+- **0.12.0 으로 업데이트하기 전에 `backup` 이 만든 덤프**는 `backups` 볼륨의 `before-0.12.0.dump` 입니다. DB 와 같은 디스크에
   있으므로 직접 하는 백업을 대신하지 못합니다. 복원하려면:
 
   ```bash
   docker compose stop app
   docker compose run --rm --no-deps --entrypoint sh backup -euc '
     psql -d postgres -c "DROP DATABASE erdd WITH (FORCE)" -c "CREATE DATABASE erdd"
-    pg_restore --exit-on-error -d erdd /backups/before-0.11.0.dump'
+    pg_restore --exit-on-error -d erdd /backups/before-0.12.0.dump'
   ```
 
-  그다음 원하는 버전을 실행하세요. 업데이트하기 전의 버전은 그대로 실행되고, 0.11.0 은 DB 를 다시 업데이트합니다.
+  그다음 원하는 버전을 실행하세요. 업데이트하기 전의 버전은 그대로 실행되고, 0.12.0 은 DB 를 다시 업데이트합니다.
+- **새 버전이 자리를 잡으면 `backups` 의 덤프를 지우세요.** 비밀번호 해시가 들어 있습니다. 0.11.0 을 거친 설치에는
+  `before-0.11.0.dump` 도 있습니다.
+
+  ```bash
+  docker compose run --rm --no-deps --entrypoint sh backup -euc 'rm -f /backups/before-*.dump'
+  ```
 - compose 볼륨(`<project>_pgdata`) 전체를 스냅숏으로 떠도 되지만, 반드시 **컨테이너를 멈춘 상태에서**
   복사해야 합니다.
 
@@ -520,7 +589,7 @@ docker compose up -d app
 | 요청을 처리할 수 있는가 | `curl -s http://127.0.0.1:3000/ready` | 200 과 `"status":"ready"` 입니다. DB 에 닿지 못하거나 적용하지 않은 마이그레이션이 있으면 503 이고, `checks` 에 어느 쪽인지 나옵니다 |
 
 둘 다 로그인이 필요 없습니다. 로드 밸런서나 외부 모니터링은 `/ready` 를 보게 하세요. `/trpc/health.ping` 도 그대로
-동작합니다. `/health` 처럼 DB 가 없어도 200 을 돌려줍니다.
+동작하지만, 첫 설정을 마치기 전에는 401 로 답합니다.
 
 `docker compose ps -a` 는 모든 서비스의 상태를 한 번에 보여 줍니다. `db` 와 `app` 에는 healthcheck 가
 있습니다. `backup`, `migrate`, `grant` 는 한 번 실행하고 끝나므로 `Exited (0)` 이 정상입니다(`-a` 가 없으면 목록에서
@@ -542,16 +611,17 @@ journalctl -u erdd -f          # Method B
 **서버는 HTTP 접근 로그를 쓰지 않습니다.** 표준 출력에는 다음만 나옵니다.
 
 - `ERDD server listening on :<port>` — 서버가 기동했습니다
-- `부트스트랩 관리자 계정 생성: <이메일>` — 서버가 관리자를 실제로 만들었습니다
+- 첫 설정의 링크와 키(3.3) — 서버에 계정이 없을 때만 나옵니다
+- `경고: …` — 더 이상 쓰지 않는 설정이나 이름을 잘못 쓴 것으로 보이는 설정입니다
 - `예시 전역 공용 리소스 라이브러리 생성: <식별자>` — 서버가 예시 전역 공용 리소스를 시드했습니다
 - 기동에 실패한 원인(그 뒤 프로세스가 끝납니다)
 - 다음 일마다 JSON 한 줄. 비밀번호, 토큰, 질의의 값은 들어가지 않습니다.
   - `예상하지 못한 오류` — 사용자에게는 요청 번호만 보입니다. 그 번호가 여기의 `requestId` 입니다
-  - `시도 제한` — 로그인이나 링크 시도를 거절했습니다(8.5)
+  - `시도 제한` — 초대 링크 시도를 거절했습니다(8.5)
   - `다른 주소의 화면에서 온 요청을 거절했습니다` — 다른 호스트의 화면이 보낸 요청입니다
   - `실시간 연결의 권한을 확인하지 못해 전송을 미룹니다` — DB 오류로 실시간 반영을 미뤘습니다. 저절로 이어집니다
-  - `로그인 요청의 주소가 사설 주소입니다…` — 기동한 뒤 첫 로그인이 사설 주소에서 왔습니다. 사용자가 인터넷에서 접속한다면 프록시가
-    `X-Forwarded-For` 를 보내는지 확인하세요(7절)
+  - `프록시(…)가 X-Forwarded-For를 보내지만 TRUST_PROXY에 없습니다…` — 프록시의 주소를 `TRUST_PROXY` 에 더하세요(7절)
+  - `PUBLIC_URL의 호스트가 달라져 쓸 수 없는 패스키가 …` — 패스키는 등록할 때의 호스트 이름에 묶입니다
 
 요청별 접근 기록, 응답 시간, 상태 코드는 **리버스 프록시의 접근 로그**를 쓰세요.
 
@@ -559,19 +629,38 @@ journalctl -u erdd -f          # Method B
 
 | 세는 것 | 15분 동안의 한도 | 참고 |
 |---|---|---|
-| 한 주소에서 한 이메일로 틀린 비밀번호 | 10 | 같은 사람이 다른 주소에서는 로그인할 수 있습니다 |
-| 한 주소에서 틀린 비밀번호 전체 | 50 | 그 주소에서 로그인한 적이 있는 계정과 사설 주소는 세지 않습니다 |
-| 한 주소에서 낸 쓸 수 없는 초대·재설정 링크 | 30 | 사설 주소는 세지 않습니다 |
+| 한 주소에서 한 계정에 틀린 비밀번호 | 10 | 같은 사람이 다른 주소에서는 로그인할 수 있습니다 |
+| 한 주소에서 틀린 비밀번호 전체 | 50 | 사설 주소는 세지 않습니다 |
+| 한 주소에서 틀린 설정 키와 재설정 키 | 10 | 모든 주소를 합쳐 100 입니다. 맞는 키는 늘 통합니다 |
+| 한 주소에서 낸 쓸 수 없는 초대 링크 | 30 | 사설 주소는 세지 않습니다 |
 
+그 계정으로 로그인한 적이 있는 브라우저는 따로 셉니다. 그래서 같은 주소의 다른 사람이 그 브라우저를 막지 못합니다.
 한도를 넘으면 서버가 기다릴 시간과 함께 429 로 답합니다. 이미 로그인한 세션과 액세스 토큰은 그대로 동작합니다. 기록은
 메모리에 있어 `app` 을 다시 시작하면 지워집니다.
+
+### 8.6 명령줄에서 계정 다루기
+
+서버가 실행 중일 때 쓸 수 있습니다. 모두 앞에 `docker compose exec app` 을 붙입니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `erdd-server admin reset-link <username or email>` | 새 비밀번호를 정하는 링크를 냅니다. **하나뿐인 관리자가 비밀번호를 잊었을 때 쓰세요.** 인증 앱과 복구 코드까지 잃었으면 `--reset-2fa` 를 붙이세요 |
+| `erdd-server admin list` | 사용자 이름과 역할을 보여 줍니다 |
+| `erdd-server admin create <username>` | 서비스 관리자를 더합니다. 비밀번호를 묻습니다 |
+| `erdd-server admin grant <username>` | 이미 있는 계정을 서비스 관리자로 지정합니다 |
+| `erdd-server admin sign-in-policy password-and-second-factor` | 모두에게 2단계 인증을 요구합니다. 등록하지 않은 사람은 다음 로그인 때 등록합니다. `password` 로 다시 끕니다 |
+| `erdd-server secrets renew` | 인증 앱의 비밀값을 `SECRET_ENCRYPTION_KEYS` 의 첫 키로 다시 암호화합니다 |
+
+**암호화 키를 바꾸려면** 새 키를 앞에 두고(`k2:<new>,k1:<old>`) `docker compose up -d` 를 실행한 다음 `secrets renew` 를
+실행하세요. 명령이 옛 키가 필요 없다고 알린 뒤에만 옛 키를 지우세요.
 
 ## 9. 문제 해결
 
 ### 9.1 서버가 환경 변수의 이름을 알리고 뜨지 않는다
 
-**원인:** 필요한 값이 서버 프로세스에 닿지 않았거나 값이 틀렸습니다. `DATABASE_URL` 이 빠진 경우가 가장
-흔합니다. 로그에 문제가 있는 변수의 이름이 모두 나옵니다.
+**원인:** 필요한 값이 서버 프로세스에 닿지 않았거나 값이 틀렸습니다. 로그에 문제가 있는
+변수의 이름이 모두 나옵니다. 방법 A 에서 3.1 의 값이 없으면 compose 가 먼저 `AUTH_SECRET is required` 같은 메시지를 내고
+멈춥니다.
 
 **해결:** 값이 실제로 프로세스에 닿았는지 확인하세요.
 
@@ -633,42 +722,33 @@ PORT=3100 ... pnpm --filter @erdd/server start   # Method B
 |---|---|---|
 | 초대 | **7일** | 1회용 |
 | 비밀번호 재설정 | **24시간** | 1회용 |
-| 로그인 세션 | 14일 | — |
+| 첫 설정 | **24시간** | 1회용 |
+| 로그인 세션 | 14일 | 쓰는 동안 늘어납니다 |
 
-- 화면에 **「만료되었거나 유효하지 않은 링크입니다」** 가 뜨면 링크가 만료됐거나 회수된 것입니다 → 관리자가 새로
+- 초대 화면에 **「만료되었거나 유효하지 않은 링크입니다」** 가 뜨면 링크가 만료됐거나 회수된 것입니다 → 관리자가 새로
   발급합니다.
 - **「이미 사용한 링크입니다」** 가 뜨면 누군가 이미 쓴 것입니다.
-  - **초대**는 다시 발급할 수 없습니다. 쓰였다는 것은 그 이메일의 계정이 이미 있다는 뜻입니다. 그
-    사람은 로그인하거나, 비밀번호를 모르면 관리자가 재설정 링크를 발급합니다.
-  - **재설정 링크**는 다시 발급할 수 있습니다.
+  이 초대는 다시 발급할 수 없습니다. 쓰였다는 것은 그 이메일의 계정이 이미 있다는 뜻입니다. 그 사람은 로그인하거나,
+  비밀번호를 모르면 관리자가 재설정 링크를 발급합니다.
+- **재설정 링크**는 왜 쓸 수 없게 됐는지 알려 주지 않습니다. 만료됐거나, 이미 썼거나, 더 새로운 링크를 발급했거나, 그사이
+  본인이 비밀번호를 바꿨거나 비활성화된 것입니다. 관리자가 새로 발급합니다.
 - **링크를 다시 발급하면 쓰지 않은 이전 링크가 죽습니다.** 두 링크가 동시에 살아 있을 수 없으므로,
   옛 링크를 가진 사람에게는 새 링크가 필요합니다.
 - 링크는 발급하는 순간 한 번만 보이고 다시 조회할 수 없습니다. 잃어버렸으면 다시 발급하세요.
 
-### 9.6 로그인을 눌러도 다시 로그인 화면으로 돌아온다
+### 9.6 주소 때문에 로그인할 수 없다
 
-**원인:** 세션 쿠키에 `Secure` 가 붙었는데 접속이 평문 HTTP 입니다. 브라우저가 쿠키를 저장하지 않아
-다음 요청이 다시 미인증이 됩니다.
+**`PUBLIC_URL` 은 `https` 인데 접속이 평문 HTTP 입니다.** 비밀번호가 암호화되지 않은 채 오가므로 서버가 거절합니다. `https`
+주소로 여세요. 이미 그렇게 열었다면 프록시가 `X-Forwarded-Proto` 를 보내지 않는 것입니다(7절).
 
-`Secure` 는 `NODE_ENV` 하나로 정해집니다. 서버는 이 값을 뜰 때 한 번 읽으므로 바꾼 뒤에는 다시 시작하세요.
-프록시 헤더(`X-Forwarded-Proto`)와 요청 스킴은 판정에 **관여하지 않습니다.** Docker 이미지는
-`NODE_ENV=production` 을 박아 둡니다. 쿠키의 나머지 속성은 `httpOnly`, `SameSite=Lax`, `Path=/`,
-14일 만료이고, 이름은 `erdd_session` 입니다. 서버를 `PORT` 로 3000 이 아닌 포트에 띄우면 이름이
-`erdd_session_<port>` 가 됩니다. 같은 호스트에서 포트만 다른 두 서버가 서로의 로그인을 끊지 않게
-하려는 것입니다. 늘 `erdd_session` 을 쓰던 버전에서 그런 설치를 올리면 사용자가 한 번 다시
-로그인해야 합니다. compose 배포는 컨테이너 안에서 서버가 늘 3000 으로 뜨므로 해당하지 않습니다.
+**로그의 링크나 재설정 링크가 열리지 않습니다.** 링크는 `PUBLIC_URL` 로 만듭니다. 값을 고치고 `docker compose up -d` 를
+실행한 뒤 링크를 새로 받으세요(3.3, 8.6).
 
-**해결:** 7절대로 HTTPS 를 붙이세요. TLS 없이 잠깐 시험만 하려면 `.env` 에 한 줄을 더하고 앱을 다시
-만드세요. **운영에서는 쓰지 마세요.**
+**TLS 없이 써 보려면** `PUBLIC_URL=http://localhost:3000` 처럼 여는 주소를 적고 `docker compose up -d` 를 실행하세요.
+**운영에서는 쓰지 마세요.** 패스키는 `https` 주소와 `localhost` 에서만 됩니다.
 
-```bash
-echo 'ERDD_NODE_ENV=development' >> .env
-docker compose up -d --force-recreate app
-docker compose exec app printenv NODE_ENV     # should print development
-```
-
-방법 B 에서는 `NODE_ENV` 를 직접 내리세요(systemd 라면 `EnvironmentFile` 의 값을 바꾸고
-`systemctl restart erdd` 를 실행합니다).
+**한 호스트에서 포트만 다른 두 서버**는 서로 로그아웃시키지 않습니다. `PORT` 가 3000 이 아니면 쿠키 이름에 포트가
+들어갑니다.
 
 ### 9.7 브라우저로 열면 404 만 나온다
 
@@ -710,7 +790,7 @@ docker compose up -d
 | Name | 원하는 이름. compose 프로젝트 이름이자 볼륨 이름의 앞부분이 되므로 첫 배포 뒤에는 바꾸지 마세요(3.5) |
 | Source | Git Repo — `github.com` / `jang2162/erdd` / 브랜치 `main` |
 | File Paths | `docker-compose.yml` |
-| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. 선택: `ERDD_DB_PORT`(호스트의 5432 포트를 이미 쓰고 있을 때), `ERDD_NODE_ENV`(운영에서는 넣지 않습니다) → 5절. 비밀 값은 Komodo Variables(Secret)로 참조합니다. 예: `[[ERDD_POSTGRES_PASSWORD]]` |
+| Environment | `PUBLIC_URL`, `AUTH_SECRET`, `SECRET_ENCRYPTION_KEYS`, `POSTGRES_PASSWORD`, `ERDD_PORT`. 선택: `ERDD_DB_PORT`(호스트의 5432 포트를 이미 쓰고 있을 때), `TRUST_PROXY`(프록시가 공인 주소에서 접속할 때) → 5절. 비밀 값은 Komodo Variables(Secret)로 참조합니다. 예: `[[ERDD_POSTGRES_PASSWORD]]` |
 | Webhook | 끔 — 재배포하면 `app` 이 다시 만들어져 실시간 편집 연결(`/ws`)이 끊깁니다 |
 | override 파일 | 선택. `app` 을 리버스 프록시의 네트워크에 붙이려면 `services.app.networks` 에 그 네트워크만 적으세요. DB 연결은 유지됩니다 |
 
@@ -724,12 +804,12 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
 정적 서빙과 SPA fallback, `app` healthcheck 명령, compose 문법과 변수 치환 결과. 그 밖에:
 
 - **방법 A 처음부터 끝까지.** 격리 프로젝트(`docker compose -p <name>`, `ERDD_PORT`·`ERDD_DB_PORT` 로
-  비어 있는 호스트 포트, 명령줄 환경에서 준 `POSTGRES_PASSWORD`·`ADMIN_EMAIL`·`ADMIN_PASSWORD`)에서 빈
+  비어 있는 호스트 포트, 명령줄 환경에서 준 3.1 의 값)에서 빈
   볼륨에 `docker compose up -d --build` 를 한 번 실행했습니다. 결과: `backup`, `migrate`, `grant` 는
-  `Exited (0)`, `app` 은 `(healthy)`, `app` 로그에 3.3 의 세 줄, `/ready` 200, 로그인. 같은 명령을 다시 실행하면 `app`
+  `Exited (0)`, `app` 은 `(healthy)`, `app` 로그에 첫 설정의 링크, `/ready` 200, 첫 설정, 로그인. 같은 명령을 다시 실행하면 `app`
   컨테이너는 그대로 두고 데이터도 남습니다. `scripts/compose-smoke.sh` 가 이것을 되풀이하고 CI 가 실행합니다.
-- **0.10.0 에서 0.11.0 으로 업데이트하고, 되돌리고, 다시 업데이트하기.** 데이터가 든 볼륨에서 행의 수와 모델이 그대로이고, 로그인이 유지되고,
-  덤프가 복원됩니다.
+- **0.11.0 에서 0.12.0 으로 업데이트하고, 되돌리고, 다시 업데이트하기.** 데이터가 든 볼륨에서 행의 수가 그대로이고, 로그인과
+  비밀번호가 유지되고, 잠근 계정은 0.11.0 에 로그인하지 못하고, 그 뒤에도 2단계 인증이 켜져 있습니다.
 - **업그레이드 순서.** 8.1 의 `docker events` 관찰(Docker Compose v5.1.4).
 - **DB 포트.** `docker port <project>-db-1` 은 `5432/tcp -> 127.0.0.1:<port>` 만 보여 줍니다. 호스트에서
   `pg` 는 `localhost` 와 `127.0.0.1` 둘 다로 접속됩니다(`localhost` 가 `::1` 로 먼저 풀려도 IPv4 로
@@ -749,7 +829,7 @@ Stack Environment 는 compose 가 `${VAR}` 치환에 쓰는 `.env` 가 됩니다
 - **초기화 중 임시 서버는 `listen_addresses=''` 를 씁니다.** 이미지의 `docker-entrypoint.sh` 에서
   확인했습니다. healthcheck 가 `-h 127.0.0.1` 을 주는 이유입니다.
 
-**확인하지 못한 것.** 로그인 완료(HTTPS 필요), nginx, systemd, 방법 B 전체, 실제 compose
+**확인하지 못한 것.** 실제 HTTPS 프록시 뒤의 로그인, nginx, systemd, 방법 B 전체, 실제 compose
 관리 도구(Komodo 등)를 통한 배포는 코드와 설정을 읽고
 썼습니다. 실제 환경에서 확인이 더 필요합니다.
 

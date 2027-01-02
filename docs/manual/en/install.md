@@ -62,13 +62,22 @@ cd erdd
 cp .env.example .env
 ```
 
-Open `.env` and fill in at least these three values. **This file is not committed to the repository.**
+Open `.env` and fill in these four values. **This file is not committed to the repository.**
 
 ```dotenv
 POSTGRES_PASSWORD=<DB password>
-ADMIN_EMAIL=admin@your-domain.example
-ADMIN_PASSWORD=<a long temporary password>
+PUBLIC_URL=https://erdd.your-domain.example
+AUTH_SECRET=<output of: openssl rand -base64 32>
+SECRET_ENCRYPTION_KEYS=k1:<output of: openssl rand -base64 32>
 ```
+
+- **`PUBLIC_URL` is the address people open in a browser.** The links in the log, the login cookie, and passkeys
+  follow it. Write `https://…` when a reverse proxy handles TLS. To try ERDD without TLS, write the `http` address you
+  open, such as `http://localhost:3000`.
+- **`AUTH_SECRET` and `SECRET_ENCRYPTION_KEYS` are keys, not passwords.** You never type them to log in. Generate each
+  one separately. If you change `AUTH_SECRET`, everyone logs in again. **If you lose `SECRET_ENCRYPTION_KEYS`, everyone
+  who uses an authenticator app has to register it again**, so keep a copy somewhere other than your DB backups.
+- If one of these three is missing, compose stops before it changes any container.
 
 - **Set `POSTGRES_PASSWORD` now, before the first start.** Postgres applies this value only when it first
   initializes the data directory. On an installation that already has a `pgdata` volume, compose then
@@ -100,7 +109,7 @@ This one command does the following, in order.
 1. **Build the image.** `migrate` builds it, and `grant` and `app` use the same image. The first build takes a
    long time because it installs dependencies and builds the web app.
 2. **Start `db`.** Compose waits until the `pg_isready` healthcheck passes and the service is healthy.
-3. **Run `backup`.** When you upgrade from 0.10.0 or earlier, it dumps the DB into the `backups` volume before
+3. **Run `backup`.** When you upgrade from 0.11.0 or earlier, it dumps the DB into the `backups` volume before
    anything changes (8.2). Otherwise it does nothing.
 4. **Run `migrate`.** It brings the DB to the latest schema and exits. If there is nothing to apply, it does
    nothing, so running it again on every `up` is harmless.
@@ -146,31 +155,46 @@ docker compose logs backup migrate grant
 > it, edit `db.ports` in `docker-compose.yml` directly. When you do, keep in mind that **ports published
 > by Docker bypass the host firewall (ufw and others)**.
 
-### 3.3 Startup log and admin bootstrap
+### 3.3 Startup log and first setup
 
 ```bash
 docker compose logs app
 ```
 
-Expected output on the first start (the identifier on the second line differs every time):
+Expected output on the first start (the identifier and the key differ every time):
 
 ```text
-부트스트랩 관리자 계정 생성: admin@your-domain.example
 예시 전역 공용 리소스 라이브러리 생성: <식별자>
 ERDD server listening on :3000
+ERDD의 초기 설정이 필요합니다.
+24시간 안에 아래 링크를 여세요. 한 번만 사용할 수 있습니다.
+
+  https://erdd.your-domain.example/setup#<키>
+
+다른 주소로 접속하면 그 주소의 /setup에서 키를 입력하세요: <키>
+새 키 발급: docker compose exec app erdd-server setup key
 ```
 
-- The first line (bootstrap admin account created) appears only when the server actually creates the
-  admin account. If an account with that email already exists, the server does nothing. **It does not
-  overwrite the existing password.** Changing `ADMIN_PASSWORD` and restarting therefore does not change
-  the password. If you forgot it, another admin has to issue a reset link.
-- If either `ADMIN_EMAIL` or `ADMIN_PASSWORD` is empty, the server skips the bootstrap entirely.
-- The second line (example global shared resource library created) appears when the server seeds the
-  example global shared resource ("표준 사전(예시)", the example standard dictionary). If a global
-  library already exists, the server skips this step, so from the second start on only the listen line
-  remains.
+- **Open that link to create the first admin.** You choose an organization name, a username, a password, and whether
+  this server asks everyone for a second factor. ERDD creates a team organization with that name and makes you its
+  owner. The link works once, for 24 hours.
+- Until you finish, the server refuses everything except this screen, so nobody else can take over a new server.
+- If the link expired or you lost it, get a new one. The old one stops working.
 
-After you create the first admin, you can remove `ADMIN_EMAIL`/`ADMIN_PASSWORD` from `.env`.
+  ```bash
+  docker compose exec app erdd-server setup key
+  ```
+
+- You can also create the first admin without a browser. The command asks for the password (12 characters or more).
+
+  ```bash
+  docker compose exec app erdd-server admin create <username> "<organization name>"
+  ```
+
+- The first line (example global shared resource library created) appears when the server seeds the example global
+  shared resource ("표준 사전(예시)", the example standard dictionary). If a global library already exists, the server
+  skips this step, so from the second start on only the listen line remains.
+- A server that already has accounts does not print the link.
 
 ### 3.4 Check the connection
 
@@ -186,8 +210,8 @@ Expected result:
 
 `/ready` checks the DB as well. See 8.3.
 
-Now open `http://<server>:3000` in a browser. The login screen should appear. However, **login does not
-complete over plain HTTP** (9.6). Set up the reverse proxy in section 7 first.
+Now open the link from 3.3. If `PUBLIC_URL` is an `https` address, set up the reverse proxy in section 7 first.
+**The server does not accept a password that came over plain HTTP** in that case (9.6).
 
 ### 3.5 Deploying with a compose management tool (Komodo and others)
 
@@ -204,7 +228,7 @@ the tool.
 - **It is fine if the tool runs `docker compose pull` before deploying.** `migrate` and `app` have no
   image name, so they are skipped with `Skipped No image to be pulled`, and only `postgres:17` is pulled.
 - **Put environment variables into the tool.** If the tool writes them to a `.env` next to the compose
-  file, substitution works exactly as in 3.1. The values to set are the three from 3.1 and the compose
+  file, substitution works exactly as in 3.1. The values to set are the four from 3.1 and the compose
   variable table in section 5.
 - **Set `POSTGRES_PASSWORD` before the first deploy** (3.1). Suppose the first deploy initializes the DB
   with the default `erdd`. Changing the value in the tool later makes `migrate` stop with an
@@ -252,8 +276,14 @@ gets 404.
 
 ```bash
 export DATABASE_URL='postgres://<user>:<pass>@<host>:5432/<db>'
+export PUBLIC_URL='https://erdd.your-domain.example'
+export AUTH_SECRET='<output of: openssl rand -base64 32>'
+export SECRET_ENCRYPTION_KEYS='k1:<output of: openssl rand -base64 32>'
 pnpm --filter @erdd/server db:migrate
 ```
+
+Every server command checks all of these values, so the migration needs them too. Keep the two keys: the server must
+get the same ones (3.1).
 
 The same command works with any PostgreSQL login that owns the database. When that login is not a superuser, the
 migration log shows `DB 모드: single` instead of `roles`. Both are fine, and the choice is permanent for that
@@ -261,15 +291,15 @@ database.
 
 ### 4.3 Run
 
+With the values from 4.2 still exported:
+
 ```bash
-NODE_ENV=production \
-DATABASE_URL='postgres://<user>:<pass>@<host>:5432/<db>' \
-ADMIN_EMAIL='admin@your-domain.example' \
-ADMIN_PASSWORD='<temporary password>' \
 pnpm --filter @erdd/server start
 ```
 
-Expected result: `ERDD server listening on :3000`.
+Expected result: `ERDD server listening on :3000`, followed by the first-setup link on an empty DB (3.3). In this method,
+the commands that 3.3 and 8.6 run with `docker compose exec app erdd-server` are
+`pnpm --filter @erdd/server start <command>`.
 
 ### 4.4 Example systemd unit
 
@@ -303,9 +333,11 @@ WantedBy=multi-user.target
 `/etc/erdd/erdd.env` (mode `0600`, owner `erdd`):
 
 ```dotenv
-NODE_ENV=production
 PORT=3000
 DATABASE_URL=postgres://erdd:<pass>@127.0.0.1:5432/erdd
+PUBLIC_URL=https://erdd.your-domain.example
+AUTH_SECRET=<key>
+SECRET_ENCRYPTION_KEYS=k1:<key>
 ```
 
 ```bash
@@ -321,31 +353,33 @@ once and exits.
 | Name | Required | Default | Description |
 |---|---|---|---|
 | `DATABASE_URL` | **Yes** | None | PostgreSQL connection string. Without it, the server does not start (9.1). |
+| `PUBLIC_URL` | **Yes** | None | The address people open in a browser. Links in the log, the `Secure` attribute of the login cookie, and passkeys follow it. If you change the host name, passkeys registered under the old one stop working. |
+| `AUTH_SECRET` | **Yes** | None | Key that signs the login cookie, 32 characters or more. If you change it, everyone logs in again. |
+| `SECRET_ENCRYPTION_KEYS` | **Yes** | None | Keys that encrypt the authenticator-app secrets in the DB, as `id:base64` separated by commas. The first key encrypts. To replace a key, see 8.6. |
 | `DATABASE_POOL_MAX` | No | `10` | Maximum number of database connections. |
 | `PORT` | No | `3000` | Listen port. **Compose does not pass this value to the app container.** To move the port in Method A, use `ERDD_PORT` below. |
 | `HOST` | No | `0.0.0.0` | Bind address. |
-| `NODE_ENV` | No | None | Only when it is `production` does the session cookie get `Secure`. The Docker image hardcodes `production`, and compose fills this value from `ERDD_NODE_ENV`. |
-| `TRUST_PROXY` | No | `loopback,linklocal,uniquelocal` | Addresses of the reverse proxies whose `X-Forwarded-For` the server believes, separated by commas. The default covers a proxy on the same host or in the same private network. |
-| `ADMIN_EMAIL` | No | None | Initial admin bootstrap. It works only when **both** this and `ADMIN_PASSWORD` are set. |
-| `ADMIN_PASSWORD` | No | None | Same as above. Used only when no account exists for that email. |
+| `TRUST_PROXY` | No | `loopback,linklocal,uniquelocal` | Addresses of the reverse proxies whose `X-Forwarded-For` the server believes, separated by commas. The default covers a proxy on the same host or in the same private network. Set it when the proxy connects from a public address. |
 | `LOG_LEVEL` | No | `info` | `fatal`, `error`, `warn`, `info`, `debug`, or `trace`. |
 | `LOG_FORMAT` | No | `json` | `json` or `pretty`. |
 
-You can also give `DATABASE_URL` and `ADMIN_PASSWORD` as a file. Add `_FILE` to the name and set it to the
+You can also give `DATABASE_URL`, `AUTH_SECRET`, and `SECRET_ENCRYPTION_KEYS` as a file. Add `_FILE` to the name and set it to the
 path of the file.
 
 **The server does not read `.env` files itself.** It does not use dotenv or similar, so values must come
 in through the shell environment, systemd `EnvironmentFile`, or compose.
 
-Variables that **compose reads**, not the app. Put them in `.env` and compose substitutes them:
+Versions before 0.12.0 read `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `NODE_ENV` (`ERDD_NODE_ENV` in compose). They do nothing
+now. If the first two are still set, the server logs that you can remove them.
+
+Compose passes `PUBLIC_URL`, `AUTH_SECRET`, `SECRET_ENCRYPTION_KEYS`, and `TRUST_PROXY` from `.env` to the server. The
+following variables are read by **compose only**, not the app:
 
 | Name | Default | What it controls |
 |---|---|---|
 | `POSTGRES_PASSWORD` | `erdd` | The password of the DB. Every service that connects to the DB uses it. **`db` applies it only when the data directory is initialized** (the trap in 3.1). |
 | `ERDD_PORT` | `3000` | Which host port the app container binds to. A port alone binds to all interfaces. **Prefix a host address, as in `127.0.0.1:3000`, to bind only to that address** (when it sits behind a reverse proxy; see section 7). The container side is fixed at `3000` (the port mapping and healthcheck use that value). |
 | `ERDD_DB_PORT` | `5432` | Which port on the host **loopback (`127.0.0.1`)** the `db` container binds to. This is for attaching tools such as `psql` from the host. The other services do not depend on it. For external exposure, see 3.2. |
-| `PUBLIC_URL` | None | The address people open in a browser, for example `https://erdd.your-domain.example`. You can leave it out. |
-| `ERDD_NODE_ENV` | `production` | The app container's `NODE_ENV`. **The name is intentionally not `NODE_ENV`.** Otherwise a `NODE_ENV` left over in the operator's shell could leak in and silently turn off the cookie's `Secure`. |
 
 Other variables that do not affect operations:
 
@@ -361,28 +395,27 @@ Other variables that do not affect operations:
 There is no self sign-up. Accounts are invite-only: an admin issues a one-time invite link and
 hands it over. **ERDD does not send email.** The link appears on screen, and the admin delivers it.
 
-1. **Log in as the admin** with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` from 3.3.
-2. **Change the admin password.** The bootstrap password remains in plain text in environment variables
-   and deploy history.
+1. **Finish the first setup** with the link from the log (3.3). This creates the admin account and a team organization.
+2. **Turn on a second factor for the admin.** In **설정** (Settings), register an authenticator app or a passkey and
+   store the recovery codes.
 3. **Invite users.** On the admin page, enter an email and a service role, issue an invite link, and
    send it. When the invitee opens the link and sets a name and password, ERDD creates the account and a
    personal organization together.
-4. **Create team organizations and add members.** Create an organization. Find users who already have an
-   account by email and add them. For people without an account, issue an organization invite link.
+4. **Add members to the team organization.** Find users who already have an account by email or username and add them.
+   For people without an account, issue an organization invite link.
 
 For the screens themselves, see the [user guide](user-guide.md).
 
 > [!WARNING]
-> Invite and reset links are built from "the address the admin is using". The link URL is assembled by
-> appending a path to the origin the browser is currently connected to. If an admin connects through
-> `http://10.0.0.5:3000` and creates a link, that address is baked into the link. The link does not open
-> from outside the office. **Admins must connect through the same public address as users** when they
-> issue links.
+> Invite links are built from "the address the admin is using". The link URL is assembled by appending a path to the
+> origin the browser is currently connected to. If an admin connects through `http://10.0.0.5:3000` and creates a link,
+> that address is baked into the link. The link does not open from outside the office. **Admins must connect through the
+> same public address as users** when they issue invite links. Password reset links use `PUBLIC_URL`.
 
 ## 7. Reverse proxy
 
-**The server does not terminate TLS.** If you need HTTPS, put a proxy in front of it. Because the session
-cookie gets `Secure`, this is effectively required (9.6).
+**The server does not terminate TLS.** If you need HTTPS, put a proxy in front of it and write the
+`https` address in `PUBLIC_URL`.
 
 nginx example:
 
@@ -439,10 +472,12 @@ Keep in mind:
 
 - **Make the proxy send `X-Forwarded-For`.** The server uses it to count failed logins per client address (8.5). It
   reads the header only on connections from a private address, such as a proxy on the same host or Docker network.
-  Without it, everyone looks like one address. The server does not read `X-Forwarded-Proto`: whether the cookie is
-  `Secure` is decided only by `NODE_ENV`.
+  Without it, everyone looks like one address. If the proxy connects from a public address, add that address to
+  `TRUST_PROXY`.
+- **Make the proxy send `X-Forwarded-Proto`.** When `PUBLIC_URL` is an `https` address, the server uses it to refuse
+  passwords that came over plain HTTP (9.6).
 - **If the proxy changes `Host`, make it send `X-Forwarded-Host`.** The server rejects changes and `/ws` connections
-  that a page on another host asked for, and compares host names to decide. A rejection is logged (8.4).
+  that a page on another host asked for, and compares host names to decide. It also accepts the host in `PUBLIC_URL`. A rejection is logged (8.4).
 - To restrict the app to the proxy, put `ERDD_PORT=127.0.0.1:3000` in `.env`. Compose expands the port
   mapping to `"127.0.0.1:3000:3000"` and binds only to the loopback. You do not need to edit the compose
   file. Apply it with `docker compose up -d` (the app container is recreated).
@@ -470,9 +505,10 @@ it starts the new `app`. **The old `app` is already stopped before `backup` star
 between the dump and the migration (verified with `docker events`, Docker Compose v5.1.4).
 
 - **If one of the three fails, the service stays down.** Fix the cause and run the same command again.
-- **To go back one version, deploy the old code again.** Leave the DB as it is. 0.10.0 runs on the 0.11.0 schema,
-  and what you wrote in the meantime stays (verified). **0.9.0 does not run on it.** To go back that far, restore a
-  dump (8.2). You lose what was written after the dump.
+- **To go back one version, deploy the old code again.** Leave the DB as it is. 0.11.0 runs on the 0.12.0 schema,
+  and what you wrote in the meantime stays (verified). If anyone uses a second factor, run one command first; see
+  "Going back from 0.12.0 to 0.11.0" below. **0.9.0 does not run on it.** To go back that far, restore a dump (8.2). You
+  lose what was written after the dump.
 - **If `migrate` stops with `다른 조직의 데이터를 가리키는 행이 있어 업데이트하지 않았습니다`** ("Not updated because some rows
   refer to another organization's data"), the DB is unchanged. The message lists the tables and the number of rows.
   Deploy the old code again to bring the service back, and fix those rows before you retry.
@@ -486,9 +522,38 @@ In Method B, keep the order by hand: `systemctl stop erdd` → `git pull` →
 - **The service is down during an upgrade.** There is only one process, so zero-downtime rolling
   replacement is not supported.
 - **Back up before you upgrade** (8.2). Migrations have no rollback scripts.
-- **If you run the server with a `PORT` other than 3000**, users must log in once more after an upgrade.
-  This applies when you upgrade from a version that always used the session cookie name `erdd_session`
-  (9.6).
+
+#### Upgrading to 0.12.0
+
+0.12.0 replaces the login. **Before you upgrade, add `PUBLIC_URL`, `AUTH_SECRET`, and `SECRET_ENCRYPTION_KEYS` to
+`.env`** (3.1). Without them compose stops, and the running version keeps working.
+
+- **Everything people use keeps working**: emails and passwords (even ones shorter than the new 12-character minimum),
+  current logins, open editors, access tokens, the CLI, and invite links.
+- **Password reset links issued before the upgrade stop working.** Issue new ones.
+- The server does not print the first-setup link, because it already has accounts.
+- After the upgrade you can remove `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `ERDD_NODE_ENV`. If you relied on
+  `ERDD_NODE_ENV=development` to log in without TLS, write the `http` address in `PUBLIC_URL` instead.
+
+#### Going back from 0.12.0 to 0.11.0
+
+> [!WARNING]
+> 0.11.0 does not know about second factors. **If you skip this command, people who turned one on can log in to 0.11.0
+> with only their password.**
+
+```bash
+docker compose exec app erdd-server admin lock-for-rollback
+```
+
+Run it right before you deploy the old code. It locks the accounts that use a second factor out of 0.11.0 and lists
+them. Starting 0.12.0 again unlocks them, and their second factor is still on.
+
+- **If the command says that no admin is left**, turn off the second factor of one admin in **설정** and run it again.
+  Otherwise nobody can manage the 0.11.0 server. If you already went back, set `ADMIN_EMAIL` to an email that has no
+  account and `ADMIN_PASSWORD` to a temporary password, and start 0.11.0 again. It creates a new admin. Deactivate that
+  account after you return to 0.12.0.
+- An account without an email, such as the first admin, logs in to 0.11.0 as `<username>@noemail.invalid`.
+- People who changed their password or logged in on 0.12.0 log in once more.
 
 ### 8.2 Back up and restore
 
@@ -514,17 +579,23 @@ docker compose up -d app
   permission errors.
 - **In Method B, dump with a superuser login.** Since 0.11.0 the tables have row-level security, and `pg_dump` with the
   server's own login fails with `query would be affected by row-level security policy`.
-- **The dump that `backup` made before the 0.11.0 upgrade** is `before-0.11.0.dump` in the `backups` volume. It is
+- **The dump that `backup` made before the 0.12.0 upgrade** is `before-0.12.0.dump` in the `backups` volume. It is
   on the same disk as the DB, so it does not replace your own backups. To restore it:
 
   ```bash
   docker compose stop app
   docker compose run --rm --no-deps --entrypoint sh backup -euc '
     psql -d postgres -c "DROP DATABASE erdd WITH (FORCE)" -c "CREATE DATABASE erdd"
-    pg_restore --exit-on-error -d erdd /backups/before-0.11.0.dump'
+    pg_restore --exit-on-error -d erdd /backups/before-0.12.0.dump'
   ```
 
-  Then start the version you want. The version you upgraded from starts as is, and 0.11.0 migrates the DB again.
+  Then start the version you want. The version you upgraded from starts as is, and 0.12.0 migrates the DB again.
+- **Delete the dumps in `backups` once the new version has settled in.** They contain password hashes. An installation
+  that went through 0.11.0 also has `before-0.11.0.dump`.
+
+  ```bash
+  docker compose run --rm --no-deps --entrypoint sh backup -euc 'rm -f /backups/before-*.dump'
+  ```
 - You can also snapshot the whole compose volume (`<project>_pgdata`), but you must copy it **with the
   containers stopped**.
 
@@ -536,7 +607,7 @@ docker compose up -d app
 | Can it serve requests? | `curl -s http://127.0.0.1:3000/ready` | 200 with `"status":"ready"`. It answers 503 when the DB is unreachable or a migration is missing, and `checks` shows which one failed |
 
 Neither needs a login. Point your load balancer or external monitoring at `/ready`. `/trpc/health.ping` also still
-works. Like `/health`, it returns 200 even without a DB.
+works, but it answers 401 until the first setup is finished.
 
 `docker compose ps -a` shows the status of all services at once. `db` and `app` have healthchecks.
 `backup`, `migrate`, and `grant` run once and exit, so `Exited (0)` is normal (without `-a` it drops out of the list).
@@ -557,16 +628,17 @@ journalctl -u erdd -f          # Method B
 **The server does not write HTTP access logs.** Standard output contains only the following.
 
 - `ERDD server listening on :<port>` — the server started
-- `부트스트랩 관리자 계정 생성: <이메일>` — the server actually created the admin
+- The first-setup link and key (3.3), only while the server has no accounts
+- `경고: …` — a setting that is no longer used or is probably misspelled
 - `예시 전역 공용 리소스 라이브러리 생성: <식별자>` — the server seeded the example global shared resource
 - The cause of a startup failure (the process exits after it)
 - One JSON line for each of these events. They never contain passwords, tokens, or query values.
   - `예상하지 못한 오류` — an unexpected error. The user sees only a request number, which is the `requestId` here
-  - `시도 제한` — a login or link attempt was refused (8.5)
+  - `시도 제한` — an invite-link attempt was refused (8.5)
   - `다른 주소의 화면에서 온 요청을 거절했습니다` — a page on another host sent the request
   - `실시간 연결의 권한을 확인하지 못해 전송을 미룹니다` — a DB error held back real-time updates. They resume by themselves
-  - `로그인 요청의 주소가 사설 주소입니다…` — the first login since startup came from a private address. If users come from the
-    internet, check that the proxy sends `X-Forwarded-For` (7)
+  - `프록시(…)가 X-Forwarded-For를 보내지만 TRUST_PROXY에 없습니다…` — add the proxy's address to `TRUST_PROXY` (7)
+  - `PUBLIC_URL의 호스트가 달라져 쓸 수 없는 패스키가 …` — passkeys belong to the host name they were registered under
 
 For per-request access records, response times, and status codes, use the **reverse proxy's access
 log**.
@@ -575,19 +647,37 @@ log**.
 
 | What is counted | Limit in 15 minutes | Notes |
 |---|---|---|
-| Wrong passwords for one email from one address | 10 | The same person can still log in from another address |
-| Wrong passwords from one address for any email | 50 | Skipped for accounts that logged in from that address before, and for private addresses |
-| Invite and reset links that do not work, from one address | 30 | Skipped for private addresses |
+| Wrong passwords for one account from one address | 10 | The same person can still log in from another address |
+| Wrong passwords from one address for any account | 50 | Skipped for private addresses |
+| Wrong setup or reset keys from one address | 10 | 100 in total from all addresses. A correct key always works |
+| Invite links that do not work, from one address | 30 | Skipped for private addresses |
 
+A browser that logged in to an account before is counted on its own, so other people at the same address cannot block it.
 Over the limit, the server answers 429 with the waiting time. Existing logins and access tokens keep working. The
 counts are in memory, so restarting `app` clears them.
+
+### 8.6 Accounts from the command line
+
+These commands work while the server is running. Each one starts with `docker compose exec app`.
+
+| Command | What it does |
+|---|---|
+| `erdd-server admin reset-link <username or email>` | Prints a link for setting a new password. **Use this when the only admin forgot the password.** Add `--reset-2fa` when the person also lost the authenticator app and the recovery codes |
+| `erdd-server admin list` | Lists usernames and roles |
+| `erdd-server admin create <username>` | Adds a service admin. It asks for the password |
+| `erdd-server admin grant <username>` | Makes an existing account a service admin |
+| `erdd-server admin sign-in-policy password-and-second-factor` | Asks everyone for a second factor. People who have not registered one do it at their next login. `password` turns it off again |
+| `erdd-server secrets renew` | Encrypts the authenticator-app secrets with the first key in `SECRET_ENCRYPTION_KEYS` |
+
+**To replace an encryption key**, put the new key first (`k2:<new>,k1:<old>`), run `docker compose up -d`, and then run
+`secrets renew`. Remove the old key only after the command says it is no longer needed.
 
 ## 9. Troubleshooting
 
 ### 9.1 The server does not start and names an environment variable
 
-**Cause:** a required value did not reach the server process, or a value is wrong. The most common case is
-a missing `DATABASE_URL`. The log lists every problem with the name of the variable.
+**Cause:** a required value did not reach the server process, or a value is wrong. The log lists every problem with the name of the variable. In Method A,
+compose itself stops with a message such as `AUTH_SECRET is required` when a value from 3.1 is missing.
 
 **Fix:** check whether the value actually reached the process.
 
@@ -651,44 +741,34 @@ The expiry times are as follows.
 |---|---|---|
 | Invite | **7 days** | Single use |
 | Password reset | **24 hours** | Single use |
-| Login session | 14 days | — |
+| First setup | **24 hours** | Single use |
+| Login session | 14 days | Extended while you use ERDD |
 
-- If the screen says **"만료되었거나 유효하지 않은 링크입니다"** (the link has expired or is not valid), it expired or was
+- If an invite says **"만료되었거나 유효하지 않은 링크입니다"** (the link has expired or is not valid), it expired or was
   revoked → an admin issues a new one.
 - If it says **"이미 사용한 링크입니다"** (the link has already been used), someone already used it.
-  - **An invite** cannot be reissued. Being used means an account for that email already exists. The
-    person logs in, or if they do not know the password, an admin issues a reset link.
-  - **A reset link** can be issued again.
+  This invite cannot be reissued. Being used means an account for that email already exists. The person logs in, or if
+  they do not know the password, an admin issues a reset link.
+- **A reset link** does not say why it stopped working. It expired, was used, was replaced by a newer one, or the
+  person changed the password or was deactivated in the meantime. An admin issues a new one.
 - **Reissuing a link kills the previous unused link.** Two links cannot be alive at once, so anyone
   holding an old link needs the new one.
 - A link is shown only once, at the time it is issued, and cannot be looked up again. If you lose it,
   reissue it.
 
-### 9.6 Clicking log in returns you to the login screen
+### 9.6 You cannot log in because of the address
 
-**Cause:** The session cookie has `Secure`, but the connection is plain HTTP. The browser does not store
-the cookie, so the next request is unauthenticated again.
+**`PUBLIC_URL` is `https`, but the connection is plain HTTP.** The server refuses the password, because it would travel
+unencrypted. Open the `https` address. If you already do, the proxy does not send `X-Forwarded-Proto` (7).
 
-Only `NODE_ENV` decides `Secure`. The server reads it once at startup, so restart the server after you change
-it. Proxy headers (`X-Forwarded-Proto`) and the request scheme **play no part** in the decision. The Docker image hardcodes `NODE_ENV=production`. The
-cookie's other attributes are `httpOnly`, `SameSite=Lax`, `Path=/`, and a 14-day expiry, and its name is
-`erdd_session`. If you start the server with `PORT` set to a port other than 3000, the name becomes
-`erdd_session_<port>`. This keeps two servers on the same host that differ only by port from logging
-each other out. When you upgrade such an installation from a version that always used `erdd_session`,
-users must log in once more. Compose deployments are not affected, because the server always listens on
-3000 inside the container.
+**The links in the log or the reset links do not open.** They are built from `PUBLIC_URL`. Fix the value and run
+`docker compose up -d`. Then get a new link (3.3, 8.6).
 
-**Fix:** Add HTTPS as described in section 7. If you only want a quick test without TLS, add one line to
-`.env` and recreate the app. **Do not use this in production.**
+**To try ERDD without TLS**, write the address you open, such as `PUBLIC_URL=http://localhost:3000`, and run
+`docker compose up -d`. **Do not use this in production.** Passkeys work only on `https` addresses and on `localhost`.
 
-```bash
-echo 'ERDD_NODE_ENV=development' >> .env
-docker compose up -d --force-recreate app
-docker compose exec app printenv NODE_ENV     # should print development
-```
-
-In Method B, lower `NODE_ENV` directly (under systemd, change the value in `EnvironmentFile` and run
-`systemctl restart erdd`).
+**Two servers on one host that differ only by port** do not log each other out. When `PORT` is not 3000, the cookie name
+contains the port.
 
 ### 9.7 The browser shows only 404
 
@@ -732,7 +812,7 @@ production data.
 | Name | Any name. It becomes the compose project name and the prefix of the volume name, so do not change it after the first deploy (3.5) |
 | Source | Git Repo — `github.com` / `jang2162/erdd` / branch `main` |
 | File Paths | `docker-compose.yml` |
-| Environment | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`, `ERDD_PORT`. Optional: `ERDD_DB_PORT` (when port 5432 on the host is already in use) and `ERDD_NODE_ENV` (leave it out in production) → section 5. Reference secrets as Komodo Variables (Secret), for example `[[ERDD_POSTGRES_PASSWORD]]` |
+| Environment | `PUBLIC_URL`, `AUTH_SECRET`, `SECRET_ENCRYPTION_KEYS`, `POSTGRES_PASSWORD`, `ERDD_PORT`. Optional: `ERDD_DB_PORT` (when port 5432 on the host is already in use) and `TRUST_PROXY` (when the proxy connects from a public address) → section 5. Reference secrets as Komodo Variables (Secret), for example `[[ERDD_POSTGRES_PASSWORD]]` |
 | Webhook | Off — a redeploy recreates `app` and drops the real-time editing connections (`/ws`) |
 | Override file | Optional. To attach `app` to your reverse proxy's network, list only that network under `services.app.networks`. The connection to the DB stays |
 
@@ -748,12 +828,12 @@ Compose syntax and the variable substitution result. In addition:
 
 - **Method A from start to finish.** One `docker compose up -d --build` ran against an empty volume in an
   isolated project (`docker compose -p <name>`). The host ports were free ones set through `ERDD_PORT`
-  and `ERDD_DB_PORT`. `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` came from the command-line
-  environment. Result: `backup`, `migrate`, and `grant` at `Exited (0)`, `app` at `(healthy)`, the three lines from 3.3 in
-  the `app` log, `/ready` 200, and login. Running the same command again leaves the `app` container as is and
+  and `ERDD_DB_PORT`. The values from 3.1 came from the command-line
+  environment. Result: `backup`, `migrate`, and `grant` at `Exited (0)`, `app` at `(healthy)`, the first-setup link in
+  the `app` log, `/ready` 200, the first setup, and login. Running the same command again leaves the `app` container as is and
   keeps the data. `scripts/compose-smoke.sh` repeats this, and CI runs it.
-- **Upgrade from 0.10.0 to 0.11.0, back, and forward again.** With real data in the volume: row counts and the model stay the
-  same, logins survive, and the dump restores.
+- **Upgrade from 0.11.0 to 0.12.0, back, and forward again.** With real data in the volume: row counts stay the same,
+  logins and passwords survive, a locked account cannot log in to 0.11.0, and the second factor is still on afterwards.
 - **Upgrade order.** The `docker events` observation in 8.1 (Docker Compose v5.1.4).
 - **DB port.** `docker port <project>-db-1` shows only `5432/tcp -> 127.0.0.1:<port>`. From the host,
   `pg` connects through both `localhost` and `127.0.0.1` (even when `localhost` resolves to `::1` first,
@@ -773,8 +853,8 @@ Compose syntax and the variable substitution result. In addition:
 - **The temporary server during initialization uses `listen_addresses=''`.** Confirmed in the image's
   `docker-entrypoint.sh`. This is why the healthcheck passes `-h 127.0.0.1`.
 
-**Not verified.** The following were written from reading the code and configuration: login completion
-(needs HTTPS), nginx, systemd, and all of Method B. The same is true of deployment
+**Not verified.** The following were written from reading the code and configuration: login behind a
+real HTTPS proxy, nginx, systemd, and all of Method B. The same is true of deployment
 through a real compose management tool (Komodo and others). They still need verification in a real environment.
 
 ---

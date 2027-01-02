@@ -48,7 +48,8 @@ database.
    docker compose up -d db
    ```
 
-4. Apply the migrations to the development database. `pnpm db:migrate` reads `DATABASE_URL` from `.env`.
+4. Fill in `AUTH_SECRET` and `SECRET_ENCRYPTION_KEYS` in `.env`. The file shows the command for each. Then apply the
+   migrations to the development database. `pnpm db:migrate` reads the values from `.env`.
 
    ```bash
    pnpm db:migrate
@@ -59,12 +60,16 @@ database.
 
    ```bash
    docker compose exec -T db createdb -U postgres erdd_test
+   export PUBLIC_URL=http://localhost:3000 AUTH_SECRET="$(openssl rand -base64 32)"
+   export SECRET_ENCRYPTION_KEYS="k1:$(openssl rand -base64 32)"   # any key works for a test database
    DATABASE_URL='postgres://postgres:erdd@localhost:5432/erdd_test' pnpm -C apps/server db:migrate
    ```
 
-6. Choose the admin account for your development database. Uncomment `ADMIN_EMAIL` and `ADMIN_PASSWORD` in
-   `.env` and fill in both. The server creates the account on its next start if the email is not registered
-   yet. Without them the server still starts, but a new database has no account to log in with.
+6. Create an account for your development database. The command reads the password from standard input.
+
+   ```bash
+   (set -a; . ./.env; set +a; echo 'local-only-pass-1' | pnpm -C apps/server start admin create admin 'Dev team')
+   ```
 
 7. Start the server on port 3000 and the web editor on port 5173.
 
