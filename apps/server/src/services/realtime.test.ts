@@ -24,7 +24,6 @@ function conn(userId: string, name: string, over: Partial<HubConnection> = {}) {
     sessionId: `s-${userId}`,
     userId,
     name,
-    expiresAt: new Date(Date.now() + 60_000),
     send: (text) => received.push(JSON.parse(text) as ServerMessage),
     close: (code) => closed.push(code),
     ...over,
@@ -265,15 +264,20 @@ describe('RealtimeHub — 권한의 재확인', () => {
     expect(b.received.filter((m) => m.type === 'ready')).toEqual([])
   })
 
-  it('세션이 만료되면 확인 질의 없이도 더 받지 못하고 닫힌다', async () => {
-    const { hub } = setup()
-    const a = conn('a', '갑', { expiresAt: new Date(Date.now() + 40) })
+  it('연결이 붙을 때의 만료 시각을 기억하지 않는다 — 쓰는 동안 늘어난 로그인은 이어지고, 끊긴 세션만 닫힌다', async () => {
+    const { hub, state } = setup()
+    const a = conn('a', '갑')
+    const b = conn('b', '을')
     await join(hub, 'p1', a.hub)
-    await new Promise((r) => setTimeout(r, 50))
+    await join(hub, 'p1', b.hub)
+    state.denied.set('b', WS_CLOSE_UNAUTHORIZED)
+    await hub.recheckSessions(['s-b'])
+    expect(b.closed).toEqual([WS_CLOSE_UNAUTHORIZED])
     hub.publishOps(channel('p1'), { seq: 1, ...OPS })
     await settle()
-    expect(opsMessages(a.received)).toEqual([])
-    expect(a.closed).toEqual([WS_CLOSE_UNAUTHORIZED])
+    expect(a.closed).toEqual([])
+    expect(opsMessages(a.received)).toHaveLength(1)
+    expect(opsMessages(b.received)).toEqual([])
   })
 
   it('확인에 실패하면 끊지도 보내지도 않고, 다시 되면 ready 로 놓친 것을 알린다', async () => {

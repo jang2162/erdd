@@ -2,15 +2,19 @@ import { TRPCError } from '@trpc/server'
 import { and, eq, isNull } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { z } from 'zod'
-import { invitations, passwordResetTokens, sessions, users } from '../db/schema.js'
+import { accountLabel } from '../accounts/no-email.js'
+import { invitations, users } from '../db/schema.js'
 import { normalizeEmail } from '../services/accounts.js'
 import { issueToken, tokenExpiry } from '../services/one-time-token.js'
 import { adminProcedure, router } from '../trpc.js'
 
+/** 재설정 링크의 기간. `@sillplate/auth` 가 정한다(링크를 만들 때 돌려주지 않는다). */
+const RECOVERY_MS = 24 * 60 * 60 * 1000
+
 export const adminRouter = router({
   users: router({
-    list: adminProcedure.query(({ ctx }) =>
-      ctx.loginDb
+    list: adminProcedure.query(async ({ ctx }) => {
+      const rows = await ctx.loginDb
         .select({
           id: users.id,
           email: users.email,
@@ -20,8 +24,10 @@ export const adminRouter = router({
           createdAt: users.createdAt,
         })
         .from(users)
-        .orderBy(users.createdAt),
-    ),
+        .orderBy(users.createdAt)
+      const on = await ctx.logins.withSecondFactor(rows.map((r) => r.id))
+      return rows.map((r) => ({ ...r, email: accountLabel(r.email), secondFactor: on.has(r.id) }))
+    }),
 
     /**
      * 계정을 만들지 않고 **초대만** 만든다. 비밀번호는 본인이 수락 화면에서 정하므로
@@ -46,9 +52,9 @@ export const adminRouter = router({
         if (existing) {
           throw new TRPCError({ code: 'CONFLICT', message: '이미 등록된 이메일입니다' })
         }
-        const { plain, hash } = issueToken('invitation')
+        const { plain, hash } = issueToken()
         const id = uuidv7()
-        const expiresAt = tokenExpiry('invitation')
+        const expiresAt = tokenExpiry()
         await ctx.loginDb.transaction(async (tx) => {
           // 재발급은 이전 링크를 죽인다. 두 링크가 동시에 살아 있으면 첫 것이 어디로 갔는지
           // 아무도 모른다. 조직 초대(orgId 있음)는 별개 묶음이라 건드리지 않는다.
@@ -81,10 +87,17 @@ export const adminRouter = router({
     /**
      * 비밀번호 재설정 **링크만** 발급한다. 비밀번호를 바꾸지 않고 **세션도 죽이지 않는다** —
      * 링크를 만들었을 뿐 비밀번호는 아직 그대로이고, 여기서 세션을 지우면 링크를 받지도 못한
-     * 사용자가 이유도 모른 채 로그아웃된다. 세션 삭제는 auth.resetPassword 성공 시점이다.
+     * 사용자가 이유도 모른 채 로그아웃된다. 세션 삭제는 그 링크로 새 비밀번호를 정한 때다.
+     *
+     * `resetSecondFactor` 는 인증 앱을 잃은 사람에게 준다. 그때도 지우는 것은 링크를 쓴 때다.
      */
     resetLink: adminProcedure
-      .input(z.object({ userId: z.string().uuid() }))
+      .input(
+        z.object({
+          userId: z.string().uuid(),
+          resetSecondFactor: z.boolean().default(false),
+        }),
+      )
       .mutation(async ({ ctx, input }) => {
         const target = (
           await ctx.loginDb
@@ -104,28 +117,11 @@ export const adminRouter = router({
             message: '비활성 계정입니다. 먼저 활성화하세요.',
           })
         }
-        const { plain, hash } = issueToken('reset')
-        const id = uuidv7()
-        const expiresAt = tokenExpiry('reset')
-        await ctx.loginDb.transaction(async (tx) => {
-          // 재발급은 그 사용자의 이전 미사용 토큰을 죽인다(초대와 같은 규칙).
-          await tx
-            .update(passwordResetTokens)
-            .set({ expiresAt: new Date() })
-            .where(
-              and(eq(passwordResetTokens.userId, input.userId), isNull(passwordResetTokens.usedAt)),
-            )
-          await tx.insert(passwordResetTokens).values({
-            id,
-            userId: input.userId,
-            tokenHash: hash,
-            expiresAt,
-            createdBy: ctx.user.id,
-          })
-        })
-        // 만료 시각도 함께 준다(초대와 같다). 재설정은 24시간으로 초대보다 훨씬 짧고 목록 화면도
-        // 없어서, 여기서 주지 않으면 "언제까지 유효한지"를 확인할 자리가 어디에도 없다.
-        return { id, token: plain, expiresAt }
+        const { resetSecondFactor } = input
+        const username = await ctx.logins.usernameOf(target.id)
+        const { url } = await ctx.logins.createRecoveryLink(username, { resetSecondFactor })
+        // 키는 여기서만 나간다. 만료 시각은 함께 준다 — 링크를 전달하는 사람이 언제까지인지 말할 수 있어야 한다.
+        return { url, expiresAt: new Date(Date.now() + RECOVERY_MS) }
       }),
 
     setActive: adminProcedure
@@ -146,7 +142,9 @@ export const adminRouter = router({
           throw new TRPCError({ code: 'NOT_FOUND', message: '사용자를 찾을 수 없습니다' })
         }
         if (!input.isActive) {
-          await ctx.loginDb.delete(sessions).where(eq(sessions.userId, input.userId))
+          // 막았다고 저장한 다음에 끊는다. 먼저 끊으면 그사이 로그인한 세션이 남는다.
+          await ctx.logins.endSessions(input.userId)
+          await ctx.logins.revokeRecoveryLink(input.userId)
           await ctx.hub.recheckUser(input.userId)
         }
         return { ok: true as const }

@@ -2,8 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { uuidv7 } from 'uuidv7'
 import type { FastifyInstance } from 'fastify'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from '../testing/helpers.js'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
 
 const url = process.env.DATABASE_URL
@@ -16,7 +15,7 @@ function post(app: FastifyInstance, path: string, token: string, input: unknown)
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: token },
+    cookies: { [SESSION_COOKIE]: token },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
@@ -26,7 +25,7 @@ function get(app: FastifyInstance, path: string, token: string | null, input?: u
   return app.inject({
     method: 'GET',
     url: `/trpc/${path}${qs}`,
-    ...(token === null ? {} : { cookies: { erdd_session: token } }),
+    ...(token === null ? {} : { cookies: { [SESSION_COOKIE]: token } }),
   })
 }
 
@@ -124,7 +123,7 @@ describe.skipIf(!url)('resource.items.page', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'u@t.dev',
       name: 'U',
       password: 'pw-123456',
@@ -264,7 +263,7 @@ describe.skipIf(!url)('resource.items.page', () => {
   })
 
   it('볼 수 없는 조직 라이브러리는 items.list 와 똑같이 거절한다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@t.dev',
       name: 'O',
       password: 'pw-123456',
@@ -338,7 +337,7 @@ describe.skipIf(!url)('library.list·listForProject — countsByKind', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'u@t.dev',
       name: 'U',
       password: 'pw-123456',

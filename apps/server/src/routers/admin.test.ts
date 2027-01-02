@@ -3,11 +3,17 @@ import type { FastifyInstance } from 'fastify'
 import { eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import {
+  createAccount,
+  createTestApp,
+  loginAs,
+  postAuth,
+  SESSION_COOKIE,
+  totp,
+} from '../testing/helpers.js'
 import { hashToken } from '../auth/token.js'
 import { PUBLIC_PATHS, procedureEntries } from '../testing/procedures.js'
-import { invitations, members, organizations, passwordResetTokens, users } from '../db/schema.js'
+import { invitations, members, organizations, users } from '../db/schema.js'
 
 const url = process.env.DATABASE_URL
 
@@ -15,16 +21,20 @@ function post(app: FastifyInstance, path: string, token: string, input: unknown)
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: token },
+    cookies: { [SESSION_COOKIE]: token },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
 }
 function get(app: FastifyInstance, path: string, token: string, input?: unknown) {
   const qs = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`
-  return app.inject({ method: 'GET', url: `/trpc/${path}${qs}`, cookies: { erdd_session: token } })
+  return app.inject({
+    method: 'GET',
+    url: `/trpc/${path}${qs}`,
+    cookies: { [SESSION_COOKIE]: token },
+  })
 }
-/** 세션 쿠키 없이 호출한다 — 초대 수락·비밀번호 재설정은 공개 프로시저다. */
+/** 세션 쿠키 없이 호출한다 — 초대 수락은 공개 프로시저다. */
 function postPublic(app: FastifyInstance, path: string, input: unknown) {
   return app.inject({
     method: 'POST',
@@ -56,7 +66,7 @@ describe.skipIf(!url)('admin.users', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    const admin = await createAccount(app.db, {
+    const admin = await createAccount(app, {
       email: 'admin@test.dev',
       name: '관리자',
       password: 'admin-pass-1',
@@ -92,15 +102,21 @@ describe.skipIf(!url)('admin.users', () => {
   async function peekStatus(token: string) {
     return (await postPublic(app, 'invitation.peek', { token })).statusCode
   }
-  /** 재설정 링크를 발급한다(정상 경로). */
-  async function resetLink(userId: string) {
-    const res = await post(app, 'admin.users.resetLink', adminToken, { userId })
+  /** 재설정 링크를 발급한다(정상 경로). `key` 는 주소의 `#` 뒤다. */
+  async function resetLink(userId: string, resetSecondFactor?: boolean) {
+    const input = { userId, ...(resetSecondFactor === undefined ? {} : { resetSecondFactor }) }
+    const res = await post(app, 'admin.users.resetLink', adminToken, input)
     expect(res.statusCode).toBe(200)
-    return res.json().result.data as { id: string; token: string; expiresAt: string }
+    const { url, expiresAt } = res.json().result.data as { url: string; expiresAt: string }
+    return { url, expiresAt, key: url.split('#')[1]! }
   }
+  const recover = (key: string, password = 'river-stone-42') =>
+    postAuth(app, 'recover', { key, password })
+  const recoveryLinks = async () =>
+    (await app.pgPool.query('SELECT count(*)::int AS n FROM core.one_time_link')).rows[0].n
   /** 비밀번호 재설정용 대상 계정 하나를 만들고 그 id를 준다. */
   async function makeTarget(email = 'u3@test.dev', password = 'password-3') {
-    const user = await createAccount(app.db, {
+    const user = await createAccount(app, {
       email,
       name: '사용자3',
       password,
@@ -137,13 +153,13 @@ describe.skipIf(!url)('admin.users', () => {
         await postPublic(app, 'invitation.accept', {
           token: created.token,
           name: '사용자1',
-          password: 'password-1',
+          password: 'river-stone-1',
         })
       ).statusCode,
     ).toBe(200)
 
     // 옛 admin.users.create가 보장하던 것 — 계정과 개인 조직이 함께 생긴다.
-    await loginAs(app, 'u1@test.dev', 'password-1')
+    await loginAs(app, 'u1@test.dev', 'river-stone-1')
     const orgs = await app.db.select().from(organizations)
     expect(orgs).toHaveLength(3) // 관리자 개인 조직 + 팀A + 신규 개인 조직
 
@@ -166,7 +182,7 @@ describe.skipIf(!url)('admin.users', () => {
         await postPublic(app, 'invitation.accept', {
           token: boss.token,
           name: '보스',
-          password: 'password-b',
+          password: 'river-stone-b',
         })
       ).statusCode,
     ).toBe(200)
@@ -181,7 +197,7 @@ describe.skipIf(!url)('admin.users', () => {
         await postPublic(app, 'invitation.accept', {
           token: plain.token,
           name: '일반',
-          password: 'password-p',
+          password: 'river-stone-p',
         })
       ).statusCode,
     ).toBe(200)
@@ -191,7 +207,7 @@ describe.skipIf(!url)('admin.users', () => {
   })
 
   it('invite가 이미 가입한 이메일을 거부한다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'dup@test.dev',
       name: '기존',
       password: 'password-d',
@@ -218,7 +234,7 @@ describe.skipIf(!url)('admin.users', () => {
         await postPublic(app, 'invitation.accept', {
           token: created.token,
           name: '사용자',
-          password: 'password-u',
+          password: 'river-stone-u',
         })
       ).statusCode,
     ).toBe(200)
@@ -227,7 +243,7 @@ describe.skipIf(!url)('admin.users', () => {
       const res = await postPublic(app, path, {
         token: created.token,
         name: '사용자',
-        password: 'password-u',
+        password: 'river-stone-u',
       })
       expect(res.statusCode).toBe(400)
       expect(res.json().error.message).toBe('이미 사용한 링크입니다')
@@ -249,45 +265,6 @@ describe.skipIf(!url)('admin.users', () => {
         })
       ).statusCode,
     ).toBe(409)
-  })
-
-  /**
-   * **반대편 경계 — 소비된 재설정 링크는 "다시 받을 수 있다"로 남아야 한다.** 초대와 달리
-   * 관리자가 같은 사용자에게 새 재설정 링크를 낼 수 있다. 여기까지 재발급 불가로 넓히면
-   * 실제로 가능한 회복 경로를 화면이 부정하게 된다.
-   */
-  it('소비된 재설정 링크는 재발급 가능으로 남고, 실제로 새 링크를 낼 수 있다', async () => {
-    const targetId = await makeTarget()
-    const link = await resetLink(targetId)
-    expect(
-      (
-        await postPublic(app, 'auth.resetPassword', {
-          token: link.token,
-          newPassword: 'password-x',
-        })
-      ).statusCode,
-    ).toBe(200)
-
-    const again = await postPublic(app, 'auth.resetPassword', {
-      token: link.token,
-      newPassword: 'password-y',
-    })
-    expect(again.statusCode).toBe(400)
-    expect(again.json().error.message).toBe('이미 사용한 링크입니다')
-    expect(again.json().error.data.linkDead).toBe(true)
-    expect(again.json().error.data.linkReissuable).toBe(true)
-
-    // 안내("관리자에게 문의해 새 링크를 받으세요")가 실제로 가능하다.
-    const reissued = await resetLink(targetId)
-    expect(
-      (
-        await postPublic(app, 'auth.resetPassword', {
-          token: reissued.token,
-          newPassword: 'password-z',
-        })
-      ).statusCode,
-    ).toBe(200)
-    await loginAs(app, 'u3@test.dev', 'password-z')
   })
 
   it('invite 재발급이 이전 초대를 죽인다 — 두 링크가 동시에 살아 있지 않다', async () => {
@@ -317,54 +294,95 @@ describe.skipIf(!url)('admin.users', () => {
     const userToken = await loginAs(app, 'u3@test.dev', 'password-3')
 
     const link = await resetLink(targetId)
-    expect(link.token.startsWith('erdd_rst_')).toBe(true)
-    // 만료 시각도 함께 나간다 — 재설정은 목록 화면이 없어서 발급 응답이 유효 기한을 말할 유일한
-    // 자리다. 초대(7일)보다 훨씬 짧으므로(24시간) 값이 초대 것으로 바뀌어도 깨져야 한다.
-    const validFor = new Date(link.expiresAt).getTime() - Date.now()
-    expect(validFor).toBeGreaterThan(23 * 60 * 60 * 1000)
-    expect(validFor).toBeLessThan(25 * 60 * 60 * 1000)
-    // DB에 실제로 박힌 만료와 같은 값이다 — 화면이 말하는 기한과 서버 판정이 갈리면 안 된다.
-    const row = (await app.db.select().from(passwordResetTokens))[0]!
-    expect(row.expiresAt.toISOString()).toBe(new Date(link.expiresAt).toISOString())
+    expect(link.url).toMatch(/^http:\/\/localhost:3000\/recover#[0-9A-Z-]+$/)
+    // 화면이 말하는 기한과 서버 판정이 갈리면 안 된다. 만료 시각은 이 앱이 셈해 준다.
+    const { rows } = await app.pgPool.query('SELECT expires_at AS at FROM core.one_time_link')
+    expect(Math.abs(rows[0].at.getTime() - new Date(link.expiresAt).getTime())).toBeLessThan(5_000)
 
     // 링크를 만들었을 뿐 비밀번호는 아직 그대로다.
     await loginAs(app, 'u3@test.dev', 'password-3')
-    // 세션도 살아 있다. 세션 삭제는 auth.resetPassword 성공 시점이지 발급 시점이 아니다 —
-    // 여기서 죽이면 링크를 못 받은 사용자가 이유도 모른 채 로그아웃된다.
-    const me = await app.inject({
-      method: 'GET',
-      url: '/trpc/auth.me',
-      cookies: { erdd_session: userToken },
-    })
-    expect(me.statusCode).toBe(200)
+    // 세션도 살아 있다 — 여기서 죽이면 링크를 못 받은 사용자가 이유도 모른 채 로그아웃된다.
+    expect((await get(app, 'auth.me', userToken)).statusCode).toBe(200)
   })
 
-  it('재설정 재발급이 이전 토큰을 죽인다', async () => {
+  it('링크로 새 비밀번호를 정하면 로그인이 모두 끊기고, 남의 로그인은 그대로다', async () => {
+    const targetId = await makeTarget()
+    const userToken = await loginAs(app, 'u3@test.dev', 'password-3')
+    const { key } = await resetLink(targetId)
+    expect((await recover(key)).statusCode).toBe(204)
+    expect((await get(app, 'auth.me', userToken)).statusCode).toBe(401)
+    expect((await get(app, 'auth.me', adminToken)).statusCode).toBe(200)
+    await expect(loginAs(app, 'u3@test.dev', 'password-3')).rejects.toThrow()
+    await loginAs(app, 'u3@test.dev', 'river-stone-42')
+    // 한 번만 통한다.
+    expect((await recover(key, 'maple-cloud-77')).statusCode).toBe(401)
+  })
+
+  it('재설정 재발급이 이전 링크를 죽인다', async () => {
     const targetId = await makeTarget()
     const first = await resetLink(targetId)
     const second = await resetLink(targetId)
-    expect(second.token).not.toBe(first.token)
-
-    expect(
-      (
-        await postPublic(app, 'auth.resetPassword', {
-          token: first.token,
-          newPassword: 'password-x',
-        })
-      ).statusCode,
-    ).toBe(400)
+    expect((await recover(first.key)).statusCode).toBe(401)
     // 상태코드만 보면 "거절했지만 바꿔 놨다"를 놓친다.
     await loginAs(app, 'u3@test.dev', 'password-3')
+    expect((await recover(second.key)).statusCode).toBe(204)
+  })
 
-    expect(
-      (
-        await postPublic(app, 'auth.resetPassword', {
-          token: second.token,
-          newPassword: 'password-y',
-        })
-      ).statusCode,
-    ).toBe(200)
-    await loginAs(app, 'u3@test.dev', 'password-y')
+  it('스스로 비밀번호를 바꾸거나 비활성이 되면 내 둔 링크가 죽는다', async () => {
+    const targetId = await makeTarget()
+    const session = await loginAs(app, 'u3@test.dev', 'password-3')
+    const before = await resetLink(targetId)
+    const change = { currentPassword: 'password-3', newPassword: 'maple-cloud-77' }
+    expect((await postAuth(app, 'change-password', change, session)).statusCode).toBe(204)
+    expect((await recover(before.key)).statusCode).toBe(401)
+
+    const again = await resetLink(targetId)
+    const setActive = (isActive: boolean) =>
+      post(app, 'admin.users.setActive', adminToken, { userId: targetId, isActive })
+    await setActive(false)
+    await setActive(true)
+    expect((await recover(again.key)).statusCode).toBe(401)
+  })
+
+  it('2단계 인증은 고른 때만 지우고, 목록에 켠 사람이 보인다', async () => {
+    const targetId = await makeTarget()
+    const session = await loginAs(app, 'u3@test.dev', 'password-3')
+    const start = (await postAuth(app, 'totp/setup', {}, session)).json()
+    const on = { state: start.state, code: totp(start.secret) }
+    expect((await postAuth(app, 'totp', on, session)).statusCode).toBe(200)
+    const listed = async () =>
+      (await get(app, 'admin.users.list', adminToken))
+        .json()
+        .result.data.filter((u: { secondFactor: boolean }) => u.secondFactor)
+        .map((u: { id: string }) => u.id)
+    expect(await listed()).toEqual([targetId])
+
+    const signIn = async (password: string) =>
+      (await postAuth(app, 'sign-in', { login: 'u3@test.dev', password })).json().status
+    expect((await recover((await resetLink(targetId)).key)).statusCode).toBe(204)
+    expect(await signIn('river-stone-42')).toBe('second_factor_required')
+    expect((await recover((await resetLink(targetId, true)).key)).statusCode).toBe(204)
+    expect(await signIn('river-stone-42')).toBe('signed_in')
+    expect(await listed()).toEqual([])
+  })
+
+  it('이메일이 없는 계정은 사용자 이름으로 보이고, 그 이름으로 조직에 넣을 수 있다', async () => {
+    await app.logins.createAdmin({ username: 'second', password: 'river-stone-42' })
+    const list = (await get(app, 'admin.users.list', adminToken)).json().result.data
+    expect(list.map((u: { email: string }) => u.email).sort()).toEqual(['admin@test.dev', 'second'])
+    const orgId = await makeTeamOrg()
+    const add = { orgId, email: 'Second', role: 'member' }
+    expect((await post(app, 'org.members.add', adminToken, add)).statusCode).toBe(200)
+    const listed = (await get(app, 'org.members.list', adminToken, { orgId })).json().result.data
+    expect(listed.map((m: { email: string }) => m.email).sort()).toEqual([
+      'admin@test.dev',
+      'second',
+    ])
+    const session = await loginAs(app, 'second', 'river-stone-42')
+    expect((await get(app, 'auth.me', session)).json().result.data).toMatchObject({
+      email: 'second',
+      role: 'admin',
+    })
   })
 
   it('resetLink가 없는 사용자를 거절한다', async () => {
@@ -373,7 +391,7 @@ describe.skipIf(!url)('admin.users', () => {
     // 상태코드만 보면 구분이 안 된다 — 존재하지 않는 프로시저도 404다(아래 표면 단언 참고).
     // 이 프로시저가 살아 있고 "사용자가 없다"로 거절했음을 문구로 확인한다.
     expect(res.json().error.message).toBe('사용자를 찾을 수 없습니다')
-    expect(await app.db.select().from(passwordResetTokens)).toHaveLength(0)
+    expect(await recoveryLinks()).toBe(0)
   })
 
   it('resetLink가 비활성 계정을 거절한다', async () => {
@@ -393,7 +411,7 @@ describe.skipIf(!url)('admin.users', () => {
     expect(res.statusCode).toBe(400)
     expect(res.json().error.message).toBe('비활성 계정입니다. 먼저 활성화하세요.')
     // 거절이 진짜인지 본다 — 400을 내면서 토큰을 남기면 링크가 화면에 안 뜰 뿐 살아 있다.
-    expect(await app.db.select().from(passwordResetTokens)).toHaveLength(0)
+    expect(await recoveryLinks()).toBe(0)
   })
 
   it('관리자 초대를 취소하면 그 링크가 죽는다 — 조직 초대는 이 경로로 못 건드린다', async () => {
@@ -444,7 +462,7 @@ describe.skipIf(!url)('admin.users', () => {
   it('조직 매니저는 관리자 초대를 조회하지도 취소하지도 못한다', async () => {
     const created = await invite('gone@test.dev')
     // 자기 조직의 초대는 다루는 사람이다 — 그래도 권한 축이 달라 관리자 초대에는 닿지 않는다.
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'mgr@test.dev',
       name: '매니저',
       password: 'password-m',
@@ -462,7 +480,7 @@ describe.skipIf(!url)('admin.users', () => {
   })
 
   it('rejects non-admin callers with 403', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'u2@test.dev',
       name: '일반',
       password: 'password-2',
@@ -472,13 +490,13 @@ describe.skipIf(!url)('admin.users', () => {
     const res = await app.inject({
       method: 'GET',
       url: '/trpc/admin.users.list',
-      cookies: { erdd_session: token },
+      cookies: { [SESSION_COOKIE]: token },
     })
     expect(res.statusCode).toBe(403)
   })
 
   it('비관리자는 invite·resetLink를 못 부른다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'u2@test.dev',
       name: '일반',
       password: 'password-2',
@@ -543,7 +561,7 @@ describe.skipIf(!url)('admin.users', () => {
   })
 
   it('setActive(false) blocks login and self-deactivation is rejected', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'u4@test.dev',
       name: '사용자4',
       password: 'password-4',

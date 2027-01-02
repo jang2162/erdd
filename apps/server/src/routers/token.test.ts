@@ -2,8 +2,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { eq } from 'drizzle-orm'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import {
+  createAccount,
+  createTestApp,
+  loginAs,
+  postAuth,
+  SESSION_COOKIE,
+} from '../testing/helpers.js'
 import { accessTokens } from '../db/schema.js'
 
 const url = process.env.DATABASE_URL
@@ -19,7 +24,7 @@ describe.skipIf(!url)('access tokens', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'u1@test.dev',
       name: '사용자1',
       password: 'password-1',
@@ -32,7 +37,7 @@ describe.skipIf(!url)('access tokens', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/trpc/auth.tokens.create',
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify({ name }),
     })
@@ -46,7 +51,7 @@ describe.skipIf(!url)('access tokens', () => {
     const list = await app.inject({
       method: 'GET',
       url: '/trpc/auth.tokens.list',
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
     })
     const items = list.json().result.data as Record<string, unknown>[]
     expect(items).toHaveLength(1)
@@ -67,13 +72,15 @@ describe.skipIf(!url)('access tokens', () => {
 
   it('토큰으로 세션 전용 프로시저를 호출하면 401이다', async () => {
     const plain = await issue()
-    const res = await app.inject({
-      method: 'POST',
-      url: '/trpc/auth.changePassword',
-      headers: { authorization: `Bearer ${plain}`, 'content-type': 'application/json' },
-      payload: JSON.stringify({ currentPassword: 'password-1', newPassword: 'password-2' }),
-    })
-    expect(res.statusCode).toBe(401)
+    const headers = { authorization: `Bearer ${plain}` }
+    const list = await app.inject({ method: 'GET', url: '/trpc/auth.tokens.list', headers })
+    expect(list.statusCode).toBe(401)
+    // `/api/auth/*` 는 토큰을 아예 보지 않는다 — 유출된 토큰으로 비밀번호나 2단계 인증을 바꾸지 못한다.
+    const change = { currentPassword: 'password-1', newPassword: 'river-stone-42' }
+    expect((await postAuth(app, 'change-password', change, undefined, headers)).statusCode).toBe(
+      401,
+    )
+    expect((await postAuth(app, 'totp/setup', {}, undefined, headers)).statusCode).toBe(401)
   })
 
   it('토큰으로 토큰을 발급할 수 없다', async () => {
@@ -93,7 +100,7 @@ describe.skipIf(!url)('access tokens', () => {
     await app.inject({
       method: 'POST',
       url: '/trpc/auth.tokens.revoke',
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify({ id: row.id }),
     })
@@ -126,17 +133,21 @@ describe.skipIf(!url)('access tokens', () => {
     const res = await app.inject({
       method: 'GET',
       url: '/trpc/auth.me',
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
     })
     expect(res.statusCode).toBe(200)
-    const cp = await app.inject({
-      method: 'POST',
-      url: '/trpc/auth.changePassword',
-      cookies: { erdd_session: session },
-      headers: { 'content-type': 'application/json' },
-      payload: JSON.stringify({ currentPassword: 'password-1', newPassword: 'password-2' }),
+  })
+
+  it('비밀번호를 바꿔도 토큰은 끊기지 않는다', async () => {
+    const plain = await issue()
+    const change = { currentPassword: 'password-1', newPassword: 'river-stone-42' }
+    expect((await postAuth(app, 'change-password', change, session)).statusCode).toBe(204)
+    const res = await app.inject({
+      method: 'GET',
+      url: '/trpc/auth.me',
+      headers: { authorization: `Bearer ${plain}` },
     })
-    expect(cp.statusCode).toBe(200)
+    expect(res.statusCode).toBe(200)
   })
 
   it('폐기된 토큰은 목록에 나오지 않는다', async () => {
@@ -147,14 +158,14 @@ describe.skipIf(!url)('access tokens', () => {
     await app.inject({
       method: 'POST',
       url: '/trpc/auth.tokens.revoke',
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify({ id: row.id }),
     })
     const list = await app.inject({
       method: 'GET',
       url: '/trpc/auth.tokens.list',
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
     })
     expect(list.json().result.data).toEqual([])
   })

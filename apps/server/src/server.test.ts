@@ -1,9 +1,17 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildServer } from './server.js'
-import { testConfig } from './testing/helpers.js'
+import { resetDb } from './testing/db.js'
+import { createTestApp, testConfig } from './testing/helpers.js'
 
-describe('server', () => {
+// 첫 설정을 마쳤는지 DB 에 묻고 나서 API 를 연다.
+describe.skipIf(!process.env.DATABASE_URL)('server', () => {
+  beforeAll(async () => {
+    const app = await createTestApp()
+    await resetDb(app.pgPool)
+    await app.close()
+  })
+
   it('health.ping returns ok', async () => {
     const app = await buildServer(testConfig())
     const res = await app.inject({ method: 'GET', url: '/trpc/health.ping' })
@@ -33,32 +41,43 @@ describe('server', () => {
   })
 })
 
-describe('운영 경로', () => {
-  let app: FastifyInstance
+it('DB 에 닿지 않아도 /health 는 200, /ready 는 503 이다', async () => {
   // testConfig 의 주소를 쓰지 않는다 — DB 에 닿지 않는 서버를 본다.
+  const app = await buildServer(
+    testConfig({
+      database: { url: 'postgres://127.0.0.1:1/none', poolMax: 2 },
+      log: { level: 'fatal', format: 'json' },
+    }),
+  )
+  expect((await app.inject('/health')).statusCode).toBe(200)
+  const ready = await app.inject('/ready')
+  expect(ready.statusCode).toBe(503)
+  expect(ready.json()).toMatchObject({
+    code: 'unavailable',
+    checks: { db: 'failed', migrations: 'failed' },
+  })
+  await app.close()
+})
+
+describe.skipIf(!process.env.DATABASE_URL)('운영 경로', () => {
+  let app: FastifyInstance
   beforeAll(async () => {
-    app = await buildServer(
-      testConfig({
-        database: { url: 'postgres://127.0.0.1:1/none', poolMax: 2 },
-        log: { level: 'fatal', format: 'json' },
-      }),
-    )
+    app = await createTestApp()
+    await resetDb(app.pgPool)
   })
   afterAll(() => app.close())
   const get = (url: string) => app.inject({ method: 'GET', url })
 
-  it('DB 에 닿지 않아도 /health 는 200, /ready 는 503 이다', async () => {
-    expect((await get('/health')).statusCode).toBe(200)
-    const ready = await get('/ready')
-    expect(ready.statusCode).toBe(503)
-    expect(ready.json()).toMatchObject({
-      code: 'unavailable',
-      checks: { db: 'failed', migrations: 'failed' },
+  it('/api/config 는 공개 값과 로그인 화면이 알아야 할 것만 준다', async () => {
+    expect((await get('/api/config')).json()).toEqual({
+      deploymentMode: 'selfhost',
+      auth: {
+        setup: { required: false },
+        methods: ['password'],
+        secondFactors: ['totp', 'passkey'],
+        singleAccount: false,
+      },
     })
-  })
-
-  it('/api/config 는 공개 값만 준다', async () => {
-    expect((await get('/api/config')).json()).toEqual({ deploymentMode: 'selfhost' })
   })
 
   it('/api 와 /trpc 아래의 없는 주소에 화면을 주지 않는다', async () => {

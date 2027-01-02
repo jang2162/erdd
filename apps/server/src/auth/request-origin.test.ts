@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import {
+  cookieHeader,
+  createAccount,
+  createTestApp,
+  loginAs,
+  SESSION_COOKIE,
+  upgrade,
+} from '../testing/helpers.js'
 import { fromAnotherOrigin } from './request-origin.js'
 
 const url = process.env.DATABASE_URL
@@ -48,7 +54,13 @@ describe('fromAnotherOrigin', () => {
     ['주소를 숨긴 화면(Origin: null)', { host: 'erdd.example.com', origin: 'null' }, true],
   ]
   it.each(cases)('%s', (_name, headers, foreign) => {
-    expect(fromAnotherOrigin(headers)).toBe(foreign)
+    expect(fromAnotherOrigin(headers, 'http://localhost:3000')).toBe(foreign)
+  })
+
+  it('프록시가 Host 를 바꾸고 X-Forwarded-Host 도 없으면 공개 주소로 본다', () => {
+    const headers = { host: 'app:3000', origin: 'https://erdd.example.com' }
+    expect(fromAnotherOrigin(headers, 'https://erdd.example.com')).toBe(false)
+    expect(fromAnotherOrigin(headers, 'https://blog.example.com')).toBe(true)
   })
 })
 
@@ -60,7 +72,7 @@ describe.skipIf(!url)('다른 주소의 화면이 시킨 요청', () => {
   beforeAll(async () => {
     app = await createTestApp(log)
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -76,14 +88,14 @@ describe.skipIf(!url)('다른 주소의 화면이 시킨 요청', () => {
     app.inject({
       method: 'POST',
       url: '/trpc/auth.logout',
-      cookies: { erdd_session: token },
+      cookies: { [SESSION_COOKIE]: token },
       headers,
       payload: headers['content-type']!.startsWith('multipart')
         ? '--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n'
         : '{}',
     })
   const me = () =>
-    app.inject({ method: 'GET', url: '/trpc/auth.me', cookies: { erdd_session: token } })
+    app.inject({ method: 'GET', url: '/trpc/auth.me', cookies: { [SESSION_COOKIE]: token } })
 
   it('사전 요청이 필요 없는 형식의 변경도 거절하고 로그에 남긴다', async () => {
     log.length = 0
@@ -99,7 +111,7 @@ describe.skipIf(!url)('다른 주소의 화면이 시킨 요청', () => {
 
   it('WebSocket 연결도 거절한다', async () => {
     await expect(
-      app.injectWS('/ws?projectId=x', { headers: { ...SIBLING, cookie: `erdd_session=${token}` } }),
+      app.injectWS('/ws?projectId=x', upgrade({ ...SIBLING, cookie: cookieHeader(token) })),
     ).rejects.toThrow('403')
   })
 

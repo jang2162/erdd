@@ -16,7 +16,6 @@ export type HubConnection = {
   sessionId: string
   userId: string
   name: string
-  expiresAt: Date
   /** 프레임 1건 전송. 끊긴 소켓이면 던져도 된다 — 허브가 삼킨다. */
   send: (text: string) => void
   /** 소켓을 닫는다. 허브는 부르기 전에 목록에서 빼므로 그 뒤로 보내는 것이 없다. */
@@ -200,6 +199,11 @@ export class RealtimeHub {
     await this.#recheck([...this.#rooms.values()], (e) => e.conn.userId === userId)
   }
 
+  /** 이 세션으로 연 연결을 지금 다시 본다. 끊은 것을 로그인이 알려 준다. */
+  async recheckSessions(ids: readonly string[]): Promise<void> {
+    await this.#recheck([...this.#rooms.values()], (e) => ids.includes(e.conn.sessionId))
+  }
+
   /** 이 채널의 연결을 지금 다시 본다. 프로젝트를 지우거나 멤버를 뺀 뒤에 부른다. 던지지 않는다. */
   async recheckChannel(channel: Channel): Promise<void> {
     const room = this.#rooms.get(keyOf(channel))
@@ -272,12 +276,7 @@ export class RealtimeHub {
   /** 연결들을 확인해 통과한 것에 시각을 적고, 볼 수 없는 것은 닫는다. 알 수 없으면 던진다. */
   async #check(room: Room, entries: Entry[]): Promise<void> {
     const startedAt = Date.now()
-    const live = entries.filter((entry) => {
-      if (!room.entries.has(entry)) return false
-      if (entry.conn.expiresAt.getTime() > startedAt) return true
-      this.#kick(room, entry, WS_CLOSE_UNAUTHORIZED)
-      return false
-    })
+    const live = entries.filter((entry) => room.entries.has(entry))
     if (live.length === 0) return
     const epochs = live.map((e) => e.epoch)
     const verdicts = await withTimeout(
@@ -334,7 +333,7 @@ export class RealtimeHub {
       room.presenceQueued = false
       const fresh = (e: Entry) => e.verifiedAt >= Date.now() - this.#opts.presenceFreshMs
       const active = [...room.entries].filter((e) => e.active)
-      const stale = active.filter((e) => !fresh(e) || e.conn.expiresAt.getTime() <= Date.now())
+      const stale = active.filter((e) => !fresh(e))
       if (stale.length > 0) await this.#tryCheck(room, stale)
       const peers = this.#peers(room)
       for (const entry of active) {

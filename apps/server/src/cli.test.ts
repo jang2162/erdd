@@ -1,18 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { runCli, type ServeHooks } from './cli.js'
 import { createScratchDb, type ScratchDb } from './testing/db.js'
+import { createAccount, TEST_AUTH } from './testing/helpers.js'
 
 const url = process.env.DATABASE_URL
+const ENV = { ...TEST_AUTH, PUBLIC_URL: 'http://127.0.0.1:33917', LOG_LEVEL: 'fatal' }
 
 const run = async (args: string[], env: Record<string, string>, hooks?: ServeHooks) => {
   const out: string[] = []
   const err: string[] = []
-  const code = await runCli(
-    args,
-    env,
-    { out: (l) => void out.push(l), err: (l) => void err.push(l) },
-    hooks,
-  )
+  const io = {
+    out: (l: string) => void out.push(l),
+    err: (l: string) => void err.push(l),
+    askNewPassword: async () => 'river-stone-42',
+  }
+  const code = await runCli(args, env, io, hooks)
   return { code, out: out.join('\n'), err: err.join('\n') }
 }
 
@@ -34,12 +36,13 @@ describe('erdd-server', () => {
 
   it('DB 에 닿지 못해도 config check 는 되고, 비밀번호는 가린다', async () => {
     const { code, out } = await run(['config', 'check'], {
+      ...ENV,
       DATABASE_URL: 'postgres://u:hidden-pw@127.0.0.1:1/none',
-      ADMIN_PASSWORD: 'secret-pass',
     })
     expect(code).toBe(0)
     expect(out).toContain('확인하지 못했습니다')
-    expect(out).not.toMatch(/hidden-pw|secret-pass/)
+    for (const secret of ['hidden-pw', ...Object.values(TEST_AUTH)])
+      expect(out).not.toContain(secret)
   })
 })
 
@@ -50,16 +53,23 @@ describe.skipIf(!url)('erdd-server 와 DB', () => {
     db = undefined
   })
 
-  it('마이그레이션 전에는 할 명령을 말하고 뜨지 않는다. 올린 뒤에는 뜨고 최초 관리자가 있다', async () => {
+  /** 서버를 띄우고, 뜬 뒤 `work` 를 하고, 끈다. */
+  async function serving<T>(env: Record<string, string>, work: () => Promise<T>) {
+    const stop = new AbortController()
+    let result: Promise<T> | undefined
+    const served = await run(['serve'], env, {
+      stop: stop.signal,
+      onListening: () => {
+        result = work()
+        void result.catch(() => undefined).finally(() => stop.abort())
+      },
+    })
+    return { ...served, result: await result }
+  }
+
+  it('마이그레이션 전에는 할 명령을 말하고 뜨지 않는다. 처음 뜨면 첫 설정의 링크를 낸다', async () => {
     db = await createScratchDb()
-    const env = {
-      DATABASE_URL: db.url,
-      PORT: '33917',
-      HOST: '127.0.0.1',
-      LOG_LEVEL: 'fatal',
-      ADMIN_EMAIL: 'first@test.dev',
-      ADMIN_PASSWORD: 'first-pass-1',
-    }
+    const env = { ...ENV, DATABASE_URL: db.url, PORT: '33917', HOST: '127.0.0.1' }
     const refused = await run(['serve'], env)
     expect(refused.code).toBe(1)
     expect(refused.err).toContain('erdd-server migrate')
@@ -74,19 +84,67 @@ describe.skipIf(!url)('erdd-server 와 DB', () => {
       out: expect.stringContaining('erdd 남음: 0건'),
     })
 
-    const stop = new AbortController()
-    let ping = 0
-    const served = await run(['serve'], env, {
-      stop: stop.signal,
-      onListening: () =>
-        void fetch('http://127.0.0.1:33917/trpc/health.ping')
-          .then((r) => (ping = r.status))
-          .finally(() => stop.abort()),
-    })
+    const served = await serving(env, () => fetch(`${ENV.PUBLIC_URL}/trpc/auth.me`))
     expect(served).toMatchObject({ code: 0, err: '' })
-    expect(ping).toBe(200)
-    const { rows } = await db.pool.query('SELECT email, role FROM users')
-    expect(rows).toEqual([{ email: 'first@test.dev', role: 'admin' }])
+    expect(served.result!.status).toBe(401)
+    expect(served.out).toMatch(/http:\/\/127\.0\.0\.1:33917\/setup#[0-9A-Z-]+/)
+  })
+
+  it('명령으로 만든 첫 관리자는 이 앱의 권한과 조직을 갖고, 그 뒤로 첫 설정이 나오지 않는다', async () => {
+    db = await createScratchDb()
+    const env = { ...ENV, DATABASE_URL: db.url, PORT: '33917', HOST: '127.0.0.1' }
+    await run(['migrate'], env)
+    for (const args of [['boss', '개발팀'], ['second']])
+      expect(await run(['admin', 'create', ...args], env)).toMatchObject({ code: 0, err: '' })
+    const { rows } = await db.pool.query(
+      `SELECT u.email, u.role, array_agg(o.kind || ':' || o.name || ':' || m.role ORDER BY o.kind) AS orgs
+       FROM users u JOIN members m ON m.user_id = u.id JOIN organizations o ON o.id = m.org_id
+       GROUP BY u.id ORDER BY u.email`,
+    )
+    expect(rows).toEqual([
+      {
+        email: 'boss@noemail.invalid',
+        role: 'admin',
+        orgs: ['personal:boss의 공간:owner', 'team:개발팀:owner'],
+      },
+      { email: 'second@noemail.invalid', role: 'admin', orgs: ['personal:second의 공간:owner'] },
+    ])
+
+    const served = await serving(env, async () => {
+      // 혼자인 관리자가 비밀번호를 잃은 때. 서버가 떠 있는 채로 친다.
+      const { out } = await run(['admin', 'reset-link', 'boss'], env)
+      const key = /\/recover#(\S+)/.exec(out)![1]
+      const post = async (path: string, body: unknown) =>
+        (
+          await fetch(`${ENV.PUBLIC_URL}/api/auth/${path}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+        ).status
+      return [
+        await post('recover', { key, password: 'maple-cloud-77' }),
+        await post('sign-in', { login: 'boss', password: 'maple-cloud-77' }),
+      ]
+    })
+    expect(served.result).toEqual([204, 200])
+    expect(served.out).not.toContain('/setup#')
+  })
+
+  it('admin grant 는 이 앱의 권한까지 바꾼다', async () => {
+    db = await createScratchDb()
+    const env = { ...ENV, DATABASE_URL: db.url }
+    await run(['migrate'], env)
+    await createAccount(
+      { pgPool: db.pool },
+      { email: 'kim@t.dev', name: '김', password: 'password-k', role: 'user' },
+    )
+    expect(await run(['admin', 'grant', 'kim@t.dev'], env)).toMatchObject({ code: 0, err: '' })
+    const { rows } = await db.pool.query(
+      `SELECT u.role, c.role AS login FROM users u JOIN core."user" c ON c.id = u.id`,
+    )
+    expect(rows).toEqual([{ role: 'admin', login: 'admin' }])
+    expect(await run(['admin', 'grant', 'nobody'], env)).toMatchObject({ code: 1 })
   })
 
   it('DB 에 붙지 못해도 비밀번호와 주소를 남기지 않는다', async () => {
@@ -99,7 +157,7 @@ describe.skipIf(!url)('erdd-server 와 DB', () => {
       'postgres://u:hidden-pw@127.0.0.1:port/none',
     ]) {
       for (const command of [['serve'], ['migrate'], ['grant-app-login', 'erdd_no_such_login']]) {
-        const { code, out, err } = await run(command, { DATABASE_URL: target, LOG_LEVEL: 'fatal' })
+        const { code, out, err } = await run(command, { ...ENV, DATABASE_URL: target })
         expect(code).toBe(1)
         expect(err).not.toBe('')
         expect(out + err).not.toMatch(/hidden-pw|postgres:\/\//)
@@ -113,10 +171,10 @@ describe.skipIf(!url)('erdd-server 와 DB', () => {
     const { code } = await run(
       ['serve'],
       {
+        ...ENV,
         DATABASE_URL: db.url,
         PORT: '33918',
         HOST: '127.0.0.1',
-        LOG_LEVEL: 'fatal',
         MIGRATE_ON_START: 'true',
       },
       { stop: stop.signal, onListening: () => stop.abort() },

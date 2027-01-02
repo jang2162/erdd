@@ -32,8 +32,8 @@ describe('toProblem', () => {
   it('나눠야 하는 오류에는 reason 이 있다', () => {
     const past = new Date(0)
     const later = new Date(Date.now() + 60_000)
-    const used = caught(() => assertLive({ expiresAt: later, usedAt: past }, 'reset'))
-    const expired = caught(() => assertLive({ expiresAt: past, usedAt: null }, 'reset'))
+    const used = caught(() => assertLive({ expiresAt: later, usedAt: past }))
+    const expired = caught(() => assertLive({ expiresAt: past, usedAt: null }))
     expect(used).toBeInstanceOf(LinkDeadError)
     expect(toProblem(used, null).reason).toBe('link_used')
     expect(toProblem(expired, null).reason).toBe('link_expired')

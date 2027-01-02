@@ -42,3 +42,22 @@ export function openDb(
     close: () => handle.close(),
   }
 }
+
+/** 로그인 쪽 테이블을 쓰는 트랜잭션. 계정을 만드는 자리는 pg 의 연결(`client`)이 함께 필요하다. 둘은 같은 연결이다. */
+export async function inLoginTransaction<T>(
+  pool: pg.Pool,
+  work: (tx: Db, client: pg.PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const result = await work(drizzle(client, { schema }), client)
+    await client.query('COMMIT')
+    return result
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined)
+    throw err
+  } finally {
+    client.release()
+  }
+}

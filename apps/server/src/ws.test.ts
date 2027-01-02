@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { eq } from 'drizzle-orm'
@@ -8,10 +9,21 @@ import {
   WS_CLOSE_UNAUTHORIZED,
   type ServerMessage,
 } from '@erdd/core'
+import { sessionIdOf } from './auth/session.js'
 import { projectMembers, sessions } from './db/schema.js'
 import { resetDb } from './testing/db.js'
-import { createTestApp, loginAs, socketDeps } from './testing/helpers.js'
-import { createAccount } from './services/accounts.js'
+import {
+  cookieHeader,
+  createAccount,
+  createTestApp,
+  loginAs,
+  postAuth,
+  SESSION_COOKIE,
+  socketDeps,
+  socketRequest,
+  totp,
+  upgrade,
+} from './testing/helpers.js'
 import { authorizeSocket } from './ws.js'
 
 const url = process.env.DATABASE_URL
@@ -20,7 +32,7 @@ function post(app: FastifyInstance, path: string, token: string, input: unknown)
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: token },
+    cookies: { [SESSION_COOKIE]: token },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
@@ -48,7 +60,7 @@ async function connect(app: FastifyInstance, path: string, cookie?: string) {
   let closeCode: number | null = null
   const closeWaiters: ((code: number) => void)[] = []
 
-  const socket = await app.injectWS(path, cookie ? { headers: { cookie } } : {}, {
+  const socket = await app.injectWS(path, upgrade(cookie ? { cookie } : {}), {
     onInit: (ws) => {
       ws.on('message', (data: unknown) => {
         const msg = parseServerMessage(String(data))
@@ -115,7 +127,7 @@ describe.skipIf(!url)('ws', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    const account = await createAccount(app.db, {
+    const account = await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -134,54 +146,66 @@ describe.skipIf(!url)('ws', () => {
   })
 
   describe('authorizeSocket', () => {
+    const ask = (session: string, id = projectId) =>
+      authorizeSocket(socketDeps(app), socketRequest(cookieHeader(session)), id)
+
     it('세션 쿠키가 없으면 4401', async () => {
-      expect(await authorizeSocket(socketDeps(app), undefined, projectId)).toEqual({
+      expect(await authorizeSocket(socketDeps(app), socketRequest(), projectId)).toEqual({
         ok: false,
         code: WS_CLOSE_UNAUTHORIZED,
       })
     })
 
     it('없는 세션 토큰이면 4401', async () => {
-      expect(await authorizeSocket(socketDeps(app), uuidv7(), projectId)).toEqual({
+      expect(await ask(uuidv7())).toEqual({
         ok: false,
         code: WS_CLOSE_UNAUTHORIZED,
       })
     })
 
     it('projectId가 UUID가 아니면 DB에 닿기 전에 4403', async () => {
-      expect(await authorizeSocket(socketDeps(app), token, 'not-a-uuid')).toEqual({
+      expect(await ask(token, 'not-a-uuid')).toEqual({
         ok: false,
         code: WS_CLOSE_FORBIDDEN,
       })
     })
 
     it('멤버가 아닌 프로젝트면 4403', async () => {
-      await createAccount(app.db, {
+      await createAccount(app, {
         email: 'x@t.dev',
         name: '외부',
         password: 'password-x',
         role: 'user',
       })
       const outsider = await loginAs(app, 'x@t.dev', 'password-x')
-      expect(await authorizeSocket(socketDeps(app), outsider, projectId)).toEqual({
+      expect(await ask(outsider)).toEqual({
         ok: false,
         code: WS_CLOSE_FORBIDDEN,
       })
     })
 
     it('접근 권한이 있으면 사용자 정보를 반환한다', async () => {
-      expect(await authorizeSocket(socketDeps(app), token, projectId)).toMatchObject({
+      expect(await ask(token)).toMatchObject({
         ok: true,
         tenant: { orgId },
         userId,
         name: '오너',
       })
     })
+
+    it('악수는 세션을 늘리지 않는다 — 응답에 쿠키를 실을 수 없어 브라우저와 어긋난다', async () => {
+      await app.pgPool.query(`UPDATE core.session SET expires_at = now() + interval '12 days'`)
+      expect(await ask(token)).toMatchObject({ ok: true })
+      const { rows } = await app.pgPool.query(
+        `SELECT max(expires_at) < now() + interval '13 days' AS same FROM core.session`,
+      )
+      expect(rows).toEqual([{ same: true }])
+    })
   })
 
   describe('/ws', () => {
     it('접속하면 ready를 받고, 이후 mutation의 op를 브로드캐스트받는다', async () => {
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${token}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(token))
       const ready = await c.next((m) => m.type === 'ready')
       expect(ready).toEqual({
         type: 'ready',
@@ -207,7 +231,7 @@ describe.skipIf(!url)('ws', () => {
     it('형식이 틀린 selection 프레임은 무시할 뿐 소켓을 끊지 않는다', async () => {
       // selections가 배열이 된 뒤로 형식 오류의 가짓수가 넓어졌다(JSON 깨짐 / 필드 누락 /
       // 배열 아님 / 원소 오류). 어느 것도 소켓을 끊으면 안 된다 — 끊으면 옛 탭이 접속조차 못 한다.
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${token}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(token))
       await c.next((m) => m.type === 'ready')
       for (const bad of [
         '{{{',
@@ -239,7 +263,7 @@ describe.skipIf(!url)('ws', () => {
     it('ready 준비 중 DB 조회가 실패하면 1011(정보성 코드)로 닫는다', async () => {
       const mutation = await import('./services/mutation.js')
       const spy = vi.spyOn(mutation, 'currentSeq').mockRejectedValueOnce(new Error('DB down'))
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${token}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(token))
       expect(await c.closed()).toBe(1011)
       spy.mockRestore()
     })
@@ -257,7 +281,7 @@ describe.skipIf(!url)('ws', () => {
             releasePending = () => resolve(0)
           }),
       )
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${token}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(token))
       await waitUntil(() => app.hub.connectionCount({ orgId, projectId }) === 1)
       c.socket.terminate() // currentSeq가 여전히 대기 중인 상태에서 클라이언트가 끊긴다
       await waitUntil(() => app.hub.connectionCount({ orgId, projectId }) === 0)
@@ -276,13 +300,13 @@ describe.skipIf(!url)('ws', () => {
     let admin: string
 
     beforeEach(async () => {
-      const { id } = await createAccount(app.db, {
+      const { id } = await createAccount(app, {
         email: 'e@t.dev',
         name: '편집자',
         password: 'password-e',
         role: 'user',
       })
-      await createAccount(app.db, {
+      await createAccount(app, {
         email: 'a@t.dev',
         name: '관리자',
         password: 'password-a',
@@ -305,9 +329,9 @@ describe.skipIf(!url)('ws', () => {
       }
     })
 
-    const ok = async (res: Promise<{ statusCode: number; body: string }>) => {
+    const ok = async (res: Promise<{ statusCode: number; body: string }>, expected = 200) => {
       const { statusCode, body } = await res
-      expect(statusCode, body).toBe(200)
+      expect(statusCode, body).toBe(expected)
     }
     const other = () => loginAs(app, 'e@t.dev', 'password-e')
 
@@ -318,23 +342,32 @@ describe.skipIf(!url)('ws', () => {
         WS_CLOSE_UNAUTHORIZED,
         async () =>
           ok(
-            post(app, 'auth.changePassword', await other(), {
-              currentPassword: 'password-e',
-              newPassword: 'password-e2',
-            }),
+            postAuth(
+              app,
+              'change-password',
+              { currentPassword: 'password-e', newPassword: 'river-stone-42' },
+              await other(),
+            ),
+            204,
           ),
+      ],
+      [
+        '다른 기기에서 2단계 인증 등록',
+        WS_CLOSE_UNAUTHORIZED,
+        async () => {
+          const session = await other()
+          const start = (await postAuth(app, 'totp/setup', {}, session)).json()
+          const body = { state: start.state, code: totp(start.secret) }
+          await ok(postAuth(app, 'totp', body, session))
+        },
       ],
       [
         '비밀번호 재설정',
         WS_CLOSE_UNAUTHORIZED,
         async () => {
           const link = await post(app, 'admin.users.resetLink', admin, { userId: editor.id })
-          await ok(
-            post(app, 'auth.resetPassword', '', {
-              token: link.json().result.data.token,
-              newPassword: 'password-e2',
-            }),
-          )
+          const key = link.json().result.data.url.split('#')[1]
+          await ok(postAuth(app, 'recover', { key, password: 'river-stone-42' }), 204)
         },
       ],
       [
@@ -360,8 +393,8 @@ describe.skipIf(!url)('ws', () => {
       ],
     ]
     it.each(ways)('%s 뒤에는 바로 닫히고 변경을 받지 못한다', async (_name, code, revoke) => {
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
-      const owner = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${token}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(editor.session))
+      const owner = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(token))
       await c.next((m) => m.type === 'ready')
       await owner.next((m) => m.type === 'ready')
 
@@ -385,33 +418,70 @@ describe.skipIf(!url)('ws', () => {
       const setRole = (role: string) =>
         ok(post(app, 'org.members.setRole', token, { orgId, memberId: editor.memberId, role }))
       await setRole('admin')
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(editor.session))
       await c.next((m) => m.type === 'ready')
       await setRole('member')
       expect(await c.closed()).toBe(WS_CLOSE_FORBIDDEN)
     })
 
     it('프로젝트를 지우면 모두 닫힌다', async () => {
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(editor.session))
       await c.next((m) => m.type === 'ready')
       await ok(post(app, 'project.delete', token, { projectId }))
       expect(await c.closed()).toBe(WS_CLOSE_FORBIDDEN)
     })
 
     it('앱을 거치지 않고 DB 에서 바뀌어도 다음 변경을 받지 못한다', async () => {
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(editor.session))
       await c.next((m) => m.type === 'ready')
-      await app.db
-        .update(sessions)
-        .set({ expiresAt: new Date(Date.now() - 1000) })
-        .where(eq(sessions.userId, editor.id))
+      await app.pgPool.query(
+        `UPDATE core.session SET expires_at = now() - interval '1 second' WHERE user_id = $1`,
+        [editor.id],
+      )
       await ok(post(app, 'model.mutate', token, { projectId, ops: [noteCreateOp()] }))
       expect(await c.closed()).toBe(WS_CLOSE_UNAUTHORIZED)
       expect(c.frames.filter((m) => m.type === 'ops')).toEqual([])
     })
 
+    /**
+     * 배포하는 순간 열려 있던 편집기다. 서버가 바뀌면 HTTP 요청보다 소켓이 먼저 옛 쿠키로 다시 붙는다. 막으면 모든 사람이
+     * 새로고침해야 한다.
+     */
+    describe('옛 쿠키로 연 연결', () => {
+      let old: string
+      beforeEach(async () => {
+        const cookie = randomBytes(32).toString('base64url')
+        const expiresAt = new Date(Date.now() + 60_000)
+        await app.db
+          .insert(sessions)
+          .values({ id: sessionIdOf(cookie), userId: editor.id, expiresAt })
+        old = `erdd_session=${cookie}`
+      })
+
+      it('붙어서 남의 편집을 받고, 새 세션을 만들지 않는다', async () => {
+        const before = await app.pgPool.query('SELECT count(*)::int AS n FROM core.session')
+        const c = await connect(app, `/ws?projectId=${projectId}`, old)
+        await c.next((m) => m.type === 'ready')
+        await ok(post(app, 'model.mutate', token, { projectId, ops: [noteCreateOp()] }))
+        await c.next((m) => m.type === 'ops')
+        const after = await app.pgPool.query('SELECT count(*)::int AS n FROM core.session')
+        expect(after.rows).toEqual(before.rows)
+        c.socket.terminate()
+      })
+
+      it.each(ways.filter(([, code]) => code === WS_CLOSE_UNAUTHORIZED).slice(1))(
+        '%s 뒤에는 바로 닫힌다',
+        async (_name, code, revoke) => {
+          const c = await connect(app, `/ws?projectId=${projectId}`, old)
+          await c.next((m) => m.type === 'ready')
+          await revoke()
+          expect(await c.closed()).toBe(code)
+        },
+      )
+    })
+
     it('질의가 실패하는 동안 끊지 않고 보내지 않으며, 돌아오면 이어진다', async () => {
-      const c = await connect(app, `/ws?projectId=${projectId}`, `erdd_session=${editor.session}`)
+      const c = await connect(app, `/ws?projectId=${projectId}`, cookieHeader(editor.session))
       await c.next((m) => m.type === 'ready')
       await app.pgPool.query('ALTER TABLE project_members RENAME TO project_members_away')
       try {

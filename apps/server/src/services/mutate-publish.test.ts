@@ -5,8 +5,7 @@ import { uuidv7 } from 'uuidv7'
 import type { Op } from '@erdd/core'
 import { organizations, projects, resourceLibraries } from '../db/schema.js'
 import { resetDb } from '../testing/db.js'
-import { createTestApp } from '../testing/helpers.js'
-import { createAccount } from './accounts.js'
+import { createAccount, createTestApp } from '../testing/helpers.js'
 import { RealtimeHub } from './realtime.js'
 import { mutateAndPublish } from './mutate-publish.js'
 
@@ -40,7 +39,7 @@ describe.skipIf(!url)('mutateAndPublish', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    const account = await createAccount(app.db, {
+    const account = await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -66,7 +65,6 @@ describe.skipIf(!url)('mutateAndPublish', () => {
           sessionId: 's',
           userId: 'watcher',
           name: '관찰자',
-          expiresAt: new Date(Date.now() + 60_000),
           send: (t) => received.push(JSON.parse(t)),
           close: () => undefined,
         },

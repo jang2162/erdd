@@ -2,8 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import { DEFAULT_NAMING_RULES, DEFAULT_TABLE_OPTIONS } from '@erdd/core'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from '../testing/helpers.js'
 import { eq } from 'drizzle-orm'
 import { projects } from '../db/schema.js'
 
@@ -13,14 +12,18 @@ function post(app: FastifyInstance, path: string, token: string, input: unknown)
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: token },
+    cookies: { [SESSION_COOKIE]: token },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
 }
 function get(app: FastifyInstance, path: string, token: string, input?: unknown) {
   const qs = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`
-  return app.inject({ method: 'GET', url: `/trpc/${path}${qs}`, cookies: { erdd_session: token } })
+  return app.inject({
+    method: 'GET',
+    url: `/trpc/${path}${qs}`,
+    cookies: { [SESSION_COOKIE]: token },
+  })
 }
 
 describe.skipIf(!url)('project', () => {
@@ -37,13 +40,13 @@ describe.skipIf(!url)('project', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@test.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'm@test.dev',
       name: '멤버',
       password: 'password-m',
@@ -168,7 +171,7 @@ describe.skipIf(!url)('project', () => {
     // isOrgManager 가지 하나만으로 만들어진 것이다(projectRole===undefined이므로 다른 가지는
     // 전부 false).
     const projectId = await createProject()
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'a@test.dev',
       name: '조직관리자',
       password: 'password-a',

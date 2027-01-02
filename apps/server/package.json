@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "@erdd/core": "workspace:^",
-    "@fastify/cookie": "^11.1.2",
     "@fastify/static": "^10.1.2",
     "@fastify/websocket": "^11.3.0",
     "@sillplate/auth": "0.4.0",

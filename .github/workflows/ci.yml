@@ -118,6 +118,10 @@ jobs:
     env:
       # 이 잡 전용 DB 다. 서버 테스트는 매 케이스 전 테이블을 TRUNCATE 한다.
       DATABASE_URL: postgres://postgres:erdd@localhost:5432/erdd_test
+      # `migrate` 도 설정을 모두 검사한다. 비밀이 아닌 시험 값이다.
+      PUBLIC_URL: http://localhost:3000
+      AUTH_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only
+      SECRET_ENCRYPTION_KEYS: k1:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

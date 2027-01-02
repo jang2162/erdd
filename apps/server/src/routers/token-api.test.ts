@@ -5,8 +5,7 @@ import { uuidv7 } from 'uuidv7'
 import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { resourceItems, revisions } from '../db/schema.js'
 import { orgOf, resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from '../testing/helpers.js'
 import { PUBLIC_PATHS, procedureEntries } from '../testing/procedures.js'
 
 const url = process.env.DATABASE_URL
@@ -42,7 +41,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
     app.inject({
       method: 'POST',
       url: `/trpc/${path}`,
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify(input),
     })
@@ -68,7 +67,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
@@ -157,7 +156,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
   it('조직 member(비관리자)의 토큰으로 project.create 는 403 과 권한 문구다', async () => {
     // CLI init --create 가 이 코드·문구를 「프로젝트 생성 권한이 없습니다 — …」로 번역한다.
     // 핸들러가 authKind 로 분기하지 않아도 토큰 경로로 한 번 잠가 둔다.
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'm@t.dev',
       name: '멤버',
       password: 'password-m',
@@ -171,7 +170,7 @@ describe.skipIf(!url)('CLI 사전 동기화가 토큰으로 부르는 프로시�
       await app.inject({
         method: 'POST',
         url: '/trpc/auth.tokens.create',
-        cookies: { erdd_session: memberSession },
+        cookies: { [SESSION_COOKIE]: memberSession },
         headers: { 'content-type': 'application/json' },
         payload: JSON.stringify({ name: 'cli' }),
       })

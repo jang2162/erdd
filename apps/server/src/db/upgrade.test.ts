@@ -3,11 +3,14 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getDbMode } from '@sillplate/db'
+import { coreDbSource, getDbMode, runMigrations } from '@sillplate/db'
 import pg from 'pg'
 import { afterEach, describe, expect, it } from 'vitest'
+import { hashToken } from '../auth/token.js'
+import { buildServer } from '../server.js'
 import { createScratchDb, FIXTURE_090, ORG_TABLES, type ScratchDb } from '../testing/db.js'
-import { grantAppLogin, migrate } from './migrate.js'
+import { loginAs, postAuth, SESSION_COOKIE, testConfig } from '../testing/helpers.js'
+import { grantAppLogin, migrate, serviceMigrator } from './migrate.js'
 
 const url = process.env.DATABASE_URL
 const DRIZZLE = fileURLToPath(new URL('../../drizzle', import.meta.url))
@@ -30,6 +33,10 @@ async function migrateTo0100(pool: pg.Pool): Promise<void> {
     rmSync(dir, { recursive: true })
   }
 }
+
+/** 0.11 의 `migrate`. 그 버전에는 로그인의 마이그레이션(`authSource`)이 없었고, 이 앱의 것은 지금과 같다. */
+const migrateTo011 = (pool: pg.Pool): Promise<unknown> =>
+  runMigrations({ pool, sources: [coreDbSource], service: serviceMigrator() })
 
 /** 열, 제약, 인덱스, 정책, 트리거, 권한. 어느 길로 올렸든 같아야 한다. 열의 순서는 더한 때에 따라 달라 보지 않는다. */
 async function schemaOf(pool: pg.Pool): Promise<string[]> {
@@ -68,6 +75,14 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
       await client.connect()
       await client.query(`DROP ROLE IF EXISTS ${name}`).finally(() => client.end())
     })
+    return name
+  }
+  /** 슈퍼유저가 아닌 로그인. 비밀번호는 `pw` 다. */
+  const ownerLogin = async (): Promise<string> => {
+    const name = login()
+    const admin = new pg.Client({ connectionString: url! })
+    await admin.connect()
+    await admin.query(`CREATE ROLE ${name} LOGIN PASSWORD 'pw'`).finally(() => admin.end())
     return name
   }
   const connect = (db: ScratchDb, user: string, password: string): pg.Pool => {
@@ -167,10 +182,7 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
   })
 
   it('슈퍼유저가 아닌 로그인으로 설치한 DB 는 single 모드로 올라간다', async () => {
-    const owner = login()
-    const admin = new pg.Client({ connectionString: url! })
-    await admin.connect()
-    await admin.query(`CREATE ROLE ${owner} LOGIN PASSWORD 'pw'`).finally(() => admin.end())
+    const owner = await ownerLogin()
     const db = await scratch(FIXTURE_090, owner)
     const pool = connect(db, owner, 'pw')
     const before = await contents(pool)
@@ -179,5 +191,92 @@ describe.skipIf(!url)('0.9.0 에서 올리기', () => {
     // 정책이 걸린 뒤에는 이 로그인에도 조직을 정하지 않으면 보이지 않는다
     expect((await pool.query('SELECT 1 FROM projects')).rowCount).toBe(0)
     expect(await contents(db.pool)).toEqual(before)
+  })
+
+  /**
+   * 배포 하나가 통째로 지나는 길이다: 쓰던 0.11 의 DB, 새 `migrate`, 그 DB 로 뜬 새 서버. 로그인은 두 가지다. 서버 전용 로그인을
+   * 따로 두는 설치(compose)와, **슈퍼유저가 아닌 로그인 하나로 만들고 쓰는 설치**(DB 를 빌려 쓰는 곳). 뒤의 것은 행 수준 보안이
+   * 그 로그인에도 걸리고, 로그인의 표에 권한을 따로 주지 않는다.
+   */
+  it.each([
+    ['서버 전용 로그인', 'roles'],
+    ['슈퍼유저가 아닌 로그인 하나', 'single'],
+  ] as const)('0.11 을 쓰던 사람과 도구가 그대로 통한다 — %s', async (_name, mode) => {
+    const owner = mode === 'single' ? await ownerLogin() : undefined
+    const db = await scratch(FIXTURE_090, owner)
+    const pool = owner ? connect(db, owner, 'pw') : db.pool
+    await migrateTo011(pool)
+    // 표본의 기한은 지나간다.
+    await db.pool.query(`UPDATE sessions SET expires_at = now() + interval '5 days'`)
+    await db.pool.query(
+      `INSERT INTO invitations (id, email, org_id, org_role, user_role, token_hash, expires_at, created_by)
+       SELECT gen_random_uuid(), 'late@t.dev', org_id, 'member', 'user', $1, now() + interval '3 days', created_by
+       FROM invitations WHERE email = 'invited@t.dev'`,
+      [hashToken('erdd_inv_before')],
+    )
+    await db.pool.query(
+      `INSERT INTO access_tokens (id, user_id, name, token_hash)
+       SELECT gen_random_uuid(), id, 'ci', $1 FROM users WHERE email = 'alice@t.dev'`,
+      [hashToken('erdd_pat_before')],
+    )
+    const before = await contents(db.pool)
+
+    await migrate(pool)
+    expect(await getDbMode(pool)).toBe(mode)
+    expect(await contents(db.pool)).toEqual(before)
+
+    const url = new URL(db.url)
+    url.username = owner ?? login()
+    url.password = 'pw'
+    if (!owner) await grantAppLogin(db.pool, url.username, 'pw')
+    const app = await buildServer(testConfig({ database: { url: url.href, poolMax: 5 } }))
+    cleanup.push(() => app.close())
+    const get = async (path: string, how: object, input?: unknown) => {
+      const query = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`
+      const res = await app.inject({ method: 'GET', url: `/trpc/${path}${query}`, ...how })
+      return { status: res.statusCode, data: res.json().result?.data, cookies: res.cookies }
+    }
+
+    // 새로 설치한 서버로 보이면 아무나 첫 관리자가 된다.
+    expect((await app.inject('/api/config')).json().auth.setup).toEqual({ required: false })
+
+    const session = await loginAs(app, 'alice@t.dev', 'password-1')
+    const alice = { cookies: { [SESSION_COOKIE]: session } }
+    const orgs = (await get('org.list', alice)).data as { id: string; name: string }[]
+    expect(orgs.map((o) => o.name).sort()).toEqual(['A팀', 'alice의 공간'])
+    const orgId = orgs.find((o) => o.name === 'A팀')!.id
+    const projects = (await get('project.list', alice, { orgId })).data as { id: string }[]
+    expect(projects).toHaveLength(1)
+    const model = await get('model.get', alice, { projectId: projects[0]!.id })
+    expect(model.status).toBe(200)
+    expect(JSON.stringify(model.data).length).toBeGreaterThan(1_000)
+
+    const cookie = /INSERT INTO public\.sessions VALUES \('([^']{43})', '([^']+)'/.exec(
+      readFileSync(FIXTURE_090, 'utf8'),
+    )!
+    const old = await get('auth.me', { cookies: { erdd_session: cookie[1]! } })
+    expect(old.data).toMatchObject({ id: cookie[2] })
+    expect(old.cookies.map((c) => c.name)).toContain(SESSION_COOKIE)
+
+    const bearer = { headers: { authorization: 'Bearer erdd_pat_before' } }
+    expect((await get('auth.me', bearer)).data).toMatchObject({ email: 'alice@t.dev' })
+
+    const gone = await postAuth(app, 'sign-in', { login: 'gone@t.dev', password: 'password-1' })
+    expect(gone.json().reason).toBe('account_blocked')
+
+    const joined = await app.inject({
+      method: 'POST',
+      url: '/trpc/invitation.accept',
+      headers: { 'content-type': 'application/json' },
+      payload: { token: 'erdd_inv_before', name: '늦은 사람', password: 'river-stone-42' },
+    })
+    expect(joined.statusCode, joined.body).toBe(200)
+    const late = {
+      cookies: { [SESSION_COOKIE]: await loginAs(app, 'late@t.dev', 'river-stone-42') },
+    }
+    expect((await get('org.list', late)).data).toHaveLength(2)
+    // 조직과 멤버는 이 앱의 표만 정한다.
+    const { rows } = await db.pool.query('SELECT count(*)::int AS n FROM core.organization')
+    expect(rows).toEqual([{ n: 0 }])
   })
 })

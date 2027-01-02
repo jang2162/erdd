@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server'
 import { and, eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { z } from 'zod'
+import { accountLabel } from '../accounts/no-email.js'
 import {
   DEFAULT_NAMING_RULES,
   DEFAULT_TABLE_OPTIONS,
@@ -164,7 +165,7 @@ export const projectRouter = router({
         const tenant = await ctx.tenants.forProject(input.projectId)
         return tenant.run(async (tx) => {
           await requireProjectAccess(tx, input.projectId, ctx.user.id, 'view')
-          return tx
+          const rows = await tx
             .select({
               id: projectMembers.id,
               role: projectMembers.role,
@@ -177,6 +178,7 @@ export const projectRouter = router({
             .innerJoin(users, eq(members.userId, users.id))
             .where(eq(projectMembers.projectId, input.projectId))
             .orderBy(projectMembers.createdAt)
+          return rows.map((r) => ({ ...r, email: accountLabel(r.email) }))
         })
       }),
 

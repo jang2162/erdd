@@ -3,8 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from '../testing/helpers.js'
 import { hashToken } from '../auth/token.js'
 import { invitations, members, organizations, users } from '../db/schema.js'
 
@@ -14,14 +13,18 @@ function post(app: FastifyInstance, path: string, token: string, input: unknown)
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: token },
+    cookies: { [SESSION_COOKIE]: token },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
 }
 function get(app: FastifyInstance, path: string, token: string, input?: unknown) {
   const qs = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`
-  return app.inject({ method: 'GET', url: `/trpc/${path}${qs}`, cookies: { erdd_session: token } })
+  return app.inject({
+    method: 'GET',
+    url: `/trpc/${path}${qs}`,
+    cookies: { [SESSION_COOKIE]: token },
+  })
 }
 /** 세션 쿠키 없이 호출한다 — 공개 프로시저(peek·accept)가 정말 공개인지 보려면 이것을 써야 한다. */
 function postPublic(app: FastifyInstance, path: string, input: unknown) {
@@ -47,7 +50,7 @@ describe.skipIf(!url)('invitation', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    const owner = await createAccount(app.db, {
+    const owner = await createAccount(app, {
       email: 'owner@test.dev',
       name: '오너',
       password: 'password-o',
@@ -122,7 +125,7 @@ describe.skipIf(!url)('invitation', () => {
   })
 
   it('create가 이미 가입한 이메일을 거부한다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'dup@test.dev',
       name: '기존',
       password: 'password-d',
@@ -140,13 +143,13 @@ describe.skipIf(!url)('invitation', () => {
 
   /**
    * **비활성 계정에 "멤버 추가를 쓰세요"는 막다른 길이다.** `org.members.add`는 `isActive = true`인
-   * 사용자만 찾으므로 그 이메일에 404("계정이 없는 이메일입니다. 초대 링크를 보내세요.")를 낸다(실측).
+   * 사용자만 찾으므로 그 이메일에 404("계정을 찾을 수 없습니다. 초대 링크를 보내세요.")를 낸다(실측).
    * 초대가 가리킨 경로가 그 사용자에 대해서만 닫혀 있는 것이고, 조직 매니저에게는 활성화 권한도
    * 없으며 화면 어디에도 "비활성 계정"이 나오지 않는다. `add`의 필터는 기존 동작이라 그대로 두고,
    * 갈 수 있는 유일한 다음 행동(서비스 관리자에게 활성화 요청)을 문구로 낸다.
    */
   it('create가 비활성 계정 이메일에는 다른 안내를 낸다 — 멤버 추가는 그 계정에 닫혀 있다', async () => {
-    const off = await createAccount(app.db, {
+    const off = await createAccount(app, {
       email: 'off@test.dev',
       name: '비활성',
       password: 'password-x',
@@ -187,7 +190,7 @@ describe.skipIf(!url)('invitation', () => {
 
   it('조직 매니저가 아닌 멤버는 create·revoke를 못 한다', async () => {
     const created = await invite('later@test.dev')
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'plain@test.dev',
       name: '일반',
       password: 'password-p',
@@ -225,7 +228,7 @@ describe.skipIf(!url)('invitation', () => {
 
   it('다른 조직의 초대는 listForOrg에 안 나온다', async () => {
     const mine = await invite('mine@test.dev')
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'outsider@test.dev',
       name: '외부',
       password: 'password-x',
@@ -298,6 +301,7 @@ describe.skipIf(!url)('invitation', () => {
       email: 'peeker@test.dev',
       orgName: '팀A',
       orgRole: 'admin',
+      secondFactor: false,
     })
   })
 
@@ -324,6 +328,7 @@ describe.skipIf(!url)('invitation', () => {
       email: 'solo@test.dev',
       orgName: null,
       orgRole: null,
+      secondFactor: false,
     })
   })
 
@@ -332,11 +337,11 @@ describe.skipIf(!url)('invitation', () => {
     const res = await postPublic(app, 'invitation.accept', {
       token: created.token,
       name: '조이너',
-      password: 'password-j',
+      password: 'river-stone-j',
     })
     expect(res.statusCode).toBe(200)
 
-    await loginAs(app, 'joiner@test.dev', 'password-j')
+    await loginAs(app, 'joiner@test.dev', 'river-stone-j')
     const user = (await app.db.select().from(users).where(eq(users.email, 'joiner@test.dev')))[0]!
     const mine = await app.db.select().from(members).where(eq(members.userId, user.id))
     // 개인 조직 owner + 초대 조직 member — 둘 다 있어야 한다.
@@ -356,7 +361,7 @@ describe.skipIf(!url)('invitation', () => {
         await postPublic(app, 'invitation.accept', {
           token: bossToken,
           name: '보스',
-          password: 'password-b',
+          password: 'river-stone-b',
         })
       ).statusCode,
     ).toBe(200)
@@ -370,7 +375,7 @@ describe.skipIf(!url)('invitation', () => {
         await postPublic(app, 'invitation.accept', {
           token: created.token,
           name: '등반',
-          password: 'password-c',
+          password: 'river-stone-c',
           userRole: 'admin',
           role: 'admin',
         })
@@ -389,14 +394,14 @@ describe.skipIf(!url)('invitation', () => {
         await postPublic(app, 'invitation.accept', {
           token: created.token,
           name: '한번',
-          password: 'password-1',
+          password: 'river-stone-1',
         })
       ).statusCode,
     ).toBe(200)
     const again = await postPublic(app, 'invitation.accept', {
       token: created.token,
       name: '두번',
-      password: 'password-2',
+      password: 'river-stone-2',
     })
     expect(again.statusCode).toBe(400)
     expect(await app.db.select().from(users).where(eq(users.email, 'once@test.dev'))).toHaveLength(
@@ -419,7 +424,7 @@ describe.skipIf(!url)('invitation', () => {
         await postPublic(app, 'invitation.accept', {
           token: created.token,
           name: '늦음',
-          password: 'password-s',
+          password: 'river-stone-s',
         })
       ).statusCode,
     ).toBe(400)
@@ -429,36 +434,48 @@ describe.skipIf(!url)('invitation', () => {
   })
 
   /**
-   * **zod 입력 검증 실패는 링크를 죽이지 않는다.** 그 실패도 `BAD_REQUEST`로 오므로 코드만으로는
+   * **거절된 비밀번호는 링크를 죽이지 않는다.** 그 거절도 `BAD_REQUEST`로 오므로 코드만으로는
    * "링크가 죽었다"와 갈릴 수 없다 — 화면이 코드로 판정하면 살아 있는 초대가 죽은 것으로
-   * 표시되고 입력한 이름까지 사라지며 zod issue JSON이 사유로 노출된다(auth-links.md 「링크 화면의 오류 판정」).
+   * 표시되고 입력한 이름까지 사라진다(auth-links.md 「링크 화면의 오류 판정」).
    * 종료성은 응답의 `data.linkDead`로만 말한다.
    */
-  it('짧은 비밀번호는 입력 검증으로 거절되고 그 초대는 살아 있다', async () => {
-    const created = await invite('short@test.dev')
-    const short = await postPublic(app, 'invitation.accept', {
-      token: created.token,
-      name: '신규',
-      password: '1234567',
-    })
-    expect(short.statusCode).toBe(400)
-    expect(short.json().error.data.code).toBe('BAD_REQUEST')
-    expect(short.json().error.data.linkDead).toBe(false)
-    // 거절이 초대를 소비하지도 않았다.
-    expect(
-      (await app.db.select().from(invitations).where(eq(invitations.id, created.id)))[0]!.usedAt,
-    ).toBeNull()
+  it.each([
+    ['짧은', '1234567', '12자 이상'],
+    ['흔한', 'password1234', '흔히 쓰는'],
+  ])(
+    '%s 비밀번호는 까닭을 알려 거절하고, 아무것도 남기지 않으며 그 초대는 살아 있다',
+    async (_name, weak, why) => {
+      const created = await invite('short@test.dev')
+      const accept = (password: string) =>
+        postPublic(app, 'invitation.accept', { token: created.token, name: '신규', password })
+      const res = await accept(weak)
+      expect(res.statusCode).toBe(400)
+      expect(res.json().error.data.code).toBe('BAD_REQUEST')
+      expect(res.json().error.data.linkDead).toBe(false)
+      expect(res.json().error.message).toContain(why)
+      // 계정은 세 곳(로그인, 사용자, 개인 조직)에 들어간다. 하나라도 남으면 다시 가입하지 못한다.
+      const left = await app.pgPool.query(
+        `SELECT (SELECT count(*)::int FROM core."user" WHERE email = $1) AS login,
+                (SELECT count(*)::int FROM users WHERE email = $1) AS account,
+                (SELECT count(*)::int FROM organizations WHERE name = '신규의 공간') AS org`,
+        ['short@test.dev'],
+      )
+      expect(left.rows).toEqual([{ login: 0, account: 0, org: 0 }])
+      expect(
+        (await app.db.select().from(invitations).where(eq(invitations.id, created.id)))[0]!.usedAt,
+      ).toBeNull()
 
-    // 같은 토큰이 곧바로 200이다 — 위 거절은 링크가 아니라 입력에 대한 것이었다.
-    expect(
-      (
-        await postPublic(app, 'invitation.accept', {
-          token: created.token,
-          name: '신규',
-          password: 'password-s',
-        })
-      ).statusCode,
-    ).toBe(200)
+      // 같은 토큰이 곧바로 200이다 — 위 거절은 링크가 아니라 입력에 대한 것이었다.
+      expect((await accept('river-stone-42')).statusCode).toBe(200)
+      await loginAs(app, 'short@test.dev', 'river-stone-42')
+    },
+  )
+
+  it('2단계 인증이 필수인 서버면 peek 이 미리 알린다', async () => {
+    const created = await invite('two@test.dev')
+    await app.pgPool.query(`UPDATE core.instance SET sign_in_policy = 'password_and_second_factor'`)
+    const res = await postPublic(app, 'invitation.peek', { token: created.token })
+    expect(res.json().result.data).toMatchObject({ secondFactor: true })
   })
 
   /**
@@ -497,7 +514,7 @@ describe.skipIf(!url)('invitation', () => {
     // "이미 가입한 이메일"은 CONFLICT다. 화면이 이 갈래에는 로그인을 안내하므로 코드도 함께
     // 잠근다 — 표식만 맞고 코드가 바뀌면 안내가 "새 링크를 받으세요"로 되돌아간다.
     const taken = await invite('taken@test.dev')
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'taken@test.dev',
       name: '먼저',
       password: 'password-f',
@@ -506,7 +523,7 @@ describe.skipIf(!url)('invitation', () => {
     const conflict = await postPublic(app, 'invitation.accept', {
       token: taken.token,
       name: '나중',
-      password: 'password-l',
+      password: 'river-stone-l',
     })
     expect(conflict.statusCode).toBe(409)
     expect(conflict.json().error.data.code).toBe('CONFLICT')
@@ -527,7 +544,7 @@ describe.skipIf(!url)('invitation', () => {
         await postPublic(app, 'invitation.accept', {
           token: created.token,
           name: '수락자',
-          password: 'password-r',
+          password: 'river-stone-r',
         })
       ).statusCode,
     ).toBe(200)
@@ -553,7 +570,7 @@ describe.skipIf(!url)('invitation', () => {
   it('초대 생성 후 그 이메일이 먼저 가입하면 accept가 CONFLICT이고 초대가 소비되지 않는다', async () => {
     const created = await invite('race@test.dev')
     // 초대를 만든 뒤 수락 전에 그 이메일이 가입했다.
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'race@test.dev',
       name: '먼저',
       password: 'password-f',
@@ -562,7 +579,7 @@ describe.skipIf(!url)('invitation', () => {
     const res = await postPublic(app, 'invitation.accept', {
       token: created.token,
       name: '나중',
-      password: 'password-l',
+      password: 'river-stone-l',
     })
     expect(res.statusCode).toBe(409)
     // 초대는 소비되지 않고 남는다 — 관리자가 취소하거나 멤버 추가로 처리한다.
@@ -589,7 +606,7 @@ describe.skipIf(!url)('invitation', () => {
       const res = await postPublic(app, 'invitation.accept', {
         token: created.token,
         name: '경합',
-        password: 'password-r',
+        password: 'river-stone-r',
       })
       // 500이면 클라이언트는 재시도할지 포기할지 구분하지 못한다. 재검사가 잡았을 때와 같은 409다.
       expect(res.statusCode).toBe(409)
@@ -620,7 +637,7 @@ describe.skipIf(!url)('invitation', () => {
       const res = await postPublic(app, 'invitation.accept', {
         token: created.token,
         name: '원자',
-        password: 'password-a',
+        password: 'river-stone-a',
       })
       expect(res.statusCode).toBeGreaterThanOrEqual(400)
       // 계정도, 개인 조직도, 초대 소비도 남지 않아야 한다.

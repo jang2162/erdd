@@ -6,8 +6,13 @@ import { MAX_OPS_PER_MUTATION, createEmptyModel, diffModels, type Op } from '@er
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
 import { revisions } from '../db/schema.js'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs, withUuidIds } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import {
+  createAccount,
+  createTestApp,
+  loginAs,
+  SESSION_COOKIE,
+  withUuidIds,
+} from '../testing/helpers.js'
 
 const url = process.env.DATABASE_URL
 
@@ -15,14 +20,18 @@ function post(app: FastifyInstance, path: string, token: string, input: unknown)
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: token },
+    cookies: { [SESSION_COOKIE]: token },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
 }
 function get(app: FastifyInstance, path: string, token: string, input?: unknown) {
   const qs = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`
-  return app.inject({ method: 'GET', url: `/trpc/${path}${qs}`, cookies: { erdd_session: token } })
+  return app.inject({
+    method: 'GET',
+    url: `/trpc/${path}${qs}`,
+    cookies: { [SESSION_COOKIE]: token },
+  })
 }
 
 describe.skipIf(!url)('model', () => {
@@ -39,13 +48,13 @@ describe.skipIf(!url)('model', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'v@t.dev',
       name: '뷰어',
       password: 'password-v',
@@ -182,7 +191,7 @@ describe.skipIf(!url)('model', () => {
     })
     expect(denied.statusCode).toBe(403)
 
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'x@t.dev',
       name: '외부',
       password: 'password-x',

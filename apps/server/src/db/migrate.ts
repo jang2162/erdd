@@ -7,12 +7,14 @@ import {
   type MigrationSource,
   type ServiceMigrator,
 } from '@sillplate/db'
+import { authGrants, authSource } from '@sillplate/auth'
+import { adoptUsers } from '../accounts/adopt.js'
 import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { migrate as drizzleMigrate } from 'drizzle-orm/node-postgres/migrator'
 import type pg from 'pg'
 
-export const CORE_SOURCES: MigrationSource[] = [coreDbSource]
+export const CORE_SOURCES: MigrationSource[] = [coreDbSource, authSource]
 
 /** `drizzle-kit migrate` 의 기본값과 같다. 다르면 이미 돌린 것을 처음부터 다시 돌린다. */
 const RECORDS = { migrationsSchema: 'drizzle', migrationsTable: '__drizzle_migrations' }
@@ -67,6 +69,7 @@ export const serviceMigrator = (log: Log = () => {}, dir = MIGRATIONS_DIR): Serv
 /** core 를 올리고 이 앱의 것을 올린다. 질의 시간 제한이 없는 풀(`openDb` 의 `limits: false`)을 준다. */
 export async function migrate(pool: pg.Pool, log: Log = () => {}, dir?: string): Promise<void> {
   await runMigrations({ pool, sources: CORE_SOURCES, service: serviceMigrator(log, dir), log })
+  await adoptUsers(pool, log)
 }
 
 /** 앱 로그인이 `withTenant` 밖에서 직접 읽고 쓰는 테이블. 로그인과 조직·멤버다. */
@@ -95,6 +98,7 @@ export async function grantAppLogin(
     login,
     ...(password === undefined ? {} : { password }),
     grants: [
+      ...authGrants,
       // 서버가 밀린 마이그레이션이 있는지 볼 때 읽는다.
       {
         tables: [`${RECORDS.migrationsSchema}.${RECORDS.migrationsTable}`],

@@ -51,9 +51,16 @@ export const ORG_TABLES = [
   'resource_items',
 ] as const
 
-/** 통합 테스트용 초기화 — 전 테이블 TRUNCATE. */
+/** 로그인의 표. 나머지 로그인 표는 `core."user"` 를 가리켜 함께 비워진다. */
+const CORE_TABLES = ['core."user"', 'core.organization', 'core.verification']
+
+/** 통합 테스트용 초기화 — 전 테이블 TRUNCATE. 첫 설정은 마친 것으로 둔다(마치기 전에는 API 가 모두 401 이다). */
 export async function resetDb(pool: pg.Pool): Promise<void> {
-  await pool.query(`TRUNCATE TABLE ${TEST_TABLES.join(', ')} CASCADE`)
+  await pool.query(`TRUNCATE TABLE ${[...TEST_TABLES, ...CORE_TABLES].join(', ')} CASCADE`)
+  await pool.query(
+    `UPDATE core.instance SET setup_completed_at = now(), setup_key_hash = NULL, setup_key_expires_at = NULL,
+       sign_in_policy = 'password'`,
+  )
 }
 
 /** 0.9.0 서버가 만든 DB. 조직 셋 이상, 모델, 이력, 라이브러리, 세션이 들어 있다. */

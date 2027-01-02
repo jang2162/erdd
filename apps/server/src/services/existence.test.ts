@@ -12,9 +12,8 @@ import {
   snapshots,
 } from '../db/schema.js'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from '../testing/helpers.js'
 import { procedureEntries } from '../testing/procedures.js'
-import { createAccount } from './accounts.js'
 
 const url = process.env.DATABASE_URL
 
@@ -36,7 +35,7 @@ describe.skipIf(!url)('볼 수 없는 것은 없는 것과 똑같이 답한다',
         type === 'query'
           ? `/trpc/${path}?input=${encodeURIComponent(JSON.stringify(input ?? null))}`
           : `/trpc/${path}`,
-      cookies: { erdd_session: token },
+      cookies: { [SESSION_COOKIE]: token },
       headers: type === 'query' ? {} : { 'content-type': 'application/json' },
       ...(type === 'query' ? {} : { payload: JSON.stringify(input) }),
     })
@@ -45,13 +44,13 @@ describe.skipIf(!url)('볼 수 없는 것은 없는 것과 똑같이 답한다',
     app = await createTestApp()
     await resetDb(app.pgPool)
     const db = app.db
-    const owner = await createAccount(db, {
+    const owner = await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(db, { email: 'x@t.dev', name: '남', password: 'password-x', role: 'user' })
+    await createAccount(app, { email: 'x@t.dev', name: '남', password: 'password-x', role: 'user' })
     const token = await loginAs(app, 'o@t.dev', 'password-o')
     outsider = await loginAs(app, 'x@t.dev', 'password-x')
     const data = async (session: string, path: string, input: unknown) =>

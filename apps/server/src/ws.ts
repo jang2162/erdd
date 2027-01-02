@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { and, eq, gt, inArray } from 'drizzle-orm'
 import { parseClientMessage, WS_CLOSE_FORBIDDEN, WS_CLOSE_UNAUTHORIZED } from '@erdd/core'
-import { sessionIdOf } from './auth/session.js'
+import { fromIncoming, type AuthRequest } from '@sillplate/auth'
+import { HttpProblem } from '@sillplate/http'
 import { TRPCError } from '@trpc/server'
+import type { Logins } from './auth/logins.js'
 import type { Db } from './db/client.js'
 import { members, projectMembers, projects, sessions, users } from './db/schema.js'
 import { currentSeq } from './services/mutation.js'
@@ -18,10 +20,10 @@ const HEARTBEAT_MS = 30_000
 const MAX_MISSED_PONGS = 2
 
 /** 로그인은 `loginDb` 로, 프로젝트의 역할은 조직의 트랜잭션으로 본다. */
-export type SocketDeps = { loginDb: Db; tenancy: Tenancy }
+export type SocketDeps = { loginDb: Db; tenancy: Tenancy; logins: Logins }
 
 export type SocketAuth =
-  | { ok: true; tenant: Tenant; sessionId: string; userId: string; name: string; expiresAt: Date }
+  | { ok: true; tenant: Tenant; sessionId: string; userId: string; name: string }
   | { ok: false; code: number }
 
 /**
@@ -30,23 +32,30 @@ export type SocketAuth =
  * 판정 기준은 tRPC의 createContext + requireProjectAccess('view')와 동일하다.
  */
 export async function authorizeSocket(
-  { loginDb, tenancy }: SocketDeps,
-  token: string | undefined,
+  { loginDb, tenancy, logins }: SocketDeps,
+  request: AuthRequest,
   projectId: string | undefined,
 ): Promise<SocketAuth> {
-  if (!token) return { ok: false, code: WS_CLOSE_UNAUTHORIZED }
   // UUID가 아닌 projectId를 그대로 넘기면 postgres가 타입 오류를 던진다 — 먼저 거른다.
   if (!projectId || !UUID_RE.test(projectId)) return { ok: false, code: WS_CLOSE_FORBIDDEN }
 
-  const sessionId = sessionIdOf(token)
+  let person: Awaited<ReturnType<Logins['peekSession']>>
+  try {
+    person = await logins.peekSession(request)
+  } catch (err) {
+    if (err instanceof HttpProblem) return { ok: false, code: WS_CLOSE_FORBIDDEN }
+    throw err
+  }
+  if (!person) return { ok: false, code: WS_CLOSE_UNAUTHORIZED }
+  // 번호가 없으면 옛 쿠키다. 배포하는 순간 열려 있던 탭은 HTTP 요청보다 소켓이 먼저 다시 붙어 아직 새 세션이 없다.
+  const sessionId = person.session?.id ?? (await logins.oldSessionId(request))
   const row = (
     await loginDb
-      .select({ userId: users.id, name: users.name, expiresAt: sessions.expiresAt })
-      .from(sessions)
-      .innerJoin(users, eq(sessions.userId, users.id))
-      .where(and(eq(sessions.id, sessionId), liveSession()))
+      .select({ userId: users.id, name: users.name })
+      .from(users)
+      .where(and(eq(users.id, person.user.id), eq(users.isActive, true)))
   )[0]
-  if (!row) return { ok: false, code: WS_CLOSE_UNAUTHORIZED }
+  if (!row || !sessionId) return { ok: false, code: WS_CLOSE_UNAUTHORIZED }
 
   let tenant: Tenant
   try {
@@ -60,28 +69,23 @@ export async function authorizeSocket(
   return { ok: true, tenant, sessionId, ...row }
 }
 
-/** 살아 있는 세션인가 — 만료되지 않았고 계정이 켜져 있다. `sessions` 와 `users` 를 조인한 질의에 쓴다. */
-const liveSession = () => and(gt(sessions.expiresAt, new Date()), eq(users.isActive, true))
-
 /**
- * 붙어 있는 연결들을 다시 확인한다. `authorizeSocket` 과 같은 판정이고, 연결 수와 상관없이 질의는 둘이다.
+ * 붙어 있는 연결들을 다시 확인한다. `authorizeSocket` 과 같은 판정이고, 연결 수와 상관없이 질의는 둘이다(옛 쿠키로 연 것이 있으면 하나 더).
  * 질의가 실패하면 그대로 던진다 — 허브가 「모른다」로 다룬다.
  */
-export function connectionVerifier({ loginDb, tenancy }: SocketDeps): VerifyConnections {
+export function connectionVerifier({ loginDb, tenancy, logins }: SocketDeps): VerifyConnections {
   return async (channel, conns) => {
-    const live = await loginDb
-      .select({ id: sessions.id })
-      .from(sessions)
-      .innerJoin(users, eq(sessions.userId, users.id))
-      .where(
-        and(
-          inArray(
-            sessions.id,
-            conns.map((c) => c.sessionId),
-          ),
-          liveSession(),
-        ),
-      )
+    const ids = conns.map((c) => c.sessionId)
+    const sessionIds = await logins.liveSessions(ids)
+    // 옛 쿠키의 번호는 UUID 가 아니라 해시다. 로그인의 표에는 없다.
+    const old = ids.filter((id) => !UUID_RE.test(id))
+    if (old.length > 0) {
+      const rows = await loginDb
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(and(inArray(sessions.id, old), gt(sessions.expiresAt, new Date())))
+      for (const { id } of rows) sessionIds.add(id)
+    }
     const roles = await tenancy.org(channel.orgId).run((tx) =>
       tx
         .select({
@@ -106,7 +110,6 @@ export function connectionVerifier({ loginDb, tenancy }: SocketDeps): VerifyConn
           ),
         ),
     )
-    const sessionIds = new Set(live.map((r) => r.id))
     const viewers = new Set(
       roles
         .filter((r) => projectRights(r.orgRole, r.projectRole ?? undefined).canView)
@@ -123,7 +126,7 @@ export function connectionVerifier({ loginDb, tenancy }: SocketDeps): VerifyConn
  * `/ws?projectId=<uuid>` 라우트. 편집 권한은 여기서 판정하지 않는다 —
  * Viewer도 수신·presence는 되고, 편집 차단은 model.mutate의 'edit' 게이트가 담당한다.
  */
-export function wsPlugin(hub: RealtimeHub, deps: SocketDeps, sessionCookie: string) {
+export function wsPlugin(hub: RealtimeHub, deps: SocketDeps) {
   return async function register(app: FastifyInstance): Promise<void> {
     app.get('/ws', { websocket: true }, async (socket, req) => {
       const projectId = (req.query as { projectId?: string }).projectId
@@ -135,7 +138,7 @@ export function wsPlugin(hub: RealtimeHub, deps: SocketDeps, sessionCookie: stri
       }
       let auth: SocketAuth
       try {
-        auth = await authorizeSocket(deps, req.cookies[sessionCookie], projectId)
+        auth = await authorizeSocket(deps, fromIncoming(req.raw), projectId)
       } catch (err) {
         req.log.warn({ error: err }, '실시간 연결을 확인하지 못했습니다')
         socket.close(1011)
@@ -149,14 +152,13 @@ export function wsPlugin(hub: RealtimeHub, deps: SocketDeps, sessionCookie: stri
       // 이 경우 구독하면 아무도 정리하지 않는 유령 항목이 남는다.
       if (socket.readyState !== socket.OPEN) return
 
-      const { tenant, sessionId, userId, name, expiresAt } = auth
+      const { tenant, sessionId, userId, name } = auth
       const handle = hub.subscribe(
         { orgId: tenant.orgId, projectId },
         {
           sessionId,
           userId,
           name,
-          expiresAt,
           send: (text) => socket.send(text),
           close: (code) => socket.close(code),
         },

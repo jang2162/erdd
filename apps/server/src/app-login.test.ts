@@ -1,12 +1,14 @@
 import type { FastifyInstance } from 'fastify'
 import { uuidv7 } from 'uuidv7'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createAccount } from './services/accounts.js'
 import { resetDb } from './testing/db.js'
-import { createTestApp, loginAs } from './testing/helpers.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from './testing/helpers.js'
 import { procedureEntries } from './testing/procedures.js'
 
 const url = process.env.DATABASE_URL
+
+/** 새로고침하라는 안내만 남긴 옛 이름. 성공하지 않는다. */
+const OUTDATED = ['auth.changePassword', 'auth.login']
 
 /**
  * 모든 프로시저를 앱 전용 로그인으로 한 번씩 **성공시킨다.** 이 로그인은 `withTenant` 밖에서 조직 데이터를 읽지 못하고,
@@ -32,7 +34,7 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
     const res = await app.inject({
       method: query ? 'GET' : 'POST',
       url: `/trpc/${path}${query && input !== undefined ? `?input=${encodeURIComponent(JSON.stringify(input))}` : ''}`,
-      ...(session === null ? {} : { cookies: { erdd_session: session } }),
+      ...(session === null ? {} : { cookies: { [SESSION_COOKIE]: session } }),
       ...(query
         ? {}
         : {
@@ -47,7 +49,7 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
 
   // 60번 넘게 부르고 비밀번호 해시도 여러 번이라, 붐비는 컴퓨터에서는 기본 5초를 넘는다.
   it('프로시저가 모두 돈다', { timeout: 30_000 }, async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: '관리자',
       password: 'password-a',
@@ -55,7 +57,6 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
     })
     await call(null, 'health.ping')
     await call(null, 'logicalType.parse', 'INT')
-    await call(null, 'auth.login', { email: 'admin@t.dev', password: 'password-a' })
     const admin = await loginAs(app, 'admin@t.dev', 'password-a')
     await call(admin, 'auth.me')
 
@@ -65,7 +66,7 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
     await call(null, 'invitation.accept', {
       token: invite.token,
       name: '비',
-      password: 'password-b',
+      password: 'river-stone-42',
     })
     await call(admin, 'admin.users.invite', { email: 'c@t.dev' })
     const invitations = await call(admin, 'admin.invitations.list')
@@ -74,15 +75,10 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
     })
     const users = await call(admin, 'admin.users.list')
     const userB = users.find((u: { email: string }) => u.email === 'b@t.dev').id
-    const reset = await call(admin, 'admin.users.resetLink', { userId: userB })
-    await call(null, 'auth.peekReset', { token: reset.token })
-    await call(null, 'auth.resetPassword', { token: reset.token, newPassword: 'password-b2' })
+    await call(admin, 'admin.users.resetLink', { userId: userB })
+    await call(admin, 'admin.users.setActive', { userId: userB, isActive: false })
     await call(admin, 'admin.users.setActive', { userId: userB, isActive: true })
-    const b = await loginAs(app, 'b@t.dev', 'password-b2')
-    await call(b, 'auth.changePassword', {
-      currentPassword: 'password-b2',
-      newPassword: 'password-b3',
-    })
+    const b = await loginAs(app, 'b@t.dev', 'river-stone-42')
     await call(admin, 'auth.tokens.create', { name: 'cli' })
     const tokens = await call(admin, 'auth.tokens.list')
     await call(admin, 'auth.tokens.revoke', { id: tokens[0].id })
@@ -209,7 +205,7 @@ describe.skipIf(!url)('앱 전용 DB 로그인', () => {
     await call(admin, 'project.delete', { projectId })
     await call(admin, 'auth.logout')
 
-    expect([...types.keys()].filter((path) => !called.has(path))).toEqual([])
+    expect([...types.keys()].filter((path) => !called.has(path)).sort()).toEqual(OUTDATED)
     expect(log.filter((line) => line.includes('예상하지 못한 오류'))).toEqual([])
   })
 })

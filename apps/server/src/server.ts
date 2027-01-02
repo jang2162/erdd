@@ -3,16 +3,17 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Fastify, { LogController, type FastifyInstance, type FastifyRequest } from 'fastify'
 import type { TRPCError } from '@trpc/server'
-import fastifyCookie from '@fastify/cookie'
 import fastifyStatic from '@fastify/static'
 import fastifyWebsocket from '@fastify/websocket'
+import { registerAuth, toAuthRequest } from '@sillplate/auth/fastify'
 import { dbReadiness } from '@sillplate/db'
-import { problems, toProblemBody } from '@sillplate/http'
+import { HttpProblem, problems, toProblemBody } from '@sillplate/http'
 import { fastifyRequestIdOptions, registerCore } from '@sillplate/http/fastify'
 import { fastifyTRPCPlugin, type CreateFastifyContextOptions } from '@trpc/server/adapters/fastify'
 import { appRouter } from './router.js'
-import { createContext, sessionCookieName, type Limits } from './context.js'
-import { LinkLimiter, LoginLimiter } from './auth/attempt-limit.js'
+import { createContext, type Limits } from './context.js'
+import { LinkLimiter } from './auth/attempt-limit.js'
+import { createLogins, type Logins } from './auth/logins.js'
 import { rejectsForeignRequest } from './auth/request-origin.js'
 import type { Config } from './config.js'
 import { openDb, type Db } from './db/client.js'
@@ -30,6 +31,7 @@ declare module 'fastify' {
     tenancy: Tenancy
     pgPool: pg.Pool
     hub: RealtimeHub
+    logins: Logins
   }
 }
 
@@ -40,7 +42,14 @@ const webDist = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../.
 
 export type ServerConfig = Pick<
   Config,
-  'database' | 'port' | 'trustProxy' | 'secureCookies' | 'log' | 'publicValues'
+  | 'database'
+  | 'port'
+  | 'trustProxy'
+  | 'publicUrl'
+  | 'authSecret'
+  | 'encryptionKeys'
+  | 'log'
+  | 'publicValues'
 >
 
 export async function buildServer(
@@ -68,14 +77,56 @@ export async function buildServer(
     onError: (err) => app.log.warn({ error: err }, 'DB 연결이 끊겼습니다'),
   })
   app.addHook('onClose', close)
+  const logins = createLogins({
+    pool,
+    config,
+    onSessionsEnded: (ids) => hub.recheckSessions(ids),
+    onUserChanged: (userId) => hub.recheckUser(userId),
+    onWarning: (message) => app.log.warn(message),
+  })
+  app.decorate('logins', logins)
   // /health, /ready, /api/config 와 요청 번호. 이보다 뒤에 등록하는 라우트가 core 의 경로를 쓰면 여기서 건 검사가 막는다.
   await registerCore(app, {
-    publicConfig: () => config.publicValues,
+    publicConfig: async () => ({ ...config.publicValues, ...(await logins.publicConfig()) }),
     readiness: dbReadiness(pool, CORE_SOURCES, { service: serviceMigrator() }),
     notFoundHandler: false,
   })
+  const tenancy = createTenancy(pool)
+  const socketDeps = { loginDb: db, tenancy, logins }
+  app.decorate('db', db)
+  app.decorate('tenancy', tenancy)
+  app.decorate('pgPool', pool)
+  const hub = new RealtimeHub(connectionVerifier(socketDeps), {
+    onVerifyError: (err) =>
+      app.log.warn({ error: err }, '실시간 연결의 권한을 확인하지 못해 전송을 미룹니다'),
+  })
+  hub.start(REALTIME_SWEEP_MS)
+  app.addHook('onClose', async () => hub.stop())
+  app.decorate('hub', hub)
+  const limits: Limits = { links: new LinkLimiter() }
+  // 첫 설정을 마치기 전에는 API 를 모두 막고 화면 파일만 연다. auth 는 `/api/` 밖을 화면으로 보므로 `/trpc` 와 `/ws` 를 뺀다.
+  const pages = (path: string) => !/^\/(trpc|ws)(\/|$)/.test(path)
+  // `/trpc` 의 401 에는 tRPC 의 모양도 함께 싣는다. 웹과 CLI 는 `error.data.code` 를 읽는다.
   app.addHook('onRequest', async (req, reply) => {
-    if (!rejectsForeignRequest(req)) return
+    if (!req.url.startsWith('/trpc')) return
+    try {
+      await logins.gate(toAuthRequest(req), pages)
+    } catch (err) {
+      if (!(err instanceof HttpProblem) || err.status !== 401) throw err
+      const { body } = toProblemBody(err, { requestId: req.id })
+      const problem = { code: 'unauthenticated', requestId: req.id } satisfies Problem
+      const data = { code: 'UNAUTHORIZED', httpStatus: 401, problem }
+      const error = { message: '초기 설정을 먼저 마쳐야 합니다', code: -32001, data }
+      return reply
+        .code(401)
+        .type('application/problem+json')
+        .send({ ...body, error })
+    }
+  })
+  await registerAuth(app, logins, { pages })
+  app.addHook('onRequest', async (req, reply) => {
+    // `/api/auth/*` 는 같은 검사를 스스로 하고 계약의 오류로 답한다.
+    if (req.url.startsWith('/api/auth/') || !rejectsForeignRequest(req, config.publicUrl)) return
     // tRPC 의 오류 모양이다 — 화면이 잘못 막혔을 때 이 문구가 그대로 보인다.
     const message = '다른 주소의 화면에서 보낸 요청이라 거절했습니다'
     return reply.code(403).send({
@@ -90,22 +141,6 @@ export async function buildServer(
       },
     })
   })
-  const tenancy = createTenancy(pool)
-  const socketDeps = { loginDb: db, tenancy }
-  app.decorate('db', db)
-  app.decorate('tenancy', tenancy)
-  app.decorate('pgPool', pool)
-  const hub = new RealtimeHub(connectionVerifier(socketDeps), {
-    onVerifyError: (err) =>
-      app.log.warn({ error: err }, '실시간 연결의 권한을 확인하지 못해 전송을 미룹니다'),
-  })
-  hub.start(REALTIME_SWEEP_MS)
-  app.addHook('onClose', async () => hub.stop())
-  app.decorate('hub', hub)
-  const limits: Limits = { login: new LoginLimiter(), links: new LinkLimiter() }
-  const sessionCookie = sessionCookieName(config.port)
-
-  app.register(fastifyCookie)
   app.register(fastifyWebsocket)
   // 라우트는 별도 register 로 감싸야 위의 둘이 먼저 로드된 뒤에 등록된다.
   app.register(async (scope) => {
@@ -116,22 +151,13 @@ export async function buildServer(
       const { status, body } = toProblemBody(err, { requestId: req.id })
       return reply.code(status).type('application/problem+json').send(body)
     })
-    scope.register(wsPlugin(hub, socketDeps, sessionCookie))
+    scope.register(wsPlugin(hub, socketDeps))
     scope.register(fastifyTRPCPlugin, {
       prefix: '/trpc',
       trpcOptions: {
         router: appRouter,
         createContext: ({ req, res }: CreateFastifyContextOptions) =>
-          createContext({
-            req,
-            res,
-            loginDb: db,
-            tenancy,
-            hub,
-            limits,
-            sessionCookie,
-            secureCookies: config.secureCookies,
-          }),
+          createContext({ req, res, loginDb: db, tenancy, hub, limits, logins, pool }),
         onError: ({
           error,
           path,

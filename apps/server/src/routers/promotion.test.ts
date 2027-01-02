@@ -11,9 +11,14 @@ import {
 } from '@erdd/core'
 import { resetDb } from '../testing/db.js'
 import { resourceItems, resourceLibraries } from '../db/schema.js'
-import { createTestApp, loginAs, watchProject } from '../testing/helpers.js'
+import {
+  createAccount,
+  createTestApp,
+  loginAs,
+  SESSION_COOKIE,
+  watchProject,
+} from '../testing/helpers.js'
 import { waitForLockWaiter } from '../testing/locks.js'
-import { createAccount } from '../services/accounts.js'
 
 const url = process.env.DATABASE_URL
 
@@ -21,7 +26,7 @@ function post(app: FastifyInstance, path: string, session: string, input: unknow
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: session },
+    cookies: { [SESSION_COOKIE]: session },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
@@ -31,7 +36,7 @@ function get(app: FastifyInstance, path: string, session: string, input?: unknow
   return app.inject({
     method: 'GET',
     url: `/trpc/${path}${qs}`,
-    cookies: { erdd_session: session },
+    cookies: { [SESSION_COOKIE]: session },
   })
 }
 
@@ -67,7 +72,7 @@ async function seedWord(
  * 오너 계정을 따로 두어 ownerSession이 이 조직에 아무 권한도 갖지 않게 한다.
  */
 async function seedForeignPendingRequest(app: FastifyInstance): Promise<void> {
-  await createAccount(app.db, {
+  await createAccount(app, {
     email: 'x@t.dev',
     name: '외부인',
     password: 'password-x',
@@ -127,13 +132,13 @@ describe.skipIf(!url)('promotion', () => {
       name: '표준 사전',
       description: '',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'e@t.dev',
       name: '에디터',
       password: 'password-e',
@@ -243,7 +248,7 @@ describe.skipIf(!url)('promotion', () => {
 
   it('Viewer는 요청할 수 없다', async () => {
     const wordId = await seedWord(app, ownerSession, projectId, '회원', 'MBR')
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'v@t.dev',
       name: '뷰어',
       password: 'password-v',

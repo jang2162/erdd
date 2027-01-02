@@ -5,8 +5,13 @@ import { uuidv7 } from 'uuidv7'
 import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { resourceItems } from '../db/schema.js'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs, watchProject } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import {
+  createAccount,
+  createTestApp,
+  loginAs,
+  SESSION_COOKIE,
+  watchProject,
+} from '../testing/helpers.js'
 
 const url = process.env.DATABASE_URL
 
@@ -14,7 +19,7 @@ function post(app: FastifyInstance, path: string, session: string, input: unknow
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: session },
+    cookies: { [SESSION_COOKIE]: session },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
@@ -24,7 +29,7 @@ function get(app: FastifyInstance, path: string, session: string, input?: unknow
   return app.inject({
     method: 'GET',
     url: `/trpc/${path}${qs}`,
-    cookies: { erdd_session: session },
+    cookies: { [SESSION_COOKIE]: session },
   })
 }
 
@@ -68,13 +73,13 @@ describe.skipIf(!url)('resource.promote', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'm@t.dev',
       name: '멤버',
       password: 'password-m',
@@ -353,7 +358,7 @@ describe.skipIf(!url)('resource.promote', () => {
     // 이 테스트만으로 구분할 수 없다). 두 게이트를 분리해서 확인하는 테스트는 바로 아래
     // '시스템 관리자이지만 이 프로젝트에서는 viewer면 거절한다'다.
     const wordId = await seedWord(app, ownerSession, projectId, '회원', 'MBR')
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'x@t.dev',
       name: '외부',
       password: 'password-x',
@@ -383,7 +388,7 @@ describe.skipIf(!url)('resource.promote', () => {
     // 이 계정을 대상 조직의 'member'(owner/admin 아님)로, 대상 프로젝트의 'viewer'로 넣으면
     // canView는 참이지만 canEdit은 거짓이 되어 requireProjectAccess(..., 'edit')만 단독으로 막는다.
     const wordId = await seedWord(app, ownerSession, projectId, '회원', 'MBR')
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'a@t.dev',
       name: '관리자',
       password: 'password-a',

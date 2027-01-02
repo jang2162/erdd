@@ -1,31 +1,30 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { eq } from 'drizzle-orm'
-// @fastify/cookie의 FastifyRequest/FastifyReply 앰비언트 타입 확장(cookies/setCookie/clearCookie)을
-// 이 파일을 타입 전용으로 가져오는 모든 프로그램(apps/web 크로스 패키지 typecheck 포함)에 적용하기 위한 타입 전용 임포트.
-import type {} from '@fastify/cookie'
+import type pg from 'pg'
+import { sessionOf } from '@sillplate/auth/fastify'
 import type { Db } from './db/client.js'
 import type { Tenancy } from './tenant.js'
 import type { RealtimeHub } from './services/realtime.js'
-import { accessTokens, sessions, users } from './db/schema.js'
-import type { LinkLimiter, LoginLimiter } from './auth/attempt-limit.js'
-import { sessionIdOf } from './auth/session.js'
+import { accessTokens, users } from './db/schema.js'
+import type { LinkLimiter } from './auth/attempt-limit.js'
+import type { Logins } from './auth/logins.js'
 import { hashToken } from './auth/token.js'
 
 /** 서버가 `PORT` 없이 뜰 때 listen 하는 포트. */
 export const DEFAULT_PORT = 3000
 
 /**
- * 세션 쿠키 이름. 기본 포트(또는 포트를 모를 때)는 `erdd_session`, 그 밖의 포트는 `erdd_session_<포트>`.
+ * 0.11 까지의 세션 쿠키 이름. 읽기만 한다 — 받으면 새 쿠키로 바꿔 준다(`auth/logins.ts`).
+ * 기본 포트(또는 포트를 모를 때)는 `erdd_session`, 그 밖의 포트는 `erdd_session_<포트>`.
  * ⚠️ 쿠키는 포트를 구분하지 않는다 — 같은 호스트(`127.0.0.1`)에서 포트만 다른 두 서버(워크트리 트랙)가
- * 같은 이름을 쓰면 한쪽 로그인이 다른 쪽 세션을 덮어 끊는다. 기본 포트를 `erdd_session` 으로 두는
- * 것은 운영 배포(컨테이너 안에서 늘 3000)의 기존 세션을 그대로 살리기 위해서다.
+ * 같은 이름을 쓰면 한쪽 로그인이 다른 쪽 세션을 덮어 끊는다. 새 쿠키도 같은 까닭으로 포트를 붙인다.
  */
 export function sessionCookieName(port?: number): string {
   return port === undefined || port === DEFAULT_PORT ? 'erdd_session' : `erdd_session_${port}`
 }
 
-/** 비밀번호와 일회용 링크의 시도 기록. 서버마다 하나다. */
-export type Limits = { login: LoginLimiter; links: LinkLimiter }
+/** 초대 링크의 시도 기록. 서버마다 하나다. */
+export type Limits = { links: LinkLimiter }
 
 export type SessionUser = { id: string; email: string; name: string; role: 'admin' | 'user' }
 export type AuthKind = 'session' | 'token'
@@ -37,8 +36,8 @@ export async function createContext({
   tenancy,
   hub,
   limits,
-  sessionCookie,
-  secureCookies,
+  logins,
+  pool,
 }: {
   req: FastifyRequest
   res: FastifyReply
@@ -47,28 +46,16 @@ export async function createContext({
   tenancy: Tenancy
   hub: RealtimeHub
   limits: Limits
-  sessionCookie: string
-  secureCookies: boolean
+  logins: Logins
+  pool: pg.Pool
 }) {
   let user: SessionUser | null = null
   let authKind: AuthKind | null = null
 
-  const cookie = req.cookies[sessionCookie]
-  if (cookie) {
-    const rows = await loginDb
-      .select({
-        id: users.id,
-        email: users.email,
-        name: users.name,
-        role: users.role,
-        isActive: users.isActive,
-        expiresAt: sessions.expiresAt,
-      })
-      .from(sessions)
-      .innerJoin(users, eq(sessions.userId, users.id))
-      .where(eq(sessions.id, sessionIdOf(cookie)))
-    const row = rows[0]
-    if (row && row.isActive && row.expiresAt > new Date()) {
+  const session = await sessionOf(logins, req, res)
+  if (session) {
+    const row = (await loginDb.select().from(users).where(eq(users.id, session.user.id)))[0]
+    if (row?.isActive) {
       user = { id: row.id, email: row.email, name: row.name, role: row.role }
       authKind = 'session'
     }
@@ -109,6 +96,6 @@ export async function createContext({
     }
   }
 
-  return { loginDb, tenancy, user, authKind, req, res, hub, limits, sessionCookie, secureCookies }
+  return { loginDb, tenancy, user, authKind, req, res, hub, limits, logins, pool }
 }
 export type Context = Awaited<ReturnType<typeof createContext>>

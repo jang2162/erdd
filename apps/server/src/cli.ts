@@ -1,3 +1,10 @@
+import {
+  authUsage,
+  parseAuthCommand,
+  runAuthCommand,
+  type AuthCliIo,
+  type AuthCommand,
+} from '@sillplate/auth'
 import { ConfigError, formatConfigCheck } from '@sillplate/config'
 import {
   assertMigrationsApplied,
@@ -6,17 +13,21 @@ import {
   MigrationError,
   MigrationPendingError,
 } from '@sillplate/db'
-import { check, loadConfig, schema, type Config } from './config.js'
-import { hashLegacySessions } from './auth/session.js'
-import { openDb, type DbHandle } from './db/client.js'
-import { CORE_SOURCES, grantAppLogin, migrate, serviceMigrator } from './db/migrate.js'
 import { safeError } from '@sillplate/telemetry/error'
+import { eq } from 'drizzle-orm'
+import { adoptUsers } from './accounts/adopt.js'
+import { createLogins } from './auth/logins.js'
+import { hashLegacySessions } from './auth/session.js'
+import { check, loadConfig, schema, type Config } from './config.js'
+import { openDb, type DbHandle } from './db/client.js'
+import { users } from './db/schema.js'
+import { CORE_SOURCES, grantAppLogin, migrate, serviceMigrator } from './db/migrate.js'
 import { buildServer } from './server.js'
-import { ensureBootstrapAdmin } from './services/accounts.js'
 import { ensureStarterGlobalLibrary } from './services/resource-library.js'
 
 type Env = Record<string, string | undefined>
-export type CliIo = { out: (line: string) => void; err: (line: string) => void }
+/** `askNewPassword` 는 시험이 준다. 없으면 터미널이나 표준 입력에서 읽는다. */
+export type CliIo = AuthCliIo
 /** 시험이 `serve` 를 띄우고 끄는 자리. 진입점은 주지 않는다(SIGTERM·SIGINT 로 끝난다). */
 export type ServeHooks = { stop?: AbortSignal; onListening?: () => void }
 
@@ -27,7 +38,8 @@ const USAGE = `사용법: erdd-server [명령]
   config check     환경 변수를 검사하고 최종 값을 표시합니다(비밀값은 가립니다)
   grant-app-login <로그인>
                    서버 전용 DB 로그인에 필요한 권한을 줍니다. migrate와 같은 로그인으로 실행하세요
-                   DATABASE_URL에 비밀번호가 없으면 로그인을 만들고 비밀번호를 PGPASSWORD로 맞춥니다`
+                   DATABASE_URL에 비밀번호가 없으면 로그인을 만들고 비밀번호를 PGPASSWORD로 맞춥니다
+${authUsage.join('\n')}`
 
 const describeMode = (mode: string | null) => mode ?? '정해지지 않음(마이그레이션 전)'
 
@@ -67,8 +79,10 @@ export async function runCli(
       return 0
     }
     if (command === 'config check') return await configCheck(env, io)
+    const authCommand = parseAuthCommand(args)
+    if (authCommand) return await accountCommand(config(), authCommand, io)
   } catch (err) {
-    // 앞의 셋은 고치는 법을 담고 비밀값은 담지 않는다. 그 밖의 오류에는 질의의 매개변수(최초 관리자의 비밀번호 해시 등)가
+    // 앞의 셋은 고치는 법을 담고 비밀값은 담지 않는다. 그 밖의 오류에는 질의의 매개변수(비밀번호 해시 등)가
     // 들어 있을 수 있다.
     const known = [ConfigError, MigrationError, MigrationPendingError]
     io.err(
@@ -80,6 +94,27 @@ export async function runCli(
   }
   io.err(USAGE)
   return 2
+}
+
+/** 계정을 만들고, 관리자로 올리고, 복구 링크를 내는 명령. 서버가 떠 있어도 된다. */
+function accountCommand(config: Config, command: AuthCommand, io: CliIo): Promise<number> {
+  return using(openDb(config.database), async ({ db, pool }) => {
+    let granted: string | undefined
+    const logins = createLogins({
+      pool,
+      config,
+      onWarning: io.err,
+      onEvent: ({ action, user }) => {
+        if (action === 'auth.admin_granted') granted = user?.id
+      },
+    })
+    const code = await runAuthCommand(logins, command, io)
+    // 이 앱의 권한은 `users.role` 이 정한다. 로그인의 표만 바꾸면 관리자가 되었다고 나오고 아무 일도 일어나지 않는다.
+    if (granted !== undefined) {
+      await db.update(users).set({ role: 'admin' }).where(eq(users.id, granted))
+    }
+    return code
+  })
 }
 
 function migrationStatus(config: Config, io: CliIo): Promise<number> {
@@ -131,10 +166,13 @@ async function serve(config: Config, io: CliIo, hooks: ServeHooks): Promise<numb
       command: 'erdd-server migrate(소스에서 실행하면 pnpm --filter @erdd/server db:migrate)',
     })
     await hashLegacySessions(app.db)
-    await ensureBootstrapAdmin(app.db, config.bootstrapAdmin)
+    // migrate 가 옮긴 뒤 앞 버전이 내려갈 때까지 바뀐 것(가입, 비밀번호)을 마저 옮긴다.
+    await adoptUsers(app.pgPool, io.err)
     await ensureStarterGlobalLibrary(app.tenancy.system)
     await app.listen({ port: config.port, host: config.host })
     io.out(`ERDD server listening on :${config.port}`)
+    // 계정이 하나도 없는 서버면 첫 설정의 링크와 키를 낸다.
+    await app.logins.announceSetup(io.out)
     hooks.onListening?.()
     await stopped
   } finally {

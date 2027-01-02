@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server'
 import { and, eq } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { z } from 'zod'
+import { accountLabel } from '../accounts/no-email.js'
 import { members, organizations, users } from '../db/schema.js'
 import { getOrgMember, requireOrgManager } from '../services/perm.js'
 import { normalizeEmail } from '../services/accounts.js'
@@ -51,7 +52,7 @@ export const orgRouter = router({
       .query(async ({ ctx, input }) => {
         const me = await getOrgMember(ctx.loginDb, input.orgId, ctx.user.id)
         if (!me) throw new TRPCError({ code: 'FORBIDDEN', message: '조직 멤버가 아닙니다' })
-        return ctx.loginDb
+        const rows = await ctx.loginDb
           .select({
             id: members.id,
             role: members.role,
@@ -63,13 +64,15 @@ export const orgRouter = router({
           .innerJoin(users, eq(members.userId, users.id))
           .where(eq(members.orgId, input.orgId))
           .orderBy(members.createdAt)
+        return rows.map((r) => ({ ...r, email: accountLabel(r.email) }))
       }),
 
     add: authedProcedure
       .input(
         z.object({
           orgId: z.string().uuid(),
-          email: z.string().email(),
+          /** 이메일이나 사용자 이름. 이메일이 없는 계정(첫 관리자)도 넣을 수 있어야 한다. */
+          email: z.string().min(1),
           role: z.enum(['admin', 'member']),
         }),
       )
@@ -85,23 +88,18 @@ export const orgRouter = router({
             message: '개인 조직에는 멤버를 추가할 수 없습니다',
           })
         }
-        const user = (
-          await ctx.loginDb
-            .select()
-            .from(users)
-            .where(and(eq(users.email, normalizeEmail(input.email)), eq(users.isActive, true)))
-        )[0]
-        if (!user)
+        const userId = await ctx.logins.findActive(normalizeEmail(input.email))
+        if (!userId)
           throw new TRPCError({
             code: 'NOT_FOUND',
-            message: '계정이 없는 이메일입니다. 초대 링크를 보내세요.',
+            message: '계정을 찾을 수 없습니다. 초대 링크를 보내세요.',
           })
-        const existing = await getOrgMember(ctx.loginDb, input.orgId, user.id)
+        const existing = await getOrgMember(ctx.loginDb, input.orgId, userId)
         if (existing) throw new TRPCError({ code: 'CONFLICT', message: '이미 조직 멤버입니다' })
         const created = (
           await ctx.loginDb
             .insert(members)
-            .values({ id: uuidv7(), orgId: input.orgId, userId: user.id, role: input.role })
+            .values({ id: uuidv7(), orgId: input.orgId, userId, role: input.role })
             .returning()
         )[0]!
         return created

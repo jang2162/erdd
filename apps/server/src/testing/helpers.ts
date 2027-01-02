@@ -1,10 +1,40 @@
+import { createHmac } from 'node:crypto'
+import type { IncomingMessage } from 'node:http'
+import type { Socket } from 'node:net'
 import { uuidv7 } from 'uuidv7'
 import type { FastifyInstance } from 'fastify'
 import type { ProjectModel, ServerMessage } from '@erdd/core'
+import type { AuthRequest } from '@sillplate/auth'
+import type pg from 'pg'
+import { adoptUsers } from '../accounts/adopt.js'
+import { insertUser } from '../accounts/create.js'
+import { hashPassword } from '../auth/password.js'
 import { buildServer, type ServerConfig } from '../server.js'
-import { openDb } from '../db/client.js'
+import { inLoginTransaction, openDb } from '../db/client.js'
+import { normalizeEmail } from '../services/accounts.js'
 import { appDatabaseUrl } from './db.js'
 import { authorizeSocket } from '../ws.js'
+
+/** 시험 서버의 로그인 쿠키 이름. 기본 포트와 `http` 주소일 때의 것이다. */
+export const SESSION_COOKIE = 'erdd.session_token'
+/** 세션 값을 `Cookie` 헤더로. `inject` 의 `cookies` 는 스스로 인코딩하므로 거기에는 쓰지 않는다. */
+export const cookieHeader = (session: string) => `${SESSION_COOKIE}=${encodeURIComponent(session)}`
+/** `ws.ts` 의 함수에 주는 연결 요청. */
+export const socketRequest = (cookie?: string): AuthRequest => ({
+  method: 'GET',
+  path: '/ws',
+  headers: cookie === undefined ? {} : { cookie },
+})
+/** `injectWS` 의 요청. 그것이 만드는 요청에는 소켓이 없어 상대의 주소를 적어 준다. */
+export const upgrade = (headers: Record<string, string>): Partial<IncomingMessage> => ({
+  headers,
+  socket: { remoteAddress: '127.0.0.1' } as Socket,
+})
+/** 비밀이 아닌 시험 값. */
+export const TEST_AUTH = {
+  AUTH_SECRET: 'test-only-test-only-test-only-test-only',
+  SECRET_ENCRYPTION_KEYS: `k1:${Buffer.alloc(32, 'a').toString('base64')}`,
+}
 
 /** 시험 서버의 설정. `DATABASE_URL` 이 없으면 닿지 않는 주소다 — DB 를 쓰지 않는 시험만 돈다. */
 export function testConfig(over: Partial<ServerConfig> = {}): ServerConfig {
@@ -12,7 +42,9 @@ export function testConfig(over: Partial<ServerConfig> = {}): ServerConfig {
     database: { url: process.env.DATABASE_URL ?? 'postgres://127.0.0.1:1/none', poolMax: 10 },
     port: 3000,
     trustProxy: 'loopback,linklocal,uniquelocal',
-    secureCookies: false,
+    publicUrl: 'http://localhost:3000',
+    authSecret: TEST_AUTH.AUTH_SECRET,
+    encryptionKeys: TEST_AUTH.SECRET_ENCRYPTION_KEYS,
     log: { level: 'warn', format: 'json' },
     publicValues: { deploymentMode: 'selfhost' },
     ...over,
@@ -36,30 +68,81 @@ export async function createTestApp(log: string[] = []): Promise<FastifyInstance
   return app
 }
 
+/**
+ * 계정과 개인 조직을 만든다. **0.11 부터 쓰던 계정의 모양이다** — 옛 표에 넣고 `migrate` 처럼 옮긴다. 그래서 새 비밀번호의
+ * 규칙(12자)을 거치지 않고, 시험들이 짧은 비밀번호로 로그인하는 것이 곧 쓰던 비밀번호가 통하는지의 확인이다.
+ */
+export async function createAccount(
+  app: { pgPool: pg.Pool },
+  input: { email: string; name: string; password: string; role: 'admin' | 'user' },
+): Promise<{ id: string }> {
+  const id = uuidv7()
+  const hash = await hashPassword(input.password)
+  const user = { ...input, id, hash, email: normalizeEmail(input.email) }
+  await inLoginTransaction(app.pgPool, (_tx, client) => insertUser(client, user))
+  await adoptUsers(app.pgPool, (line) => {
+    throw new Error(line)
+  })
+  return { id }
+}
+
+/** `/api/auth/*` 에 보낸다. */
+export const postAuth = (
+  app: FastifyInstance,
+  path: string,
+  body: unknown,
+  session?: string,
+  headers: Record<string, string> = {},
+) =>
+  app.inject({
+    method: 'POST',
+    url: `/api/auth/${path}`,
+    headers: { 'content-type': 'application/json', ...headers },
+    ...(session === undefined ? {} : { cookies: { [SESSION_COOKIE]: session } }),
+    payload: JSON.stringify(body),
+  })
+
 /** 로그인해 세션 쿠키 값을 반환한다. */
 export async function loginAs(
   app: FastifyInstance,
   email: string,
   password: string,
 ): Promise<string> {
-  const res = await app.inject({
-    method: 'POST',
-    url: '/trpc/auth.login',
-    headers: { 'content-type': 'application/json' },
-    payload: JSON.stringify({ email, password }),
-  })
+  const res = await postAuth(app, 'sign-in', { login: email, password })
   if (res.statusCode !== 200) throw new Error(`login failed: ${res.statusCode} ${res.body}`)
-  const cookie = res.cookies.find((c) => c.name === 'erdd_session')
-  if (!cookie) throw new Error('세션 쿠키 없음')
+  const cookie = res.cookies.find((c) => c.name === SESSION_COOKIE)
+  if (!cookie) throw new Error(`세션 쿠키 없음: ${res.body}`)
   return cookie.value
 }
 
+/** 인증 앱이 보일 여섯 자리. */
+export function totp(secret: string, at = Date.now()): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const bits = [...secret.replace(/[\s=]/g, '')]
+    .map((c) => alphabet.indexOf(c).toString(2).padStart(5, '0'))
+    .join('')
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => Number.parseInt(b, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)))
+  const mac = createHmac('sha1', key).update(counter).digest()
+  const code = mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff
+  return String(code % 1_000_000).padStart(6, '0')
+}
+
 /** `ws.ts` 의 함수를 직접 부를 때 준다. */
-export const socketDeps = (app: FastifyInstance) => ({ loginDb: app.db, tenancy: app.tenancy })
+export const socketDeps = (app: FastifyInstance) => ({
+  loginDb: app.db,
+  tenancy: app.tenancy,
+  logins: app.logins,
+})
 
 /** 소켓 없이 그 세션으로 프로젝트의 실시간 채널에 붙는다. 권한 확인은 진짜다. `ops` 는 op 프레임을 기다린다. */
 export async function watchProject(app: FastifyInstance, session: string, projectId: string) {
-  const auth = await authorizeSocket(socketDeps(app), session, projectId)
+  const auth = await authorizeSocket(
+    socketDeps(app),
+    socketRequest(cookieHeader(session)),
+    projectId,
+  )
   if (!auth.ok) throw new Error(`채널에 붙지 못했다: ${auth.code}`)
   const received: ServerMessage[] = []
   const closed: number[] = []

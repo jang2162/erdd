@@ -6,8 +6,7 @@ import { createServerLogger, logInternalError } from './log.js'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import { resetDb } from './testing/db.js'
-import { createTestApp, loginAs } from './testing/helpers.js'
-import { createAccount } from './services/accounts.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from './testing/helpers.js'
 
 const url = process.env.DATABASE_URL
 const SECRET = 'erdd_pat_never-in-the-log'
@@ -83,7 +82,7 @@ describe.skipIf(!url)('예상하지 못한 서버 오류', () => {
   beforeAll(async () => {
     app = await createTestApp(log)
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'e@t.dev',
       name: '오류',
       password: 'password-e',
@@ -101,7 +100,7 @@ describe.skipIf(!url)('예상하지 못한 서버 오류', () => {
     const res = await app.inject({
       method: 'POST',
       url: '/trpc/org.create',
-      cookies: { erdd_session: token },
+      cookies: { [SESSION_COOKIE]: token },
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify({ name: `${SECRET}\u0000` }),
     })
@@ -127,7 +126,7 @@ describe.skipIf(!url)('예상하지 못한 서버 오류', () => {
     const created = await app.inject({
       method: 'POST',
       url: '/trpc/auth.tokens.create',
-      cookies: { erdd_session: token },
+      cookies: { [SESSION_COOKIE]: token },
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify({ name: 't' }),
     })

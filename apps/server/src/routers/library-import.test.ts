@@ -4,9 +4,8 @@ import type { FastifyInstance } from 'fastify'
 import { uuidv7 } from 'uuidv7'
 import { members, organizations, resourceItems, resourceLibraries } from '../db/schema.js'
 import { orgOf, resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from '../testing/helpers.js'
 import { waitForLockWaiter } from '../testing/locks.js'
-import { createAccount } from '../services/accounts.js'
 
 const url = process.env.DATABASE_URL
 const HEAD = 'format: erdd-library\nformatVersion: 1\nlibrary: { name: 파일 }\n'
@@ -21,7 +20,7 @@ describe.skipIf(!url)('resource.library.import', () => {
     app.inject({
       method: 'POST',
       url: '/trpc/resource.library.import',
-      cookies: { erdd_session: session },
+      cookies: { [SESSION_COOKIE]: session },
       headers: { 'content-type': 'application/json' },
       payload: JSON.stringify(input),
     })
@@ -32,7 +31,7 @@ describe.skipIf(!url)('resource.library.import', () => {
       await app.inject({
         method: 'POST',
         url: '/trpc/resource.library.create',
-        cookies: { erdd_session: admin },
+        cookies: { [SESSION_COOKIE]: admin },
         headers: { 'content-type': 'application/json' },
         payload: JSON.stringify({ scope: 'global', name }),
       })
@@ -46,13 +45,13 @@ describe.skipIf(!url)('resource.library.import', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
       role: 'admin',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'user@t.dev',
       name: 'U',
       password: 'pw-123456',
@@ -80,7 +79,7 @@ describe.skipIf(!url)('resource.library.import', () => {
   it('다른 조직(비멤버) orgId 로는 만들 수 없다', async () => {
     // 실재하지 않는 조직 id 는 getOrgMember 가 "멤버 없음"이라는 다른 이유로도 403 을 낼 수 있어
     // 구분력이 약하다 — 실재하는 남의 조직(요청자는 비멤버)으로 잠근다.
-    const owner = await createAccount(app.db, {
+    const owner = await createAccount(app, {
       email: 'owner@t.dev',
       name: 'O',
       password: 'pw-123456',
@@ -176,7 +175,7 @@ describe.skipIf(!url)('resource.library.import', () => {
       await app.inject({
         method: 'GET',
         url: `/trpc/resource.library.export?input=${encodeURIComponent(JSON.stringify({ libraryId }))}`,
-        cookies: { erdd_session: admin },
+        cookies: { [SESSION_COOKIE]: admin },
       })
     ).json().result.data.text
     const res = await post(admin, { target: { libraryId }, text: exported, prune: true })

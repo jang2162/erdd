@@ -3,8 +3,7 @@ import { uuidv7 } from 'uuidv7'
 import type { FastifyInstance } from 'fastify'
 import { parseLibraryFile } from '@erdd/core'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import { createAccount, createTestApp, loginAs, SESSION_COOKIE } from '../testing/helpers.js'
 import { members, organizations } from '../db/schema.js'
 
 const url = process.env.DATABASE_URL
@@ -15,14 +14,18 @@ function post(app: FastifyInstance, path: string, token: string, input: unknown)
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: token },
+    cookies: { [SESSION_COOKIE]: token },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
 }
 function get(app: FastifyInstance, path: string, token: string, input?: unknown) {
   const qs = input === undefined ? '' : `?input=${encodeURIComponent(JSON.stringify(input))}`
-  return app.inject({ method: 'GET', url: `/trpc/${path}${qs}`, cookies: { erdd_session: token } })
+  return app.inject({
+    method: 'GET',
+    url: `/trpc/${path}${qs}`,
+    cookies: { [SESSION_COOKIE]: token },
+  })
 }
 
 describe.skipIf(!url)('resource', () => {
@@ -38,13 +41,13 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('전역 라이브러리는 서비스 관리자만 만들 수 있다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
       role: 'admin',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'user@t.dev',
       name: 'U',
       password: 'pw-123456',
@@ -74,25 +77,25 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('조직 라이브러리는 Owner/Admin만 쓰고, 멤버는 읽기만, 외부인은 못 읽는다', async () => {
-    const owner = await createAccount(app.db, {
+    const owner = await createAccount(app, {
       email: 'owner@t.dev',
       name: 'O',
       password: 'pw-123456',
       role: 'user',
     })
-    const memberUser = await createAccount(app.db, {
+    const memberUser = await createAccount(app, {
       email: 'mem@t.dev',
       name: 'M',
       password: 'pw-123456',
       role: 'user',
     })
-    const adminMember = await createAccount(app.db, {
+    const adminMember = await createAccount(app, {
       email: 'orgadmin@t.dev',
       name: 'OA',
       password: 'pw-123456',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'out@t.dev',
       name: 'X',
       password: 'pw-123456',
@@ -143,7 +146,7 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('payload가 스키마에 안 맞으면 400', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
@@ -162,7 +165,7 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('항목 수정은 payload가 실제로 달라졌을 때만 version을 올린다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
@@ -192,7 +195,7 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('라이브러리를 지우면 항목도 함께 사라진다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
@@ -213,25 +216,25 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('listForProject는 전역 + 프로젝트 소속 조직의 라이브러리만 반환하고, 타 조직 라이브러리는 새지 않는다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
       role: 'admin',
     })
-    const ownerA = await createAccount(app.db, {
+    const ownerA = await createAccount(app, {
       email: 'ownerA@t.dev',
       name: 'OA',
       password: 'pw-123456',
       role: 'user',
     })
-    const ownerB = await createAccount(app.db, {
+    const ownerB = await createAccount(app, {
       email: 'ownerB@t.dev',
       name: 'OB',
       password: 'pw-123456',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'out@t.dev',
       name: 'X',
       password: 'pw-123456',
@@ -294,19 +297,19 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('조직 라이브러리 항목은 조직 쓰기 권한이 없으면 수정·삭제가 거부되고, 외부인은 목록도 볼 수 없다', async () => {
-    const owner = await createAccount(app.db, {
+    const owner = await createAccount(app, {
       email: 'owner@t.dev',
       name: 'O',
       password: 'pw-123456',
       role: 'user',
     })
-    const memberUser = await createAccount(app.db, {
+    const memberUser = await createAccount(app, {
       email: 'mem@t.dev',
       name: 'M',
       password: 'pw-123456',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'out@t.dev',
       name: 'X',
       password: 'pw-123456',
@@ -354,19 +357,19 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('listForProject는 라이브러리별 쓰기 권한을 함께 준다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'sa@t.dev',
       name: 'SA',
       password: 'pw-123456',
       role: 'admin',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'ow@t.dev',
       name: 'OW',
       password: 'pw-123456',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'me@t.dev',
       name: 'ME',
       password: 'pw-123456',
@@ -420,13 +423,13 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('library.list 는 행마다 쓰기 가능 여부를 싣는다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
       role: 'admin',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'user@t.dev',
       name: 'U',
       password: 'pw-123456',
@@ -446,13 +449,13 @@ describe.skipIf(!url)('resource', () => {
   })
 
   it('library.export 는 읽기 권한이면 배포 파일을 내고, 끊긴 도메인 참조를 null 로 쓴다', async () => {
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'admin@t.dev',
       name: 'A',
       password: 'pw-123456',
       role: 'admin',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'user@t.dev',
       name: 'U',
       password: 'pw-123456',

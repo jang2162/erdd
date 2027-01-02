@@ -1,12 +1,14 @@
+import { HttpProblem } from '@sillplate/http'
 import { TRPCError } from '@trpc/server'
 import { and, eq, isNull } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { z } from 'zod'
-import type { DbOrTx } from '../db/client.js'
+import { insertUser } from '../accounts/create.js'
+import { inLoginTransaction, type DbOrTx } from '../db/client.js'
 import { isUniqueViolation } from '../db/errors.js'
 import { invitations, members, organizations, users } from '../db/schema.js'
 import { hashToken } from '../auth/token.js'
-import { createAccount, normalizeEmail } from '../services/accounts.js'
+import { normalizeEmail } from '../services/accounts.js'
 import { LinkDeadError, assertLive, issueToken, tokenExpiry } from '../services/one-time-token.js'
 import { limitLinks } from '../services/attempts.js'
 import { requireOrgManager } from '../services/perm.js'
@@ -29,7 +31,7 @@ async function findLiveInvitation(db: DbOrTx, token: string) {
       message: '만료되었거나 유효하지 않은 링크입니다',
       reason: 'link_expired',
     })
-  assertLive(row, 'invitation')
+  assertLive(row)
   return row
 }
 
@@ -63,7 +65,7 @@ export const invitationRouter = router({
       if (existing) {
         // 안내는 대상의 활성 여부로 갈린다. **비활성 계정에 "멤버 추가를 쓰세요"는 막다른
         // 길이다** — `org.members.add`는 `isActive = true`인 사용자만 찾으므로 그 이메일에
-        // 404("계정이 없는 이메일입니다. 초대 링크를 보내세요.")를 낸다(실측). 초대가 가리킨 경로가
+        // 404("계정을 찾을 수 없습니다. 초대 링크를 보내세요.")를 낸다(실측). 초대가 가리킨 경로가
         // 그 사용자에 대해서만 닫혀 있는 것이고, 조직 매니저에게는 활성화 권한도 없다.
         // 그래서 갈 수 있는 유일한 다음 행동(서비스 관리자에게 활성화 요청)을 문구로 낸다.
         // `add`의 `isActive` 필터는 기존 동작이고 의도가 있어 건드리지 않는다.
@@ -74,9 +76,9 @@ export const invitationRouter = router({
             : '비활성 계정입니다. 서비스 관리자에게 활성화를 요청하세요.',
         })
       }
-      const { plain, hash } = issueToken('invitation')
+      const { plain, hash } = issueToken()
       const id = uuidv7()
-      const expiresAt = tokenExpiry('invitation')
+      const expiresAt = tokenExpiry()
       await ctx.loginDb.transaction(async (tx) => {
         // 재발급은 이전 링크를 죽인다. 두 링크가 동시에 살아 있으면 첫 것이 어디로 갔는지
         // 아무도 모른다.
@@ -168,7 +170,13 @@ export const invitationRouter = router({
               .where(eq(organizations.id, inv.orgId))
           )[0]
     // userRole은 내보내지 않는다 — 수락자가 알 이유가 없고 화면에도 쓰지 않는다.
-    return { email: inv.email, orgName: org?.name ?? null, orgRole: inv.orgRole }
+    return {
+      email: inv.email,
+      orgName: org?.name ?? null,
+      orgRole: inv.orgRole,
+      // 가입한 뒤 첫 로그인에서 2단계 인증을 등록해야 하는지. 화면이 미리 알린다.
+      secondFactor: await ctx.logins.requiresSecondFactor(),
+    }
   }),
 
   /**
@@ -180,12 +188,13 @@ export const invitationRouter = router({
       z.object({
         token: z.string(),
         name: z.string().min(1),
-        password: z.string().min(8),
+        // 길이와 흔한 비밀번호는 `logins.createAccount` 가 본다.
+        password: z.string(),
       }),
     )
     .mutation(({ ctx, input }) =>
       limitLinks(ctx, () =>
-        ctx.loginDb.transaction(async (tx) => {
+        inLoginTransaction(ctx.pool, async (tx, client) => {
           const inv = await findLiveInvitation(tx, input.token)
           // 초대를 만든 뒤 수락 전에 그 이메일이 가입할 수 있다. 그때 초대는 소비되지 않고 남는다.
           const existing = (
@@ -201,16 +210,26 @@ export const invitationRouter = router({
           // 서비스 역할은 초대 행이 정한다 — 입력으로 올릴 수 없다.
           // 위 재검사와 users INSERT 사이에 같은 이메일이 가입할 수 있다. 최종 판정은 유니크
           // 제약이 하고, 그 예외는 500이 아니라 재검사와 같은 CONFLICT여야 한다.
-          let user: { id: string; email: string }
+          const person = { email: inv.email, name: input.name, role: inv.userRole }
+          let userId: string
           try {
-            user = await createAccount(tx, {
-              email: inv.email,
-              name: input.name,
+            const made = await ctx.logins.createAccount(client, {
+              ...person,
               password: input.password,
-              role: inv.userRole,
+              // 조직과 멤버는 이 앱의 표만 정한다.
+              organizations: [],
             })
+            await insertUser(client, { ...person, id: made.id, hash: made.passwordHash! })
+            userId = made.id
           } catch (err) {
-            if (isUniqueViolation(err)) {
+            const problem = err instanceof HttpProblem ? err : undefined
+            if (problem?.status === 400) {
+              throw new TRPCError({
+                code: 'BAD_REQUEST',
+                message: problem.errors?.[0]?.userMessage ?? '입력한 값을 확인하세요.',
+              })
+            }
+            if (isUniqueViolation(err) || problem?.reason === 'email_taken') {
               throw new LinkDeadError({
                 code: 'CONFLICT',
                 message: '이미 계정이 있는 이메일입니다',
@@ -223,7 +242,7 @@ export const invitationRouter = router({
             await tx.insert(members).values({
               id: uuidv7(),
               orgId: inv.orgId,
-              userId: user.id,
+              userId,
               // orgId가 있으면 orgRole도 함께 저장된다(create가 둘을 같이 쓴다).
               // 그래도 비어 있다면 가장 낮은 권한으로 떨어뜨린다.
               role: inv.orgRole ?? 'member',
@@ -244,7 +263,7 @@ export const invitationRouter = router({
               reissuable: false,
             })
           }
-          return { ok: true as const, email: user.email }
+          return { ok: true as const, email: inv.email }
         }),
       ),
     ),

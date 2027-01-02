@@ -21,16 +21,16 @@ export function procedureEntries(): Array<[string, ProcedureType]> {
 
 /**
  * 세션 없이 부를 수 있는 프로시저 전부 — docs/guides/auth-links.md 「공개(세션 없이 닿는)
- * 프로시저는 열거된 목록과 정확히 같아야 한다」. 뒤의 넷이 일회용 링크 흐름이 여는 것이다.
+ * 프로시저는 열거된 목록과 정확히 같아야 한다」. 뒤의 둘이 초대 링크가 여는 것이고, `auth.login` 과 `auth.changePassword` 는
+ * 새로고침하라는 안내만 한다. 로그인과 재설정은 `/api/auth/*` 에 있다.
  * **여기 없는 공개 프로시저는 규칙 위반이다.**
  */
 export const PUBLIC_PATHS = [
   'health.ping',
   'logicalType.parse',
   'auth.login',
+  'auth.changePassword',
   'auth.logout',
   'invitation.peek',
   'invitation.accept',
-  'auth.peekReset',
-  'auth.resetPassword',
 ]

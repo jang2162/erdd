@@ -6,7 +6,7 @@ import { tenantsFor } from './system.js'
 import { LinkDeadError } from './services/one-time-token.js'
 
 /**
- * 오류 응답에 `linkDead`를 **항상** 싣는다 — 일회용 링크 화면(초대 수락·비밀번호 재설정)이
+ * 오류 응답에 `linkDead`를 **항상** 싣는다 — 초대 수락 화면이
  * "폼을 지워도 되는가"를 판정하는 값이다(auth-links.md 「링크 화면의 오류 판정」).
  *
  * 코드로는 갈릴 수 없다: zod 입력 검증 실패도 `BAD_REQUEST`이고(같은 토큰으로 다시 부르면

@@ -5,8 +5,14 @@ import { createEmptyModel, diffModels, type ProjectModel } from '@erdd/core'
 import { buildSampleModel } from '@erdd/core/src/testing/fixtures.js'
 import { projects, revisions } from '../db/schema.js'
 import { resetDb } from '../testing/db.js'
-import { createTestApp, loginAs, withUuidIds, watchProject } from '../testing/helpers.js'
-import { createAccount } from '../services/accounts.js'
+import {
+  createAccount,
+  createTestApp,
+  loginAs,
+  SESSION_COOKIE,
+  watchProject,
+  withUuidIds,
+} from '../testing/helpers.js'
 
 const url = process.env.DATABASE_URL
 
@@ -14,7 +20,7 @@ function post(app: FastifyInstance, path: string, session: string, input: unknow
   return app.inject({
     method: 'POST',
     url: `/trpc/${path}`,
-    cookies: { erdd_session: session },
+    cookies: { [SESSION_COOKIE]: session },
     headers: { 'content-type': 'application/json' },
     payload: JSON.stringify(input),
   })
@@ -24,7 +30,7 @@ function get(app: FastifyInstance, path: string, session: string, input?: unknow
   return app.inject({
     method: 'GET',
     url: `/trpc/${path}${qs}`,
-    cookies: { erdd_session: session },
+    cookies: { [SESSION_COOKIE]: session },
   })
 }
 function postWithToken(app: FastifyInstance, path: string, token: string, input: unknown) {
@@ -54,13 +60,13 @@ describe.skipIf(!url)('model.push', () => {
   })
   beforeEach(async () => {
     await resetDb(app.pgPool)
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'o@t.dev',
       name: '오너',
       password: 'password-o',
       role: 'user',
     })
-    await createAccount(app.db, {
+    await createAccount(app, {
       email: 'v@t.dev',
       name: '뷰어',
       password: 'password-v',
