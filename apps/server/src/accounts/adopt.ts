@@ -1,6 +1,7 @@
 import { adoptAccounts } from '@sillplate/auth'
 import type pg from 'pg'
 import { realEmail } from './no-email.js'
+import { isLocked } from './rollback.js'
 
 type OldUser = { id: string; email: string; name: string; role: 'admin' | 'user'; hash: string }
 
@@ -18,7 +19,8 @@ export async function adoptUsers(pool: pg.Pool, log: (line: string) => void): Pr
       email: realEmail(email),
       name,
       role,
-      passwordHash: hash,
+      // 잠긴 것은 비밀번호가 아니다. 옮기면 그 사람이 이 버전에서도 로그인하지 못한다.
+      passwordHash: isLocked(hash) ? null : hash,
       // 조직과 멤버는 이 앱의 표만 정한다.
       organizations: [],
     })),

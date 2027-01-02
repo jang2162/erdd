@@ -7,6 +7,7 @@ import {
 } from '@sillplate/auth'
 import type pg from 'pg'
 import { saveAccount } from '../accounts/create.js'
+import { keepingLock } from '../accounts/rollback.js'
 import type { Config } from '../config.js'
 import { DEFAULT_PORT, sessionCookieName } from '../context.js'
 import { hashPassword, verifyPassword } from './password.js'
@@ -81,7 +82,10 @@ export function createLogins(deps: {
         },
       },
       savePassword: (client, { userId, hash }) =>
-        client.query('UPDATE public.users SET password_hash = $2 WHERE id = $1', [userId, hash]),
+        client.query(
+          `UPDATE public.users SET password_hash = ${keepingLock('$2::text')} WHERE id = $1`,
+          [userId, hash],
+        ),
       sessions: {
         find: async (request) => (await oldSession(request))?.userId ?? null,
         revoke: async (request) => {

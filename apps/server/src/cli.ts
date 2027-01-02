@@ -16,6 +16,7 @@ import {
 import { safeError } from '@sillplate/telemetry/error'
 import { eq } from 'drizzle-orm'
 import { adoptUsers } from './accounts/adopt.js'
+import { lockForRollback, unlockAfterUpgrade } from './accounts/rollback.js'
 import { createLogins } from './auth/logins.js'
 import { hashLegacySessions } from './auth/session.js'
 import { check, loadConfig, schema, type Config } from './config.js'
@@ -39,7 +40,9 @@ const USAGE = `사용법: erdd-server [명령]
   grant-app-login <로그인>
                    서버 전용 DB 로그인에 필요한 권한을 줍니다. migrate와 같은 로그인으로 실행하세요
                    DATABASE_URL에 비밀번호가 없으면 로그인을 만들고 비밀번호를 PGPASSWORD로 맞춥니다
-${authUsage.join('\n')}`
+${authUsage.join('\n')}
+  admin lock-for-rollback
+                   0.11로 되돌리기 직전에, 2단계 인증을 켠 계정이 비밀번호만으로 로그인하지 못하게 잠급니다`
 
 const describeMode = (mode: string | null) => mode ?? '정해지지 않음(마이그레이션 전)'
 
@@ -79,6 +82,7 @@ export async function runCli(
       return 0
     }
     if (command === 'config check') return await configCheck(env, io)
+    if (command === 'admin lock-for-rollback') return await lockCommand(config(), io)
     const authCommand = parseAuthCommand(args)
     if (authCommand) return await accountCommand(config(), authCommand, io)
   } catch (err) {
@@ -114,6 +118,23 @@ function accountCommand(config: Config, command: AuthCommand, io: CliIo): Promis
       await db.update(users).set({ role: 'admin' }).where(eq(users.id, granted))
     }
     return code
+  })
+}
+
+function lockCommand(config: Config, io: CliIo): Promise<number> {
+  return using(openDb(config.database), async ({ pool }) => {
+    const { locked, adminLeft } = await lockForRollback(pool)
+    io.out(
+      locked.length === 0
+        ? '2단계 인증을 켠 계정이 없어 잠글 것이 없습니다. 그대로 되돌려도 됩니다.'
+        : `되돌린 서버에서 로그인하지 못하게 잠갔습니다: ${locked.join(', ')}`,
+    )
+    if (locked.length > 0) io.out('새 버전이 다시 시작하면 풀립니다. 지금 바로 되돌리세요.')
+    if (adminLeft) return 0
+    io.err(
+      '되돌린 서버에 로그인할 수 있는 관리자가 없습니다. 관리자 한 명의 2단계 인증을 끄고 이 명령을 다시 실행하세요.',
+    )
+    return 1
   })
 }
 
@@ -168,6 +189,7 @@ async function serve(config: Config, io: CliIo, hooks: ServeHooks): Promise<numb
     await hashLegacySessions(app.db)
     // migrate 가 옮긴 뒤 앞 버전이 내려갈 때까지 바뀐 것(가입, 비밀번호)을 마저 옮긴다.
     await adoptUsers(app.pgPool, io.err)
+    await unlockAfterUpgrade(app.pgPool)
     await ensureStarterGlobalLibrary(app.tenancy.system)
     await app.listen({ port: config.port, host: config.host })
     io.out(`ERDD server listening on :${config.port}`)
