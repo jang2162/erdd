@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { Alert, Button, CopyField, Field, Heading, Radio, RadioGroup } from '@develma/ui'
+import { Alert, Button, CopyField, Field, Heading, Radio, RadioGroup, Text } from '@develma/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useEnrollment,
@@ -20,7 +20,6 @@ import {
   PASSWORD_HINT,
   passwordProblem,
 } from '@/auth/fields'
-import { TwoLineRadio } from '@/auth/two-line-radio'
 
 const TITLE = '초기 설정'
 const SHOW_LOG = 'docker compose logs app'
@@ -157,12 +156,12 @@ function Steps({ config }: { config: AuthPageConfig }) {
           <Field label="로그인 방식">
             <RadioGroup value={policy} onChange={(value) => setPolicy(value as SignInPolicy)}>
               <Radio value="password">비밀번호</Radio>
-              <TwoLineRadio
-                value="password_and_second_factor"
-                description="모든 사용자가 인증 앱이나 패스키를 등록해야 합니다."
-              >
-                비밀번호와 2단계 인증
-              </TwoLineRadio>
+              <Radio value="password_and_second_factor">
+                <span className="grid gap-0.5">
+                  비밀번호와 2단계 인증
+                  <Text color="muted">모든 사용자가 인증 앱이나 패스키를 등록해야 합니다.</Text>
+                </span>
+              </Radio>
             </RadioGroup>
           </Field>
         )}
