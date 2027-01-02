@@ -138,7 +138,7 @@ export function InviteAcceptPage() {
             label="비밀번호"
             description={PASSWORD_HINT}
             isInvalid={refused !== undefined}
-            errorMessage={refused !== undefined && <span role="alert">{refused}</span>}
+            errorMessage={refused}
           >
             <PasswordInput
               required
@@ -151,7 +151,7 @@ export function InviteAcceptPage() {
           <Field
             label="비밀번호 확인"
             isInvalid={mismatch}
-            errorMessage={mismatch && <span role="alert">비밀번호가 일치하지 않습니다</span>}
+            errorMessage={mismatch && '비밀번호가 일치하지 않습니다'}
           >
             <PasswordInput
               required

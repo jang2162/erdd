@@ -25,12 +25,7 @@ export function AuthField({
   'id' | 'type'
 >) {
   return (
-    <Field
-      label={label}
-      description={hint}
-      isInvalid={error !== undefined}
-      errorMessage={error !== undefined && <span role="alert">{error}</span>}
-    >
+    <Field label={label} description={hint} isInvalid={error !== undefined} errorMessage={error}>
       {type === 'password' ? <PasswordInput {...input} /> : <TextInput type={type} {...input} />}
     </Field>
   )
@@ -72,11 +67,7 @@ export function CodeField({
   autoFocus = false,
 }: CodeProps & { label: string }) {
   return (
-    <Field
-      label={label}
-      isInvalid={error !== undefined}
-      errorMessage={error !== undefined && <span role="alert">{error}</span>}
-    >
+    <Field label={label} isInvalid={error !== undefined} errorMessage={error}>
       <PinInput length={6} value={value} onChange={onChange} autoFocus={autoFocus} />
     </Field>
   )

@@ -69,13 +69,11 @@ describe('첫 설정', () => {
     const { user } = openAt('/setup')
     const field = await screen.findByLabelText('설정 키')
     await press(user, '다음')
-    expect(screen.getByRole('alert')).toHaveTextContent('설정 키를 입력하세요')
+    expect(field).toHaveAccessibleDescription(/설정 키를 입력하세요/)
     expect(sent('/api/auth/setup/check')).toEqual([])
     await user.type(field, KEY)
     await press(user, '다음')
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('설정 키가 올바르지 않습니다'),
-    )
+    await waitFor(() => expect(field).toHaveAccessibleDescription(/설정 키가 올바르지 않습니다/))
     expect(screen.queryByLabelText('조직 이름')).toBeNull()
   })
 

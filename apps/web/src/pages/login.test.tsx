@@ -50,9 +50,8 @@ describe('비밀번호로 로그인', () => {
     const { at } = await signIn(() =>
       problem(401, { code: 'unauthenticated', reason: 'invalid_credentials' }),
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '계정이나 비밀번호가 올바르지 않습니다.',
-    )
+    expect(await screen.findByText('계정이나 비밀번호가 올바르지 않습니다.')).toBeInTheDocument()
+    expect(secret('비밀번호')).toHaveAccessibleDescription(/계정이나 비밀번호가/)
     expect(secret('비밀번호')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('이메일 또는 사용자 이름')).toHaveValue(' yuna@example.com ')
     expect(at()).toBe('/login')
@@ -136,13 +135,11 @@ describe('둘째 단계', () => {
     })
     await title('2단계 인증')
     await press(user, '로그인')
-    expect(screen.getByRole('alert')).toHaveTextContent('6자리 코드를 입력하세요')
+    expect(screen.getByText('6자리 코드를 입력하세요')).toBeInTheDocument()
     expect(sent('/api/auth/sign-in/second-factor')).toEqual([])
     await typeCode(user, '000000')
     await press(user, '로그인')
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('코드가 올바르지 않거나'),
-    )
+    expect(await screen.findByText(/코드가 올바르지 않거나/)).toBeInTheDocument()
     expect(at()).toBe('/login')
     await typeCode(user, '123456')
     await press(user, '로그인')

@@ -15,11 +15,7 @@ export function DialectPicker({
   errorMessage?: string
 }) {
   return (
-    <Field
-      label={label}
-      isInvalid={errorMessage !== undefined}
-      errorMessage={errorMessage && <span role="alert">{errorMessage}</span>}
-    >
+    <Field label={label} isInvalid={errorMessage !== undefined} errorMessage={errorMessage}>
       <CheckboxGroup
         orientation="horizontal"
         className="flex-wrap"
