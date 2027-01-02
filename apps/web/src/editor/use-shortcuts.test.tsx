@@ -263,7 +263,24 @@ describe('useEditorShortcuts', () => {
     openDialog()
     // 다이얼로그 안의 DDL 미리보기 텍스트를 골라 Cmd+C 하는 상황. 훅이 가로채면
     // 사용자가 복사하려던 DDL 대신 ERDD JSON이 클립보드에 덮인다.
-    expect(press('c')).toEqual({ copied: null, taken: false })
+    for (const key of ['c', 'x'] as const)
+      expect(press(key)).toEqual({ copied: null, taken: false })
+  })
+
+  it('메뉴가 열려 있으면 복사와 잘라내기를 브라우저에 맡긴다', async () => {
+    const fetchMock = mockModelMutate()
+    useEditorStore.getState().select('t2')
+    renderHarness()
+    const menu = document.body.appendChild(document.createElement('div'))
+    menu.setAttribute('role', 'menu')
+    try {
+      for (const key of ['c', 'x'] as const)
+        expect(press(key)).toEqual({ copied: null, taken: false })
+      await new Promise((r) => setTimeout(r, 0))
+      expect(countModelMutate(fetchMock)).toBe(0)
+    } finally {
+      menu.remove()
+    }
   })
 
   it('다이얼로그가 열려 있으면 Delete가 선택된 테이블을 지우지 않는다', async () => {
