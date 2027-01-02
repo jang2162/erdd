@@ -20,6 +20,7 @@ const USERS = [
     name: '관리자',
     role: 'admin',
     isActive: true,
+    secondFactor: false,
     createdAt: '2026-07-24T00:00:00Z',
   },
   {
@@ -28,6 +29,7 @@ const USERS = [
     name: '사용자',
     role: 'user',
     isActive: false,
+    secondFactor: true,
     createdAt: '2026-07-24T00:00:00Z',
   },
 ]
@@ -174,15 +176,16 @@ describe('AdminPage', () => {
 
   it('재설정은 링크만 내고 비밀번호가 바뀌었다고 말하지 않는다', async () => {
     const resetLink = vi.fn((_input: unknown) => ({
-      data: { id: 'r1', token: 'erdd_rst_new', expiresAt: FUTURE },
+      data: { url: 'https://erdd.example.com/recover#7KQ2M-9TX4C', expiresAt: FUTURE },
     }))
     renderAdmin({ 'admin.users.resetLink': resetLink })
     await waitFor(() => expect(screen.getByText('admin@test.dev')).toBeDefined())
     await userEvent.click(screen.getAllByRole('button', { name: '비밀번호 재설정 링크' })[0]!)
     await userEvent.click(await screen.findByRole('button', { name: '링크 만들기' }))
     await waitFor(() => expect(resetLink).toHaveBeenCalled())
-    expect(resetLink.mock.calls[0]![0]).toEqual({ userId: 'u1' })
-    expect(await screen.findByText(/\/reset\/erdd_rst_new/)).toBeDefined()
+    expect(resetLink.mock.calls[0]![0]).toEqual({ userId: 'u1', resetSecondFactor: false })
+    // 주소는 서버가 만든 것을 그대로 보인다.
+    expect(await screen.findByText('https://erdd.example.com/recover#7KQ2M-9TX4C')).toBeDefined()
     // 재설정은 24시간짜리다 — 초대(7일)보다 훨씬 짧고 목록 화면도 없어서, 이 상자가 말하지
     // 않으면 기한을 확인할 자리가 어디에도 없다.
     expect(screen.getByText(/까지 유효/)).toBeDefined()
@@ -200,6 +203,30 @@ describe('AdminPage', () => {
     expect(
       screen.getByText(/새 비밀번호를 정할 때까지 기존 비밀번호를 쓸 수 있습니다/),
     ).toBeDefined()
+  })
+
+  it('2단계 인증을 켠 사람을 보이고, 그 사람에게만 초기화를 묻는다', async () => {
+    const resetLink = vi.fn((_input: unknown) => ({
+      data: { url: 'https://erdd.example.com/recover#7KQ2M-9TX4C', expiresAt: FUTURE },
+    }))
+    renderAdmin({ 'admin.users.resetLink': resetLink })
+    const off = await screen.findByRole('row', { name: /admin@test\.dev/ })
+    const on = screen.getByRole('row', { name: /user@test\.dev/ })
+    expect(within(off).getByText('꺼짐')).toBeInTheDocument()
+    expect(within(on).getByText('켜짐')).toBeInTheDocument()
+
+    await userEvent.click(within(off).getByRole('button', { name: '비밀번호 재설정 링크' }))
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '취소' }))
+
+    await userEvent.click(within(on).getByRole('button', { name: '비밀번호 재설정 링크' }))
+    const box = await screen.findByRole('checkbox', { name: '2단계 인증도 초기화' })
+    expect(box).not.toBeChecked()
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: '링크 만들기' }))
+    await waitFor(() => expect(resetLink).toHaveBeenCalled())
+    expect(resetLink.mock.calls[0]![0]).toEqual({ userId: 'u2', resetSecondFactor: true })
   })
 
   /**

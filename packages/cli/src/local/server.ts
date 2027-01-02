@@ -357,7 +357,8 @@ export async function startLocalServer(opts: {
   if (webDist !== undefined && existsSync(webDist)) {
     app.register(fastifyStatic, { root: webDist })
     app.setNotFoundHandler((req, reply) => {
-      if (req.url === '/trpc' || req.url.startsWith('/trpc/')) {
+      // 화면이 아닌 주소에 `index.html` 을 주면 부른 쪽이 성공으로 읽는다. `/api` 는 로그인하는 서버에만 있다.
+      if (/^\/(trpc|api)(\/|\?|$)/.test(req.url)) {
         return reply.code(404).send({ error: 'not found' })
       }
       return reply.sendFile('index.html')

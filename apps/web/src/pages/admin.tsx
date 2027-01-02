@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Cell,
+  Checkbox,
   Column,
   Dialog,
   EmptyState,
@@ -22,7 +23,7 @@ import { useTRPC } from '@/lib/trpc'
 import { FormDialog } from '@/components/form-dialog'
 import { InvitationTable } from '@/components/invitation-table'
 import { Loading, LoadError } from '@/components/load-state'
-import { OneTimeLink } from '@/components/one-time-link'
+import { inviteUrl, OneTimeLink } from '@/components/one-time-link'
 import { ResourceLibraryManager } from '@/components/resource-library-manager'
 import { Section } from '@/components/section'
 
@@ -105,8 +106,7 @@ function InviteAccountDialog() {
           footer={<Button color="neutral" label="닫기" onClick={() => close(false)} />}
         >
           <OneTimeLink
-            kind="invite"
-            token={issued.token}
+            url={inviteUrl(issued.token)}
             recipient={issued.email}
             expiresAt={issued.expiresAt}
           />
@@ -121,21 +121,33 @@ function InviteAccountDialog() {
  * 사용자가 링크를 열어 새 비밀번호를 정해야 바뀐다. 화면이 "재설정했다"고
  * 말하면 거짓이고, 관리자는 링크 전달을 그만둔다.
  */
-function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
+function ResetLinkDialog({
+  userId,
+  email,
+  secondFactor,
+}: {
+  userId: string
+  email: string
+  secondFactor: boolean
+}) {
   const trpc = useTRPC()
   const [open, setOpen] = useState(false)
   // 재설정 링크는 24시간짜리다 — 초대(7일)보다 훨씬 짧고 목록 화면도 없어서, 이 상자가
   // 기한을 말하지 않으면 관리자가 확인할 자리가 어디에도 없다. 그래서 만료도 함께 들고 있는다.
-  const [issued, setIssued] = useState<{ token: string; expiresAt: Date | string } | null>(null)
+  const [issued, setIssued] = useState<{ url: string; expiresAt: Date | string } | null>(null)
+  const [resetSecondFactor, setResetSecondFactor] = useState(false)
   const resetLink = useMutation(
     trpc.admin.users.resetLink.mutationOptions({
-      onSuccess: (data) => setIssued({ token: data.token, expiresAt: data.expiresAt }),
+      onSuccess: (data) => setIssued({ url: data.url, expiresAt: data.expiresAt }),
       onError: (err) => toast.error(err.message),
     }),
   )
   const close = (next: boolean) => {
     setOpen(next)
-    if (!next) setIssued(null)
+    if (!next) {
+      setIssued(null)
+      setResetSecondFactor(false)
+    }
   }
   return (
     <>
@@ -159,7 +171,7 @@ function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
               <Button
                 label="링크 만들기"
                 loading={resetLink.isPending}
-                onClick={() => resetLink.mutate({ userId })}
+                onClick={() => resetLink.mutate({ userId, resetSecondFactor })}
               />
             </>
           )
@@ -169,16 +181,28 @@ function ResetLinkDialog({ userId, email }: { userId: string; email: string }) {
           <p className="font-mono wrap-anywhere">{email}</p>
           {issued !== null ? (
             <>
-              <OneTimeLink kind="reset" token={issued.token} expiresAt={issued.expiresAt} />
+              <OneTimeLink url={issued.url} expiresAt={issued.expiresAt} />
               <Text as="p" color="muted">
                 사용자에게 링크를 전달하세요. 새 비밀번호를 정할 때까지 기존 비밀번호를 쓸 수
                 있습니다.
               </Text>
             </>
           ) : (
-            <Text as="p" color="muted">
-              링크를 받은 사용자가 새 비밀번호를 정할 때까지 기존 비밀번호와 로그인은 유지됩니다.
-            </Text>
+            <>
+              <Text as="p" color="muted">
+                링크를 받은 사용자가 새 비밀번호를 정할 때까지 기존 비밀번호와 로그인은 유지됩니다.
+              </Text>
+              {secondFactor && (
+                <div className="grid gap-1">
+                  <Checkbox isSelected={resetSecondFactor} onChange={setResetSecondFactor}>
+                    2단계 인증도 초기화
+                  </Checkbox>
+                  <Text as="p" color="muted" className="pl-6">
+                    기기와 복구 코드를 모두 잃은 사용자에게만 사용하세요.
+                  </Text>
+                </div>
+              )}
+            </>
           )}
         </div>
       </Dialog>
@@ -242,9 +266,10 @@ export function AdminPage() {
       )}
       <Table aria-label="계정" narrow="stack">
         <TableHeader>
-          <Column isRowHeader>이메일</Column>
+          <Column isRowHeader>계정</Column>
           <Column>이름</Column>
           <Column>역할</Column>
+          <Column>2단계 인증</Column>
           <Column align="end">동작</Column>
         </TableHeader>
         <TableBody
@@ -266,9 +291,12 @@ export function AdminPage() {
                 </span>
               </Cell>
               <Cell nowrap>{u.role === 'admin' ? '서비스 관리자' : '일반'}</Cell>
+              <Cell nowrap>
+                {u.secondFactor ? '켜짐' : <span className="text-ui-muted">꺼짐</span>}
+              </Cell>
               <Cell align="end" label="">
                 <span className="inline-flex gap-2">
-                  <ResetLinkDialog userId={u.id} email={u.email} />
+                  <ResetLinkDialog userId={u.id} email={u.email} secondFactor={u.secondFactor} />
                   <Button
                     color="neutral"
                     size="sm"

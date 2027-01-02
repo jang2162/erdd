@@ -30,7 +30,7 @@ import { DialectPicker } from '@/components/dialect-picker'
 import { FormDialog } from '@/components/form-dialog'
 import { InvitationTable } from '@/components/invitation-table'
 import { Loading, LoadError } from '@/components/load-state'
-import { OneTimeLink } from '@/components/one-time-link'
+import { inviteUrl, OneTimeLink } from '@/components/one-time-link'
 import { PromotionRequestsSection } from '@/components/promotion-requests-section'
 import { ResourceLibraryManager } from '@/components/resource-library-manager'
 import { Section } from '@/components/section'
@@ -130,10 +130,10 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
             add.mutate({ orgId, email, role })
           }}
         >
-          <Field label="이메일" className="w-64">
+          <Field label="이메일 또는 사용자 이름" className="w-64">
             <TextInput
-              type="email"
               required
+              autoCapitalize="none"
               placeholder="user@example.com"
               className="font-mono"
               value={email}
@@ -158,7 +158,7 @@ function MembersSection({ orgId, myRole }: { orgId: string; myRole: string }) {
       <Table aria-label="멤버" narrow="stack">
         <TableHeader>
           <Column isRowHeader>이름</Column>
-          <Column>이메일</Column>
+          <Column>계정</Column>
           <Column>역할</Column>
           {canManage && <Column align="end">동작</Column>}
         </TableHeader>
@@ -306,8 +306,7 @@ function InvitationsSection({ orgId, canManage }: { orgId: string; canManage: bo
       {/* 관리자 화면과 달리 다이얼로그가 아니라 섹션 안이라 닫을 자리가 따로 없다 — 상자가 낸다. */}
       {issued !== null && (
         <OneTimeLink
-          kind="invite"
-          token={issued.token}
+          url={inviteUrl(issued.token)}
           recipient={issued.email}
           expiresAt={issued.expiresAt}
           onDismiss={() => setIssued(null)}

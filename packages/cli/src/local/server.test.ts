@@ -224,6 +224,18 @@ describe('startLocalServer', () => {
     expect(await res.text()).toContain('erdd')
   })
 
+  it.each(['/api/config', '/api/auth/session', '/api?x=1', '/trpc/nope'])(
+    '로컬 서버에 없는 %s 는 화면이 아니라 404 를 준다',
+    async (path) => {
+      const dist = await mkdtemp(join(tmpdir(), 'erdd-dist-'))
+      await writeFile(join(dist, 'index.html'), '<!doctype html><title>erdd</title>', 'utf8')
+      const s = await start(await project(), dist)
+      const res = await fetch(`${s.url}${path}`)
+      expect(res.status).toBe(404)
+      expect(res.headers.get('content-type')).toContain('application/json')
+    },
+  )
+
   it('접속 시 현재 상태 스냅샷을 한 번 보내고, 그 뒤 외부 파일 변경을 SSE 로 알린다', async () => {
     const cwd = await project()
     const s = await start(cwd)

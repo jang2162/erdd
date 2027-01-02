@@ -5,7 +5,7 @@ const COPY_FAILED = '복사하지 못했습니다. 링크를 직접 선택해 �
 
 /**
  * 방금 발급한 일회용 링크를 보여주는 상자. 초대(`/invite/:token`)와 비밀번호 재설정
- * (`/reset/:token`) 양쪽이 쓴다.
+ * (`/recover#<키>`) 양쪽이 쓴다. 재설정의 주소는 서버가 만든다.
  *
  * **평문 토큰은 발급 응답에서만 나온다** — 목록 프로시저는 평문도 해시도 주지 않으므로
  * 이 상자를 닫으면 다시 볼 방법이 없고, 잃으면 조회가 아니라 재발급이다.
@@ -13,14 +13,12 @@ const COPY_FAILED = '복사하지 못했습니다. 링크를 직접 선택해 �
  * 있다고 여기고 그대로 닫는다.
  */
 export function OneTimeLink({
-  kind,
-  token,
+  url,
   recipient,
   expiresAt,
   onDismiss,
 }: {
-  kind: 'invite' | 'reset'
-  token: string
+  url: string
   /**
    * 이 링크의 수신자. **링크는 이 이메일에 묶여 있다** — 초대는 이 주소로 계정이 만들어지고
    * (`invitation.accept`), 재설정은 이 사람의 비밀번호를 바꾼다. 엉뚱한 사람에게 전달하면 그가
@@ -33,8 +31,6 @@ export function OneTimeLink({
   /** 있으면 닫기 버튼을 낸다 — 다이얼로그처럼 닫을 자리가 따로 없는 화면에서 쓴다. */
   onDismiss?: () => void
 }) {
-  // 라우트는 앱과 같은 출처다(routes.tsx의 비보호 라우트 2개).
-  const url = new URL(`/${kind}/${token}`, window.location.origin).toString()
   return (
     // 닫기는 있으면 상자 오른쪽 위에 나온다 — 다이얼로그 안에서는 다이얼로그가 닫을 자리다.
     <Alert color="warn" onClose={onDismiss}>
@@ -60,3 +56,7 @@ export function OneTimeLink({
     </Alert>
   )
 }
+
+/** 초대 링크의 주소. 서버는 토큰만 주고, 라우트는 앱과 같은 출처다. */
+export const inviteUrl = (token: string) =>
+  new URL(`/invite/${token}`, window.location.origin).toString()

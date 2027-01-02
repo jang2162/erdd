@@ -1,7 +1,9 @@
 import { describe, expect, it, afterEach, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { OneTimeLink } from './one-time-link.js'
+import { OneTimeLink, inviteUrl } from './one-time-link.js'
+
+const INVITE = inviteUrl('erdd_inv_x')
 
 /** jsdom에는 `navigator.clipboard`가 없다 — 갈래마다 이 함수로 만들어 둔다. */
 function stubClipboard(writeText: ((text: string) => Promise<void>) | null) {
@@ -19,12 +21,12 @@ afterEach(() => {
 describe('OneTimeLink', () => {
   it('복사에 성공하면 성공을 알린다', async () => {
     stubClipboard(() => Promise.resolve())
-    render(<OneTimeLink kind="invite" token="erdd_inv_x" />)
+    render(<OneTimeLink url={INVITE} />)
     await userEvent.click(screen.getByRole('button', { name: '복사' }))
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('복사했습니다'))
-    expect(vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0]).toContain(
-      '/invite/erdd_inv_x',
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      `${window.location.origin}/invite/erdd_inv_x`,
     )
   })
 
@@ -34,7 +36,7 @@ describe('OneTimeLink', () => {
    */
   it('클립보드가 없으면 복사했다고 말하지 않고 다음 행동을 알린다', async () => {
     stubClipboard(null)
-    render(<OneTimeLink kind="invite" token="erdd_inv_x" />)
+    render(<OneTimeLink url={INVITE} />)
     await userEvent.click(screen.getByRole('button', { name: '복사' }))
 
     // 성공 문구와 같은 자리(status)를 쓰므로 이 단언이 「복사했다고 말하지 않는다」도 함께 잠근다.
@@ -45,33 +47,29 @@ describe('OneTimeLink', () => {
 
   it('클립보드가 거절하면 복사했다고 말하지 않는다', async () => {
     stubClipboard(() => Promise.reject(new Error('NotAllowedError')))
-    render(<OneTimeLink kind="reset" token="erdd_rst_x" />)
+    render(<OneTimeLink url="https://erdd.example.com/recover#7KQ2M" />)
     await userEvent.click(screen.getByRole('button', { name: '복사' }))
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/직접 선택/))
   })
 
   it('수신자를 주면 상자 안에 보여주고, 안 주면 그 줄이 없다', () => {
-    const { unmount } = render(
-      <OneTimeLink kind="invite" token="erdd_inv_x" recipient="new@test.dev" />,
-    )
+    const { unmount } = render(<OneTimeLink url={INVITE} recipient="new@test.dev" />)
     expect(screen.getByText('new@test.dev')).toBeDefined()
     unmount()
 
-    render(<OneTimeLink kind="invite" token="erdd_inv_x" />)
+    render(<OneTimeLink url={INVITE} />)
     expect(screen.queryByText(/받는 사람/)).toBeNull()
   })
 
   it('onDismiss를 주면 닫기가 생기고 안 주면 없다', async () => {
     const onDismiss = vi.fn()
-    const { unmount } = render(
-      <OneTimeLink kind="invite" token="erdd_inv_x" onDismiss={onDismiss} />,
-    )
+    const { unmount } = render(<OneTimeLink url={INVITE} onDismiss={onDismiss} />)
     await userEvent.click(screen.getByRole('button', { name: '닫기' }))
     expect(onDismiss).toHaveBeenCalled()
     unmount()
 
-    render(<OneTimeLink kind="invite" token="erdd_inv_x" />)
+    render(<OneTimeLink url={INVITE} />)
     expect(screen.queryByRole('button', { name: '닫기' })).toBeNull()
   })
 })
