@@ -1,7 +1,9 @@
 # 로그인과 일회용 링크
 
 **첫 설정, 로그인, 비밀번호 변경과 재설정, 2단계 인증, 패스키는 `@sillplate/auth` 가 갖는다.** 주소(`/api/auth/*`), 응답, 시도 제한은 그
-패키지의 계약이고 여기에 다시 적지 않는다. 이 앱의 표에 잇는 자리는 `apps/server/src/auth/logins.ts` 하나다.
+패키지의 계약이고 여기에 다시 적지 않는다. 이 앱의 표에 잇는 자리는 `apps/server/src/auth/logins.ts` 하나다. 웹은 `apps/web/src/auth/`
+와 `pages/` 의 `setup`·`login`·`recover`·`settings-security` 가 그 패키지의 훅을 쓴다. 로컬 모드에는 그 주소가
+없다 — [cli.md](cli.md) 「로컬 라우터는 서버 라우터의 계약을 따른다」.
 **초대는 이 앱의 것이다** — 발급, 만료, 1회용 판정이 `apps/server/src/services/one-time-token.ts` 에 있다.
 
 **관리자 화면에 비밀번호 입력란이 하나도 없다.** 초대받은 사람과 재설정하는 사람이 링크를 열어 스스로 정한다.
@@ -91,7 +93,7 @@ query 가 자연스러워 보이지만, query 면 **토큰이 요청 URL 에 평
 ## 비보호 라우트는 실제 라우트 표를 렌더해야만 검증된다
 
 **`routes.tsx` 는 `router` 가 아니라 라우트 표(`routes` 배열)를 export 하고 `routes.test.tsx` 만 그것을
-소비한다.** 비보호 라우트(`/invite/:token`·`/reset/:token`)가 정말 `Protected` 밖에 있는지는
+소비한다.** 비보호 라우트(`/invite/:token`·`/recover`·`/setup`)가 정말 `Protected` 밖에 있는지는
 **실제 표를 렌더해야만** 검증된다 — 페이지 컴포넌트를 `createRoutesStub` 에 직접 꽂는 이 저장소의 기존
 패턴은 `routes.tsx` 가 그 페이지를 `Protected` 로 감싸도 그대로 통과한다.
 
@@ -109,6 +111,9 @@ errorFormatter 가 그것을 `data.linkDead` 로 모든 응답에 싣는다. **�
 것으로 표시되고** 입력한 이름까지 사라지며, 최악은 `accept` 가 커밋된 뒤 응답만 유실됐을 때 계정은
 생겼는데 화면이 「링크가 죽었다」고 말하는 것이다. 반대 방향의 오분류는 한 번 더 눌러 같은 사유를
 보는 것뿐이다.
+
+**거절된 비밀번호는 서버가 `password_rejected` 로 이름을 붙인다**(`errors.ts` 의 `Reason`). 초대 화면은 그 이름일 때만 문구를 비밀번호 칸에
+붙이고, 나머지 비종료성 오류는 「잠시 후 다시」 로 보인다.
 
 ⚠️ **코드 기반 판정으로 돌아가지 마라.** `BAD_REQUEST`·`CONFLICT` 로 판정하면 **거절된 비밀번호가
 `BAD_REQUEST` 로 오기 때문에** 짧은 비밀번호를 보낸 사용자에게 살아 있는 링크가 죽은 것으로 표시된다.
@@ -145,7 +150,8 @@ errorFormatter 가 그것을 `data.linkDead` 로 모든 응답에 싣는다. **�
 - **로그인 화면에 「비밀번호 찾기」가 없다.** 메일이 없는 상태에서 두면 미인증 공개 엔드포인트가 계정
   존재 여부 탐색·스팸 표면이 되는데, 어차피 관리자가 링크를 전달해야 하므로 그 대가를 치를 이유가
   없다고 보고 뺐다. 메일을 붙일 때 함께 검토한다.
-- **토큰이 브라우저 히스토리에 남는다.** `/invite/:token`·`/reset/:token` 의 경로 자체가 토큰이다.
+- **초대의 토큰이 브라우저 히스토리에 남는다.** `/invite/:token` 의 경로 자체가 토큰이다. 첫 설정과 재설정의 키는 `#` 뒤에 있어 서버에
+  가지 않고, 화면이 열자마자 주소에서 지운다.
   **Referer 쪽은 닫혔다** — `apps/web/index.html` 의 `<meta name="referrer" content="no-referrer">`.
   기본 정책 아래서는 동일 출처 요청에 전체 URL 이 붙어 nginx 표준 combined 로그의 `$http_referer` 에
   `/trpc` 요청 한 줄마다 평문 토큰이 남는다. **문서 단위로 끈 것이 의도다**(링크 단위

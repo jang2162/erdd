@@ -12,6 +12,7 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 ### Changed
 
 - `erdd serve` also provides `favicon.ico`, larger app icons, and a web manifest. The logo is the same.
+- In local mode, `/settings`, `/admin`, and `/org/…` open the editor. Those screens need a server.
 
 ### Server
 
@@ -23,7 +24,13 @@ These changes are in the ERDD server 0.12.0, not in the npm packages.
   first setup. Both variables, and `NODE_ENV`, do nothing now.
 - Existing emails, passwords, logins, access tokens, and invite links keep working. Password reset links issued before
   the upgrade do not.
-- New passwords need 12 characters or more.
+- In **설정** (Settings), you can turn on a second factor with an authenticator app, or log in with a passkey. A server
+  can also ask everyone for a second factor.
+- You log in with your email or your username. The login page tells people with a deactivated account why they cannot
+  get in.
+- The account list shows who uses a second factor. A password reset link can also reset it, for a user who lost the
+  device and the recovery codes.
+- New passwords need 12 characters or more, and common ones are refused.
 - A login lasts while you use ERDD, and ends 14 days after your last visit. Before, it ended 14 days after you logged in.
 - If the only admin forgot the password, `erdd-server admin reset-link` on the server prints a link to set a new one.
 - To go back to 0.11.0, run `erdd-server admin lock-for-rollback` first if anyone uses a second factor.

@@ -303,6 +303,7 @@ in the next erdd serve").
 
 The login, home, organization, and admin screens do not exist at all. Clicking the logo at the left of
 the header does not go home. It **returns to the editor**, because local mode has no home to go to.
+Typing `/settings`, `/admin`, or `/org/…` into the address bar also takes you to the editor.
 
 ### 4.2 Which chapters of the user guide apply
 

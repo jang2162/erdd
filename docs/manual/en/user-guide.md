@@ -13,13 +13,29 @@ This is a feature reference for people who design ERDs in the web UI (designers,
 
 **What** — ERDD has no self sign-up. You create your account yourself by opening a **one-time invite link issued by an admin**. The same applies when you forget your password: an admin issues a reset link and hands it to you.
 
-**Where** — `/login` (login), `/invite/:token` (accept an invite), `/reset/:token` (reset a password). All three screens **open without logging in**.
+**Where** — `/login` (login), `/invite/:token` (accept an invite), `/recover` (reset a password), `/setup` (the first setup of a new server, → [install.md](./install.md)). These four screens **open without logging in**. You change your password and manage your second factor and passkeys on `/settings` (user menu → **설정**, Settings).
 
-**How — log in** — On `/login`, enter **이메일** (Email) and **비밀번호** (Password), then click **로그인** (Log in). While it works, the button shows a spinner and cannot be clicked again. On success, you go to the home screen (`/`). If you have no account, the screen says **계정이 없으면 관리자에게 요청하세요.** ("If you do not have an account, ask an admin.").
+**How — log in** — On `/login`, enter your email or username in **이메일 또는 사용자 이름** (Email or username) and your password in **비밀번호** (Password), then click **로그인** (Log in). While it works, the button shows a spinner and cannot be clicked again. On success, you go to the home screen (`/`). If you have no account, the screen says **계정이 없으면 관리자에게 요청하세요.** ("If you do not have an account, ask an admin.").
 
-**How — create an account from an invite link** — Open the `/invite/:token` link the admin sent you (title **초대 수락**, Accept invite). The box shows the invited email. For an organization invite, it also shows the organization and role you will join, for example **조직 〈이름〉 · 역할 관리자** ("Organization 〈name〉 · Role Admin"). Enter **이름** (Name), **비밀번호** (Password), and **비밀번호 확인** (Confirm password), then click **계정 만들기** (Create account). While it works, the button shows a spinner. ERDD creates the account and takes you to the login screen. **It does not log you in automatically.**
+**How — log in with a second factor** — If you turned one on, **2단계 인증** (Second factor) opens after the password. Enter the 6 digits from your app in **인증 앱의 코드** (Code from your authenticator app), or click **패스키로 로그인** (Log in with a passkey). Without your device, click **복구 코드로 로그인** (Log in with a recovery code). Each recovery code works once. If you lost those too, ask a service admin for a reset link that also resets the second factor (→ [section 19](#19-admin-tasks)). If the server asks everyone for a second factor and you have none, **2단계 인증 등록** (Register a second factor) opens first, and you are in once you register one.
 
-**How — reset a password** — On `/reset/:token` (title **비밀번호 재설정**, Reset password), enter **새 비밀번호** (New password) and **새 비밀번호 확인** (Confirm new password), then click **비밀번호 변경** (Change password). On success, you go to the login screen.
+**How — create an account from an invite link** — Open the `/invite/:token` link the admin sent you (title **초대 수락**, Accept invite). The box shows the invited email. For an organization invite, it also shows the organization and role you will join, for example **조직 〈이름〉 · 역할 관리자** ("Organization 〈name〉 · Role Admin"). Enter **이름** (Name), **비밀번호** (Password), and **비밀번호 확인** (Confirm password), then click **계정 만들기** (Create account). While it works, the button shows a spinner. If the password is refused, the reason appears below the field. ERDD creates the account and takes you to the login screen, with your email filled in. **It does not log you in automatically.**
+
+**How — reset a password** — Open the link the admin sent you (title **비밀번호 재설정**, Reset password). It shows whose password it is. Enter **새 비밀번호** (New password) and **새 비밀번호 확인** (Confirm new password), then click **비밀번호 변경** (Change password). On success, you go to the login screen.
+
+**How — change your password** — On `/settings`, click **변경** (Change) next to **비밀번호** (Password) in the **로그인** (Login) card. Enter **현재 비밀번호** (Current password), **새 비밀번호** (New password), and **새 비밀번호 확인** (Confirm new password), then click **변경** (Change). **변경하면 다른 기기에서는 로그아웃됩니다.** ("Changing it logs you out on other devices.") Access tokens keep working.
+
+**How — turn on a second factor** — On `/settings`, click **등록** (Register) next to **인증 앱** (Authenticator app) in the **2단계 인증** (Second factor) card.
+
+1. Scan the QR code with your authenticator app. If you cannot scan it, type the key in **직접 입력할 키** (Key to enter by hand) into the app.
+2. Enter the 6 digits from the app in **앱에 표시된 코드** (Code shown in the app), then click **등록** (Register).
+3. Store the 10 **복구 코드** (Recovery codes). **지금만 볼 수 있습니다** ("Shown only now"). Click **복사** (Copy) or **파일로 저장** (Save as a file), then **완료** (Done).
+
+To move to a new phone, click **변경** (Change). To stop using the app, click **끄기** (Turn off). If you run low on recovery codes, click **새로 발급** (Issue new ones), and the old ones stop working.
+
+**How — use a passkey** — On `/settings`, click **패스키 추가** (Add a passkey) in the **패스키** (Passkeys) card. A passkey logs you in with your fingerprint, face, or device PIN instead of the password. **It also counts as a second factor**, so from then on the password alone does not log you in. Browsers allow passkeys only on `https` addresses and `localhost`. On other addresses the card does not appear.
+
+Changing the second factor or passkeys asks for **본인 확인** (Confirm it is you) first if you logged in more than 10 minutes ago. Registering your first one, changing the authenticator app, and removing one log you out on other devices.
 
 **Limits**
 
@@ -27,9 +43,10 @@ This is a feature reference for people who design ERDs in the web UI (designers,
 |---|---|
 | Invite link validity | 7 days after issue |
 | Reset link validity | 24 hours after issue |
-| Minimum password length | 8 characters |
-| After a successful reset | **변경하면 다른 기기에서 로그아웃됩니다.** ("Changing it logs you out on other devices.") |
-| Too many wrong passwords | After 10 in 15 minutes from the same address, login pauses and the message says when to try again |
+| New password | **12자 이상. 흔한 비밀번호는 사용할 수 없습니다.** ("12 characters or more. Common passwords are not allowed.") A shorter password you already use keeps working |
+| After a successful reset | **변경하면 로그인된 모든 기기에서 로그아웃됩니다.** ("Changing it logs you out on every device.") |
+| How long a login lasts | 14 days after your last visit |
+| Too many wrong passwords | After 10 for one account in 15 minutes from the same address, login pauses and the message says when to try again |
 | Issuing a reset link alone | Does not change the password and keeps login sessions alive |
 
 If the two password entries differ, **비밀번호가 일치하지 않습니다** ("The passwords do not match") appears. If the link cannot proceed, the form disappears and a reason appears. There are two possible next steps.
@@ -46,7 +63,7 @@ A temporary failure (network loss, server error) does not kill the link. **처�
 > [!NOTE]
 > **Different in local mode.** There are only two screens: the editor and project settings (→ [local mode manual 4.1](./local-guide.md#41-there-are-only-two-screens)).
 
-**What** — There are 9 screens in total. Most need a login. Only the three one-time link and login screens are exceptions.
+**What** — There are 10 screens in total. Most need a login. The login screen and the three that open from a one-time link are exceptions.
 
 **Where** — After you log in, a common top bar appears. The logo on the left goes home. On the right are the pending promotion request badge (→ [section 13](#13-shared-resources)) and the user menu. Only the editor uses a dedicated full-screen layout with its own header.
 
@@ -54,17 +71,18 @@ A temporary failure (network loss, server error) does not kill the link. **처�
 
 | Path | Screen | Protection | Content |
 |---|---|---|---|
-| `/login` | Login | Public | Email and password login |
+| `/setup` | First setup | Public | Create the first admin of a new server. It closes once that is done |
+| `/login` | Login | Public | Login with a password, a second factor, or a passkey |
 | `/invite/:token` | Accept invite | Public | Create an account from an invite link |
-| `/reset/:token` | Reset password | Public | Set a new password from a reset link |
+| `/recover` | Reset password | Public | Set a new password from a reset link |
 | `/` | Home | Login | **조직** (Organizations): your organization cards and **팀 조직 만들기** (Create team organization) |
 | `/org/:orgId` | Organization details | Login | Project list and creation, members, invites, promotion requests, organization shared resources |
 | `/p/:projectId` | ERD editor | Login | Canvas, tree, edit panel, and every editor feature |
 | `/p/:projectId/settings` | Project settings | Login | Project information, naming rules (logical name separator, table physical name format, table logical name format), table options, project member management |
-| `/settings` | My settings | Login | Change password, access tokens |
+| `/settings` | My settings | Login | Password, second factor, passkeys, access tokens |
 | `/admin` | Account management | Login + service role `admin` | Account invites and status, invite list, global shared resources |
 
-A path that does not exist shows **페이지를 찾을 수 없습니다** ("Page not found") and **홈으로 이동** (Go home). The user menu (your name) shows your email along with **설정** (Settings) and **로그아웃** (Log out). If your service role is `admin`, **관리자** (Admin) also appears.
+A path that does not exist shows **페이지를 찾을 수 없습니다** ("Page not found") and **홈으로 이동** (Go home). The user menu (your name) shows your email, or your username if the account has no email, along with **설정** (Settings) and **로그아웃** (Log out). If your service role is `admin`, **관리자** (Admin) also appears.
 
 ---
 
@@ -106,7 +124,7 @@ A Viewer can enter the editor, but the bottom bar shows only a **읽기 전용**
 
 **How — create an organization or project** — On the home screen, click **팀 조직 만들기** (Create team organization) → **조직 이름** (Organization name) → **만들기** (Create). The creator becomes the Owner. On the organization details screen, click **프로젝트 만들기** (Create project) → **이름** (Name), **설명** (Description), **대상 DB 방언** (Target DB dialects) → **만들기** (Create). The creator becomes the Project Admin. There are four dialects: **PostgreSQL**, **MySQL·MariaDB**, **Oracle**, and **MSSQL**, and you can turn on several (the default is PostgreSQL). If you choose none, **대상 DB를 하나 이상 선택하세요** ("Select at least one target DB") appears.
 
-**How — add members** — This works for someone who has an account. Enter their email in **이메일** (Email) under **멤버** (Members) on the organization details screen, choose a role (**멤버** Member / **관리자** Admin), and click **추가** (Add). For someone who does not have an account, create a link in the **초대** (Invites) section of the same screen (→ [section 19](#19-admin-tasks)). The screen itself says **계정이 없는 사람만 초대합니다. 계정이 있으면 위의 멤버에 추가하세요.** ("Invite only people who do not have an account. If they have one, add them to the members above."). To add someone to a project, go to project settings → **프로젝트 멤버** (Project members) → **조직 멤버** (Organization member), choose the person and **관리자** (Admin), **편집자** (Editor), or **열람자** (Viewer), and click **추가** (Add). **Only people who are already organization members** appear as candidates.
+**How — add members** — This works for someone who has an account. Enter their email or username in **이메일 또는 사용자 이름** (Email or username) under **멤버** (Members) on the organization details screen, choose a role (**멤버** Member / **관리자** Admin), and click **추가** (Add). For someone who does not have an account, create a link in the **초대** (Invites) section of the same screen (→ [section 19](#19-admin-tasks)). The screen itself says **계정이 없는 사람만 초대합니다. 계정이 있으면 위의 멤버에 추가하세요.** ("Invite only people who do not have an account. If they have one, add them to the members above."). To add someone to a project, go to project settings → **프로젝트 멤버** (Project members) → **조직 멤버** (Organization member), choose the person and **관리자** (Admin), **편집자** (Editor), or **열람자** (Viewer), and click **추가** (Add). **Only people who are already organization members** appear as candidates.
 
 **Limits**
 
@@ -837,7 +855,7 @@ Paste the output of `pg_dump --schema-only` as is. Column types (including array
 
 **Limits** — **이 토큰은 지금만 볼 수 있습니다. 잃어버리면 새로 발급하세요.** ("This token is shown only now. If you lose it, issue a new one.") The list keeps only the name and last-used date. If you lose a token, you reissue it rather than look it up. A token has the same permissions as your account's organization and project roles, so a token alone cannot get broader permissions. Conversely, **a token can do every write its issuer can do on the web.** An organization Owner/Admin's token can create projects from the CLI (`erdd init --create`). It can also write directly to organization shared resources without approval (`erdd dict push`). A service admin's token writes even to global shared resources. So issue tokens for agents and CI from an editor account (→ [CLI manual 3.1](cli-guide.md#31-issue-a-personal-access-token)), and issue tokens only where they are really needed. Revoke tokens you no longer use right away. With an empty name, **발급** is locked. With no tokens issued, **토큰이 없습니다** ("You have not issued any tokens.") appears.
 
-The **비밀번호 변경** (Change password) card at the top of the same screen changes your password. Enter **현재 비밀번호** (Current password), **새 비밀번호** (New password), and **새 비밀번호 확인** (Confirm new password), then click **비밀번호 변경** (Save changes). **변경하면 다른 기기에서 로그아웃됩니다.** ("Changing it logs you out on other devices.")
+Your password, second factor, and passkeys are on the same screen (→ [section 1](#1-accounts-and-login)). Changing them does not stop your tokens.
 
 **Using the CLI itself is outside the scope of this manual.** What you do once you hold a token (commands, file formats, how synchronization works) is in the [CLI manual](cli-guide.md).
 
@@ -860,9 +878,10 @@ Click **계정 초대** (Invite account), and the dialog says **이름과 비밀
 
 ### Account status and reset links
 
-The account table shows email, name, and role (**서비스 관리자** Service admin / **일반** Regular). A deactivated account carries an **비활성** (Inactive) badge next to its name.
+The account table shows **계정** (Account: the email, or the username if there is none), name, role (**서비스 관리자** Service admin / **일반** Regular), and **2단계 인증** (Second factor: **켜짐** On / **꺼짐** Off). A deactivated account carries an **비활성** (Inactive) badge next to its name.
 
 - **Password reset link** — **비밀번호 재설정 링크** (Password reset link) on the row → **링크 만들기** (Create link). **링크를 받은 사용자가 새 비밀번호를 정할 때까지 기존 비밀번호와 로그인은 유지됩니다.** ("The current password and login sessions stay until the user who receives the link sets a new password."). After issuing, the screen confirms again: **사용자에게 링크를 전달하세요. 새 비밀번호를 정할 때까지 기존 비밀번호를 쓸 수 있습니다.** ("Deliver the link to the user. The current password works until they set a new one."). It is valid for 24 hours. There is no list screen, so the expiry shown in the box is the only place you can check it.
+- **Reset the second factor** — For a user who has one on, the same dialog shows **2단계 인증도 초기화** (Also reset the second factor). **기기와 복구 코드를 모두 잃은 사용자에게만 사용하세요.** ("Use it only for a user who lost both the device and the recovery codes.") When the user sets a new password with that link, the authenticator app, recovery codes, and passkeys are all deleted.
 - **Active/inactive** — **비활성화** (Deactivate) / **활성화** (Activate) on the row changes whether the account can be used.
 
 ### Invite list and revocation

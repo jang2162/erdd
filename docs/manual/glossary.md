@@ -130,6 +130,12 @@ followed by an English translation in parentheses where it matters.
 | account | 계정 | |
 | invite link | 초대 링크 | |
 | reset link | 재설정 링크 | |
+| username | 사용자 이름 | |
+| first setup | 초기 설정 | |
+| second factor | 2단계 인증 | |
+| authenticator app | 인증 앱 | |
+| recovery code | 복구 코드 | |
+| passkey | 패스키 | |
 | service role | 서비스 역할 | `admin` / `user` |
 | organization role | 조직 역할 | `owner` / `admin` / `member` |
 | project role | 프로젝트 역할 | `admin` / `editor` / `viewer` |
