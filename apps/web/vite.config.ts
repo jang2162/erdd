@@ -52,6 +52,7 @@ export default defineConfig({
     // 포트가 물려 있으면 조용히 옆 포트로 도망가지 않고 죽는다(= 남의 dev 서버를 보고 있을 일이 없다).
     strictPort: true,
     proxy: {
+      '/api': `http://localhost:${serverPort}`,
       '/trpc': `http://localhost:${serverPort}`,
       // ws: true가 없으면 dev에서 소켓 업그레이드가 프록시되지 않아 실시간이 아예 안 붙는다.
       '/ws': { target: `ws://localhost:${serverPort}`, ws: true },

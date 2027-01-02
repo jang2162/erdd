@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LogOut, Settings, ShieldCheck } from 'lucide-react'
 import { Button, Menu, MenuItem, MenuSection, MenuSeparator } from '@develma/ui'
+import { authClient } from '@/auth/client'
 import { useTRPC } from '@/lib/trpc'
 import { icon } from '@/components/icon'
 import { useMe } from '@/components/require-auth'
@@ -11,14 +12,14 @@ export function UserMenu() {
   const trpc = useTRPC()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const logout = useMutation(
-    trpc.auth.logout.mutationOptions({
-      onSuccess: async () => {
-        await queryClient.clear()
-        navigate('/login', { replace: true })
-      },
-    }),
-  )
+  const logout = useMutation({
+    mutationKey: trpc.auth.logout.mutationKey(),
+    mutationFn: () => authClient.signOut(),
+    onSuccess: async () => {
+      await queryClient.clear()
+      navigate('/login', { replace: true })
+    },
+  })
 
   return (
     <Menu trigger={<Button color="neutral" buttonStyle="plain" label={me.name} />}>

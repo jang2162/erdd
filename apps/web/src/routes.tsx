@@ -6,7 +6,8 @@ import { AdminPage } from '@/pages/admin'
 import { HomePage } from '@/pages/home'
 import { InviteAcceptPage } from '@/pages/invite-accept'
 import { OrgDetailPage } from '@/pages/org-detail'
-import { ResetPasswordPage } from '@/pages/reset-password'
+import { OldResetPage, RecoverPage } from '@/pages/recover'
+import { SetupPage } from '@/pages/setup'
 import { ProjectPage } from '@/pages/project'
 import { ProjectSettingsPage } from '@/pages/project-settings'
 import { SettingsPage } from '@/pages/settings'
@@ -22,7 +23,7 @@ import { assignLocation, reloadPage } from '@/lib/browser-nav'
  * 없다 — RequireAuth의 자식인 이 자리에서 계산해 넘긴다.
  *
  * `userMenu`도 로컬이면 아예 넘기지 않는다 — 로컬 계정은 `auth.logout`(로컬 라우터에 없어
- * 조용히 실패)·`/settings`(`auth.tokens.list`를 부르는 화면으로 이어짐)로 데려가는 죽은
+ * 조용히 실패)·`/settings`(로컬 모드에서는 에디터로 돌려보내는 화면)로 데려가는 죽은
  * 메뉴일 뿐이다. `/p/:projectId/settings`가 로컬 모드에서 실제로 닿는 비-`bare`
  * 라우트라 이 자리가 아니면 새는 구멍이다.
  */
@@ -40,15 +41,20 @@ function Protected({
   children,
   adminOnly,
   bare,
+  serverOnly,
 }: {
   children: ReactNode
   adminOnly?: boolean
   bare?: boolean
+  /** 로컬 모드의 서버가 갖지 않은 주소를 부르는 화면. 로컬 모드에서는 에디터로 돌려보낸다. */
+  serverOnly?: boolean
 }) {
   if (bare) return <RequireAuth adminOnly={adminOnly}>{children}</RequireAuth>
   return (
     <RequireAuth adminOnly={adminOnly}>
-      <ShellForCurrentUser>{children}</ShellForCurrentUser>
+      <ShellForCurrentUser>
+        {serverOnly ? <ServerOnly>{children}</ServerOnly> : children}
+      </ShellForCurrentUser>
     </RequireAuth>
   )
 }
@@ -74,6 +80,10 @@ function HomeOrEditor() {
   }, [isLocal])
   if (isLocal) return null
   return <HomePage />
+}
+
+function ServerOnly({ children }: { children: ReactNode }) {
+  return useIsLocal() ? <HomeOrEditor /> : children
 }
 
 function NotFoundPage() {
@@ -119,11 +129,13 @@ function ErrorPage() {
 
 const pages: RouteObject[] = [
   { path: '/login', element: <LoginPage /> },
-  // 아래 둘은 **비보호다**. 초대받은 사람에게는 아직 계정이 없고, 비밀번호를 잊은 사람은
-  // 로그인할 수 없다 — Protected로 감싸면 두 링크가 영원히 열리지 않는다.
-  // 유효한 일회용 토큰이 유일한 자격이고, 그 판정은 서버가 한다(auth-links.md 「비보호 라우트는 …」).
+  // 아래 넷은 **비보호다**. 새 서버에는 계정이 없고, 초대받은 사람에게도 아직 없고, 비밀번호를 잊은 사람은
+  // 로그인할 수 없다 — Protected로 감싸면 그 링크가 영원히 열리지 않는다.
+  // 유효한 일회용 키가 유일한 자격이고, 그 판정은 서버가 한다(auth-links.md 「비보호 라우트는 …」).
   { path: '/invite/:token', element: <InviteAcceptPage /> },
-  { path: '/reset/:token', element: <ResetPasswordPage /> },
+  { path: '/recover', element: <RecoverPage /> },
+  { path: '/setup', element: <SetupPage /> },
+  { path: '/reset/:token', element: <OldResetPage /> },
   {
     path: '/',
     element: (
@@ -135,7 +147,7 @@ const pages: RouteObject[] = [
   {
     path: '/org/:orgId',
     element: (
-      <Protected>
+      <Protected serverOnly>
         <OrgDetailPage />
       </Protected>
     ),
@@ -143,7 +155,7 @@ const pages: RouteObject[] = [
   {
     path: '/admin',
     element: (
-      <Protected adminOnly>
+      <Protected adminOnly serverOnly>
         <AdminPage />
       </Protected>
     ),
@@ -151,7 +163,7 @@ const pages: RouteObject[] = [
   {
     path: '/settings',
     element: (
-      <Protected>
+      <Protected serverOnly>
         <SettingsPage />
       </Protected>
     ),

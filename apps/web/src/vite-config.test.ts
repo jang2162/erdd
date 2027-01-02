@@ -11,4 +11,11 @@ describe('vite.config', () => {
   it('빌드에도 @erdd/cli 버전을 __ERDD_VERSION__ 으로 주입한다', () => {
     expect(config.define?.__ERDD_VERSION__).toBe(JSON.stringify(CLI_VERSION))
   })
+
+  // 빠뜨리면 개발 서버가 그 주소에 `index.html` 을 준다. 화면은 JSON 이 아니라며 이유 없이 실패한다.
+  it('개발 서버가 서버의 주소를 모두 넘긴다', () => {
+    expect(Object.keys(config.server?.proxy ?? {})).toEqual(
+      expect.arrayContaining(['/api', '/trpc', '/ws']),
+    )
+  })
 })

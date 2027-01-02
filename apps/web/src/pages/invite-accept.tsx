@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { Button, Field, PasswordInput, TextInput } from '@develma/ui'
 import { useTRPC } from '@/lib/trpc'
+import { PASSWORD_HINT } from '@/auth/fields'
 import { ROLE_LABEL } from '@/lib/labels'
 import { TRANSIENT_FAILURE_MESSAGE, terminalLinkFailure } from '@/lib/link-error'
 import { AuthCard } from '@/components/auth-card'
@@ -25,6 +26,7 @@ export function InviteAcceptPage() {
     email: string
     orgName: string | null
     orgRole: 'admin' | 'member' | null
+    secondFactor: boolean
   } | null>(null)
   const [peekError, setPeekError] = useState<unknown>(null)
   // 재시도 카운터. peek은 마운트 1회로 묶여 있어(아래 ref) 이 값을 올리는 것 말고는 다시 부를
@@ -34,9 +36,13 @@ export function InviteAcceptPage() {
   const peek = useMutation(trpc.invitation.peek.mutationOptions())
   const accept = useMutation(
     trpc.invitation.accept.mutationOptions({
-      // 자동 로그인하지 않는다 — 세션 발급 경로를 auth.login 하나로 유지한다.
+      // 자동 로그인하지 않는다 — 세션을 만드는 길은 로그인 화면 하나다.
       // replace라 뒤로 가기가 이미 소비된 초대 URL로 돌아가지 않는다.
-      onSuccess: () => navigate('/login', { replace: true }),
+      onSuccess: ({ email }) =>
+        navigate('/login', {
+          replace: true,
+          state: { login: email, text: '계정을 만들었습니다. 로그인하세요.' },
+        }),
     }),
   )
 
@@ -69,6 +75,10 @@ export function InviteAcceptPage() {
   // 살아 있는 토큰이 죽은 것으로 보이고 입력한 이름까지 사라진다. 최악은 accept가 서버에서
   // 커밋된 뒤 응답만 유실되는 경우다 — 계정은 만들어졌는데 화면이 "링크가 죽었다"고 말한다.
   const failure = terminalLinkFailure(peekError) ?? terminalLinkFailure(accept.error)
+  // 비밀번호의 규칙에 걸린 것이다. 「잠시 후 다시」 로 뭉개면 무엇을 고칠지 알 수 없다.
+  // 코드로는 가르지 못한다. 입력의 모양이 틀린 것도 `BAD_REQUEST` 다.
+  const refused =
+    accept.error?.data?.problem?.reason === 'password_rejected' ? accept.error.message : undefined
   // 죽지 않은 peek 실패. 토큰은 아직 살아 있으므로 안내가 아니라 재시도를 준다.
   const peekStalled = failure === null && peekError !== null
 
@@ -124,10 +134,15 @@ export function InviteAcceptPage() {
               onChange={(e) => setName(e.target.value)}
             />
           </Field>
-          <Field label="비밀번호" description="8자 이상">
+          <Field
+            label="비밀번호"
+            description={PASSWORD_HINT}
+            isInvalid={refused !== undefined}
+            errorMessage={refused !== undefined && <span role="alert">{refused}</span>}
+          >
             <PasswordInput
               required
-              minLength={8}
+              minLength={12}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -146,7 +161,14 @@ export function InviteAcceptPage() {
             />
           </Field>
           {/* 비종료성 오류. 재시도 수단은 아래 제출 버튼 그대로다 — 입력한 이름을 잃지 않는다. */}
-          {accept.error && <LoadError message={TRANSIENT_FAILURE_MESSAGE} />}
+          {accept.error && refused === undefined && (
+            <LoadError message={TRANSIENT_FAILURE_MESSAGE} />
+          )}
+          {invitation.secondFactor && (
+            <p className="text-ui-muted">
+              로그인할 때 2단계 인증을 등록합니다. 인증 앱이나 패스키를 사용할 기기를 준비하세요.
+            </p>
+          )}
           <Button
             type="submit"
             label="계정 만들기"

@@ -2,14 +2,13 @@ import { isTRPCClientError } from '@trpc/client'
 import type { AppRouter } from '@erdd/server/src/router.js'
 
 /**
- * 일회용 링크 화면(초대 수락 · 비밀번호 재설정)이 더 진행할 수 없는 사유. 화면은 폼을 지우고
- * 이것을 보여준다.
+ * 초대 수락 화면이 더 진행할 수 없는 사유. 화면은 폼을 지우고 이것을 보여준다. 재설정 링크의 것은 `@sillplate/auth` 가 가른다.
  */
 export type TerminalLinkFailure = {
   /**
    * 다음 행동이 갈리므로 사유의 갈래도 갈린다. 판정은 **서버가 명시한 `data.linkReissuable`**이다.
-   * - `dead` — 링크가 죽었지만 **다시 받을 수 있다**(없음·기한 지남·취소됨, 그리고 재설정은
-   *   이미 사용됨까지). 다음 행동은 관리자에게 새 링크를 요청하는 것이다.
+   * - `dead` — 링크가 죽었지만 **다시 받을 수 있다**(없음·기한 지남·취소됨). 다음 행동은 관리자에게 새 링크를
+   *   요청하는 것이다.
    * - `registered` — 그 이메일에 **이미 계정이 있어 새 링크가 존재할 수 없다**. 초대의
    *   "이미 사용됨"(수락이 계정 생성과 `usedAt`을 한 트랜잭션으로 하므로 계정이 확정된다)과
    *   "이미 가입한 이메일"(accept 409)이 여기 온다. 실측: 그 이메일로
@@ -30,12 +29,10 @@ export const TRANSIENT_FAILURE_MESSAGE = '처리하지 못했습니다. 잠시 �
  * `null`을 받은 화면은 **폼을 지우지 않는다**.
  *
  * 판정 근거는 **서버가 명시한 `data.linkDead`뿐이다**(`services/one-time-token.ts`의
- * `LinkDeadError` + `trpc.ts`의 errorFormatter). 오류 **코드로는 갈릴 수 없다** — zod 입력 검증
- * 실패도 `BAD_REQUEST`로 오는데 그것은 링크가 아니라 입력이 틀렸다는 뜻이다(실측:
- * `auth.resetPassword`에 7자 비밀번호를 보내면 `BAD_REQUEST` + zod issue JSON 배열 문자열이
- * 오는데 같은 토큰으로 곧바로 다시 보내면 200이다 — 토큰은 살아 있다). 코드로 판정하면
- * 그 경우에 **살아 있는 링크가 죽은 것으로 표시되고** 폼·입력이 사라지며 zod JSON이 사유로
- * 노출된다.
+ * `LinkDeadError` + `trpc.ts`의 errorFormatter). 오류 **코드로는 갈릴 수 없다** — 거절된 비밀번호도
+ * `BAD_REQUEST`로 오는데 그것은 링크가 아니라 입력이 틀렸다는 뜻이다(같은 토큰으로 곧바로 다시
+ * 보내면 200이다). 코드로 판정하면 그 경우에 **살아 있는 링크가 죽은 것으로 표시되고** 폼과 입력이
+ * 사라진다.
  *
  * **허용 목록이고 모르는 오류는 비종료성으로 떨어진다**(auth-links.md 「링크 화면의 오류 판정」). 오분류의 대가가 한쪽으로만
  * 크기 때문이다. 일시적 오류(네트워크 단절, 5xx, `PRECONDITION_FAILED`)를 종료성으로 보면 살아

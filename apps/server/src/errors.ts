@@ -2,7 +2,12 @@ import { TRPCError } from '@trpc/server'
 import { ZodError } from 'zod'
 
 /** 같은 오류 코드를 더 나누는 고정 이름. 밖에서 읽으므로 한번 내면 바꾸지 않는다. */
-export type Reason = 'revision_changed' | 'library_changed' | 'link_expired' | 'link_used'
+export type Reason =
+  | 'revision_changed'
+  | 'library_changed'
+  | 'link_expired'
+  | 'link_used'
+  | 'password_rejected'
 
 /** `reason` 이 붙는 오류. 문구 대신 이름으로 갈라야 하는 자리에만 쓴다. */
 export class ReasonError extends TRPCError {

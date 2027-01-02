@@ -2,7 +2,7 @@ import { describe, expect, it, afterEach, vi } from 'vitest'
 import { StrictMode } from 'react'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createRoutesStub } from 'react-router'
+import { createRoutesStub, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createTRPCClient, httpBatchLink } from '@trpc/client'
 import { UIProvider } from '@develma/ui'
@@ -13,26 +13,25 @@ import { TRANSIENT_FAILURE_MESSAGE } from '@/lib/link-error'
 import { InviteAcceptPage } from './invite-accept.js'
 
 const TOKEN = 'erdd_inv_TESTTOKEN'
-const PEEK_OK = { email: 'new@test.dev', orgName: '설계팀', orgRole: 'member' }
+const PEEK_OK = {
+  email: 'new@test.dev',
+  orgName: '설계팀',
+  orgRole: 'member',
+  secondFactor: false,
+}
 
-/**
- * zod 입력 검증 실패의 실제 응답 모양(실측: `invitation.accept`에 7자 비밀번호를
- * 보내면 `BAD_REQUEST` + 이 JSON 배열 문자열이 오고, **같은 토큰으로 곧바로 다시 보내면
- * 200이다** — 토큰은 살아 있었다). `linkDead`는 붙지 않는다.
- */
-const ZOD_INPUT_FAILURE = [
-  '[',
-  '  {',
-  '    "origin": "string",',
-  '    "code": "too_small",',
-  '    "minimum": 8,',
-  '    "path": [',
-  '      "password"',
-  '    ],',
-  '    "message": "Too small: expected string to have >=8 characters"',
-  '  }',
-  ']',
-].join('\n')
+/** 입력의 모양이 틀렸을 때 서버가 주는 글(`errors.ts` 의 `inputMessage`). 종료성 표식도 이름도 붙지 않는다. */
+const INPUT_FAILURE = '입력한 값이 올바르지 않습니다. 확인할 값: name'
+
+/** 넘겨받은 계정과 알림을 그대로 보인다. */
+function FakeLogin() {
+  const notice = useLocation().state as { login: string; text: string }
+  return (
+    <p>
+      로그인 화면 {notice.login} {notice.text}
+    </p>
+  )
+}
 
 function renderInvite(
   handlers: Parameters<typeof mockTrpcFetch>[0],
@@ -43,7 +42,7 @@ function renderInvite(
   const trpcClient = createTRPCClient<AppRouter>({ links: [httpBatchLink({ url: '/trpc' })] })
   const Stub = createRoutesStub([
     { path: '/invite/:token', Component: InviteAcceptPage },
-    { path: '/login', Component: () => <p>로그인 화면</p> },
+    { path: '/login', Component: FakeLogin },
   ])
   const tree = (
     <QueryClientProvider client={queryClient}>
@@ -86,11 +85,15 @@ describe('InviteAcceptPage', () => {
     })
     await waitFor(() => expect(screen.getByText('new@test.dev')).toBeDefined())
     await userEvent.type(screen.getByLabelText('이름'), '신규')
-    await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
-    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-1')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'river-stone-1')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'river-stone-1')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
     await waitFor(() =>
-      expect(accepted).toHaveBeenCalledWith({ token: TOKEN, name: '신규', password: 'password-1' }),
+      expect(accepted).toHaveBeenCalledWith({
+        token: TOKEN,
+        name: '신규',
+        password: 'river-stone-1',
+      }),
     )
   })
 
@@ -98,9 +101,9 @@ describe('InviteAcceptPage', () => {
     renderInvite({ 'invitation.peek': () => ({ data: PEEK_OK }) })
     await waitFor(() => expect(screen.getByText('new@test.dev')).toBeDefined())
     const password = screen.getByLabelText('비밀번호')
-    await userEvent.type(password, 'password-1')
+    await userEvent.type(password, 'river-stone-1')
     expect(password.getAttribute('type')).toBe('password')
-    expect(document.body.textContent).not.toContain('password-1')
+    expect(document.body.textContent).not.toContain('river-stone-1')
   })
 
   it('refuses to submit when the two passwords differ', async () => {
@@ -111,8 +114,8 @@ describe('InviteAcceptPage', () => {
     })
     await waitFor(() => expect(screen.getByText('new@test.dev')).toBeDefined())
     await userEvent.type(screen.getByLabelText('이름'), '신규')
-    await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
-    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-2')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'river-stone-1')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'river-stone-2')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
     await waitFor(() => expect(screen.getByText('비밀번호가 일치하지 않습니다')).toBeDefined())
     expect(accepted).not.toHaveBeenCalled()
@@ -125,10 +128,12 @@ describe('InviteAcceptPage', () => {
     })
     await waitFor(() => expect(screen.getByText('new@test.dev')).toBeDefined())
     await userEvent.type(screen.getByLabelText('이름'), '신규')
-    await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
-    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-1')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'river-stone-1')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'river-stone-1')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
-    await waitFor(() => expect(screen.getByText('로그인 화면')).toBeDefined())
+    expect(
+      await screen.findByText('로그인 화면 new@test.dev 계정을 만들었습니다. 로그인하세요.'),
+    ).toBeInTheDocument()
   })
 
   it('shows the reason and hides the form for a dead token', async () => {
@@ -201,8 +206,8 @@ describe('InviteAcceptPage', () => {
     })
     await waitFor(() => expect(screen.getByText('new@test.dev')).toBeDefined())
     await userEvent.type(screen.getByLabelText('이름'), '신규')
-    await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
-    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-1')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'river-stone-1')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'river-stone-1')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
     await waitFor(() => expect(screen.getByText('이미 계정이 있는 이메일입니다')).toBeDefined())
     // 폼은 지운다 — 다시 제출해도 같은 결과다.
@@ -216,7 +221,7 @@ describe('InviteAcceptPage', () => {
   /*
    * **입력 검증 실패는 링크를 죽이지 않는다.** zod 실패도 `BAD_REQUEST`로 오므로 코드로
    * 종료성을 판정하면 이것이 종료성으로 오분류된다 — 살아 있는 초대가 죽은 것으로 표시되고
-   * 입력한 이름까지 사라지며, 사유 자리에 zod issue JSON이 노출된다.
+   * 입력한 이름까지 사라진다.
    *
    * 폼의 `minLength`를 뚫지 않고 서버 응답만 zod 실패로 두는 것이 의도다 — 시험 대상은 HTML
    * 검증이 아니라 서버가 그 오류를 냈을 때 화면이 무엇을 하는가다.
@@ -224,22 +229,50 @@ describe('InviteAcceptPage', () => {
   it('keeps the form when the server rejects the input (zod), not the link', async () => {
     renderInvite({
       'invitation.peek': () => ({ data: PEEK_OK }),
-      'invitation.accept': () => ({ error: { code: -32600, message: ZOD_INPUT_FAILURE } }),
+      'invitation.accept': () => ({ error: { code: -32600, message: INPUT_FAILURE } }),
     })
     await waitFor(() => expect(screen.getByText('new@test.dev')).toBeDefined())
     await userEvent.type(screen.getByLabelText('이름'), '신규')
-    await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
-    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-1')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'river-stone-1')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'river-stone-1')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
     await waitFor(() => expect(screen.getByText(TRANSIENT_FAILURE_MESSAGE)).toBeDefined())
     expect(screen.queryByText(/관리자에게/)).toBeNull()
     expect((screen.getByLabelText('이름') as HTMLInputElement).value).toBe('신규')
-    expect(document.body.textContent).not.toContain('too_small')
+    expect(screen.queryByText(INPUT_FAILURE)).toBeNull()
+  })
+
+  // 「잠시 후 다시」 로 뭉개면 무엇을 고쳐야 하는지 알 수 없다.
+  it('tells why the password was refused, next to the field', async () => {
+    const accepted = vi
+      .fn()
+      .mockReturnValueOnce({
+        error: { code: -32600, message: '흔히 쓰는 비밀번호입니다.', reason: 'password_rejected' },
+      })
+      .mockReturnValue({ data: { ok: true, email: 'new@test.dev' } })
+    renderInvite({ 'invitation.peek': () => ({ data: PEEK_OK }), 'invitation.accept': accepted })
+    await userEvent.type(await screen.findByLabelText('이름'), '신규')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'password1234')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password1234')
+    await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
+    expect(await screen.findByText('흔히 쓰는 비밀번호입니다.')).toBeInTheDocument()
+    expect(screen.getByLabelText('비밀번호')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByText(TRANSIENT_FAILURE_MESSAGE)).toBeNull()
+    expect(screen.getByLabelText('이름')).toHaveValue('신규')
+  })
+
+  it('says beforehand that the server needs a second factor', async () => {
+    renderInvite({
+      'invitation.peek': () => ({ data: { ...PEEK_OK, secondFactor: true } }),
+    })
+    expect(await screen.findByText(/로그인할 때 2단계 인증을 등록합니다/)).toBeInTheDocument()
   })
 
   it('says nothing about an org when the invitation has none', async () => {
     renderInvite({
-      'invitation.peek': () => ({ data: { email: 'solo@test.dev', orgName: null, orgRole: null } }),
+      'invitation.peek': () => ({
+        data: { ...PEEK_OK, email: 'solo@test.dev', orgName: null, orgRole: null },
+      }),
     })
     await waitFor(() => expect(screen.getByText('solo@test.dev')).toBeDefined())
     expect(screen.queryByText(/조직/)).toBeNull()
@@ -273,14 +306,16 @@ describe('InviteAcceptPage', () => {
     renderInvite({ 'invitation.peek': () => ({ data: PEEK_OK }), 'invitation.accept': accepted })
     await waitFor(() => expect(screen.getByText('new@test.dev')).toBeDefined())
     await userEvent.type(screen.getByLabelText('이름'), '신규')
-    await userEvent.type(screen.getByLabelText('비밀번호'), 'password-1')
-    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'password-1')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'river-stone-1')
+    await userEvent.type(screen.getByLabelText('비밀번호 확인'), 'river-stone-1')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
     await waitFor(() => expect(screen.getByText(TRANSIENT_FAILURE_MESSAGE)).toBeDefined())
     expect(screen.queryByText(/관리자에게/)).toBeNull()
     expect((screen.getByLabelText('이름') as HTMLInputElement).value).toBe('신규')
     await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
-    await waitFor(() => expect(screen.getByText('로그인 화면')).toBeDefined())
+    expect(
+      await screen.findByText('로그인 화면 new@test.dev 계정을 만들었습니다. 로그인하세요.'),
+    ).toBeInTheDocument()
     expect(accepted).toHaveBeenCalledTimes(2)
   })
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Card, CardBody, Heading, Text } from '@develma/ui'
 import { BrandWordmark } from '@/components/brand-mark'
 
-/** 로그인하지 않은 사람이 보는 화면(로그인·초대 수락·비밀번호 재설정)의 틀. */
+/** 로그인하지 않은 사람이 보는 화면(첫 설정·로그인·초대 수락·비밀번호 재설정)의 틀. */
 export function AuthCard({
   title,
   description,

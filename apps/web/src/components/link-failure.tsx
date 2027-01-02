@@ -2,7 +2,7 @@ import { Alert, Link, Text } from '@develma/ui'
 import type { TerminalLinkFailure } from '@/lib/link-error'
 
 /**
- * 일회용 링크(초대·비밀번호 재설정)로 더 진행할 수 없을 때 폼 대신 보여준다.
+ * 초대 링크로 더 진행할 수 없을 때 폼 대신 보여준다.
  *
  * 폼을 남겨 두지 않는 것이 의도다 — 이 화면에서 서버가 종료성으로 표시한 사유는 전부 다시
  * 제출해도 달라지지 않는다. 사유 문구는 서버 것을 그대로 쓴다. 서버가 "없는 토큰"과 "기한이
@@ -14,8 +14,7 @@ import type { TerminalLinkFailure } from '@/lib/link-error'
  * **소비된 초대 링크를 다시 연 경우**(수락이 계정 생성과 소비를 한 트랜잭션으로 하므로 계정이
  * 확정된다 — 가입을 마친 사람이 북마크로 다시 여는 흔한 경로다)와 **수락이 "이미 가입한
  * 이메일"로 거절된 경우**. 갈래 판정은 화면이 하지 않는다 — 서버가 `data.linkReissuable`로
- * 말하고(`lib/link-error.ts`), 기한이 지난 초대·소비된 재설정 링크는 실제로 다시 받을 수
- * 있으므로 이 갈래가 아니다.
+ * 말하고(`lib/link-error.ts`), 기한이 지난 초대는 실제로 다시 받을 수 있으므로 이 갈래가 아니다.
  */
 export function LinkFailure({ failure }: { failure: TerminalLinkFailure }) {
   return (

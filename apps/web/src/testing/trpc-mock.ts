@@ -19,12 +19,14 @@ type HandlerResult = {
      * 재현해야 화면의 갈래를 시험할 수 있다.
      */
     linkReissuable?: false
+    /** 같은 코드를 더 나누는 이름(서버의 `data.problem.reason`). */
+    reason?: string
   }
   /**
    * 응답 대신 **fetch 자체를 거절시킨다** — 네트워크 단절·프록시 끊김처럼 요청이 서버에 닿았는지도
    * 알 수 없는 경우다. 브라우저가 내는 것과 같은 `TypeError('Failed to fetch')`로 거절한다.
    * tRPC는 이것을 `data`가 없는 `TRPCClientError`로 감싸므로, 오류 코드로 종료성을 판정하는
-   * 화면(초대 수락·비밀번호 재설정)에서 "죽은 링크"와 갈라진다.
+   * 화면(초대 수락)에서 "죽은 링크"와 갈라진다.
    */
   offline?: true
 }
@@ -65,9 +67,16 @@ export function mockTrpcFetch(handlers: Record<string, Handler>) {
       const parsed = JSON.parse(raw) as Record<string, unknown>
       return isBatch ? parsed : { 0: parsed }
     })()
-    const shape = (code: number, message: string, linkDead = false, linkReissuable = true) => {
+    const shape = (
+      code: number,
+      message: string,
+      linkDead = false,
+      linkReissuable = true,
+      reason?: string,
+    ) => {
       const [key, httpStatus] = ERROR_CODES[code] ?? ['INTERNAL_SERVER_ERROR', 500]
-      return { error: { code, message, data: { code: key, httpStatus, linkDead, linkReissuable } } }
+      const data = { code: key, httpStatus, linkDead, linkReissuable, problem: { reason } }
+      return { error: { code, message, data } }
     }
     const results = await Promise.all(
       paths.map(async (path, i) => {
@@ -82,6 +91,7 @@ export function mockTrpcFetch(handlers: Record<string, Handler>) {
             out.error.message,
             out.error.linkDead ?? false,
             out.error.linkReissuable ?? true,
+            out.error.reason,
           )
         }
         return { result: { data: out.data } }

@@ -4,6 +4,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { uuidv7 } from 'uuidv7'
 import { z } from 'zod'
 import { insertUser } from '../accounts/create.js'
+import { ReasonError } from '../errors.js'
 import { inLoginTransaction, type DbOrTx } from '../db/client.js'
 import { isUniqueViolation } from '../db/errors.js'
 import { invitations, members, organizations, users } from '../db/schema.js'
@@ -223,10 +224,12 @@ export const invitationRouter = router({
             userId = made.id
           } catch (err) {
             const problem = err instanceof HttpProblem ? err : undefined
+            // 이메일은 초대를 만들 때 봤고 이름에는 규칙이 없다. 남는 것은 비밀번호다.
             if (problem?.status === 400) {
-              throw new TRPCError({
+              throw new ReasonError({
                 code: 'BAD_REQUEST',
-                message: problem.errors?.[0]?.userMessage ?? '입력한 값을 확인하세요.',
+                reason: 'password_rejected',
+                message: problem.errors?.[0]?.userMessage ?? '다른 비밀번호를 입력하세요.',
               })
             }
             if (isUniqueViolation(err) || problem?.reason === 'email_taken') {

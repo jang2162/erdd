@@ -452,6 +452,8 @@ describe.skipIf(!url)('invitation', () => {
       expect(res.statusCode).toBe(400)
       expect(res.json().error.data.code).toBe('BAD_REQUEST')
       expect(res.json().error.data.linkDead).toBe(false)
+      // 화면은 이 이름을 보고 까닭을 비밀번호 칸에 붙인다.
+      expect(res.json().error.data.problem.reason).toBe('password_rejected')
       expect(res.json().error.message).toContain(why)
       // 계정은 세 곳(로그인, 사용자, 개인 조직)에 들어간다. 하나라도 남으면 다시 가입하지 못한다.
       const left = await app.pgPool.query(

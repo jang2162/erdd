@@ -57,19 +57,38 @@ describe('routes', () => {
     expect(screen.queryByRole('button', { name: '로그인' })).toBeNull()
   })
 
-  it('opens /reset/:token without a session', async () => {
-    renderAt('/reset/erdd_rst_TESTTOKEN', {})
-    await waitFor(() => expect(screen.getByLabelText('새 비밀번호')).toBeDefined())
+  // 여기서는 `/api` 가 답하지 않는다. 그래도 그 화면의 제목이 나와야 로그인으로 튕기지 않은 것이다.
+  it.each([
+    ['/recover', '비밀번호 재설정'],
+    ['/reset/erdd_rst_TESTTOKEN', '비밀번호 재설정'],
+    ['/setup', '초기 설정'],
+  ])('opens %s without a session', async (path, name) => {
+    renderAt(path, {})
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '로그인' })).toBeNull()
   })
 
-  // 대조군이다. 이것이 통과해야 위 둘의 "로그인 없이 열린다"가 의미를 가진다 —
+  // 대조군이다. 이것이 통과해야 위의 "로그인 없이 열린다"가 의미를 가진다 —
   // 보호된 라우트는 같은 조건에서 페이지를 내주지 않는다.
   it('still guards an ordinary route so the check above means something', async () => {
     renderAt('/settings', {})
-    await waitFor(() => expect(screen.queryByText('불러오는 중…')).toBeNull())
-    expect(screen.queryByText('비밀번호 변경')).toBeNull()
+    expect(await screen.findByRole('heading', { level: 1, name: '로그인' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '설정' })).toBeNull()
   })
+
+  // 로컬 서버에는 이 화면들이 부르는 주소가 없다. 「/」 와 같이 서버의 판정으로 에디터에 간다.
+  it.each(['/settings', '/org/00000000-0000-7000-8000-000000000001', '/admin'])(
+    '로컬 모드의 %s 는 에디터로 돌려보낸다',
+    async (path) => {
+      renderAt(path, {
+        'auth.me': () => ({
+          data: { id: 'u1', email: 'local@erdd', name: '로컬', role: 'user', mode: 'local' },
+        }),
+      })
+      await waitFor(() => expect(assignLocation).toHaveBeenCalledWith('/'))
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    },
+  )
 
   // 서버 쪽 `/` 리다이렉트(Task 8)는 주소창으로 들어올 때만 걸린다 — AppShell의 브랜드 링크는
   // react-router가 클라이언트에서 처리해 서버에 닿지 않는다. 그렇다고 클라이언트가 project id 를
