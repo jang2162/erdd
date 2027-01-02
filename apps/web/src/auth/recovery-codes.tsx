@@ -1,17 +1,7 @@
-import { useState } from 'react'
-import { Alert, Button } from '@develma/ui'
+import { Alert, Button, CopyButton } from '@develma/ui'
 
 /** 새로 만든 복구 코드. 지금만 볼 수 있어 부르는 쪽이 「완료」를 따로 둔다. */
 export function RecoveryCodes({ codes }: { codes: readonly string[] }) {
-  const [copied, setCopied] = useState<'yes' | 'failed'>()
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(codes.join('\n'))
-      setCopied('yes')
-    } catch {
-      setCopied('failed')
-    }
-  }
   function save() {
     const url = URL.createObjectURL(
       new Blob([`${window.location.host}\n\n${codes.join('\n')}\n`], { type: 'text/plain' }),
@@ -37,15 +27,9 @@ export function RecoveryCodes({ codes }: { codes: readonly string[] }) {
           </li>
         ))}
       </ul>
-      {copied === 'failed' && (
-        <Alert color="danger" live="assertive">
-          복사하지 못했습니다. 코드를 직접 선택해 복사하세요.
-        </Alert>
-      )}
       <div className="grid grid-cols-2 gap-2">
-        <Button color="neutral" onClick={() => void copy()}>
-          <span aria-live="polite">{copied === 'yes' ? '복사됨' : '복사'}</span>
-        </Button>
+        {/* 다시 볼 수 없는 값이라 복사했다는 표시를 지우지 않는다. */}
+        <CopyButton value={codes.join('\n')} copiedDuration={Infinity} />
         <Button color="neutral" label="파일로 저장" onClick={save} />
       </div>
     </div>
