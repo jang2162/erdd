@@ -408,7 +408,7 @@ export function ProjectSettingsPage() {
           {icon(ArrowLeft)}
           에디터
         </Link>
-        <PageHeader size="md" title={p.name}>
+        <PageHeader title={p.name}>
           {p.description && <Text as="p">{p.description}</Text>}
           <Text as="p" color="muted">
             {p.dialects.map((d) => DIALECT_LABEL[d]).join(', ')}

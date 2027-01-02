@@ -5,7 +5,7 @@ import { AccessTokensCard } from './settings-tokens.js'
 export function SettingsPage() {
   return (
     <div className="mx-auto grid w-full max-w-md gap-6">
-      <PageHeader size="md" title="설정" />
+      <PageHeader title="설정" />
       <SecurityCards />
       <AccessTokensCard />
     </div>

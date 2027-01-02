@@ -260,7 +260,7 @@ export function AdminPage() {
 
   return (
     <div className="grid gap-8">
-      <PageHeader size="md" title="계정 관리" end={<InviteAccountDialog />} />
+      <PageHeader title="계정 관리" end={<InviteAccountDialog />} />
       {users.isError && (
         <LoadError message={users.error.message} onRetry={() => void users.refetch()} />
       )}

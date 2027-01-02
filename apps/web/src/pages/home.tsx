@@ -58,7 +58,7 @@ export function HomePage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader size="md" title="조직" end={<CreateOrgDialog />} />
+      <PageHeader title="조직" end={<CreateOrgDialog />} />
       {orgs.isPending && <Loading />}
       {orgs.isError && (
         <LoadError message={orgs.error.message} onRetry={() => void orgs.refetch()} />

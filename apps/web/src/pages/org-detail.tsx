@@ -350,7 +350,6 @@ export function OrgDetailPage() {
   return (
     <div className="grid gap-8">
       <PageHeader
-        size="md"
         title={org?.name ?? '조직'}
         end={canCreate && <CreateProjectDialog orgId={orgId} />}
       />
