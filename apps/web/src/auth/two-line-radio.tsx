@@ -17,7 +17,7 @@ export function TwoLineRadio({
   children: ReactNode
 }) {
   return (
-    <Radio value={value} className="items-start py-1 [&>span:has(+span)]:mt-0.5">
+    <Radio value={value} className="items-start [&>span:has(+span)]:mt-0.5">
       <span className="grid gap-0.5">
         {children}
         <Text color="muted">{description}</Text>
