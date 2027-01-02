@@ -951,6 +951,7 @@ When two or more tables are selected, the column selection is emptied, because c
 **How — copy and paste**
 
 - `Cmd`/`Ctrl`+`C` — If columns are selected, puts only those columns on the clipboard. Otherwise, puts all selected tables on the clipboard together with their columns and indexes.
+- `Cmd`/`Ctrl`+`X` — Copies the same way, and then deletes what it copied. If the copy fails, nothing is deleted and **복사하지 못했습니다** (Could not copy) appears.
 - `Cmd`/`Ctrl`+`V` — If the clipboard holds columns, they are appended to the end (last in order) of the table **only when exactly one table is selected**. If the clipboard holds tables, they are pasted on the canvas. Each table is placed slightly down and to the right of its original position when copied, and all the pasted tables are selected right away.
 - Pasting clipboard content that this app did not create (plain text copied from elsewhere and the like) is silently ignored.
 

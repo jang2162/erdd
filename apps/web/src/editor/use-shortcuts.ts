@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { deleteColumnCascade, deleteRelationship, type ProjectModel } from '@erdd/core'
+import { deleteColumnCascade, deleteRelationship } from '@erdd/core'
+import { toast } from '@/lib/toast'
 import { useEditorStore } from './store.js'
 import { useModelMutation } from './use-model.js'
 import { newId } from './uid.js'
@@ -23,6 +24,28 @@ function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   const tag = target.tagName
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+}
+
+/** 마우스로 골라 둔 글이 있는가. */
+const hasSelectedText = (): boolean => document.getSelection()?.isCollapsed === false
+
+/** 고른 것을 클립보드에 담을 글. 선택은 항상 한 종류다(store의 CLEARED_SELECTION). 컬럼을 골랐으면 컬럼만 담는다. */
+function serializeSelection(s: ReturnType<typeof useEditorStore.getState>): string {
+  return JSON.stringify(
+    s.selectedNoteId
+      ? serializeNotes(s.model, [s.selectedNoteId])
+      : s.selectedColumnIds.length > 0
+        ? serializeColumns(s.model, s.selectedColumnIds)
+        : serializeTables(s.model, s.selectedTableIds),
+  )
+}
+
+/** 복사 이벤트에 글을 싣고, 실렸는지 돌려준다. 싣지 못했으면 클립보드에 있던 것을 그대로 둔다. */
+function carry(e: ClipboardEvent, text: string): boolean {
+  e.clipboardData?.setData('text/plain', text)
+  if (e.clipboardData?.getData('text/plain') !== text) return false
+  e.preventDefault()
+  return true
 }
 
 /**
@@ -94,8 +117,8 @@ function useLastTouchedPanel() {
 
 /**
  * 캔버스 단축키. document에 걸되 입력 중에는 아무것도 하지 않는다.
- * 붙여넣기는 paste 이벤트로 받는다 — navigator.clipboard.readText()는 권한 프롬프트를 띄우는
- * 브라우저가 있어 Cmd+V 경로에 쓸 수 없다.
+ * 복사·잘라내기·붙여넣기는 키가 아니라 copy·cut·paste 이벤트로 받는다(editor-state.md 「단축키」) —
+ * `navigator.clipboard` 는 https 가 아닌 주소에 없고, 읽을 때 권한을 묻는 브라우저가 있다.
  */
 export function useEditorShortcuts({ projectId }: { projectId: string }) {
   const mutate = useModelMutation(projectId)
@@ -118,70 +141,66 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
   const closeConfirm = useCallback(() => setConfirmingIds([]), [])
 
   useEffect(() => {
-    // 선택 배열은 store에서 readonly로 나온다(빈 선택이 공유 인스턴스라 변형을 타입으로 막는다).
-    const copyPayload = (
-      model: ProjectModel,
-      tableIds: readonly string[],
-      columnIds: readonly string[],
-    ) =>
-      columnIds.length > 0 ? serializeColumns(model, columnIds) : serializeTables(model, tableIds)
+    /** 다음 copy·cut 이 단축키에서 온 것인가. 오른쪽 클릭이나 메뉴의 「복사」 도 같은 이벤트로 온다. */
+    let fromKey = false
+
+    /**
+     * 이 복사·잘라내기를 이 훅이 맡는가. 맡지 않으면 브라우저가 고른 글을 복사한다.
+     *
+     * 글과 모델을 모두 골라 두었으면 단축키는 모델을, 메뉴는 글을 복사한다.
+     * 입력 중인지는 `e.target` 이 아니라 포커스로 본다 — Firefox 는 `<select>` 에 포커스가 있어도 body 에 낸다.
+     */
+    const takes = (e: Event) => {
+      if (isTypingTarget(document.activeElement) || isDialogOpen() || isMenuOpen()) return false
+      if (!fromKey && hasSelectedText()) return false
+      const { canEdit, selectedNoteId, selectedTableIds } = useEditorStore.getState()
+      if (!canEdit && e.type.endsWith('cut')) return false
+      return selectedNoteId !== null || selectedTableIds.length > 0
+    }
+
+    // 고른 글이 없으면 브라우저는 메뉴의 「복사」·「잘라내기」 를 막아 둔다. 이 이벤트를 막아야 풀린다.
+    const onBeforeCopyOrCut = (e: Event) => {
+      if (takes(e)) e.preventDefault()
+    }
+
+    const onCopyOrCut = (e: ClipboardEvent) => {
+      const taken = takes(e)
+      fromKey = false
+      if (!taken) return
+      const s = useEditorStore.getState()
+      const isCut = e.type === 'cut'
+      if (!carry(e, serializeSelection(s))) {
+        toast.error('복사하지 못했습니다', isCut ? '선택한 항목은 삭제하지 않았습니다.' : undefined)
+        return
+      }
+      if (!isCut) return
+
+      if (s.selectedNoteId) {
+        const noteId = s.selectedNoteId
+        void mutate((m) => removeNote(m, noteId), { summary: '메모 잘라내기' })
+        s.selectNote(null)
+        return
+      }
+      // 편집 1건 · 실행 취소 1회. 5,000 op 를 넘으면 Revision 은 조각 수만큼 쌓인다
+      // (guides/data-layer.md 「한 요청의 op 상한은 …」).
+      const columnIds = [...s.selectedColumnIds]
+      const tableIds = [...s.selectedTableIds]
+      void mutate(
+        (m) =>
+          columnIds.length > 0
+            ? columnIds.reduce((acc, id) => deleteColumnCascade(acc, id), m)
+            : tableIds.reduce((acc, id) => removeTable(acc, id), m),
+        { summary: '잘라내기' },
+      )
+      s.select(null)
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
+      fromKey = (e.metaKey || e.ctrlKey) && /^[cx]$/i.test(e.key)
       if (isTypingTarget(e.target) || isDialogOpen() || isMenuOpen()) return
       const s = useEditorStore.getState()
-      const { model, canEdit, selectedTableIds, selectedColumnIds } = s
-      const mod = e.metaKey || e.ctrlKey
+      const { canEdit, selectedTableIds, selectedColumnIds } = s
       const nothingSelected = selectedTableIds.length === 0
-
-      if (mod && e.key.toLowerCase() === 'c') {
-        // 선택은 항상 한 종류다(store의 CLEARED_SELECTION) — 우선순위를 정할 필요가 없다.
-        // ⚠️ 메모가 선택되면 selectedTableIds는 비어 있으므로 이 분기는 nothingSelected 가드
-        // **앞**에 와야 한다. 뒤에 두면 그 가드에 걸려 아무 일도 일어나지 않는다.
-        if (s.selectedNoteId) {
-          e.preventDefault()
-          void navigator.clipboard.writeText(
-            JSON.stringify(serializeNotes(model, [s.selectedNoteId])),
-          )
-          return
-        }
-        if (nothingSelected) return
-        e.preventDefault()
-        void navigator.clipboard.writeText(
-          JSON.stringify(copyPayload(model, selectedTableIds, selectedColumnIds)),
-        )
-        return
-      }
-
-      if (mod && e.key.toLowerCase() === 'x') {
-        if (s.selectedNoteId) {
-          if (!canEdit) return
-          e.preventDefault()
-          const noteId = s.selectedNoteId
-          // 복사와 삭제를 한 mutation으로 — Revision 1건 · undo 1회
-          void navigator.clipboard.writeText(JSON.stringify(serializeNotes(model, [noteId])))
-          void mutate((m) => removeNote(m, noteId), { summary: '메모 잘라내기' })
-          s.selectNote(null)
-          return
-        }
-        if (!canEdit || nothingSelected) return
-        e.preventDefault()
-        // 복사와 삭제를 한 producer로 — 편집 1건 · 실행 취소 1회. 5,000 op 를 넘으면 Revision 은 조각
-        // 수만큼 쌓인다(guides/data-layer.md 「한 요청의 op 상한은 …」).
-        void navigator.clipboard.writeText(
-          JSON.stringify(copyPayload(model, selectedTableIds, selectedColumnIds)),
-        )
-        const columnIds = [...selectedColumnIds]
-        const tableIds = [...selectedTableIds]
-        void mutate(
-          (m) =>
-            columnIds.length > 0
-              ? columnIds.reduce((acc, id) => deleteColumnCascade(acc, id), m)
-              : tableIds.reduce((acc, id) => removeTable(acc, id), m),
-          { summary: '잘라내기' },
-        )
-        s.select(null)
-        return
-      }
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (isInEditPanel(e.target) || (e.target === document.body && lastTouchedPanel.current)) {
@@ -244,7 +263,7 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
     }
 
     const onPaste = (e: ClipboardEvent) => {
-      if (isTypingTarget(e.target) || isDialogOpen() || isMenuOpen()) return
+      if (isTypingTarget(document.activeElement) || isDialogOpen() || isMenuOpen()) return
       const s = useEditorStore.getState()
       if (!s.canEdit) return
       const text = e.clipboardData?.getData('text/plain') ?? ''
@@ -284,12 +303,15 @@ export function useEditorShortcuts({ projectId }: { projectId: string }) {
       s.selectTables(ids.map((i) => i.tableId))
     }
 
-    document.addEventListener('keydown', onKeyDown)
-    document.addEventListener('paste', onPaste)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('paste', onPaste)
-    }
+    const stop = new AbortController()
+    const { signal } = stop
+    document.addEventListener('keydown', onKeyDown, { signal })
+    document.addEventListener('beforecopy', onBeforeCopyOrCut, { signal })
+    document.addEventListener('beforecut', onBeforeCopyOrCut, { signal })
+    document.addEventListener('copy', onCopyOrCut, { signal })
+    document.addEventListener('cut', onCopyOrCut, { signal })
+    document.addEventListener('paste', onPaste, { signal })
+    return () => stop.abort()
   }, [mutate])
 
   // 다이얼로그는 훅이 그릴 수 없으므로 상태만 넘기고 렌더는 Canvas가 한다.

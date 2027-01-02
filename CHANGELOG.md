@@ -9,6 +9,11 @@ release is tagged `cli-v<version>`. Releases before this file was started are li
 
 ## [Unreleased]
 
+### Fixed
+
+- In the editor, `Cmd`/`Ctrl`+`C` and `X` work on servers without HTTPS too, and cutting deletes nothing if the copy
+  fails.
+
 ### Changed
 
 - `erdd serve` also provides `favicon.ico`, larger app icons, and a web manifest. The logo is the same.

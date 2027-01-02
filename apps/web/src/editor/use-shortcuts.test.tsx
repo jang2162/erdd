@@ -95,11 +95,39 @@ function mockModelMutate() {
   return mockTrpcFetch({ 'model.mutate': () => ({ data: { seq: ++seq } }) })
 }
 
-const writeText = vi.fn()
+/**
+ * 브라우저가 하는 대로 키를 누르고 그 이벤트를 낸다. `menu` 는 키 없이 오는 것(오른쪽 클릭, 메뉴 막대)이고,
+ * `blocked` 는 클립보드에 싣지 못하게 막힌 것이다. 실제 클립보드는 건드리지 않는다.
+ */
+function press(
+  key: 'c' | 'x',
+  { menu = false, blocked = false }: { menu?: boolean; blocked?: boolean } = {},
+) {
+  const target = document.activeElement ?? document.body
+  if (!menu) fireEvent.keyDown(target, { key, metaKey: true })
+  let text = ''
+  const e = new Event(key === 'c' ? 'copy' : 'cut', { bubbles: true, cancelable: true })
+  Object.defineProperty(e, 'clipboardData', {
+    value: {
+      setData: (_type: string, value: string) => {
+        if (!blocked) text = value
+      },
+      getData: () => text,
+    },
+  })
+  target.dispatchEvent(e)
+  return { copied: text === '' ? null : JSON.parse(text), taken: e.defaultPrevented }
+}
+
+/** 화면의 글을 마우스로 고른 것처럼 한다. */
+function selectText() {
+  const p = document.body.appendChild(document.createElement('p'))
+  p.textContent = '고른 글'
+  document.getSelection()!.selectAllChildren(p)
+  return () => p.remove()
+}
 
 beforeEach(() => {
-  writeText.mockReset()
-  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
   useEditorStore.getState().reset()
   useEditorStore.getState().setLoaded(buildSampleModel(), 1, PROJECT_ID)
   grantEditPermission()
@@ -111,22 +139,18 @@ afterEach(() => {
 })
 
 describe('useEditorShortcuts', () => {
-  it('테이블을 선택하고 Cmd+C를 누르면 클립보드에 tables 페이로드가 쓰인다', async () => {
+  it('테이블을 선택하고 Cmd+C를 누르면 클립보드에 tables 페이로드가 쓰인다', () => {
     useEditorStore.getState().select('t2')
     renderHarness()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    const payload = JSON.parse(writeText.mock.calls[0]![0] as string)
+    const { copied: payload } = press('c')
     expect(payload.__erdd).toBe(1)
     expect(payload.kind).toBe('tables')
   })
 
-  it('컬럼이 선택돼 있으면 columns 페이로드가 쓰인다', async () => {
+  it('컬럼이 선택돼 있으면 columns 페이로드가 쓰인다', () => {
     useEditorStore.getState().selectColumn('t2', 'c2', 'replace')
     renderHarness()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    const payload = JSON.parse(writeText.mock.calls[0]![0] as string)
+    const { copied: payload } = press('c')
     expect(payload.kind).toBe('columns')
     expect(payload.columns).toHaveLength(1)
   })
@@ -137,10 +161,10 @@ describe('useEditorShortcuts', () => {
     renderHarness()
     const input = document.querySelector('input')!
     input.focus()
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
+    for (const key of ['c', 'x'] as const)
+      expect(press(key)).toEqual({ copied: null, taken: false })
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
     await new Promise((r) => setTimeout(r, 0))
-    expect(writeText).not.toHaveBeenCalled()
     expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
   })
 
@@ -191,9 +215,7 @@ describe('useEditorShortcuts', () => {
     expect(useEditorStore.getState().selectedTableIds).toEqual(['t2'])
 
     // 잔재가 남았는지를 사용자가 실제로 겪는 결과로 확인한다 — 다음 Cmd+C가 무엇을 쓰는가.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    const payload = JSON.parse(writeText.mock.calls[0]![0] as string)
+    const { copied: payload } = press('c')
     expect(payload.kind).toBe('tables')
     expect(payload.tables).toHaveLength(1)
   })
@@ -235,15 +257,13 @@ describe('useEditorShortcuts', () => {
   // ⚠️ 다이얼로그가 열려 있으면 단축키는 전부 브라우저 기본 동작에 넘긴다.
   // project.tsx는 Canvas와 다이얼로그 8개를 상시 마운트하고 열린 Dialog는 임의 keydown을
   // 막지 않으므로, 이 가드가 없으면 아래 두 사고가 실제로 난다.
-  it('다이얼로그가 열려 있으면 Cmd+C가 클립보드를 건드리지 않는다', async () => {
+  it('다이얼로그가 열려 있으면 Cmd+C가 클립보드를 건드리지 않는다', () => {
     useEditorStore.getState().select('t2')
     renderHarness({ withDialog: true })
     openDialog()
     // 다이얼로그 안의 DDL 미리보기 텍스트를 골라 Cmd+C 하는 상황. 훅이 가로채면
     // 사용자가 복사하려던 DDL 대신 ERDD JSON이 클립보드에 덮인다.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
-    await new Promise((r) => setTimeout(r, 0))
-    expect(writeText).not.toHaveBeenCalled()
+    expect(press('c')).toEqual({ copied: null, taken: false })
   })
 
   it('다이얼로그가 열려 있으면 Delete가 선택된 테이블을 지우지 않는다', async () => {
@@ -347,9 +367,7 @@ describe('useEditorShortcuts', () => {
     const fetchMock = mockModelMutate()
     useEditorStore.getState().selectTables(['t1', 't2'])
     renderHarness()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', metaKey: true, bubbles: true }))
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    const payload = JSON.parse(writeText.mock.calls[0]![0] as string)
+    const { copied: payload } = press('x')
     expect(payload.kind).toBe('tables')
     expect(payload.tables).toHaveLength(2)
     await waitFor(() => {
@@ -381,7 +399,7 @@ describe('useEditorShortcuts', () => {
     expect(pasted!.id).not.toBe('t2')
   })
 
-  // ⚠️ 네 갈래를 **전부** 눌러 본다. Cmd+X는 mutate보다 **먼저** writeText를 부르므로
+  // ⚠️ 네 갈래를 **전부** 눌러 본다. Cmd+X는 mutate보다 **먼저** 클립보드에 쓰므로
   // useSubmit의 canEdit 가드(두 번째 방어선)로는 막히지 않는 유일한 부작용이다 —
   // 훅 자신의 가드가 빠지면 읽기 전용 사용자의 시스템 클립보드가 덮인다.
   it('읽기 전용이면 X·V·Delete가 무시되고 C만 동작한다', async () => {
@@ -395,9 +413,8 @@ describe('useEditorShortcuts', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', metaKey: true, bubbles: true }))
+    expect(press('x')).toEqual({ copied: null, taken: false }) // ← X의 유일한 방어선
     await new Promise((r) => setTimeout(r, 0))
-    expect(writeText).not.toHaveBeenCalled() // ← X의 유일한 방어선
     expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
 
     const pasted = serializeColumns(buildSampleModel(), ['c2'])
@@ -408,8 +425,7 @@ describe('useEditorShortcuts', () => {
     expect(Object.keys(useEditorStore.getState().model.columns)).toHaveLength(columnsBefore)
 
     // C만 동작한다.
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(press('c').copied.kind).toBe('tables')
   })
 
   /*
@@ -469,12 +485,10 @@ describe('useEditorShortcuts', () => {
     await waitFor(() => expect(useEditorStore.getState().model.notes['n1']).toBeUndefined())
   })
 
-  it('메모를 선택하고 Cmd+C를 누르면 notes 페이로드가 쓰인다', async () => {
+  it('메모를 선택하고 Cmd+C를 누르면 notes 페이로드가 쓰인다', () => {
     useEditorStore.getState().selectNote('n1')
     renderHarness()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    const payload = JSON.parse(writeText.mock.calls[0]![0] as string)
+    const { copied: payload } = press('c')
     expect(payload.kind).toBe('notes')
     expect(payload.notes[0].content).toBe('회원 도메인 메모')
   })
@@ -483,9 +497,8 @@ describe('useEditorShortcuts', () => {
     const fetchMock = mockModelMutate()
     useEditorStore.getState().selectNote('n1')
     renderHarness()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', metaKey: true, bubbles: true }))
+    expect(press('x').copied.kind).toBe('notes')
     await waitFor(() => expect(useEditorStore.getState().model.notes['n1']).toBeUndefined())
-    expect(writeText).toHaveBeenCalled()
     expect(countModelMutate(fetchMock)).toBe(1)
     // 한 뮤테이션이면 실행 취소도 한 번이다(테이블 잘라내기와 같은 계약).
     expect(useEditorStore.getState().undoStack).toHaveLength(1)
@@ -526,7 +539,7 @@ describe('useEditorShortcuts', () => {
     })
     useEditorStore.getState().selectNote('n1')
     renderHarness()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', metaKey: true, bubbles: true }))
+    press('x')
     await waitFor(() => expect(inputs).toHaveLength(1))
     expect(inputs[0]!.summary).toBe('메모 잘라내기')
   })
@@ -555,13 +568,12 @@ describe('useEditorShortcuts', () => {
     expect(useEditorStore.getState().selectedNoteId).toBe(added.id)
   })
 
-  it('읽기 전용이면 메모를 지우지 못하고 복사만 된다', async () => {
+  it('읽기 전용이면 메모를 지우지 못하고 복사만 된다', () => {
     useEditorStore.setState({ canEdit: false })
     useEditorStore.getState().selectNote('n1')
     renderHarness()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true, bubbles: true }))
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(press('c').copied.kind).toBe('notes')
     expect(useEditorStore.getState().model.notes['n1']).toBeDefined()
   })
 
@@ -601,7 +613,7 @@ describe('useEditorShortcuts', () => {
     expect(countModelMutate(fetchMock)).toBe(0)
   })
 
-  // ⚠️ Cmd+X는 mutate보다 **먼저** writeText를 부르므로 useSubmit의 canEdit 가드로는 막히지
+  // ⚠️ Cmd+X는 mutate보다 **먼저** 클립보드에 쓰므로 useSubmit의 canEdit 가드로는 막히지
   // 않는다 — 훅 자신의 가드가 빠지면 읽기 전용 사용자의 시스템 클립보드가 덮인다.
   // 테이블 Cmd+X의 「X의 유일한 방어선」과 같은 성질이고, 메모 경로에는 그 잠금이 없었다.
   it('읽기 전용이면 메모 Cmd+X가 클립보드를 덮지 않는다', async () => {
@@ -609,9 +621,8 @@ describe('useEditorShortcuts', () => {
     useEditorStore.setState({ canEdit: false })
     useEditorStore.getState().selectNote('n1')
     renderHarness()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', metaKey: true, bubbles: true }))
+    expect(press('x')).toEqual({ copied: null, taken: false })
     await new Promise((r) => setTimeout(r, 0))
-    expect(writeText).not.toHaveBeenCalled()
     expect(useEditorStore.getState().selectedNoteId).toBe('n1')
     expect(useEditorStore.getState().model.notes['n1']).toBeDefined()
     expect(countModelMutate(fetchMock)).toBe(0)
@@ -668,5 +679,111 @@ describe('useEditorShortcuts', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
     await new Promise((r) => setTimeout(r, 0))
     expect(useEditorStore.getState().model.notes['n1']).toBeDefined()
+  })
+
+  // 복사하지 못한 채 지우면 되돌리기 전까지 그것이 어디에도 없다.
+  it.each([
+    ['테이블', () => useEditorStore.getState().selectTables(['t1', 't2'])],
+    ['컬럼', () => useEditorStore.getState().selectColumn('t2', 'c3', 'replace')],
+    ['메모', () => useEditorStore.getState().selectNote('n1')],
+  ])('%s을(를) 복사하지 못했으면 잘라내지 않고 알린다', async (_name, select) => {
+    const fetchMock = mockModelMutate()
+    select()
+    renderHarness()
+    const { model, selectedTableIds, selectedColumnIds, selectedNoteId } = useEditorStore.getState()
+
+    expect(press('x', { blocked: true }).taken).toBe(false)
+
+    expect(await screen.findByText('복사하지 못했습니다')).toBeInTheDocument()
+    expect(screen.getByText('선택한 항목은 삭제하지 않았습니다.')).toBeInTheDocument()
+    expect(countModelMutate(fetchMock)).toBe(0)
+    expect(useEditorStore.getState()).toMatchObject({
+      model,
+      selectedTableIds,
+      selectedColumnIds,
+      selectedNoteId,
+      undoStack: [],
+    })
+  })
+
+  it('컬럼 여럿을 Cmd+X하면 그 컬럼만 담고 mutation 1건으로 지운다', async () => {
+    const fetchMock = mockModelMutate()
+    useEditorStore.getState().selectColumn('t2', 'c2', 'replace')
+    useEditorStore.getState().selectColumn('t2', 'c3', 'toggle')
+    renderHarness()
+    const { copied } = press('x')
+    expect(copied.kind).toBe('columns')
+    expect(copied.columns).toHaveLength(2)
+    await waitFor(() => expect(useEditorStore.getState().model.columns['c3']).toBeUndefined())
+    expect(useEditorStore.getState().model.columns['c2']).toBeUndefined()
+    expect(useEditorStore.getState().model.tables['t2']).toBeDefined()
+    expect(countModelMutate(fetchMock)).toBe(1)
+    expect(useEditorStore.getState().undoStack).toHaveLength(1)
+  })
+
+  /*
+   * 오른쪽 클릭이나 메뉴의 「복사」 도 같은 이벤트로 온다. 거기서 모델을 담으면 고른 글을 복사할 길이 없어진다.
+   */
+  it('글도 골라 두었으면 단축키는 모델을, 메뉴는 글을 복사한다', async () => {
+    const fetchMock = mockModelMutate()
+    useEditorStore.getState().select('t2')
+    renderHarness()
+    const clear = selectText()
+    try {
+      expect(press('c').copied.kind).toBe('tables')
+      for (const key of ['c', 'x'] as const)
+        expect(press(key, { menu: true })).toEqual({ copied: null, taken: false })
+      await new Promise((r) => setTimeout(r, 0))
+      expect(countModelMutate(fetchMock)).toBe(0)
+    } finally {
+      clear()
+    }
+    // 고른 글이 없으면 메뉴도 모델을 복사한다.
+    expect(press('c', { menu: true }).copied.kind).toBe('tables')
+  })
+
+  it('캔버스에 고른 것이 없으면 글의 복사를 브라우저에 맡긴다', () => {
+    renderHarness()
+    const clear = selectText()
+    expect(press('c')).toEqual({ copied: null, taken: false })
+    clear()
+  })
+
+  // 막지 않으면 고른 글이 없을 때 브라우저 메뉴의 「복사」 가 눌리지 않는다.
+  it.each([
+    ['beforecopy', true, true],
+    ['beforecut', true, true],
+    ['beforecopy', false, true],
+    ['beforecut', false, false],
+  ])('%s: 편집 권한이 %s 면 메뉴가 열리는 것은 %s', (type, canEdit, opens) => {
+    useEditorStore.setState({ canEdit })
+    useEditorStore.getState().select('t2')
+    renderHarness()
+    const fire = () =>
+      !document.body.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))
+    expect(fire()).toBe(opens)
+    useEditorStore.getState().select(null)
+    expect(fire()).toBe(false)
+  })
+
+  /** Firefox 는 입력란이 아닌 곳에 포커스가 있으면 복사·붙여넣기 이벤트를 body 에 낸다. */
+  it('select 에 포커스가 있으면 이벤트가 body 에 와도 아무것도 하지 않는다', async () => {
+    const fetchMock = mockModelMutate()
+    useEditorStore.getState().select('t2')
+    renderHarness()
+    const select = document.body.appendChild(document.createElement('select'))
+    select.focus()
+    const payload = JSON.stringify(serializeTables(buildSampleModel(), ['t1']))
+    for (const type of ['copy', 'cut', 'paste']) {
+      const setData = vi.fn()
+      const e = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'clipboardData', { value: { setData, getData: () => payload } })
+      document.body.dispatchEvent(e)
+      expect(setData).not.toHaveBeenCalled()
+      expect(e.defaultPrevented).toBe(false)
+    }
+    select.remove()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(countModelMutate(fetchMock)).toBe(0)
   })
 })
