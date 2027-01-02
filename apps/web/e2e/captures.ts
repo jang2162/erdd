@@ -13,14 +13,25 @@ import { chromium, type Browser, type BrowserContextOptions, type Page } from 'p
 import { expect, onTestFinished, test, vi } from 'vitest'
 import { grantAppLogin, migrate } from '../../server/src/db/migrate.js'
 import { buildServer } from '../../server/src/server.js'
-import { createAccount } from '../../server/src/services/accounts.js'
-import { openDb } from '../../server/src/db/client.js'
 import { createScratchDb } from '../../server/src/testing/db.js'
-import { testConfig } from '../../server/src/testing/helpers.js'
+import {
+  SESSION_COOKIE,
+  cookieHeader,
+  createAccount,
+  loginAs,
+  postAuth,
+  testConfig,
+  totp,
+} from '../../server/src/testing/helpers.js'
 
 const OUT = path.join(import.meta.dirname, '../../../temp/captures')
 const NOW = Date.parse('2026-01-06T03:00:00Z')
 const PASSWORD = 'example-pass-1'
+const PEOPLE = [
+  ['minseo@example.com', '한민서', 'admin'],
+  ['jiho@example.com', '오지호', 'user'],
+  ['yuna@example.com', '서유나', 'user'],
+] as const
 const PROFILES: Record<string, BrowserContextOptions> = {
   'desktop-1440': { viewport: { width: 1440, height: 900 } },
   'mobile-390': {
@@ -32,7 +43,12 @@ const PROFILES: Record<string, BrowserContextOptions> = {
 }
 
 type App = Awaited<ReturnType<typeof buildServer>>
-type Seeded = { org: string; project: string; table: string }
+type Seeded = Awaited<ReturnType<typeof seed>> & {
+  /** 첫 설정을 마치지 않은 다른 서버의 링크. */
+  setup: string
+  /** 비밀번호 재설정 링크의 키. */
+  recoveryKey: string
+}
 type Shot = {
   /** 화면 키. 한 번 올리면 바꾸지 않는다. 보이는 이름은 `capturebound.yaml` 에 적는다. */
   key: string
@@ -44,19 +60,45 @@ type Shot = {
    * 벌어지면 끝난 것으로 봐서, 이것이 없으면 「불러오는 중…」 이 찍히고도 성공한다.
    */
   reads?: string[]
-  signedOut?: true
+  /** 기본은 서비스 관리자(한민서). `secondFactor` 는 2단계 인증을 켠 사람(서유나). */
+  as?: 'signedOut' | 'secondFactor'
   /** 적으면 그 프로필만 찍는다. */
   only?: string
 }
 
 const canvas = (page: Page) => page.locator('.react-flow__node').first().waitFor()
+const field = (label: string) => (page: Page) => page.getByLabel(label, { exact: true }).waitFor()
 
 const SHOTS: Shot[] = [
-  { key: 'login', url: () => '/login', signedOut: true },
+  { key: 'setup', url: ({ setup }) => setup, as: 'signedOut', ready: field('조직 이름') },
+  { key: 'login', url: () => '/login', as: 'signedOut', ready: field('비밀번호') },
+  {
+    key: 'login@second-factor',
+    url: () => '/login',
+    as: 'signedOut',
+    ready: async (page) => {
+      await page.getByLabel('이메일 또는 사용자 이름').fill('yuna@example.com')
+      await page.getByLabel('비밀번호', { exact: true }).fill(PASSWORD)
+      await page.getByRole('button', { name: '로그인', exact: true }).click()
+      await page.getByText('인증 앱의 코드').waitFor()
+    },
+  },
+  {
+    key: 'invite',
+    url: ({ invite }) => `/invite/${invite}`,
+    as: 'signedOut',
+    ready: field('이름'),
+  },
+  {
+    key: 'reset',
+    url: ({ recoveryKey }) => `/recover#${recoveryKey}`,
+    as: 'signedOut',
+    ready: field('새 비밀번호'),
+  },
   {
     key: 'reset@expired',
     url: () => '/reset/not-a-real-link',
-    signedOut: true,
+    as: 'signedOut',
     ready: (page) => page.getByRole('alert').first().waitFor(),
   },
   { key: 'home', url: () => '/', reads: ['골목 책방'] },
@@ -66,12 +108,18 @@ const SHOTS: Shot[] = [
     reads: [
       '온라인 주문',
       'yuna@example.com',
-      '보낸 초대가 없습니다',
+      'sora@example.com',
       '대기 중인 요청이 없습니다',
       '라이브러리가 없습니다',
     ],
   },
-  { key: 'settings', url: () => '/settings', reads: ['책방 노트북'] },
+  { key: 'settings', url: () => '/settings', reads: ['책방 노트북', '인증 앱'] },
+  {
+    key: 'settings@second-factor',
+    url: () => '/settings',
+    as: 'secondFactor',
+    reads: ['10개 남음', '토큰이 없습니다'],
+  },
   {
     key: 'admin',
     url: () => '/admin',
@@ -250,19 +298,17 @@ async function call<T>(app: App, cookie: string, procedure: string, input: objec
   return res.json().result.data as T
 }
 
-async function login(app: App, email: string): Promise<string> {
-  const res = await app.inject({
-    method: 'POST',
-    url: '/trpc/auth.login',
-    headers: { 'content-type': 'application/json' },
-    payload: JSON.stringify({ email, password: PASSWORD }),
-  })
-  const cookie = res.cookies[0]
-  if (!cookie) throw new Error(`로그인하지 못했다: ${res.body}`)
-  return `${cookie.name}=${cookie.value}`
+/** 2단계 인증을 켜고, 그 로그인의 쿠키를 준다. */
+async function withSecondFactor(app: App, email: string): Promise<string> {
+  const session = await loginAs(app, email, PASSWORD)
+  const { secret, state } = (await postAuth(app, 'totp/setup', {}, session)).json()
+  const added = await postAuth(app, 'totp', { state, code: totp(secret) }, session)
+  if (added.statusCode !== 200) throw new Error(`2단계 인증을 켜지 못했다: ${added.body}`)
+  return cookieHeader(added.cookies.find((c) => c.name === SESSION_COOKIE)?.value ?? session)
 }
 
-async function startApp(): Promise<App> {
+/** 사람이 없으면 첫 설정을 기다리는 서버다. */
+async function startApp(people: readonly (readonly [string, string, 'admin' | 'user'])[]) {
   const scratch = await createScratchDb()
   onTestFinished(() => scratch.drop())
   await migrate(scratch.pool)
@@ -270,24 +316,18 @@ async function startApp(): Promise<App> {
   // `drop` 이 지우는 앱 로그인의 이름이다(testing/db.ts).
   const user = `app_${url.pathname.slice(1)}`
   await grantAppLogin(scratch.pool, user, 'captures')
-  const owner = openDb({ url: scratch.url, poolMax: 2 })
-  for (const [email, name, role] of [
-    ['minseo@example.com', '한민서', 'admin'],
-    ['jiho@example.com', '오지호', 'user'],
-    ['yuna@example.com', '서유나', 'user'],
-  ] as const) {
-    await createAccount(owner.db, { email, name, role, password: PASSWORD })
-  }
-  await owner.close()
+  for (const [email, name, role] of people)
+    await createAccount({ pgPool: scratch.pool }, { email, name, role, password: PASSWORD })
   url.username = user
   url.password = 'captures'
   const app = await buildServer(testConfig({ database: { url: url.href, poolMax: 10 } }))
   onTestFinished(() => app.close())
   await app.listen({ port: 0, host: '127.0.0.1' })
-  return app
+  const { port } = app.server.address() as AddressInfo
+  return { app, base: `http://127.0.0.1:${port}`, pool: scratch.pool }
 }
 
-async function seed(app: App, cookie: string): Promise<Seeded> {
+async function seed(app: App, cookie: string) {
   type Id = { id: string }
   const org = await call<Id>(app, cookie, 'org.create', { name: '골목 책방' })
   const member = (email: string, role: string) =>
@@ -312,7 +352,12 @@ async function seed(app: App, cookie: string): Promise<Seeded> {
   const { ops, table } = modelOps()
   await call(app, cookie, 'model.mutate', { projectId: project.id, ops })
   await call(app, cookie, 'auth.tokens.create', { name: '책방 노트북' })
-  return { org: org.id, project: project.id, table }
+  const { token: invite } = await call<{ token: string }>(app, cookie, 'invitation.create', {
+    orgId: org.id,
+    email: 'sora@example.com',
+    orgRole: 'member',
+  })
+  return { org: org.id, project: project.id, table, invite }
 }
 
 async function open(
@@ -390,10 +435,23 @@ test('captures', async () => {
   await rm(OUT, { recursive: true, force: true })
   vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   onTestFinished(() => void vi.useRealTimers())
-  const app = await startApp()
-  const cookie = await login(app, 'minseo@example.com')
-  const ids = await seed(app, cookie)
-  const base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
+  const [{ app, base, pool }, fresh] = await Promise.all([startApp(PEOPLE), startApp([])])
+  const cookie = cookieHeader(await loginAs(app, 'minseo@example.com', PASSWORD))
+  const seeded = await seed(app, cookie)
+  const cookies = {
+    signedOut: undefined,
+    secondFactor: await withSecondFactor(app, 'yuna@example.com'),
+  }
+  // 등록일이 화면에 나온다. DB 의 시계는 세우지 못한다.
+  await pool.query('UPDATE core.totp SET created_at = $1', [new Date(NOW)])
+  const printed: string[] = []
+  await fresh.app.logins.createSetupKey((line) => printed.push(line))
+  const { url: recovery } = await app.logins.createRecoveryLink('jiho')
+  const ids: Seeded = {
+    ...seeded,
+    setup: `${fresh.base}/setup${/#\S+/.exec(printed.join('\n'))![0]}`,
+    recoveryKey: new URL(recovery).hash.slice(1),
+  }
 
   const browser = await chromium.launch({
     args: ['--disable-partial-raster', '--num-raster-threads=1', '--disable-gpu'],
@@ -401,10 +459,11 @@ test('captures', async () => {
   onTestFinished(() => browser.close())
   await Promise.all(
     Object.entries(PROFILES).map(async ([profile, options]) => {
-      for (const { key, url, ready, reads = [], signedOut, only } of SHOTS) {
+      for (const { key, url, ready, reads = [], as, only } of SHOTS) {
         if (only && only !== profile) continue
-        const page = await open(browser, base, options, signedOut ? undefined : cookie)
-        await page.goto(url(ids))
+        const target = new URL(url(ids), base)
+        const page = await open(browser, target.origin, options, as ? cookies[as] : cookie)
+        await page.goto(target.href)
         await (ready ? ready(page, ids) : page.getByRole('heading', { level: 1 }).first().waitFor())
         for (const text of reads) await page.getByText(text, { exact: true }).first().waitFor()
         await page.waitForLoadState('networkidle')

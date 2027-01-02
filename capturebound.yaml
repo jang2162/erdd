@@ -1,7 +1,9 @@
 # 이 앱의 화면을 Capturebound 에 올릴 때의 이름이다. 찍는 것은 apps/web/e2e/captures.ts 다.
 screens:
+  - { key: setup, name: 초기 설정, route: /setup }
   - { key: login, name: 로그인, route: /login }
-  - { key: reset, name: 비밀번호 재설정, route: '/reset/:token' }
+  - { key: invite, name: 초대 수락, route: '/invite/:token' }
+  - { key: reset, name: 비밀번호 재설정, route: /recover }
   - { key: home, name: 홈, route: / }
   - { key: org, name: 조직, route: '/org/:orgId' }
   - { key: settings, name: 개인 설정, route: /settings }
