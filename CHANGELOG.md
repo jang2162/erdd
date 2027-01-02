@@ -31,6 +31,8 @@ These changes are in the ERDD server 0.12.0, not in the npm packages.
 - The account list shows who uses a second factor. A password reset link can also reset it, for a user who lost the
   device and the recovery codes.
 - New passwords need 12 characters or more, and common ones are refused.
+- **복사** (Copy) works on servers without HTTPS too: one-time links, access tokens, recovery codes, and exported SQL.
+  Before, it always failed there.
 - A login lasts while you use ERDD, and ends 14 days after your last visit. Before, it ended 14 days after you logged in.
 - If the only admin forgot the password, `erdd-server admin reset-link` on the server prints a link to set a new one.
 - To go back to 0.11.0, run `erdd-server admin lock-for-rollback` first if anyone uses a second factor.
