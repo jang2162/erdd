@@ -7,6 +7,12 @@ x-owner-db: &owner-db
   DATABASE_URL: postgres://postgres@erdd-db:5432/erdd
   PGPASSWORD: ${POSTGRES_PASSWORD:-erdd}
 
+# 서버의 명령은 모두 이 셋을 검사하므로 migrate 와 grant 도 받는다. 앞의 둘은 로그인에 쓰는 값이 아니라 서명하고 암호화하는 키다.
+x-auth: &auth
+  AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET is required. Create one with openssl rand -base64 32}
+  SECRET_ENCRYPTION_KEYS: ${SECRET_ENCRYPTION_KEYS:?SECRET_ENCRYPTION_KEYS is required. .env.example shows how to create one}
+  PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL is required. Use the address you open in the browser}
+
 services:
   db:
     image: postgres:17
@@ -39,8 +45,8 @@ services:
       retries: 10
       start_period: 30s
 
-  # 0.11.0 의 마이그레이션(조직 사이의 격리)을 돌리기 전에 DB 를 볼륨 `backups` 에 떠 둔다. 새 설치와 이미 올린 DB 에서는 아무것도
-  # 하지 않는다. 올리지 못하고 멈췄다가 다시 하면 그때의 DB 로 새로 뜬다.
+  # 0.12.0 의 마이그레이션(로그인을 core 로 옮긴다)을 처음 돌리기 전에 DB 를 볼륨 `backups` 에 떠 둔다. 빈 DB 와 이미 적용한
+  # DB 에서는 아무것도 하지 않는다 — 되돌렸다가 다시 올려도 첫 백업을 덮지 않는다.
   # 실패하면 migrate 로 넘어가지 않으므로 DB 는 그대로다. 되돌리는 법은 docs/manual/en/install.md 8.2.
   backup:
     image: postgres:17
@@ -53,13 +59,20 @@ services:
     command:
       - |
         umask 077
-        file=/backups/before-0.11.0.dump
-        # 0.9.0 이하에는 core 가 없고, 0.10.0 에는 0.11.0 이 지우는 함수 fill_org_id 가 있다
-        todo=$$(psql -XAtc "SELECT to_regclass('public.projects') IS NOT NULL AND (to_regclass('core.schema_migrations') IS NULL OR to_regproc('public.fill_org_id') IS NOT NULL)")
-        if [ "$$todo" != t ]; then echo "뜰 것이 없습니다(새 설치이거나 이미 올린 DB)"; exit 0; fi
+        file=/backups/before-0.12.0.dump
+        # core.instance 는 0.12.0 의 첫 마이그레이션이 만든다
+        state=$$(psql -XAtc "SELECT CASE WHEN to_regclass('core.instance') IS NOT NULL THEN 'applied' WHEN to_regclass('public.projects') IS NOT NULL THEN 'before' ELSE 'empty' END")
+        case "$$state" in
+          empty) echo "DB가 비어 있어 백업하지 않습니다"; exit 0 ;;
+          applied) echo "0.12.0의 마이그레이션이 이미 적용되어 백업하지 않습니다"; exit 0 ;;
+          before) ;;
+          *) echo "DB의 상태를 알 수 없어 중단합니다" >&2; exit 1 ;;
+        esac
+        trap 'rm -f "$$file.part"' EXIT
         pg_dump -Fc -f "$$file.part"
+        pg_restore --list "$$file.part" >/dev/null
         mv "$$file.part" "$$file"
-        echo "떠 두었습니다: $$file ($$(stat -c %s "$$file")바이트)"
+        echo "백업했습니다: $$file ($$(stat -c %s "$$file")바이트)"
     volumes:
       - backups:/backups
     networks: [default]
@@ -77,7 +90,8 @@ services:
     # 레지스트리에 없는 이름이다 — pull 을 건너뛰고 up 할 때마다 저장소 코드로 빌드한다. 나머지 둘의 never 도 같은 까닭이다.
     pull_policy: build
     command: ['erdd-server', 'migrate']
-    environment: *owner-db
+    environment:
+      <<: [*auth, *owner-db]
     networks: [default]
     depends_on:
       backup:
@@ -89,7 +103,8 @@ services:
     image: ${COMPOSE_PROJECT_NAME:-erdd}-server:local
     pull_policy: never
     command: ['erdd-server', 'grant-app-login', 'erdd_app']
-    environment: *owner-db
+    environment:
+      <<: [*auth, *owner-db]
     networks: [default]
     depends_on:
       migrate:
@@ -108,18 +123,12 @@ services:
     environment:
       # .env 의 DATABASE_URL(localhost)은 호스트에서 psql 등을 붙일 때 쓰는 값이라 여기에 끌어다 쓰면 안 된다 —
       # 컨테이너 안에서 localhost 는 자기 자신이다.
+      <<: *auth
       DATABASE_URL: postgres://erdd_app@erdd-db:5432/erdd
       PGPASSWORD: ${POSTGRES_PASSWORD:-erdd}
-      # 브라우저로 여는 주소. 비워 두어도 된다 — 지금은 /api/config 가 알려 주는 값일 뿐이다.
-      PUBLIC_URL: ${PUBLIC_URL:-}
-      # 세션 쿠키의 Secure 속성이 이 값 하나로 결정된다.
-      # production 이 아니면 Secure 가 빠져 평문 HTTP 에서도 로그인이 된다 — TLS 없이
-      # 시험할 때만 .env 에 ERDD_NODE_ENV=development 를 둔다. 운영에서는 건드리지 않는다.
-      # 변수 이름을 NODE_ENV 로 두지 않은 것은 의도다: 그러면 운영자 셸에 우연히 남아 있는
-      # NODE_ENV 가 그대로 흘러들어 Secure 가 조용히 꺼진다.
-      NODE_ENV: ${ERDD_NODE_ENV:-production}
-      # 최초 관리자 부트스트랩. 값은 같은 디렉터리의 .env 에서 온다(저장소에 커밋되지 않는다).
-      # 둘 중 하나라도 비어 있으면 부트스트랩은 통째로 건너뛴다.
+      # 비우면 사설 주소(같은 서버, Docker 네트워크)의 프록시를 믿는다. 프록시가 공인 주소에서 붙을 때만 적는다.
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      # 아래 둘은 0.12.0 에서 없어졌다. 서버는 쓰지 않고, .env 에 남아 있으면 지우라고 로그로 알린다.
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:

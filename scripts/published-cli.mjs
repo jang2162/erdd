@@ -1,6 +1,6 @@
 // npm 에 공개한 @erdd/cli 버전들을 서버 하나에 붙여 돌리고 결과를 JSON 으로 남긴다.
 //
-//   node scripts/published-cli.mjs --base http://127.0.0.1:3000 --admin admin@x.dev:password --out result.json
+//   node scripts/published-cli.mjs --base http://127.0.0.1:3000 --admin <사용자 이름이나 이메일>:<비밀번호> --out result.json
 //   node scripts/published-cli.mjs --compare scripts/published-cli.baseline.json result.json
 //
 // 옛 CLI 는 지금 서버에서도 못 하는 일이 있을 수 있다. 그래서 성공·실패를 정해 두지 않고, 앞 버전의 서버에서 낸 결과와
@@ -55,17 +55,27 @@ async function trpc(session, path, input, type = 'POST') {
   )
   const body = await res.json()
   if (body.error) throw new Error(`${path}: ${body.error.message}`)
-  return { data: body.result.data, cookie: res.headers.getSetCookie()[0]?.split(';')[0] }
+  return { data: body.result.data }
 }
-const login = async (email, password) =>
-  (await trpc(null, 'auth.login', { email, password })).cookie
+/** 로그인해 세션 쿠키를 `이름=값` 으로 돌려준다. */
+async function signIn(login, password) {
+  const res = await fetch(`${base}/api/auth/sign-in`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ login, password }),
+  })
+  if (!res.ok) throw new Error(`sign-in: ${await res.text()}`)
+  const cookie = res.headers.getSetCookie().find((c) => c.includes('.session_token='))
+  return cookie.split(';')[0]
+}
 
 const [adminEmail, adminPassword] = opt.admin.split(/:(.*)/)
-const admin = await login(adminEmail, adminPassword)
+const admin = await signIn(adminEmail, adminPassword)
 async function user(email) {
+  const password = 'river-stone-42'
   const { data } = await trpc(admin, 'admin.users.invite', { email, role: 'user' })
-  await trpc(null, 'invitation.accept', { token: data.token, name: email, password: 'password-1' })
-  const session = await login(email, 'password-1')
+  await trpc(null, 'invitation.accept', { token: data.token, name: email, password })
+  const session = await signIn(email, password)
   const token = (await trpc(session, 'auth.tokens.create', { name: 'cli' })).data.token
   return { email, session, token }
 }
